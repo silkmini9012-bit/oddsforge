@@ -210,12 +210,16 @@
   }
   /** 운명의 계약: 3 cards (reused relic seals), 6s timer → first card auto. */
   UI.contract = function (sim) {
+    const ch = sim.choice || {}, auto = ch.auto | 0;
     const cards = D.CONTRACTS.map((C, i) => {
       const n = (sim.contracts && sim.contracts[C.id]) || 0;
+      const r = sim.contractRank(C.id), lv = Math.min(D.CONTRACT_MAX, r + 1);
+      const tag = r >= D.CONTRACT_MAX ? '<i class="rk max">최대</i>' : r > 0 ? '<i class="rk up">승급 Lv' + r + '→' + lv + '</i>' : '<i class="rk new">첫 계약</i>';
       return '<button class="card relic contract c-' + C.id + '" data-act="contract" data-arg="' + i + '">' +
-        '<span class="seal">' + (RELIC_GLYPH[C.icon] || C.mark) + '</span><span class="cmark">' + C.mark + '</span>' +
-        '<span class="cname fit">' + esc(C.name) + '</span><span class="cdesc">' + esc(C.desc) + (n ? '<br><em>누적 ×' + (n + 1) + '</em>' : '') + '</span>' +
-        (i === 0 ? '<span class="auto">자동</span>' : '') + '</button>';
+        '<span class="seal">' + (RELIC_GLYPH[C.icon] || C.mark) + '</span><span class="cmark">' + C.mark + ' <b class="lv">Lv' + lv + '</b></span>' +
+        '<span class="cname fit">' + esc(C.name) + '</span><span class="cdesc">' + esc(D.contractDesc(C, lv)) + ' ' + tag + (n ? '<br><em>누적 ×' + (n + 1) + '</em>' : '') + '</span>' +
+        '<span class="pips">' + [1, 2, 3].map((k) => '<i class="' + (k <= lv ? 'on' : '') + (k === lv && r < lv ? ' nx' : '') + '"></i>').join('') + '</span>' +
+        (i === auto ? '<span class="auto">자동</span>' : '') + '</button>';
     }).join('');
     UI.show('contract', '<div class="panel mid contractp"><h2>운명의 계약</h2><div class="sub">출정 전, 한 장을 골라 운명을 벼려라.</div>' +
       '<div class="cards3">' + cards + '</div><div class="timer"><i style="animation-duration:' + D.CONTRACT_TIME + 's"></i></div></div>');
@@ -287,6 +291,7 @@
       stat('처치', r.kills) + stat('최고 콤보', r.maxCombo) + stat('잭팟', r.jackpots + '/' + r.spins) + stat('변이 처치', r.mutKills) + stat('보스', r.bossKills + '/4') + stat('유물', r.relics.length) +
       '</div>' +
       '<div class="soulgain">영혼 <b data-count="' + res.souls + '">0</b> 획득 <small>(보유 ' + meta.souls + ')</small></div>' +
+      (r.contract ? '<div class="cline">이번 판 계약: <b>' + esc(r.contract.mark) + (r.contract.up ? ' → Lv' + r.contract.lv + '</b> <em>승급</em>' : ' Lv' + r.contract.lv + '</b>' + (r.contract.from >= D.CONTRACT_MAX ? ' <em>최대</em>' : '')) + '</div>' : '') +
       '<ul class="news">' + rec + unl + ach + '</ul>' +
       (nu ? '<div class="unlock fit">다음 판에 해금 · ' + esc(D.unlockNeedText(nu)) + ': ' + esc(nu.text) + '</div>' : '<div class="unlock">모든 해금 완료 — 이제 최단 토벌에 도전하라</div>') +
       '<button class="btn big gold" data-act="start">한 판 더</button>' +

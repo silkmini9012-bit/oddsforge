@@ -431,3 +431,20 @@ test('dist inlines all 15 battle sprites (hb/bb/fb) and ships no debug overlay e
   for (const k of keys) assert.ok(html.includes('"' + k + '":"data:image/webp;base64,'), k);
   assert.ok(!/<div id="dbg"/.test(html));
 });
+
+test('contract ranks persist: 1→2→3, 4th stays 3; damage matches Lv; auto-pick takes the lowest rank', () => {
+  const meta = OF.Meta.defaults(); const lv = [];
+  for (let run = 0; run < 4; run++) {
+    const s = new OF.Sim({ seed: 40 + run, meta, contract: true }).start(); const m0 = s.mods.atk;
+    s.pickContract(0); lv.push(meta.contractRank.po);
+    assert.ok(Math.abs(s.mods.atk - m0 - D.contractVal(D.CONTRACTS[0], meta.contractRank.po)) < 1e-9);
+  }
+  assert.deepEqual(lv, [1, 2, 3, 3]);
+  assert.equal(D.contractVal(D.CONTRACTS[0], 1), 0.12); assert.ok(Math.abs(D.contractVal(D.CONTRACTS[0], 3) - 0.2) < 1e-9);
+  const s = new OF.Sim({ seed: 50, meta, contract: true }).start(); assert.equal(s.contractAuto(), 1); // po is Lv3 → su (rank 0, first lowest)
+  for (let i = 0; i < 400; i++) s.step(1 / 60); assert.equal(s.phase, 'battle'); assert.equal(meta.contractRank.su, 1);
+});
+test('meta migration: old saves gain contractRank defaults; junk is clamped', () => {
+  const m = OF.Meta.sanitize({ souls: 50, upg: { atk: 2 } }); assert.deepEqual(m.contractRank, { po: 0, su: 0, un: 0 }); assert.equal(m.souls, 50);
+  const j = OF.Meta.sanitize({ contractRank: { po: 9, su: -2, un: 'x' } }); assert.deepEqual(j.contractRank, { po: 3, su: 0, un: 0 });
+});

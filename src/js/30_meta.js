@@ -12,7 +12,8 @@
       upg: { atk: 0, hp: 0, luck: 0, reroll: 0, gauge: 0 },
       best: { stage: 0, combo: 0, time: 0, kills: 0, clearTime: 0 },
       seenFoes: {}, seenMuts: {}, seenRelics: {}, seenBosses: {},
-      ach: {}, unlocks: {}, mute: false,
+      ach: {}, unlocks: {}, mute: false, vibe: true,
+      contractRank: { po: 0, su: 0, un: 0 },
     };
   };
 
@@ -32,6 +33,10 @@
       if (!out[k] || typeof out[k] !== 'object') out[k] = {};
     out.mute = !!out.mute;
     out.vibe = out.vibe !== false;
+    // R6 migration: contract ranks (0..3 each); missing or broken → 0
+    const cr = m.contractRank && typeof m.contractRank === 'object' ? m.contractRank : {};
+    out.contractRank = {};
+    for (const C of D.CONTRACTS) out.contractRank[C.id] = U.clamp(Math.floor(U.fin(cr[C.id], 0)), 0, D.CONTRACT_MAX);
     return out;
   };
 

@@ -88,6 +88,7 @@
     if (ph === S.lastPhase) return;
     const prev = S.lastPhase;
     S.lastPhase = ph;
+    if (prev === 'contract') OF.Meta.save(S.meta, storage); // contract rank persists as soon as it is chosen
     if (ph === 'battle' && (prev === 'contract' || prev === 'slotPrompt' || prev === 'path' || prev === 'relic' || prev === 'shop' || prev === 'gamble')) UI.hide();
     if (ph === 'contract') UI.contract(sim);
     else if (ph === 'path') UI.path(sim);

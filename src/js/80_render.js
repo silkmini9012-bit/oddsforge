@@ -212,7 +212,10 @@
       case 'payHp': text(e.x, e.y - 40, '피 -' + U.fmt(e.amount), '#FF4A5A', 15); break;
       case 'contract': { const C = D.CONTRACTS.find((q) => q.id === e.id); const col = e.id === 'po' ? '#FF8A4C' : e.id === 'su' ? '#35E0A1' : '#FFD45A';
         flash(col, 0.3); ring(p.x, p.y - 60, 20, 220, col, 0.5, 6); burst(p.x, p.y - 60, 30, col, 300, { life: 0.6 });
-        banner(C.mark + ' · ' + C.name, C.desc + (e.n > 1 ? ' (누적 ×' + e.n + ')' : ''), col, 1.3, { small: true }); OF.Audio.play('tier', { tier: 0 }); break; }
+        const lv = e.lv || 1, up = lv > (e.from | 0) && (e.from | 0) > 0;
+        if (up) { ring(p.x, p.y - 60, 30, 280, '#F2E8D5', 0.6, 3); burst(p.x, p.y - 60, 24, '#F2E8D5', 260, { life: 0.7 }); flash(col, 0.4); OF.Audio.play('goldGrade'); }
+        banner(C.mark + ' Lv' + lv + (up ? ' 승급!' : lv >= D.CONTRACT_MAX && e.from >= D.CONTRACT_MAX ? ' (최대)' : '') + ' · ' + C.name, D.contractDesc(C, lv) + (e.n > 1 ? ' (누적 ×' + e.n + ')' : ''), col, up ? 1.6 : 1.3, { small: true });
+        OF.Audio.play('tier', { tier: up ? 1 : 0 }); break; }
       case 'stageStart': {
         const th = D.THEMES[e.theme];
         const v = (e.stage - 1) % 4, newTheme = R.bgTheme !== e.theme;

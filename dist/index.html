@@ -229,6 +229,19 @@ body { color: var(--paper-c); font-family: var(--f-body); -webkit-user-select: n
 .card.contract.c-po .cmark { color: #FF8A4C; } .card.contract.c-su .cmark { color: #35E0A1; } .card.contract.c-un .cmark { color: #FFD45A; }
 .card.contract .auto { position: absolute; left: 6px; top: 4px; font-size: 10px; color: #bfb3a0; }
 .card.contract em { color: var(--jade); font-style: normal; }
+.card.contract .cmark .lv { font: 600 14px var(--f-body); vertical-align: 3px; }
+.card.contract .cname { padding-right: 76px; }
+.card.contract .rk { font: 11px/16px var(--f-body); font-style: normal; padding: 0 5px; border-radius: 4px; border: 1px solid currentColor; white-space: nowrap; display: inline-block; }
+.card.contract .rk.up { color: #FFD45A; } .card.contract .rk.new { color: #bfb3a0; } .card.contract .rk.max { color: #FF8A4C; }
+.card.contract .pips { position: absolute; right: 10px; bottom: 8px; display: flex; gap: 3px; }
+.card.contract .pips i { width: 7px; height: 7px; border-radius: 50%; border: 1px solid rgba(242,232,213,.45); }
+.card.contract .pips i.on { background: var(--gold2); border-color: var(--gold2); }
+.card.contract .pips i.nx { animation: pipnx 0.9s ease-in-out infinite alternate; }
+@keyframes pipnx { from { box-shadow: 0 0 0 0 rgba(255,212,90,.0); } to { box-shadow: 0 0 6px 2px rgba(255,212,90,.8); } }
+
+.results .cline { text-align: center; font: 14px var(--f-body); color: #e6dccb; margin: 2px 0 4px; }
+.results .cline b { color: var(--gold2); font-family: var(--f-title); }
+.results .cline em { font-style: normal; font-size: 11px; color: #FFD45A; border: 1px solid currentColor; border-radius: 4px; padding: 0 4px; margin-left: 4px; }
 
 </style>
 </head>
@@ -422,10 +435,14 @@ body { color: var(--paper-c); font-family: var(--f-body); -webkit-user-select: n
   /** Width/height of the foe cut-outs (fb_01..08, by foe `no`); bosses/illusion use ~0.7. */
   /** 운명의 계약 — offered right after setting out (each run); picking the same card again stacks. icon = reused relic seal. */
   D.CONTRACTS = [
-    { id: 'po', mark: '破', name: '파쇄의 계약', desc: '피해 +12%', icon: 'vajra', atk: 0.12 },
-    { id: 'su', mark: '守', name: '수호의 계약', desc: '최대 체력 +15%', icon: 'ginseng', hp: 0.15 },
-    { id: 'un', mark: '運', name: '행운의 계약', desc: '시작 운기 +35%', icon: 'chilseong', gauge: 35 },
+    { id: 'po', mark: '破', name: '파쇄의 계약', icon: 'vajra', key: 'atk', base: 0.12, per: 0.04, fmt: (v) => '피해 +' + Math.round(v * 100) + '%' },
+    { id: 'su', mark: '守', name: '수호의 계약', icon: 'ginseng', key: 'hp', base: 0.15, per: 0.05, fmt: (v) => '최대 체력 +' + Math.round(v * 100) + '%' },
+    { id: 'un', mark: '運', name: '행운의 계약', icon: 'chilseong', key: 'gauge', base: 35, per: 12, fmt: (v) => '시작 운기 +' + Math.round(v) + '%' },
   ];
+  /** Persistent contract rank (meta.contractRank): each pick +1, max 3. Lv1 = base, each further level +per. */
+  D.CONTRACT_MAX = 3;
+  D.contractVal = function (C, lv) { return C.base + C.per * (Math.max(1, Math.min(D.CONTRACT_MAX, lv | 0)) - 1); };
+  D.contractDesc = function (C, lv) { return C.fmt(D.contractVal(C, lv)); };
   D.CONTRACT_TIME = 6;
   /** Extra melee reach for the hero (and tap arc) matching the sprite body guard spacing. */
   D.GUARD_REACH = 36;
@@ -793,7 +810,8 @@ body { color: var(--paper-c); font-family: var(--f-body); -webkit-user-select: n
       upg: { atk: 0, hp: 0, luck: 0, reroll: 0, gauge: 0 },
       best: { stage: 0, combo: 0, time: 0, kills: 0, clearTime: 0 },
       seenFoes: {}, seenMuts: {}, seenRelics: {}, seenBosses: {},
-      ach: {}, unlocks: {}, mute: false,
+      ach: {}, unlocks: {}, mute: false, vibe: true,
+      contractRank: { po: 0, su: 0, un: 0 },
     };
   };
 
@@ -813,6 +831,10 @@ body { color: var(--paper-c); font-family: var(--f-body); -webkit-user-select: n
       if (!out[k] || typeof out[k] !== 'object') out[k] = {};
     out.mute = !!out.mute;
     out.vibe = out.vibe !== false;
+    // R6 migration: contract ranks (0..3 each); missing or broken → 0
+    const cr = m.contractRank && typeof m.contractRank === 'object' ? m.contractRank : {};
+    out.contractRank = {};
+    for (const C of D.CONTRACTS) out.contractRank[C.id] = U.clamp(Math.floor(U.fin(cr[C.id], 0)), 0, D.CONTRACT_MAX);
     return out;
   };
 
@@ -927,7 +949,7 @@ body { color: var(--paper-c); font-family: var(--f-body); -webkit-user-select: n
     constructor(o) {
       o = o || {};
       this.seed = U.fin(o.seed, Math.floor(U.rand() * 1e9));
-      this.contractOn = !!o.contract; this.contracts = {};
+      this.contractOn = !!o.contract; this.contracts = {}; this.contractLv = {};
       this.rng = U.RNG(this.seed);
       this.meta = o.meta || OF.Meta.defaults();
       this.mb = OF.Meta.bonuses(this.meta);
@@ -982,21 +1004,33 @@ body { color: var(--paper-c); font-family: var(--f-body); -webkit-user-select: n
       this.startStage(1);
       if (this.contractOn) { // 운명의 계약: 3 cards before the first fight, first card auto-picked after 6s
         this.phase = 'contract'; this.phaseT = 0;
-        this.choice = { kind: 'contract', options: D.CONTRACTS.map((c) => c.id) };
+        this.choice = { kind: 'contract', options: D.CONTRACTS.map((c) => c.id), ranks: D.CONTRACTS.map((c) => this.contractRank(c.id)), auto: this.contractAuto() };
         this.emit('choice', { kind: 'contract' });
       }
       return this;
     }
+    contractRank(id) { const r = this.meta.contractRank; return U.clamp(Math.floor(U.fin(r && r[id], 0)), 0, D.CONTRACT_MAX); }
+    /** Auto-pick (6s): the lowest-ranked card, first on ties. */
+    contractAuto() {
+      let best = 0;
+      D.CONTRACTS.forEach((C, i) => { if (this.contractRank(C.id) < this.contractRank(D.CONTRACTS[best].id)) best = i; });
+      return best;
+    }
     pickContract(i) {
       if (this.phase !== 'contract') return false;
       const C = D.CONTRACTS[U.clamp(i | 0, 0, D.CONTRACTS.length - 1)];
+      const from = this.contractRank(C.id), lv = Math.min(D.CONTRACT_MAX, from + 1);
+      if (!this.meta.contractRank || typeof this.meta.contractRank !== 'object') this.meta.contractRank = {};
+      this.meta.contractRank[C.id] = lv; // persists through meta (saved by the app)
+      this.contractLv[C.id] = lv;
       this.contracts[C.id] = (this.contracts[C.id] || 0) + 1;
+      this.run.contract = { id: C.id, mark: C.mark, from, lv, up: lv > from && from > 0 };
       this.recalc();
-      if (C.hp) this.p.hp = this.p.maxHp;
-      if (C.gauge) this.gauge = Math.min(P.gaugeMax - 1, this.gauge + C.gauge);
+      if (C.key === 'hp') this.p.hp = this.p.maxHp;
+      if (C.key === 'gauge') this.gauge = Math.min(P.gaugeMax - 1, this.gauge + D.contractVal(C, lv));
       this.run.decisions++;
       this.phase = 'battle'; this.choice = null; this.phaseT = 0;
-      this.emit('contract', { id: C.id, n: this.contracts[C.id] });
+      this.emit('contract', { id: C.id, n: this.contracts[C.id], lv, from });
       return true;
     }
 
@@ -1029,7 +1063,7 @@ body { color: var(--paper-c); font-family: var(--f-body); -webkit-user-select: n
       if (sets.su) m.dr += 0.15;
       if (sets.un) m.jackpot += 0.12;
       this.famN = famN; this.sets = sets;
-      for (const C of D.CONTRACTS) { const n = (this.contracts && this.contracts[C.id]) || 0; if (C.atk) m.atk += C.atk * n; if (C.hp) m.hp += C.hp * n; } // stacking contracts
+      for (const C of D.CONTRACTS) { const n = (this.contracts && this.contracts[C.id]) || 0; if (!n) continue; const v = D.contractVal(C, this.contractLv[C.id] || 1) * n; if (C.key === 'atk') m.atk += v; if (C.key === 'hp') m.hp += v; } // ranked, stacking contracts
       this.mods = m; this.flags = flags;
       const f = D.FORMS[this.p.form];
       const ratio = init ? 1 : U.clamp(U.safeDiv(this.p.hp, this.p.maxHp, 1), 0, 1);
@@ -1589,7 +1623,7 @@ body { color: var(--paper-c); font-family: var(--f-body); -webkit-user-select: n
         if (this.phaseT >= 1.6) this.finish(false);
         return;
       }
-      if (ph === 'contract') { this.phaseT += dt; if (this.phaseT >= D.CONTRACT_TIME) this.pickContract(0); return; }
+      if (ph === 'contract') { this.phaseT += dt; if (this.phaseT >= D.CONTRACT_TIME) this.pickContract(this.contractAuto()); return; }
       if (ph === 'path' || ph === 'relic' || ph === 'gamble' || ph === 'shop' || ph === 'dead' || ph === 'victory') return;
 
       // battle or slotPrompt
@@ -4359,7 +4393,10 @@ body { color: var(--paper-c); font-family: var(--f-body); -webkit-user-select: n
       case 'payHp': text(e.x, e.y - 40, '피 -' + U.fmt(e.amount), '#FF4A5A', 15); break;
       case 'contract': { const C = D.CONTRACTS.find((q) => q.id === e.id); const col = e.id === 'po' ? '#FF8A4C' : e.id === 'su' ? '#35E0A1' : '#FFD45A';
         flash(col, 0.3); ring(p.x, p.y - 60, 20, 220, col, 0.5, 6); burst(p.x, p.y - 60, 30, col, 300, { life: 0.6 });
-        banner(C.mark + ' · ' + C.name, C.desc + (e.n > 1 ? ' (누적 ×' + e.n + ')' : ''), col, 1.3, { small: true }); OF.Audio.play('tier', { tier: 0 }); break; }
+        const lv = e.lv || 1, up = lv > (e.from | 0) && (e.from | 0) > 0;
+        if (up) { ring(p.x, p.y - 60, 30, 280, '#F2E8D5', 0.6, 3); burst(p.x, p.y - 60, 24, '#F2E8D5', 260, { life: 0.7 }); flash(col, 0.4); OF.Audio.play('goldGrade'); }
+        banner(C.mark + ' Lv' + lv + (up ? ' 승급!' : lv >= D.CONTRACT_MAX && e.from >= D.CONTRACT_MAX ? ' (최대)' : '') + ' · ' + C.name, D.contractDesc(C, lv) + (e.n > 1 ? ' (누적 ×' + e.n + ')' : ''), col, up ? 1.6 : 1.3, { small: true });
+        OF.Audio.play('tier', { tier: up ? 1 : 0 }); break; }
       case 'stageStart': {
         const th = D.THEMES[e.theme];
         const v = (e.stage - 1) % 4, newTheme = R.bgTheme !== e.theme;
@@ -6149,12 +6186,16 @@ body { color: var(--paper-c); font-family: var(--f-body); -webkit-user-select: n
   }
   /** 운명의 계약: 3 cards (reused relic seals), 6s timer → first card auto. */
   UI.contract = function (sim) {
+    const ch = sim.choice || {}, auto = ch.auto | 0;
     const cards = D.CONTRACTS.map((C, i) => {
       const n = (sim.contracts && sim.contracts[C.id]) || 0;
+      const r = sim.contractRank(C.id), lv = Math.min(D.CONTRACT_MAX, r + 1);
+      const tag = r >= D.CONTRACT_MAX ? '<i class="rk max">최대</i>' : r > 0 ? '<i class="rk up">승급 Lv' + r + '→' + lv + '</i>' : '<i class="rk new">첫 계약</i>';
       return '<button class="card relic contract c-' + C.id + '" data-act="contract" data-arg="' + i + '">' +
-        '<span class="seal">' + (RELIC_GLYPH[C.icon] || C.mark) + '</span><span class="cmark">' + C.mark + '</span>' +
-        '<span class="cname fit">' + esc(C.name) + '</span><span class="cdesc">' + esc(C.desc) + (n ? '<br><em>누적 ×' + (n + 1) + '</em>' : '') + '</span>' +
-        (i === 0 ? '<span class="auto">자동</span>' : '') + '</button>';
+        '<span class="seal">' + (RELIC_GLYPH[C.icon] || C.mark) + '</span><span class="cmark">' + C.mark + ' <b class="lv">Lv' + lv + '</b></span>' +
+        '<span class="cname fit">' + esc(C.name) + '</span><span class="cdesc">' + esc(D.contractDesc(C, lv)) + ' ' + tag + (n ? '<br><em>누적 ×' + (n + 1) + '</em>' : '') + '</span>' +
+        '<span class="pips">' + [1, 2, 3].map((k) => '<i class="' + (k <= lv ? 'on' : '') + (k === lv && r < lv ? ' nx' : '') + '"></i>').join('') + '</span>' +
+        (i === auto ? '<span class="auto">자동</span>' : '') + '</button>';
     }).join('');
     UI.show('contract', '<div class="panel mid contractp"><h2>운명의 계약</h2><div class="sub">출정 전, 한 장을 골라 운명을 벼려라.</div>' +
       '<div class="cards3">' + cards + '</div><div class="timer"><i style="animation-duration:' + D.CONTRACT_TIME + 's"></i></div></div>');
@@ -6226,6 +6267,7 @@ body { color: var(--paper-c); font-family: var(--f-body); -webkit-user-select: n
       stat('처치', r.kills) + stat('최고 콤보', r.maxCombo) + stat('잭팟', r.jackpots + '/' + r.spins) + stat('변이 처치', r.mutKills) + stat('보스', r.bossKills + '/4') + stat('유물', r.relics.length) +
       '</div>' +
       '<div class="soulgain">영혼 <b data-count="' + res.souls + '">0</b> 획득 <small>(보유 ' + meta.souls + ')</small></div>' +
+      (r.contract ? '<div class="cline">이번 판 계약: <b>' + esc(r.contract.mark) + (r.contract.up ? ' → Lv' + r.contract.lv + '</b> <em>승급</em>' : ' Lv' + r.contract.lv + '</b>' + (r.contract.from >= D.CONTRACT_MAX ? ' <em>최대</em>' : '')) + '</div>' : '') +
       '<ul class="news">' + rec + unl + ach + '</ul>' +
       (nu ? '<div class="unlock fit">다음 판에 해금 · ' + esc(D.unlockNeedText(nu)) + ': ' + esc(nu.text) + '</div>' : '<div class="unlock">모든 해금 완료 — 이제 최단 토벌에 도전하라</div>') +
       '<button class="btn big gold" data-act="start">한 판 더</button>' +
@@ -6331,6 +6373,7 @@ body { color: var(--paper-c); font-family: var(--f-body); -webkit-user-select: n
     if (ph === S.lastPhase) return;
     const prev = S.lastPhase;
     S.lastPhase = ph;
+    if (prev === 'contract') OF.Meta.save(S.meta, storage); // contract rank persists as soon as it is chosen
     if (ph === 'battle' && (prev === 'contract' || prev === 'slotPrompt' || prev === 'path' || prev === 'relic' || prev === 'shop' || prev === 'gamble')) UI.hide();
     if (ph === 'contract') UI.contract(sim);
     else if (ph === 'path') UI.path(sim);

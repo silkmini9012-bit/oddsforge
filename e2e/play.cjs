@@ -313,6 +313,28 @@ fs.mkdirSync(OUT, { recursive: true });
   await page3.screenshot({ path: path.join(OUT, 'd_set_bonus.png') }); console.log('shot d_set_bonus');
   await page3.close();
 
+  // R6-4 persistent contract ranks: 4 runs in a fresh profile, always 破 → ranks 1,2,3,3; damage bonus must equal the rank's value
+  const ctx4 = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
+  const page4 = await ctx4.newPage();
+  page4.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') problems.push('[rank] ' + m.type() + ': ' + m.text()); });
+  page4.on('pageerror', (e) => problems.push('[rank] pageerror: ' + e.message));
+  await page4.goto(url); await page4.waitForTimeout(1200);
+  const rankRuns = [];
+  for (let run = 0; run < 4; run++) {
+    await page4.click(run === 0 ? '[data-act=start]' : '.scr-results [data-act=start]'); await page4.waitForSelector('.scr-contract', { timeout: 5000 }); await page4.waitForTimeout(400);
+    const card = await page4.evaluate(() => { const b = document.querySelector('[data-act=contract][data-arg="0"]'); return { lv: b.querySelector('.lv').textContent, tag: b.querySelector('.rk').textContent, auto: [...document.querySelectorAll('.card.contract')].findIndex((c) => c.querySelector('.auto')) }; });
+    if (run === 2) await page4.screenshot({ path: path.join(OUT, 'e_contract_rank.png') });
+    const m0 = await page4.evaluate(() => window.__OF.state.sim.mods.atk);
+    await page4.click('[data-act=contract][data-arg="0"]'); await page4.waitForTimeout(300);
+    const after = await page4.evaluate(() => { const S = window.__OF.state; return { rank: S.meta.contractRank.po, saved: JSON.parse(localStorage.getItem('oddsforge.meta')).contractRank.po, atkDelta: +(S.sim.mods.atk).toFixed(4) }; });
+    after.atkDelta = +(after.atkDelta - m0).toFixed(4); Object.assign(after, card);
+    await page4.evaluate(() => window.__OF.cheat.die()); await page4.waitForSelector('.scr-results', { timeout: 8000 }); await page4.waitForTimeout(300);
+    after.resultLine = await page4.evaluate(() => (document.querySelector('.results .cline') || {}).textContent || '');
+    rankRuns.push(after);
+  }
+  const rankCheck = { runs: rankRuns, ranks: rankRuns.map((r) => r.rank), ok: rankRuns.map((r) => r.rank).join() === '1,2,3,3' && rankRuns.every((r) => r.saved === r.rank && Math.abs(r.atkDelta - (0.12 + 0.04 * (r.rank - 1))) < 1e-3) && /破 → Lv2/.test(rankRuns[1].resultLine) };
+  await page4.screenshot({ path: path.join(OUT, 'e2_contract_result.png') });
+
   // autoplay soak: full bot runs at 8x speed, looping
   const page2 = await ctx.newPage();
   page2.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') problems.push('[soak] ' + m.type() + ': ' + m.text()); });
@@ -343,9 +365,9 @@ fs.mkdirSync(OUT, { recursive: true });
   const p95Max = Math.max(...Object.values(perf).map((q) => q.ivP95)); // real-time scenes only
   perf.soak_8x_info = soak8;
   const report = { url, viewport: '390x844@2x', consoleProblems: problems, externalRequests: external, pageErrorCounter: errs, nan: soak.nan,
-    debugOverlayInNormalBuild: dbgPresent, battleState, labelShot, contractOk, clearShot, purify, cover, themeCheck, relicCheck, spinState, barrier, edge, edgeOk, frameIntervalP95MaxMs: p95Max, perf, soak, soakWallSec: soakMs / 1000, simSpeed: 8 };
+    debugOverlayInNormalBuild: dbgPresent, battleState, labelShot, contractOk, clearShot, purify, cover, themeCheck, relicCheck, rankCheck, spinState, barrier, edge, edgeOk, frameIntervalP95MaxMs: p95Max, perf, soak, soakWallSec: soakMs / 1000, simSpeed: 8 };
   fs.writeFileSync(path.join(OUT, 'e2e-report.json'), JSON.stringify(report, null, 2));
   console.log(JSON.stringify(report, null, 2));
   await browser.close();
-  if (problems.length || external.length || errs || soak.nan || dbgPresent || p95Max > 22 || battleState.alive < 3 || !edgeOk || labelShot.intersections > 0 || labelShot.maxPer > 2 || labelShot.elites < 3 || cover.labelIntersections > 0 || cover.labelOverTwo > 0 || !contractOk || cover.framesWithCover > 0 || cover.frames < 600 || clearShot < 24 || purify.skipEarly || !barrier || !(barrier.shield > 0) || !spinState || spinState.alive < 2 || spinState.enemyFeetMax >= spinState.sheetTop || themeCheck.distinctThemes < 5 || themeCheck.minMeanColourDist < 12 || !themeCheck.themeBan || Math.max(...themeCheck.withinThemeDiffPct) > 8 || !relicCheck.stamp || relicCheck.stamp.grade !== 2 || relicCheck.setBefore || !relicCheck.setAfter || Math.abs(relicCheck.atkModDelta - 0.25) > 0.001 || !relicCheck.frenzy) process.exit(1);
+  if (problems.length || external.length || errs || soak.nan || dbgPresent || p95Max > 22 || battleState.alive < 3 || !edgeOk || labelShot.intersections > 0 || labelShot.maxPer > 2 || labelShot.elites < 3 || cover.labelIntersections > 0 || cover.labelOverTwo > 0 || !contractOk || cover.framesWithCover > 0 || cover.frames < 600 || clearShot < 24 || purify.skipEarly || !barrier || !(barrier.shield > 0) || !spinState || spinState.alive < 2 || spinState.enemyFeetMax >= spinState.sheetTop || themeCheck.distinctThemes < 5 || themeCheck.minMeanColourDist < 12 || !themeCheck.themeBan || Math.max(...themeCheck.withinThemeDiffPct) > 8 || !relicCheck.stamp || relicCheck.stamp.grade !== 2 || relicCheck.setBefore || !relicCheck.setAfter || Math.abs(relicCheck.atkModDelta - 0.25) > 0.001 || !relicCheck.frenzy || !rankCheck.ok) process.exit(1);
 })().catch((e) => { console.error(e); process.exit(1); });

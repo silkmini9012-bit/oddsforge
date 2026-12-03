@@ -8,17 +8,16 @@
   "debugOverlayInNormalBuild": false,
   "battleState": {
     "alive": 3,
-    "combo": 19,
+    "combo": 18,
     "enemyYs": [
-      298,
-      282,
-      275
+      280,
+      277,
+      298
     ],
     "heroY": 585
   },
   "labelShot": {
     "labels": [
-      "warn",
       "warn",
       "name",
       "name",
@@ -30,17 +29,17 @@
     "elites": 4
   },
   "contractOk": true,
-  "clearShot": 224,
+  "clearShot": 216,
   "purify": {
     "stage": 5,
     "souls": 15,
     "skipEarly": false
   },
   "cover": {
-    "frames": 819,
+    "frames": 571,
     "framesWithCover": 0,
-    "minRectToCorePx": 27,
-    "labelFrames": 257,
+    "minRectToCorePx": 33,
+    "labelFrames": 149,
     "labelIntersections": 0,
     "labelOverTwo": 0
   },
@@ -63,7 +62,7 @@
         "name": "폐사찰",
         "mean": [
           35,
-          34,
+          33,
           25
         ],
         "p95": 16.7,
@@ -74,11 +73,11 @@
         "theme": 2,
         "name": "눈 고갯길",
         "mean": [
-          57,
-          63,
-          71
+          71,
+          72,
+          66
         ],
-        "p95": 16.8,
+        "p95": 16.7,
         "bgCached": 2,
         "stage": 9
       },
@@ -86,11 +85,11 @@
         "theme": 3,
         "name": "나루",
         "mean": [
-          37,
+          36,
           56,
-          54
+          55
         ],
-        "p95": 16.7,
+        "p95": 16.8,
         "bgCached": 2,
         "stage": 13
       },
@@ -100,7 +99,7 @@
         "mean": [
           40,
           26,
-          56
+          54
         ],
         "p95": 16.7,
         "bgCached": 2,
@@ -123,7 +122,7 @@
     ]
   },
   "relicCheck": {
-    "a0": 11.200000000000001,
+    "a0": 11.6,
     "heavyMulHong": 1.672,
     "slowT": 0.25,
     "stamp": {
@@ -140,11 +139,58 @@
       "un": 0
     }
   },
+  "rankCheck": {
+    "runs": [
+      {
+        "rank": 1,
+        "saved": 1,
+        "atkDelta": 0.12,
+        "lv": "Lv1",
+        "tag": "첫 계약",
+        "auto": 0,
+        "resultLine": "이번 판 계약: 破 Lv1"
+      },
+      {
+        "rank": 2,
+        "saved": 2,
+        "atkDelta": 0.16,
+        "lv": "Lv2",
+        "tag": "승급 Lv1→2",
+        "auto": 1,
+        "resultLine": "이번 판 계약: 破 → Lv2 승급"
+      },
+      {
+        "rank": 3,
+        "saved": 3,
+        "atkDelta": 0.2,
+        "lv": "Lv3",
+        "tag": "승급 Lv2→3",
+        "auto": 1,
+        "resultLine": "이번 판 계약: 破 → Lv3 승급"
+      },
+      {
+        "rank": 3,
+        "saved": 3,
+        "atkDelta": 0.2,
+        "lv": "Lv3",
+        "tag": "최대",
+        "auto": 1,
+        "resultLine": "이번 판 계약: 破 Lv3 최대"
+      }
+    ],
+    "ranks": [
+      1,
+      2,
+      3,
+      3
+    ],
+    "ok": true
+  },
   "spinState": {
     "slot": "spinning",
     "sheetTop": 650,
     "alive": 7,
-    "enemyFeetMax": 480,
+    "enemyFeetMax": 475,
     "heroY": 608
   },
   "barrier": {
@@ -207,16 +253,16 @@
       "ivP50": 16.7,
       "ivP95": 16.7,
       "workP50": 0.4,
-      "workP95": 0.7,
-      "workMax": 8.1
+      "workP95": 0.8,
+      "workMax": 8.3
     },
     "boss1": {
       "frames": 311,
       "ivP50": 16.7,
       "ivP95": 16.7,
       "workP50": 0.5,
-      "workP95": 1.6,
-      "workMax": 2.6
+      "workP95": 1.4,
+      "workMax": 3.8
     },
     "awakening_cut": {
       "frames": 131,
@@ -224,40 +270,40 @@
       "ivP95": 16.7,
       "workP50": 0.1,
       "workP95": 0.4,
-      "workMax": 0.6
+      "workMax": 0.5
     },
     "final_boss": {
-      "frames": 416,
+      "frames": 411,
       "ivP50": 16.7,
       "ivP95": 16.8,
       "workP50": 0.6,
-      "workP95": 1.6,
-      "workMax": 4
+      "workP95": 1.2,
+      "workMax": 3.5
     },
     "autoplay_1x": {
       "frames": 600,
       "ivP50": 16.7,
-      "ivP95": 16.7,
-      "workP50": 0.4,
-      "workP95": 1.9,
-      "workMax": 28.4
+      "ivP95": 16.8,
+      "workP50": 0.5,
+      "workP95": 3.5,
+      "workMax": 32.4
     },
     "soak_8x_info": {
-      "frames": 540,
+      "frames": 426,
       "ivP50": 16.7,
       "ivP95": 33.3,
-      "workP50": 1.2,
-      "workP95": 3.9,
-      "workMax": 68.6
+      "workP50": 1.4,
+      "workP95": 4.9,
+      "workMax": 45.9
     }
   },
   "soak": {
     "errors": 0,
     "phase": "battle",
-    "stage": 8,
+    "stage": 6,
     "nan": 0,
-    "gameSec": 97.64999999999574
+    "gameSec": 78.63333333333016
   },
-  "soakWallSec": 10,
+  "soakWallSec": 8,
   "simSpeed": 8
 }

@@ -11,7 +11,7 @@
     constructor(o) {
       o = o || {};
       this.seed = U.fin(o.seed, Math.floor(U.rand() * 1e9));
-      this.contractOn = !!o.contract; this.contracts = {};
+      this.contractOn = !!o.contract; this.contracts = {}; this.contractLv = {};
       this.rng = U.RNG(this.seed);
       this.meta = o.meta || OF.Meta.defaults();
       this.mb = OF.Meta.bonuses(this.meta);
@@ -66,21 +66,33 @@
       this.startStage(1);
       if (this.contractOn) { // 운명의 계약: 3 cards before the first fight, first card auto-picked after 6s
         this.phase = 'contract'; this.phaseT = 0;
-        this.choice = { kind: 'contract', options: D.CONTRACTS.map((c) => c.id) };
+        this.choice = { kind: 'contract', options: D.CONTRACTS.map((c) => c.id), ranks: D.CONTRACTS.map((c) => this.contractRank(c.id)), auto: this.contractAuto() };
         this.emit('choice', { kind: 'contract' });
       }
       return this;
     }
+    contractRank(id) { const r = this.meta.contractRank; return U.clamp(Math.floor(U.fin(r && r[id], 0)), 0, D.CONTRACT_MAX); }
+    /** Auto-pick (6s): the lowest-ranked card, first on ties. */
+    contractAuto() {
+      let best = 0;
+      D.CONTRACTS.forEach((C, i) => { if (this.contractRank(C.id) < this.contractRank(D.CONTRACTS[best].id)) best = i; });
+      return best;
+    }
     pickContract(i) {
       if (this.phase !== 'contract') return false;
       const C = D.CONTRACTS[U.clamp(i | 0, 0, D.CONTRACTS.length - 1)];
+      const from = this.contractRank(C.id), lv = Math.min(D.CONTRACT_MAX, from + 1);
+      if (!this.meta.contractRank || typeof this.meta.contractRank !== 'object') this.meta.contractRank = {};
+      this.meta.contractRank[C.id] = lv; // persists through meta (saved by the app)
+      this.contractLv[C.id] = lv;
       this.contracts[C.id] = (this.contracts[C.id] || 0) + 1;
+      this.run.contract = { id: C.id, mark: C.mark, from, lv, up: lv > from && from > 0 };
       this.recalc();
-      if (C.hp) this.p.hp = this.p.maxHp;
-      if (C.gauge) this.gauge = Math.min(P.gaugeMax - 1, this.gauge + C.gauge);
+      if (C.key === 'hp') this.p.hp = this.p.maxHp;
+      if (C.key === 'gauge') this.gauge = Math.min(P.gaugeMax - 1, this.gauge + D.contractVal(C, lv));
       this.run.decisions++;
       this.phase = 'battle'; this.choice = null; this.phaseT = 0;
-      this.emit('contract', { id: C.id, n: this.contracts[C.id] });
+      this.emit('contract', { id: C.id, n: this.contracts[C.id], lv, from });
       return true;
     }
 
@@ -113,7 +125,7 @@
       if (sets.su) m.dr += 0.15;
       if (sets.un) m.jackpot += 0.12;
       this.famN = famN; this.sets = sets;
-      for (const C of D.CONTRACTS) { const n = (this.contracts && this.contracts[C.id]) || 0; if (C.atk) m.atk += C.atk * n; if (C.hp) m.hp += C.hp * n; } // stacking contracts
+      for (const C of D.CONTRACTS) { const n = (this.contracts && this.contracts[C.id]) || 0; if (!n) continue; const v = D.contractVal(C, this.contractLv[C.id] || 1) * n; if (C.key === 'atk') m.atk += v; if (C.key === 'hp') m.hp += v; } // ranked, stacking contracts
       this.mods = m; this.flags = flags;
       const f = D.FORMS[this.p.form];
       const ratio = init ? 1 : U.clamp(U.safeDiv(this.p.hp, this.p.maxHp, 1), 0, 1);
@@ -673,7 +685,7 @@
         if (this.phaseT >= 1.6) this.finish(false);
         return;
       }
-      if (ph === 'contract') { this.phaseT += dt; if (this.phaseT >= D.CONTRACT_TIME) this.pickContract(0); return; }
+      if (ph === 'contract') { this.phaseT += dt; if (this.phaseT >= D.CONTRACT_TIME) this.pickContract(this.contractAuto()); return; }
       if (ph === 'path' || ph === 'relic' || ph === 'gamble' || ph === 'shop' || ph === 'dead' || ph === 'victory') return;
 
       // battle or slotPrompt

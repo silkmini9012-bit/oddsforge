@@ -51,10 +51,14 @@
   /** Width/height of the foe cut-outs (fb_01..08, by foe `no`); bosses/illusion use ~0.7. */
   /** 운명의 계약 — offered right after setting out (each run); picking the same card again stacks. icon = reused relic seal. */
   D.CONTRACTS = [
-    { id: 'po', mark: '破', name: '파쇄의 계약', desc: '피해 +12%', icon: 'vajra', atk: 0.12 },
-    { id: 'su', mark: '守', name: '수호의 계약', desc: '최대 체력 +15%', icon: 'ginseng', hp: 0.15 },
-    { id: 'un', mark: '運', name: '행운의 계약', desc: '시작 운기 +35%', icon: 'chilseong', gauge: 35 },
+    { id: 'po', mark: '破', name: '파쇄의 계약', icon: 'vajra', key: 'atk', base: 0.12, per: 0.04, fmt: (v) => '피해 +' + Math.round(v * 100) + '%' },
+    { id: 'su', mark: '守', name: '수호의 계약', icon: 'ginseng', key: 'hp', base: 0.15, per: 0.05, fmt: (v) => '최대 체력 +' + Math.round(v * 100) + '%' },
+    { id: 'un', mark: '運', name: '행운의 계약', icon: 'chilseong', key: 'gauge', base: 35, per: 12, fmt: (v) => '시작 운기 +' + Math.round(v) + '%' },
   ];
+  /** Persistent contract rank (meta.contractRank): each pick +1, max 3. Lv1 = base, each further level +per. */
+  D.CONTRACT_MAX = 3;
+  D.contractVal = function (C, lv) { return C.base + C.per * (Math.max(1, Math.min(D.CONTRACT_MAX, lv | 0)) - 1); };
+  D.contractDesc = function (C, lv) { return C.fmt(D.contractVal(C, lv)); };
   D.CONTRACT_TIME = 6;
   /** Extra melee reach for the hero (and tap arc) matching the sprite body guard spacing. */
   D.GUARD_REACH = 36;
