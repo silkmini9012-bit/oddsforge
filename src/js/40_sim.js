@@ -38,7 +38,7 @@
       this.enemies = []; this.shots = []; this.bolts = []; this.zones = []; this.pzones = [];
       this.spirits = []; this.pending = [];
       this.buffs = {};
-      this.relics = [];
+      this.relics = []; this.relicGrade = {}; this.sets = {}; this.freeReroll = 0;
       this.mods = {}; this.flags = {};
       this.permAtk = 0; this.bonusHpMul = 0;
       this.gold = 0; this.gauge = 40; this.ult = 0; this.pity = 0;
@@ -98,12 +98,21 @@
       const m = { atk: 0, hp: 0, crit: 0, critDmg: 0, aspd: 0, heavy: 0, tapDmg: 0, gold: 0, dr: 0, dashCd: 0,
         jackpot: 0, reroll: 0, heavyR: 0, ult: 0 };
       const flags = {};
+      const famN = { sal: 0, su: 0, un: 0 };
       for (const id of this.relics) {
         const r = D.RELIC_BY_ID[id];
         if (!r) continue;
-        if (r.mod) for (const k in r.mod) m[k] = U.fin(m[k], 0) + U.fin(r.mod[k], 0);
-        if (r.flag) flags[r.flag] = true;
+        const gm = this.gradeMult(id);
+        if (r.mod) for (const k in r.mod) { const v = U.fin(r.mod[k], 0); m[k] = U.fin(m[k], 0) + (v > 0 ? v * gm : v); }
+        if (r.flag) flags[r.flag] = gm; // truthy; procs scale their numbers by it
+        if (r.fam) famN[r.fam]++;
       }
+      const sets = {};
+      for (const F of D.FAMILIES) sets[F.id] = famN[F.id] >= D.SET_N;
+      if (sets.sal) m.atk += 0.25;
+      if (sets.su) m.dr += 0.15;
+      if (sets.un) m.jackpot += 0.12;
+      this.famN = famN; this.sets = sets;
       for (const C of D.CONTRACTS) { const n = (this.contracts && this.contracts[C.id]) || 0; if (C.atk) m.atk += C.atk * n; if (C.hp) m.hp += C.hp * n; } // stacking contracts
       this.mods = m; this.flags = flags;
       const f = D.FORMS[this.p.form];
@@ -130,6 +139,13 @@
       };
     }
 
+    gradeMult(id) { const G = D.GRADES[this.relicGrade[id] | 0]; return G ? G.mult : 1; }
+    rollGrade(src) {
+      const w = D.GRADE_W[src] || D.GRADE_W.base;
+      let x = this.rng() * (w[0] + w[1] + w[2]);
+      for (let i = 0; i < 3; i++) { if (x < w[i]) return i; x -= w[i]; }
+      return 0;
+    }
     berserk() {
       const thr = this.flags.yeokrin ? 0.4 : P.berserkAt;
       return !this.p.dead && this.p.hp > 0 && this.p.hp <= this.p.maxHp * thr;
@@ -140,6 +156,7 @@
       const b = this.buffs;
       if (b.atk3) m *= 1.4;
       if (b.atk2) m *= 1.15;
+      if (b.frenzy) m *= 1.2;
       const ct = D.comboTier(this.combo);
       if (ct >= 0) m *= 1 + D.COMBO_TIERS[ct].dmg;
       if (this.fever > 0) m *= D.SLOT.feverDmg;
@@ -151,6 +168,7 @@
       const ct = D.comboTier(this.combo);
       if (ct >= 0) a *= 1 + D.COMBO_TIERS[ct].aspd;
       if (this.fever > 0) a *= D.SLOT.feverAtkSpd;
+      if (this.buffs.frenzy) a *= 1.6; // 殺 set: 0.4s frenzy after a kill
       return U.clamp(a, 0.3, 4);
     }
     critNow() {
@@ -276,7 +294,10 @@
     slotDecide(kind) {
       if (this.phase !== 'slotPrompt' || this.slot.state !== 'prompt') return false;
       const s = this.slot;
-      if (kind === 'hp') {
+      if ((kind === 'hp' || kind === 'gold' || kind === 'free') && this.freeReroll > 0) {
+        this.freeReroll--; this.emit('setProc', { fam: 'un' }); // 運 set: this reroll costs nothing
+      } else if (kind === 'free') return false;
+      else if (kind === 'hp') {
         const c = Slot.rerollHpCost(this.p.maxHp);
         if (this.p.hp <= c) return false;
         this.p.hp -= c;
@@ -322,7 +343,7 @@
       if (this.phase !== 'relic') return false;
       this.decided();
       const opts = this.choice.options;
-      if (i >= 0 && opts[i]) this.addRelic(opts[i]);
+      if (i >= 0 && opts[i]) this.addRelic(opts[i], (this.choice.grades || [])[i] | 0);
       else { this.addGold(15, false); }
       this.choice = null;
       this.afterRelic();
@@ -363,7 +384,7 @@
         if (this.gold < it.price) return false;
         this.gold -= it.price;
         if (it.kind === 'heal') this.heal(this.p.maxHp * 0.4, 'shop');
-        if (it.kind === 'relic') this.addRelic(it.id);
+        if (it.kind === 'relic') this.addRelic(it.id, it.grade | 0);
       }
       it.sold = true;
       this.decided();
@@ -392,12 +413,21 @@
       for (const r of cursed) { if (out.length >= n) break; if (out.indexOf(r.id) < 0) out.push(r.id); }
       return this.rng.shuffle(out);
     }
-    addRelic(id) {
+    addRelic(id, grade) {
       if (!D.RELIC_BY_ID[id] || this.relics.indexOf(id) >= 0) return;
+      grade = U.clamp(grade | 0, 0, D.GRADES.length - 1);
+      const before = Object.assign({}, this.sets);
       this.relics.push(id);
+      this.relicGrade[id] = grade;
       this.run.seenRelics[id] = 1;
+      if (grade === 2) { this.run.hong = (this.run.hong || 0) + 1; this.slowT = Math.max(this.slowT, 0.25); this.slowScale = 0.3; }
       this.recalc();
-      this.emit('relic', { id });
+      this.emit('relic', { id, grade });
+      for (const F of D.FAMILIES) if (this.sets[F.id] && !before[F.id]) {
+        this.run.sets = (this.run.sets || 0) + 1;
+        if (F.id === 'un') this.freeReroll = 1;
+        this.emit('setBonus', { fam: F.id });
+      }
     }
     addGold(n, mul) {
       const g = Math.max(0, Math.round(U.fin(n, 0) * (mul === false ? 1 : this.goldMulNow())));
@@ -434,6 +464,7 @@
       this.rift = !this.plan.boss && s > 1 && this.rng() < D.RIFT_CHANCE;
       if (this.rift) { this.run.rifts++; this.run.ach.rift = 1; }
       this.queue = [];
+      if (this.sets.un) this.freeReroll = 1;
       this.zones = []; this.shots = []; this.bolts = [];
       this.bossRef = null; this.bossPending = 0;
       if (this.plan.boss) {
@@ -459,7 +490,7 @@
       this.phaseT = 0;
       const s = this.stage;
       this.addGold(8 + s * 2);
-      if (this.flags.treeHeal) this.heal(this.p.maxHp * 0.1, 'tree');
+      if (this.flags.treeHeal) this.heal(this.p.maxHp * 0.06 * this.flags.treeHeal, 'tree');
       this.relicQueued = D.RELIC_DRAFT_STAGES.indexOf(s) >= 0 || this.risky;
       this.p.charging = false; this.p.charge = 0;
       this.shots = []; this.zones = [];
@@ -495,7 +526,8 @@
       const opts = this.rollRelics(3);
       if (!opts.length) return this.afterRelic();
       this.phase = 'relic';
-      this.choice = { kind: 'relic', options: opts };
+      const src = this.risky ? 'risky' : 'base';
+      this.choice = { kind: 'relic', options: opts, grades: opts.map(() => this.rollGrade(src)) };
       this.emit('choice', { kind: 'relic' });
     }
     afterRelic() {
@@ -530,7 +562,8 @@
       const rel = this.rollRelics(3);
       for (const id of rel) {
         const r = D.RELIC_BY_ID[id];
-        items.push({ kind: 'relic', id, price: Math.round(50 + r.tier * 18 + this.stage * 3 + (r.cursed ? -15 : 0)), sold: false });
+        const grade = this.rollGrade('shop');
+        items.push({ kind: 'relic', id, grade, price: Math.round((50 + r.tier * 18 + this.stage * 3 + (r.cursed ? -15 : 0)) * (1 + grade * 0.25)), sold: false });
       }
       items.push({ kind: 'heal', id: 'herb', price: 30, sold: false });
       items.push({ kind: 'blood', id: 'blood', price: 0, sold: false });
@@ -725,7 +758,7 @@
       this.recalc();
       s.res = Slot.roll(this.rng, this.slotCtx);
       s.state = 'spinning'; s.t = 0; s.sealed = false;
-      s.rerollsLeft = this.mb.rerolls; s.rerollN = 0;
+      s.rerollsLeft = this.mb.rerolls + (this.freeReroll > 0 ? 1 : 0); s.rerollN = 0;
       s.rift = this.rift;
       this.run.spins++;
       this.emit('slotSpin', { reels: s.res.reels.slice(), rift: this.rift });
@@ -768,7 +801,7 @@
           this.p.charging = false; this.p.charge = 0;
           this.emit('slotPrompt', {
             sym: r.sym, chance: Slot.rerollChance(this.slotCtx), hpCost: Slot.rerollHpCost(p.maxHp),
-            goldCost: Slot.rerollGoldCost(s.rerollN), left: s.rerollsLeft,
+            goldCost: Slot.rerollGoldCost(s.rerollN), left: s.rerollsLeft, free: this.freeReroll > 0,
           });
         } else {
           this.applyPair(r.sym);
@@ -948,7 +981,7 @@
           const list = this.enemies.filter((e) => !e.dead);
           if (!list.length) break;
           const t = this.rng.pick(list);
-          for (const e of list) if (U.dist(e.x, e.y, t.x, t.y) < 55 + e.r) this.dealDamage(e, this.atkNow() * (e === t ? 6 : 2), { kind: 'thunder', noCombo: true });
+          for (const e of list) if (U.dist(e.x, e.y, t.x, t.y) < 55 + e.r) this.dealDamage(e, this.atkNow() * (e === t ? 3.7 : 1.25) * (this.flags.thunder || 1), { kind: 'thunder', noCombo: true });
           this.emit('thunder', { x: t.x, y: t.y });
           break;
         }
@@ -1137,7 +1170,7 @@
         if (!o.noCombo) this.addCombo(1);
         if (o.gaugeOk !== false) this.addGauge(kind === 'heavy' ? 2 : P.gaugeHit);
         this.addUlt(0.75);
-        if ((this.flags.burnOnHit && kind === 'tap') || this.buffs.fire2) this.burn(e, this.atkNow() * 0.8, 3);
+        if ((this.flags.burnOnHit && kind === 'tap') || this.buffs.fire2) this.burn(e, this.atkNow() * (this.flags.burnOnHit ? 0.5 * this.flags.burnOnHit : 0.8), 3);
       }
       this.emit('hit', { x: e.x, y: e.y - e.r * 0.4, dmg, crit, kind, id: e.id, boss: e.boss, heavyLv: o.heavyLv || 0 });
       if (crit) this.hitstop = Math.max(this.hitstop, 2);
@@ -1175,9 +1208,10 @@
       if (e.mut) this.run.mutKills++;
       this.addGauge(P.gaugeKill);
       this.addUlt(3);
-      if (this.flags.foxBead && this.rng() < 0.1) { this.addGauge(15); this.emit('foxBead', { x: e.x, y: e.y }); }
-      if (this.flags.goldBurst && this.rng() < 0.06) { this.addGold(20, false); this.emit('goldBurst', { x: e.x, y: e.y }); }
+      if (this.flags.foxBead && this.rng() < 0.06 * this.flags.foxBead) { this.addGauge(15); this.emit('foxBead', { x: e.x, y: e.y }); }
+      if (this.flags.goldBurst && this.rng() < 0.037 * this.flags.goldBurst) { this.addGold(20, false); this.emit('goldBurst', { x: e.x, y: e.y }); }
       if (this.flags.hungry) this.heal(p.maxHp * 0.015, 'leech');
+      if (this.sets.sal) { this.buffs.frenzy = { t: 0.4 }; }
       if (e.elite && !e.boss) { this.hitstop = Math.max(this.hitstop, 3); this.shake(6); }
       this.emit('kill', { x: e.x, y: e.y, foe: e.type, elite: e.elite, boss: e.boss, mut: e.mut, gold: g, r: e.r });
       const F = D.FOES[e.type];
@@ -1199,6 +1233,7 @@
       this.run.bossSouls += B.soul;
       this.slowT = 1.2; this.slowScale = 0.2; // purification: 1.2s slow-mo
       this.purifyT = 0; this.purify = { stage: this.stage, souls: B.soul }; // banner + soul count-up; input ignored 2s, tap to skip after
+      if (this.sets.su) { this.heal(this.p.maxHp * 0.12, 'set'); this.emit('setProc', { fam: 'su' }); }
       this.shake(22);
       this.emit('bossDown', { id: e.bossId, x: e.x, y: e.y, stage: this.stage, souls: B.soul });
       for (const o of this.enemies) if (!o.dead && o !== e) { o.noReward = true; o.dead = true; this.emit('kill', { x: o.x, y: o.y, foe: o.type, silent: true }); }

@@ -287,7 +287,20 @@
       case 'awaken': R.cut = { kind: 'awaken', form: e.form, t: 0, dur: 2.3 }; R.trail = []; OF.Audio.play('awaken'); break;
       case 'death': flash('#000000', 0.5); burst(e.x, e.y, 40, '#1a1020', 240, { kind: 'ink', add: false, life: 1.2, size: 5 }); OF.Audio.play('death'); break;
       case 'gamble': OF.Audio.play(e.win ? 'win' : 'lose'); break;
-      case 'relic': case 'shopBuy': OF.Audio.play('coin'); break;
+      case 'relic': { // acquisition: card flip 0.25s → grade halo; 紅 adds flash + slow-mo (sim) + ink stamp + its own sound
+        const G = D.GRADES[e.grade | 0];
+        R.relicGet = { id: e.id, grade: e.grade | 0, t: 0, dur: e.grade === 2 ? 1.6 : e.grade === 1 ? 1.2 : 0.9 };
+        if (e.grade === 2) { flash(G.color, 0.35); OF.Audio.play('hong'); vibe([30, 40, 60]); }
+        else if (e.grade === 1) OF.Audio.play('goldGrade');
+        else OF.Audio.play('coin');
+        break;
+      }
+      case 'shopBuy': if (e.kind !== 'relic') OF.Audio.play('coin'); break;
+      case 'setBonus': { const F = D.FAMILIES.find((q) => q.id === e.fam);
+        R.setFx = { fam: e.fam, t: 0, dur: 1.4 }; R.relicGet = null; flash(F.color, 0.45); shake(14); // the set burst takes over from the card
+        ring(W / 2, 270, 20, 300, F.color, 0.6, 8); ring(W / 2, 270, 10, 200, '#F2E8D5', 0.45, 3); burst(W / 2, 270, 46, F.color, 420, { life: 0.9 });
+        banner(F.mark + ' 세트 완성', F.desc, F.color, 1.8, { small: true }); OF.Audio.play('setBonus'); vibe([40, 30, 80]); break; }
+      case 'setProc': if (e.fam === 'su') text(p.x, p.y - 70, '守 +12%', PAL.jade, 15); else text(p.x, p.y - 70, '運 무료 재굴림', '#FFD45A', 14); break;
       case 'shake': shake(e.m); break;
       case 'foxBead': text(e.x, e.y - 20, '운기 +15', PAL.gold, 13); break;
       case 'goldBurst': burst(e.x, e.y, 20, '#FFD45A', 260, { kind: 'leaf', gy: 200, life: 1 }); text(e.x, e.y - 20, '+20', '#FFD45A', 14); break;
@@ -336,6 +349,8 @@
     R.shakeX = (U.rand() - 0.5) * 2 * m; R.shakeY = (U.rand() - 0.5) * 2 * m;
     if (R.bgFade > 0) R.bgFade = Math.max(0, R.bgFade - dt / 0.8);
     if (R.themeBan) { R.themeBan.t += dt; if (R.themeBan.t >= R.themeBan.dur) R.themeBan = null; }
+    if (R.relicGet) { R.relicGet.t += (sim && sim.slowT > 0 ? dt * sim.slowScale : dt); if (R.relicGet.t >= R.relicGet.dur) R.relicGet = null; }
+    if (R.setFx) { R.setFx.t += dt; if (R.setFx.t >= R.setFx.dur) R.setFx = null; }
     for (const st of R.stains) st.t += dt;
     if (R.stains.length && R.stains[0].t >= R.stains[0].max) R.stains = R.stains.filter((st) => st.t < st.max);
     if (sim) {
@@ -396,7 +411,7 @@
     if (!X.screen) drawScreenFx(g, sim);
     if (!X.hud) drawHUD(g, sim);
     if (!X.slot) drawSlot(g, sim);
-    if (!X.banners) { drawPurify(g, sim); drawBanners(g); drawThemeBan(g); }
+    if (!X.banners) { drawPurify(g, sim); drawBanners(g); drawThemeBan(g); drawRelicGet(g); drawSetFx(g); }
     if (!X.cut) drawCut(g, sim);
     setFlash(R.flash && !X.flash ? R.flash : null);
   };
@@ -512,6 +527,66 @@
     }
     g.globalAlpha = 1;
   }
+  /** Relic acquisition: the card flips in (0.25s), then a grade-coloured halo; 紅 gets particles + an ink stamp. */
+  function drawRelicGet(g) {
+    const q = R.relicGet; if (!q) return;
+    const G = D.GRADES[q.grade], r = D.RELIC_BY_ID[q.id]; if (!r) return;
+    const cx = W / 2, cy = 300, flip = Math.min(1, q.t / 0.25), out = U.clamp01((q.dur - q.t) / 0.25);
+    g.save(); g.globalAlpha = out;
+    if (flip >= 1 && q.grade > 0) { // halo
+      const k = Math.min(1, (q.t - 0.25) / 0.3), rr = 70 + k * 30;
+      g.globalCompositeOperation = 'lighter'; g.globalAlpha = out * (q.grade === 2 ? 0.85 : 0.6);
+      g.drawImage(A.glow(G.color, 128), cx - rr * 1.3, cy - rr * 1.3, rr * 2.6, rr * 2.6);
+      g.globalCompositeOperation = 'source-over'; g.globalAlpha = out;
+      if (q.t - 0.25 < dt0Safe() * 1.5 && !q.burst) { q.burst = 1; burst(cx, cy, q.grade === 2 ? 40 : 18, G.color, q.grade === 2 ? 320 : 200, { life: 0.8 }); ring(cx, cy, 30, q.grade === 2 ? 180 : 120, G.color, 0.45, 4); }
+    }
+    // card (flip = horizontal scale through 0)
+    g.translate(cx, cy); g.scale(Math.max(0.04, flip < 0.5 ? 1 - flip * 2 : (flip - 0.5) * 2), 1);
+    const back = flip < 0.5;
+    g.fillStyle = back ? '#1a1410' : '#16121c'; g.strokeStyle = back ? '#8a6a18' : G.color; g.lineWidth = 3;
+    frameBox(g, -62, -80, 124, 160, 10); g.fill(); g.stroke();
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    if (back) { g.font = '40px ' + FONT; g.fillStyle = '#8a6a18'; g.fillText('?', 0, 0); }
+    else {
+      g.font = '46px ' + FONT; g.fillStyle = r.cursed ? '#FF9A8A' : '#F2E8D5'; g.fillText((OF.UI && OF.UI.RELIC_GLYPH[q.id]) || '寶', 0, -18);
+      g.font = '15px ' + FONT; g.fillStyle = G.color; g.fillText(fitText(g, r.name, 112, 15, '#px ' + FONT), 0, 36);
+      g.font = 'bold 12px ' + FONT_B; g.fillText(G.name + '(' + G.han + ') 등급' + (r.fam ? ' · ' + D.FAMILIES.find((F) => F.id === r.fam).mark : ''), 0, 58);
+    }
+    g.restore();
+    if (q.grade === 2 && q.t > 0.25) { // 紅 stamp slams onto the card's corner
+      const k = U.clamp01((q.t - 0.25) / 0.18), sc = 2.2 - 1.2 * k;
+      g.save(); g.globalAlpha = out * Math.min(1, k * 2); g.translate(cx + 50, cy - 64); g.rotate(-0.2); g.scale(sc, sc);
+      g.fillStyle = 'rgba(194,20,40,0.92)'; frameBox(g, -20, -20, 40, 40, 4); g.fill();
+      g.strokeStyle = '#F2E8D5'; g.lineWidth = 1.5; frameBox(g, -16, -16, 32, 32, 3); g.stroke();
+      g.font = '26px ' + FONT; g.fillStyle = '#F2E8D5'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('紅', 0, 1);
+      g.restore();
+    }
+  }
+  function drawSetFx(g) {
+    if (!R.setFx) return; // set completion: the family mark swells out of the burst, above the banner
+    const F = D.FAMILIES.find((q2) => q2.id === R.setFx.fam), k = R.setFx.t / R.setFx.dur;
+    g.save(); g.globalAlpha = U.clamp01(1 - k) * 0.9; g.font = (60 + k * 60) + 'px ' + FONT; g.fillStyle = F.color; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.globalCompositeOperation = 'lighter'; g.fillText(F.mark, W / 2, 270); g.restore();
+  }
+  function dt0Safe() { return 1 / 60; }
+  /** HUD: 3 pips per family (殺/守/運) in the gold block, x 278–336, above the 運気 row; a finished set glows. */
+  function drawFamPips(g, sim) {
+    const n = sim.famN || {}, sets = sim.sets || {};
+    g.save(); g.textAlign = 'center'; g.textBaseline = 'alphabetic';
+    D.FAMILIES.forEach((F, i) => {
+      const x0 = 280 + i * 20, c = Math.min(D.SET_N, n[F.id] || 0), done = !!sets[F.id];
+      for (let k = 0; k < D.SET_N; k++) {
+        g.beginPath(); g.arc(x0 + k * 5.5, 57, 2.1, 0, 7);
+        if (k < c) { g.fillStyle = F.color; g.fill(); } else { g.strokeStyle = 'rgba(242,232,213,0.35)'; g.lineWidth = 1; g.stroke(); }
+      }
+      if (done) { g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.5 + 0.3 * Math.sin(R.time * 5); g.drawImage(A.glow(F.color, 32), x0 - 6, 47, 23, 20); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; }
+      g.font = (done ? 'bold ' : '') + '10px ' + FONT; g.fillStyle = done ? F.color : c ? 'rgba(242,232,213,0.75)' : 'rgba(242,232,213,0.3)';
+      g.fillText(F.mark, x0 + 5.5, 72);
+    });
+    g.restore();
+    R.pipRect = { x0: 277, x1: 339, y0: 54, y1: 73 };
+  }
+
   /** Small theme-name plate under the HUD (1.2s) when a new theme begins. */
   function drawThemeBan(g) {
     const b = R.themeBan; if (!b) return;
@@ -1305,8 +1380,7 @@
     g.font = 'bold 13px ' + FONT_B; g.fillStyle = '#E8C25A';
     g.fillText(U.fmt(sim.gold), W - 52, 45);
     coin(g, W - 52 - g.measureText(U.fmt(sim.gold)).width - 9, 41, 5.5);
-    g.font = 'bold 12px ' + FONT_B; g.fillStyle = '#B9B2C9';
-    g.fillText(sim.relics.length ? '유물 ' + sim.relics.length : '', W - 52, 62);
+    drawFamPips(g, sim);
     // progress hooks: text row (y 90) and the stage track on its own row (y 102) — never overlapping
     g.textAlign = 'left'; g.font = 'bold 12px ' + FONT_B; g.textBaseline = 'alphabetic';
     // one line: awakening and boss share stages 5/10/15, so they are a single hook (no duplicate right-hand text)

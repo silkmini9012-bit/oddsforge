@@ -218,33 +218,48 @@
 
   /* ---------------- Relics ---------------- */
   // stat keys: atk, hp, crit, critDmg, aspd, heavy, gold, dr, move, dashCd, jackpot, reroll, gauge, burnOnHit
+  // base (銀) values; 金 ×1.6, 紅 ×2.4 on every positive number
   D.RELICS = [
-    { id: 'vajra', name: '금강저', desc: '강타 피해 +45%', mod: { heavy: 0.45 }, tier: 0 },
-    { id: 'claw', name: '범의 발톱', desc: '평타 피해 +22%', mod: { tapDmg: 0.22 }, tier: 0 },
-    { id: 'ginseng', name: '백년 산삼', desc: '최대 체력 +25%', mod: { hp: 0.25 }, tier: 0 },
-    { id: 'haetae', name: '해태 비늘', desc: '받는 피해 -15%', mod: { dr: 0.15 }, tier: 0 },
-    { id: 'coins', name: '엽전 꾸러미', desc: '골드 획득 +50%', mod: { gold: 0.5 }, tier: 0 },
-    { id: 'bellcharm', name: '무당 방울', desc: '재도전 성공률 +12%p', mod: { reroll: 0.12 }, tier: 0 },
-    { id: 'twin', name: '쌍룡 팔찌', desc: '공격 속도 +20%', mod: { aspd: 0.2 }, tier: 0 },
-    { id: 'stone', name: '서낭 돌', desc: '치명타 확률 +12%p', mod: { crit: 0.12 }, tier: 0 },
-    { id: 'hairpin', name: '흑요 비녀', desc: '치명타 피해 +60%', mod: { critDmg: 0.6 }, tier: 0 },
-    { id: 'fan', name: '바람 부채', desc: '대시 재사용 -40%, 대시 경로 피해', mod: { dashCd: 0.4 }, flag: 'dashHit', tier: 0 },
-    { id: 'fox', name: '여우 구슬', desc: '처치 시 10% 확률 운기 +15', flag: 'foxBead', tier: 0 },
-    { id: 'tree', name: '신목 가지', desc: '스테이지 클리어마다 체력 10% 회복', flag: 'treeHeal', tier: 0 },
-    { id: 'chilseong', name: '칠성검', desc: '콤보 10마다 벼락 낙뢰 (공격력 600%)', flag: 'thunder', tier: 1 },
-    { id: 'brazier', name: '화로', desc: '평타에 화상 부여 (3초 지속딜)', flag: 'burnOnHit', tier: 1 },
-    { id: 'drum', name: '용고(龍鼓)', desc: '강타 충격파 범위 +50%', mod: { heavyR: 0.5 }, tier: 1 },
-    { id: 'thread', name: '오방색 실', desc: '잭팟 확률 +5%p', mod: { jackpot: 0.05 }, tier: 1 },
-    { id: 'club', name: '도깨비 방망이', desc: '처치 시 6% 확률 금화 폭발 (+20골드)', flag: 'goldBurst', tier: 2 },
-    { id: 'moonjar', name: '달항아리', desc: '달 심볼 효과 2배 · 회복 시 운기 +10', flag: 'moonJar', tier: 2 },
-    { id: 'samjok', name: '삼족오 깃털', desc: '필살 게이지 획득 +40%', mod: { ult: 0.4 }, tier: 2 },
+    { id: 'vajra', fam: 'sal', name: '금강저', desc: '강타 피해 +28%', mod: { heavy: 0.28 }, tier: 0 },
+    { id: 'claw', fam: 'sal', name: '범의 발톱', desc: '평타 피해 +13%', mod: { tapDmg: 0.13 }, tier: 0 },
+    { id: 'ginseng', fam: 'su', name: '백년 산삼', desc: '최대 체력 +16%', mod: { hp: 0.16 }, tier: 0 },
+    { id: 'haetae', fam: 'su', name: '해태 비늘', desc: '받는 피해 -9%', mod: { dr: 0.09 }, tier: 0 },
+    { id: 'coins', fam: 'un', name: '엽전 꾸러미', desc: '골드 획득 +30%', mod: { gold: 0.3 }, tier: 0 },
+    { id: 'bellcharm', fam: 'un', name: '무당 방울', desc: '재도전 성공률 +7%p', mod: { reroll: 0.07 }, tier: 0 },
+    { id: 'twin', fam: 'sal', name: '쌍룡 팔찌', desc: '공격 속도 +12%', mod: { aspd: 0.12 }, tier: 0 },
+    { id: 'stone', fam: 'sal', name: '서낭 돌', desc: '치명타 확률 +7%p', mod: { crit: 0.07 }, tier: 0 },
+    { id: 'hairpin', fam: 'sal', name: '흑요 비녀', desc: '치명타 피해 +36%', mod: { critDmg: 0.36 }, tier: 0 },
+    { id: 'fan', fam: 'su', name: '바람 부채', desc: '대시 재사용 -25%, 대시 경로 피해', mod: { dashCd: 0.25 }, flag: 'dashHit', tier: 0 },
+    { id: 'fox', fam: 'un', name: '여우 구슬', desc: '처치 시 6% 확률 운기 +15', flag: 'foxBead', tier: 0 },
+    { id: 'tree', fam: 'su', name: '신목 가지', desc: '스테이지 클리어마다 체력 6% 회복', flag: 'treeHeal', tier: 0 },
+    { id: 'chilseong', fam: 'sal', name: '칠성검', desc: '콤보 10마다 벼락 낙뢰 (공격력 370%)', flag: 'thunder', tier: 1 },
+    { id: 'brazier', fam: 'sal', name: '화로', desc: '평타에 화상 부여 (3초간 공격력 50%)', flag: 'burnOnHit', tier: 1 },
+    { id: 'drum', fam: 'su', name: '용고(龍鼓)', desc: '강타 충격파 범위 +30%', mod: { heavyR: 0.3 }, tier: 1 },
+    { id: 'thread', fam: 'un', name: '오방색 실', desc: '잭팟 확률 +3%p', mod: { jackpot: 0.03 }, tier: 1 },
+    { id: 'club', fam: 'un', name: '도깨비 방망이', desc: '처치 시 3.7% 확률 금화 폭발 (+20골드)', flag: 'goldBurst', tier: 2 },
+    { id: 'moonjar', fam: 'su', name: '달항아리', desc: '달 심볼 효과 2배 · 회복 시 운기 +10', flag: 'moonJar', tier: 2 },
+    { id: 'samjok', fam: 'un', name: '삼족오 깃털', desc: '필살 게이지 획득 +25%', mod: { ult: 0.25 }, tier: 2 },
     // cursed
-    { id: 'bloodpact', name: '피의 계약', desc: '공격력 +60% · 최대 체력 -30%', mod: { atk: 0.6, hp: -0.3 }, cursed: true, tier: 1 },
-    { id: 'brokencharm', name: '깨진 부적', desc: '잭팟 +15%p · 해골 심볼 2배 출현', mod: { jackpot: 0.15 }, flag: 'skullUp', cursed: true, tier: 2 },
+    { id: 'bloodpact', name: '피의 계약', desc: '공격력 +42% · 최대 체력 -30%', mod: { atk: 0.42, hp: -0.3 }, cursed: true, tier: 1 },
+    { id: 'brokencharm', name: '깨진 부적', desc: '잭팟 +10.5%p · 해골 심볼 2배 출현', mod: { jackpot: 0.105 }, flag: 'skullUp', cursed: true, tier: 2 },
     { id: 'yeokrin', name: '역린', desc: '버서커 임계 40% · 버서커 피해 2배 · 받는 피해 +25%', flag: 'yeokrin', mod: { dr: -0.25 }, cursed: true, tier: 2 },
-    { id: 'hungry', name: '아귀의 입', desc: '공격력 +30% · 회복 불가 · 처치마다 체력 1.5% 흡수', mod: { atk: 0.3 }, flag: 'hungry', cursed: true, tier: 3 },
-    { id: 'hellcoin', name: '저승 동전', desc: '골드 +100% · 받는 피해 +20%', mod: { gold: 1.0, dr: -0.2 }, cursed: true, tier: 3 },
+    { id: 'hungry', name: '아귀의 입', desc: '공격력 +21% · 회복 불가 · 처치마다 체력 1.5% 흡수', mod: { atk: 0.21 }, flag: 'hungry', cursed: true, tier: 3 },
+    { id: 'hellcoin', name: '저승 동전', desc: '골드 +70% · 받는 피해 +20%', mod: { gold: 0.7, dr: -0.2 }, cursed: true, tier: 3 },
   ];
+  /** Grade is rolled per drop; numeric effects scale by mult (curse downsides never scale). */
+  D.GRADES = [
+    { id: 'silver', name: '은', han: '銀', mult: 1.0, color: '#C9D1DA' },
+    { id: 'gold', name: '금', han: '金', mult: 1.6, color: '#FFD45A' },
+    { id: 'hong', name: '홍', han: '紅', mult: 2.4, color: '#FF3B4A' },
+  ];
+  D.GRADE_W = { base: [65, 27, 8], risky: [50, 35, 15], shop: [48, 36, 16] };
+  /** Families: 3 relics of one family complete its set (cursed relics belong to none). */
+  D.FAMILIES = [
+    { id: 'sal', mark: '殺', name: '살(殺)', color: '#FF6B4C', desc: '공격력 +25% · 처치 시 0.4초 광폭' },
+    { id: 'su', mark: '守', name: '수(守)', color: '#35E0A1', desc: '받는 피해 -15% · 정화마다 최대 체력 12% 회복' },
+    { id: 'un', mark: '運', name: '운(運)', color: '#FFD45A', desc: '잭팟 +12%p · 관문마다 무료 재굴림 1회' },
+  ];
+  D.SET_N = 3;
   D.RELIC_BY_ID = {};
   D.RELICS.forEach((r) => (D.RELIC_BY_ID[r.id] = r));
 

@@ -298,6 +298,19 @@ fs.mkdirSync(OUT, { recursive: true });
       for (let v = 1; v < 4; v++) { const c = px(v); let d = 0; for (let i = 0; i < a.length; i += 4) d += (Math.abs(a[i] - c[i]) + Math.abs(a[i + 1] - c[i + 1]) + Math.abs(a[i + 2] - c[i + 2])) / 3; worst = Math.max(worst, d / (a.length / 4) / 2.55); }
       out.push(+worst.toFixed(2)); } return out; });
   const themeCheck = { themes, minMeanColourDist: Math.round(minDist), distinctThemes: new Set(themes.map((t) => t.theme)).size, themeBan, withinThemeDiffPct };
+  // R6-3 relic grades / family sets: a 紅 vajra (flip → halo → 紅 stamp), then claw + twin completes the 殺 set
+  await page3.evaluate(() => { const s = window.__OF.state.sim; s.relics = []; s.relicGrade = {}; s.recalc(); for (let i = 0; i < 10; i++) s.queue.push('grunt'); });
+  await page3.waitForTimeout(1300);
+  const relicCheck = await page3.evaluate(() => { const s = window.__OF.state.sim; const a0 = s.st.atk; window.__OF.cheat.relic('vajra', 2); return { a0, heavyMulHong: +s.st.heavyMul.toFixed(3), slowT: +s.slowT.toFixed(2) }; });
+  await page3.waitForTimeout(520);
+  relicCheck.stamp = await page3.evaluate(() => { const q = window.OF.Render.relicGet; return q ? { grade: q.grade, t: +q.t.toFixed(2) } : null; });
+  await page3.screenshot({ path: path.join(OUT, 'c_relic_hong.png') }); console.log('shot c_relic_hong');
+  await page3.waitForTimeout(1600);
+  Object.assign(relicCheck, await page3.evaluate(() => { const s = window.__OF.state.sim; window.__OF.cheat.relic('claw', 1); const a2 = s.mods.atk, before = !!s.sets.sal; window.__OF.cheat.relic('twin', 0);
+    const e = s.enemies.find((q) => !q.dead && !q.boss); if (e) s.killEnemy(e, {});
+    return { setBefore: before, setAfter: !!s.sets.sal, atkModDelta: +(s.mods.atk - a2).toFixed(3), frenzy: !!s.buffs.frenzy, famN: s.famN }; }));
+  await page3.waitForTimeout(220);
+  await page3.screenshot({ path: path.join(OUT, 'd_set_bonus.png') }); console.log('shot d_set_bonus');
   await page3.close();
 
   // autoplay soak: full bot runs at 8x speed, looping
@@ -330,9 +343,9 @@ fs.mkdirSync(OUT, { recursive: true });
   const p95Max = Math.max(...Object.values(perf).map((q) => q.ivP95)); // real-time scenes only
   perf.soak_8x_info = soak8;
   const report = { url, viewport: '390x844@2x', consoleProblems: problems, externalRequests: external, pageErrorCounter: errs, nan: soak.nan,
-    debugOverlayInNormalBuild: dbgPresent, battleState, labelShot, contractOk, clearShot, purify, cover, themeCheck, spinState, barrier, edge, edgeOk, frameIntervalP95MaxMs: p95Max, perf, soak, soakWallSec: soakMs / 1000, simSpeed: 8 };
+    debugOverlayInNormalBuild: dbgPresent, battleState, labelShot, contractOk, clearShot, purify, cover, themeCheck, relicCheck, spinState, barrier, edge, edgeOk, frameIntervalP95MaxMs: p95Max, perf, soak, soakWallSec: soakMs / 1000, simSpeed: 8 };
   fs.writeFileSync(path.join(OUT, 'e2e-report.json'), JSON.stringify(report, null, 2));
   console.log(JSON.stringify(report, null, 2));
   await browser.close();
-  if (problems.length || external.length || errs || soak.nan || dbgPresent || p95Max > 22 || battleState.alive < 3 || !edgeOk || labelShot.intersections > 0 || labelShot.maxPer > 2 || labelShot.elites < 3 || cover.labelIntersections > 0 || cover.labelOverTwo > 0 || !contractOk || cover.framesWithCover > 0 || cover.frames < 600 || clearShot < 24 || purify.skipEarly || !barrier || !(barrier.shield > 0) || !spinState || spinState.alive < 2 || spinState.enemyFeetMax >= spinState.sheetTop || themeCheck.distinctThemes < 5 || themeCheck.minMeanColourDist < 12 || !themeCheck.themeBan || Math.max(...themeCheck.withinThemeDiffPct) > 8) process.exit(1);
+  if (problems.length || external.length || errs || soak.nan || dbgPresent || p95Max > 22 || battleState.alive < 3 || !edgeOk || labelShot.intersections > 0 || labelShot.maxPer > 2 || labelShot.elites < 3 || cover.labelIntersections > 0 || cover.labelOverTwo > 0 || !contractOk || cover.framesWithCover > 0 || cover.frames < 600 || clearShot < 24 || purify.skipEarly || !barrier || !(barrier.shield > 0) || !spinState || spinState.alive < 2 || spinState.enemyFeetMax >= spinState.sheetTop || themeCheck.distinctThemes < 5 || themeCheck.minMeanColourDist < 12 || !themeCheck.themeBan || Math.max(...themeCheck.withinThemeDiffPct) > 8 || !relicCheck.stamp || relicCheck.stamp.grade !== 2 || relicCheck.setBefore || !relicCheck.setAfter || Math.abs(relicCheck.atkModDelta - 0.25) > 0.001 || !relicCheck.frenzy) process.exit(1);
 })().catch((e) => { console.error(e); process.exit(1); });

@@ -8,11 +8,11 @@
   "debugOverlayInNormalBuild": false,
   "battleState": {
     "alive": 3,
-    "combo": 16,
+    "combo": 19,
     "enemyYs": [
-      284,
-      289,
-      305
+      298,
+      282,
+      275
     ],
     "heroY": 585
   },
@@ -30,17 +30,17 @@
     "elites": 4
   },
   "contractOk": true,
-  "clearShot": 225,
+  "clearShot": 224,
   "purify": {
     "stage": 5,
     "souls": 15,
     "skipEarly": false
   },
   "cover": {
-    "frames": 1050,
+    "frames": 819,
     "framesWithCover": 0,
-    "minRectToCorePx": 29,
-    "labelFrames": 368,
+    "minRectToCorePx": 27,
+    "labelFrames": 257,
     "labelIntersections": 0,
     "labelOverTwo": 0
   },
@@ -51,8 +51,8 @@
         "name": "먹빛 산",
         "mean": [
           49,
-          40,
-          38
+          41,
+          39
         ],
         "p95": 16.7,
         "bgCached": 1,
@@ -66,7 +66,7 @@
           34,
           25
         ],
-        "p95": 16.8,
+        "p95": 16.7,
         "bgCached": 2,
         "stage": 5
       },
@@ -74,9 +74,9 @@
         "theme": 2,
         "name": "눈 고갯길",
         "mean": [
-          58,
+          57,
           63,
-          72
+          71
         ],
         "p95": 16.8,
         "bgCached": 2,
@@ -86,9 +86,9 @@
         "theme": 3,
         "name": "나루",
         "mean": [
-          36,
-          58,
-          57
+          37,
+          56,
+          54
         ],
         "p95": 16.7,
         "bgCached": 2,
@@ -98,16 +98,16 @@
         "theme": 4,
         "name": "이무기 못",
         "mean": [
-          39,
-          25,
-          54
+          40,
+          26,
+          56
         ],
         "p95": 16.7,
         "bgCached": 2,
         "stage": 17
       }
     ],
-    "minMeanColourDist": 20,
+    "minMeanColourDist": 21,
     "distinctThemes": 5,
     "themeBan": {
       "name": "눈 고갯길",
@@ -122,11 +122,29 @@
       1.39
     ]
   },
+  "relicCheck": {
+    "a0": 11.200000000000001,
+    "heavyMulHong": 1.672,
+    "slowT": 0.25,
+    "stamp": {
+      "grade": 2,
+      "t": 0.31
+    },
+    "setBefore": false,
+    "setAfter": true,
+    "atkModDelta": 0.25,
+    "frenzy": true,
+    "famN": {
+      "sal": 3,
+      "su": 0,
+      "un": 0
+    }
+  },
   "spinState": {
     "slot": "spinning",
     "sheetTop": 650,
     "alive": 7,
-    "enemyFeetMax": 472,
+    "enemyFeetMax": 480,
     "heroY": 608
   },
   "barrier": {
@@ -189,57 +207,57 @@
       "ivP50": 16.7,
       "ivP95": 16.7,
       "workP50": 0.4,
-      "workP95": 0.8,
-      "workMax": 7.9
+      "workP95": 0.7,
+      "workMax": 8.1
     },
     "boss1": {
-      "frames": 312,
-      "ivP50": 16.7,
-      "ivP95": 16.8,
-      "workP50": 0.5,
-      "workP95": 1.6,
-      "workMax": 2.4
-    },
-    "awakening_cut": {
-      "frames": 130,
+      "frames": 311,
       "ivP50": 16.7,
       "ivP95": 16.7,
-      "workP50": 0.2,
+      "workP50": 0.5,
+      "workP95": 1.6,
+      "workMax": 2.6
+    },
+    "awakening_cut": {
+      "frames": 131,
+      "ivP50": 16.7,
+      "ivP95": 16.7,
+      "workP50": 0.1,
       "workP95": 0.4,
       "workMax": 0.6
     },
     "final_boss": {
-      "frames": 430,
+      "frames": 416,
       "ivP50": 16.7,
-      "ivP95": 16.7,
+      "ivP95": 16.8,
       "workP50": 0.6,
-      "workP95": 1.2,
-      "workMax": 4.1
+      "workP95": 1.6,
+      "workMax": 4
     },
     "autoplay_1x": {
       "frames": 600,
       "ivP50": 16.7,
-      "ivP95": 16.8,
-      "workP50": 0.5,
-      "workP95": 2,
-      "workMax": 28.1
+      "ivP95": 16.7,
+      "workP50": 0.4,
+      "workP95": 1.9,
+      "workMax": 28.4
     },
     "soak_8x_info": {
-      "frames": 600,
+      "frames": 540,
       "ivP50": 16.7,
       "ivP95": 33.3,
-      "workP50": 1.5,
-      "workP95": 3.7,
-      "workMax": 34.4
+      "workP50": 1.2,
+      "workP95": 3.9,
+      "workMax": 68.6
     }
   },
   "soak": {
     "errors": 0,
-    "phase": "clear",
-    "stage": 2,
+    "phase": "battle",
+    "stage": 8,
     "nan": 0,
-    "gameSec": 12.666666666666876
+    "gameSec": 97.64999999999574
   },
-  "soakWallSec": 15,
+  "soakWallSec": 10,
   "simSpeed": 8
 }

@@ -101,6 +101,19 @@ body { color: var(--paper-c); font-family: var(--f-body); -webkit-user-select: n
 .card.cursed .cname { color: #FF9A8A; }
 .card.sold { opacity: .3; pointer-events: none; }
 .card.poor { opacity: .55; }
+.card .ctags { position: absolute; right: 10px; top: 8px; display: flex; gap: 4px; pointer-events: none; }
+.card .ctags i { font: 11px/16px var(--f-body); font-style: normal; padding: 0 5px; border-radius: 4px; background: rgba(11,10,15,.75); border: 1px solid currentColor; }
+.card .ctags .fam { font-family: serif; }
+.ctags .f-sal { color: #FF6B4C; } .ctags .f-su { color: #35E0A1; } .ctags .f-un { color: #FFD45A; }
+.card.g-silver .grade { color: #C9D1DA; }
+.card.g-gold { border-color: #FFD45A; box-shadow: inset 0 0 0 3px rgba(11,10,15,.8), 0 0 18px rgba(255,212,90,.45); }
+.card.g-gold .grade { color: #FFD45A; }
+.card.g-hong { border-color: #FF3B4A; box-shadow: inset 0 0 0 3px rgba(11,10,15,.8), 0 0 22px rgba(255,59,74,.6); }
+.card.g-hong .grade { color: #FF6B78; }
+.card.g-hong .seal { background: radial-gradient(circle at 40% 35%, #FFB0A0, #E0283C 60%, #5a0a14); color: #fff; }
+.card .cname { padding-right: 70px; }
+.card.flip { animation: cardflip .25s ease-out both; transform-origin: 50% 50%; }
+@keyframes cardflip { 0% { transform: perspective(600px) rotateY(90deg); filter: brightness(.4); } 100% { transform: none; filter: none; } }
 .seal { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); width: 42px; height: 42px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
   font: 24px serif; color: #1a1206; background: radial-gradient(circle at 40% 35%, #FFE7A0, #C9A227 60%, #7a5a12); box-shadow: 0 0 0 2px #0B0A0F, 0 0 0 3px var(--gold), 0 0 14px rgba(201,162,39,.4); }
 .cursed .seal { background: radial-gradient(circle at 40% 35%, #FF9A8A, #C2263B 60%, #4a0a12); color: #fff; }
@@ -576,33 +589,48 @@ body { color: var(--paper-c); font-family: var(--f-body); -webkit-user-select: n
 
   /* ---------------- Relics ---------------- */
   // stat keys: atk, hp, crit, critDmg, aspd, heavy, gold, dr, move, dashCd, jackpot, reroll, gauge, burnOnHit
+  // base (銀) values; 金 ×1.6, 紅 ×2.4 on every positive number
   D.RELICS = [
-    { id: 'vajra', name: '금강저', desc: '강타 피해 +45%', mod: { heavy: 0.45 }, tier: 0 },
-    { id: 'claw', name: '범의 발톱', desc: '평타 피해 +22%', mod: { tapDmg: 0.22 }, tier: 0 },
-    { id: 'ginseng', name: '백년 산삼', desc: '최대 체력 +25%', mod: { hp: 0.25 }, tier: 0 },
-    { id: 'haetae', name: '해태 비늘', desc: '받는 피해 -15%', mod: { dr: 0.15 }, tier: 0 },
-    { id: 'coins', name: '엽전 꾸러미', desc: '골드 획득 +50%', mod: { gold: 0.5 }, tier: 0 },
-    { id: 'bellcharm', name: '무당 방울', desc: '재도전 성공률 +12%p', mod: { reroll: 0.12 }, tier: 0 },
-    { id: 'twin', name: '쌍룡 팔찌', desc: '공격 속도 +20%', mod: { aspd: 0.2 }, tier: 0 },
-    { id: 'stone', name: '서낭 돌', desc: '치명타 확률 +12%p', mod: { crit: 0.12 }, tier: 0 },
-    { id: 'hairpin', name: '흑요 비녀', desc: '치명타 피해 +60%', mod: { critDmg: 0.6 }, tier: 0 },
-    { id: 'fan', name: '바람 부채', desc: '대시 재사용 -40%, 대시 경로 피해', mod: { dashCd: 0.4 }, flag: 'dashHit', tier: 0 },
-    { id: 'fox', name: '여우 구슬', desc: '처치 시 10% 확률 운기 +15', flag: 'foxBead', tier: 0 },
-    { id: 'tree', name: '신목 가지', desc: '스테이지 클리어마다 체력 10% 회복', flag: 'treeHeal', tier: 0 },
-    { id: 'chilseong', name: '칠성검', desc: '콤보 10마다 벼락 낙뢰 (공격력 600%)', flag: 'thunder', tier: 1 },
-    { id: 'brazier', name: '화로', desc: '평타에 화상 부여 (3초 지속딜)', flag: 'burnOnHit', tier: 1 },
-    { id: 'drum', name: '용고(龍鼓)', desc: '강타 충격파 범위 +50%', mod: { heavyR: 0.5 }, tier: 1 },
-    { id: 'thread', name: '오방색 실', desc: '잭팟 확률 +5%p', mod: { jackpot: 0.05 }, tier: 1 },
-    { id: 'club', name: '도깨비 방망이', desc: '처치 시 6% 확률 금화 폭발 (+20골드)', flag: 'goldBurst', tier: 2 },
-    { id: 'moonjar', name: '달항아리', desc: '달 심볼 효과 2배 · 회복 시 운기 +10', flag: 'moonJar', tier: 2 },
-    { id: 'samjok', name: '삼족오 깃털', desc: '필살 게이지 획득 +40%', mod: { ult: 0.4 }, tier: 2 },
+    { id: 'vajra', fam: 'sal', name: '금강저', desc: '강타 피해 +28%', mod: { heavy: 0.28 }, tier: 0 },
+    { id: 'claw', fam: 'sal', name: '범의 발톱', desc: '평타 피해 +13%', mod: { tapDmg: 0.13 }, tier: 0 },
+    { id: 'ginseng', fam: 'su', name: '백년 산삼', desc: '최대 체력 +16%', mod: { hp: 0.16 }, tier: 0 },
+    { id: 'haetae', fam: 'su', name: '해태 비늘', desc: '받는 피해 -9%', mod: { dr: 0.09 }, tier: 0 },
+    { id: 'coins', fam: 'un', name: '엽전 꾸러미', desc: '골드 획득 +30%', mod: { gold: 0.3 }, tier: 0 },
+    { id: 'bellcharm', fam: 'un', name: '무당 방울', desc: '재도전 성공률 +7%p', mod: { reroll: 0.07 }, tier: 0 },
+    { id: 'twin', fam: 'sal', name: '쌍룡 팔찌', desc: '공격 속도 +12%', mod: { aspd: 0.12 }, tier: 0 },
+    { id: 'stone', fam: 'sal', name: '서낭 돌', desc: '치명타 확률 +7%p', mod: { crit: 0.07 }, tier: 0 },
+    { id: 'hairpin', fam: 'sal', name: '흑요 비녀', desc: '치명타 피해 +36%', mod: { critDmg: 0.36 }, tier: 0 },
+    { id: 'fan', fam: 'su', name: '바람 부채', desc: '대시 재사용 -25%, 대시 경로 피해', mod: { dashCd: 0.25 }, flag: 'dashHit', tier: 0 },
+    { id: 'fox', fam: 'un', name: '여우 구슬', desc: '처치 시 6% 확률 운기 +15', flag: 'foxBead', tier: 0 },
+    { id: 'tree', fam: 'su', name: '신목 가지', desc: '스테이지 클리어마다 체력 6% 회복', flag: 'treeHeal', tier: 0 },
+    { id: 'chilseong', fam: 'sal', name: '칠성검', desc: '콤보 10마다 벼락 낙뢰 (공격력 370%)', flag: 'thunder', tier: 1 },
+    { id: 'brazier', fam: 'sal', name: '화로', desc: '평타에 화상 부여 (3초간 공격력 50%)', flag: 'burnOnHit', tier: 1 },
+    { id: 'drum', fam: 'su', name: '용고(龍鼓)', desc: '강타 충격파 범위 +30%', mod: { heavyR: 0.3 }, tier: 1 },
+    { id: 'thread', fam: 'un', name: '오방색 실', desc: '잭팟 확률 +3%p', mod: { jackpot: 0.03 }, tier: 1 },
+    { id: 'club', fam: 'un', name: '도깨비 방망이', desc: '처치 시 3.7% 확률 금화 폭발 (+20골드)', flag: 'goldBurst', tier: 2 },
+    { id: 'moonjar', fam: 'su', name: '달항아리', desc: '달 심볼 효과 2배 · 회복 시 운기 +10', flag: 'moonJar', tier: 2 },
+    { id: 'samjok', fam: 'un', name: '삼족오 깃털', desc: '필살 게이지 획득 +25%', mod: { ult: 0.25 }, tier: 2 },
     // cursed
-    { id: 'bloodpact', name: '피의 계약', desc: '공격력 +60% · 최대 체력 -30%', mod: { atk: 0.6, hp: -0.3 }, cursed: true, tier: 1 },
-    { id: 'brokencharm', name: '깨진 부적', desc: '잭팟 +15%p · 해골 심볼 2배 출현', mod: { jackpot: 0.15 }, flag: 'skullUp', cursed: true, tier: 2 },
+    { id: 'bloodpact', name: '피의 계약', desc: '공격력 +42% · 최대 체력 -30%', mod: { atk: 0.42, hp: -0.3 }, cursed: true, tier: 1 },
+    { id: 'brokencharm', name: '깨진 부적', desc: '잭팟 +10.5%p · 해골 심볼 2배 출현', mod: { jackpot: 0.105 }, flag: 'skullUp', cursed: true, tier: 2 },
     { id: 'yeokrin', name: '역린', desc: '버서커 임계 40% · 버서커 피해 2배 · 받는 피해 +25%', flag: 'yeokrin', mod: { dr: -0.25 }, cursed: true, tier: 2 },
-    { id: 'hungry', name: '아귀의 입', desc: '공격력 +30% · 회복 불가 · 처치마다 체력 1.5% 흡수', mod: { atk: 0.3 }, flag: 'hungry', cursed: true, tier: 3 },
-    { id: 'hellcoin', name: '저승 동전', desc: '골드 +100% · 받는 피해 +20%', mod: { gold: 1.0, dr: -0.2 }, cursed: true, tier: 3 },
+    { id: 'hungry', name: '아귀의 입', desc: '공격력 +21% · 회복 불가 · 처치마다 체력 1.5% 흡수', mod: { atk: 0.21 }, flag: 'hungry', cursed: true, tier: 3 },
+    { id: 'hellcoin', name: '저승 동전', desc: '골드 +70% · 받는 피해 +20%', mod: { gold: 0.7, dr: -0.2 }, cursed: true, tier: 3 },
   ];
+  /** Grade is rolled per drop; numeric effects scale by mult (curse downsides never scale). */
+  D.GRADES = [
+    { id: 'silver', name: '은', han: '銀', mult: 1.0, color: '#C9D1DA' },
+    { id: 'gold', name: '금', han: '金', mult: 1.6, color: '#FFD45A' },
+    { id: 'hong', name: '홍', han: '紅', mult: 2.4, color: '#FF3B4A' },
+  ];
+  D.GRADE_W = { base: [65, 27, 8], risky: [50, 35, 15], shop: [48, 36, 16] };
+  /** Families: 3 relics of one family complete its set (cursed relics belong to none). */
+  D.FAMILIES = [
+    { id: 'sal', mark: '殺', name: '살(殺)', color: '#FF6B4C', desc: '공격력 +25% · 처치 시 0.4초 광폭' },
+    { id: 'su', mark: '守', name: '수(守)', color: '#35E0A1', desc: '받는 피해 -15% · 정화마다 최대 체력 12% 회복' },
+    { id: 'un', mark: '運', name: '운(運)', color: '#FFD45A', desc: '잭팟 +12%p · 관문마다 무료 재굴림 1회' },
+  ];
+  D.SET_N = 3;
   D.RELIC_BY_ID = {};
   D.RELICS.forEach((r) => (D.RELIC_BY_ID[r.id] = r));
 
@@ -926,7 +954,7 @@ body { color: var(--paper-c); font-family: var(--f-body); -webkit-user-select: n
       this.enemies = []; this.shots = []; this.bolts = []; this.zones = []; this.pzones = [];
       this.spirits = []; this.pending = [];
       this.buffs = {};
-      this.relics = [];
+      this.relics = []; this.relicGrade = {}; this.sets = {}; this.freeReroll = 0;
       this.mods = {}; this.flags = {};
       this.permAtk = 0; this.bonusHpMul = 0;
       this.gold = 0; this.gauge = 40; this.ult = 0; this.pity = 0;
@@ -986,12 +1014,21 @@ body { color: var(--paper-c); font-family: var(--f-body); -webkit-user-select: n
       const m = { atk: 0, hp: 0, crit: 0, critDmg: 0, aspd: 0, heavy: 0, tapDmg: 0, gold: 0, dr: 0, dashCd: 0,
         jackpot: 0, reroll: 0, heavyR: 0, ult: 0 };
       const flags = {};
+      const famN = { sal: 0, su: 0, un: 0 };
       for (const id of this.relics) {
         const r = D.RELIC_BY_ID[id];
         if (!r) continue;
-        if (r.mod) for (const k in r.mod) m[k] = U.fin(m[k], 0) + U.fin(r.mod[k], 0);
-        if (r.flag) flags[r.flag] = true;
+        const gm = this.gradeMult(id);
+        if (r.mod) for (const k in r.mod) { const v = U.fin(r.mod[k], 0); m[k] = U.fin(m[k], 0) + (v > 0 ? v * gm : v); }
+        if (r.flag) flags[r.flag] = gm; // truthy; procs scale their numbers by it
+        if (r.fam) famN[r.fam]++;
       }
+      const sets = {};
+      for (const F of D.FAMILIES) sets[F.id] = famN[F.id] >= D.SET_N;
+      if (sets.sal) m.atk += 0.25;
+      if (sets.su) m.dr += 0.15;
+      if (sets.un) m.jackpot += 0.12;
+      this.famN = famN; this.sets = sets;
       for (const C of D.CONTRACTS) { const n = (this.contracts && this.contracts[C.id]) || 0; if (C.atk) m.atk += C.atk * n; if (C.hp) m.hp += C.hp * n; } // stacking contracts
       this.mods = m; this.flags = flags;
       const f = D.FORMS[this.p.form];
@@ -1018,6 +1055,13 @@ body { color: var(--paper-c); font-family: var(--f-body); -webkit-user-select: n
       };
     }
 
+    gradeMult(id) { const G = D.GRADES[this.relicGrade[id] | 0]; return G ? G.mult : 1; }
+    rollGrade(src) {
+      const w = D.GRADE_W[src] || D.GRADE_W.base;
+      let x = this.rng() * (w[0] + w[1] + w[2]);
+      for (let i = 0; i < 3; i++) { if (x < w[i]) return i; x -= w[i]; }
+      return 0;
+    }
     berserk() {
       const thr = this.flags.yeokrin ? 0.4 : P.berserkAt;
       return !this.p.dead && this.p.hp > 0 && this.p.hp <= this.p.maxHp * thr;
@@ -1028,6 +1072,7 @@ body { color: var(--paper-c); font-family: var(--f-body); -webkit-user-select: n
       const b = this.buffs;
       if (b.atk3) m *= 1.4;
       if (b.atk2) m *= 1.15;
+      if (b.frenzy) m *= 1.2;
       const ct = D.comboTier(this.combo);
       if (ct >= 0) m *= 1 + D.COMBO_TIERS[ct].dmg;
       if (this.fever > 0) m *= D.SLOT.feverDmg;
@@ -1039,6 +1084,7 @@ body { color: var(--paper-c); font-family: var(--f-body); -webkit-user-select: n
       const ct = D.comboTier(this.combo);
       if (ct >= 0) a *= 1 + D.COMBO_TIERS[ct].aspd;
       if (this.fever > 0) a *= D.SLOT.feverAtkSpd;
+      if (this.buffs.frenzy) a *= 1.6; // 殺 set: 0.4s frenzy after a kill
       return U.clamp(a, 0.3, 4);
     }
     critNow() {
@@ -1164,7 +1210,10 @@ body { color: var(--paper-c); font-family: var(--f-body); -webkit-user-select: n
     slotDecide(kind) {
       if (this.phase !== 'slotPrompt' || this.slot.state !== 'prompt') return false;
       const s = this.slot;
-      if (kind === 'hp') {
+      if ((kind === 'hp' || kind === 'gold' || kind === 'free') && this.freeReroll > 0) {
+        this.freeReroll--; this.emit('setProc', { fam: 'un' }); // 運 set: this reroll costs nothing
+      } else if (kind === 'free') return false;
+      else if (kind === 'hp') {
         const c = Slot.rerollHpCost(this.p.maxHp);
         if (this.p.hp <= c) return false;
         this.p.hp -= c;
@@ -1210,7 +1259,7 @@ body { color: var(--paper-c); font-family: var(--f-body); -webkit-user-select: n
       if (this.phase !== 'relic') return false;
       this.decided();
       const opts = this.choice.options;
-      if (i >= 0 && opts[i]) this.addRelic(opts[i]);
+      if (i >= 0 && opts[i]) this.addRelic(opts[i], (this.choice.grades || [])[i] | 0);
       else { this.addGold(15, false); }
       this.choice = null;
       this.afterRelic();
@@ -1251,7 +1300,7 @@ body { color: var(--paper-c); font-family: var(--f-body); -webkit-user-select: n
         if (this.gold < it.price) return false;
         this.gold -= it.price;
         if (it.kind === 'heal') this.heal(this.p.maxHp * 0.4, 'shop');
-        if (it.kind === 'relic') this.addRelic(it.id);
+        if (it.kind === 'relic') this.addRelic(it.id, it.grade | 0);
       }
       it.sold = true;
       this.decided();
@@ -1280,12 +1329,21 @@ body { color: var(--paper-c); font-family: var(--f-body); -webkit-user-select: n
       for (const r of cursed) { if (out.length >= n) break; if (out.indexOf(r.id) < 0) out.push(r.id); }
       return this.rng.shuffle(out);
     }
-    addRelic(id) {
+    addRelic(id, grade) {
       if (!D.RELIC_BY_ID[id] || this.relics.indexOf(id) >= 0) return;
+      grade = U.clamp(grade | 0, 0, D.GRADES.length - 1);
+      const before = Object.assign({}, this.sets);
       this.relics.push(id);
+      this.relicGrade[id] = grade;
       this.run.seenRelics[id] = 1;
+      if (grade === 2) { this.run.hong = (this.run.hong || 0) + 1; this.slowT = Math.max(this.slowT, 0.25); this.slowScale = 0.3; }
       this.recalc();
-      this.emit('relic', { id });
+      this.emit('relic', { id, grade });
+      for (const F of D.FAMILIES) if (this.sets[F.id] && !before[F.id]) {
+        this.run.sets = (this.run.sets || 0) + 1;
+        if (F.id === 'un') this.freeReroll = 1;
+        this.emit('setBonus', { fam: F.id });
+      }
     }
     addGold(n, mul) {
       const g = Math.max(0, Math.round(U.fin(n, 0) * (mul === false ? 1 : this.goldMulNow())));
@@ -1322,6 +1380,7 @@ body { color: var(--paper-c); font-family: var(--f-body); -webkit-user-select: n
       this.rift = !this.plan.boss && s > 1 && this.rng() < D.RIFT_CHANCE;
       if (this.rift) { this.run.rifts++; this.run.ach.rift = 1; }
       this.queue = [];
+      if (this.sets.un) this.freeReroll = 1;
       this.zones = []; this.shots = []; this.bolts = [];
       this.bossRef = null; this.bossPending = 0;
       if (this.plan.boss) {
@@ -1347,7 +1406,7 @@ body { color: var(--paper-c); font-family: var(--f-body); -webkit-user-select: n
       this.phaseT = 0;
       const s = this.stage;
       this.addGold(8 + s * 2);
-      if (this.flags.treeHeal) this.heal(this.p.maxHp * 0.1, 'tree');
+      if (this.flags.treeHeal) this.heal(this.p.maxHp * 0.06 * this.flags.treeHeal, 'tree');
       this.relicQueued = D.RELIC_DRAFT_STAGES.indexOf(s) >= 0 || this.risky;
       this.p.charging = false; this.p.charge = 0;
       this.shots = []; this.zones = [];
@@ -1383,7 +1442,8 @@ body { color: var(--paper-c); font-family: var(--f-body); -webkit-user-select: n
       const opts = this.rollRelics(3);
       if (!opts.length) return this.afterRelic();
       this.phase = 'relic';
-      this.choice = { kind: 'relic', options: opts };
+      const src = this.risky ? 'risky' : 'base';
+      this.choice = { kind: 'relic', options: opts, grades: opts.map(() => this.rollGrade(src)) };
       this.emit('choice', { kind: 'relic' });
     }
     afterRelic() {
@@ -1418,7 +1478,8 @@ body { color: var(--paper-c); font-family: var(--f-body); -webkit-user-select: n
       const rel = this.rollRelics(3);
       for (const id of rel) {
         const r = D.RELIC_BY_ID[id];
-        items.push({ kind: 'relic', id, price: Math.round(50 + r.tier * 18 + this.stage * 3 + (r.cursed ? -15 : 0)), sold: false });
+        const grade = this.rollGrade('shop');
+        items.push({ kind: 'relic', id, grade, price: Math.round((50 + r.tier * 18 + this.stage * 3 + (r.cursed ? -15 : 0)) * (1 + grade * 0.25)), sold: false });
       }
       items.push({ kind: 'heal', id: 'herb', price: 30, sold: false });
       items.push({ kind: 'blood', id: 'blood', price: 0, sold: false });
@@ -1613,7 +1674,7 @@ body { color: var(--paper-c); font-family: var(--f-body); -webkit-user-select: n
       this.recalc();
       s.res = Slot.roll(this.rng, this.slotCtx);
       s.state = 'spinning'; s.t = 0; s.sealed = false;
-      s.rerollsLeft = this.mb.rerolls; s.rerollN = 0;
+      s.rerollsLeft = this.mb.rerolls + (this.freeReroll > 0 ? 1 : 0); s.rerollN = 0;
       s.rift = this.rift;
       this.run.spins++;
       this.emit('slotSpin', { reels: s.res.reels.slice(), rift: this.rift });
@@ -1656,7 +1717,7 @@ body { color: var(--paper-c); font-family: var(--f-body); -webkit-user-select: n
           this.p.charging = false; this.p.charge = 0;
           this.emit('slotPrompt', {
             sym: r.sym, chance: Slot.rerollChance(this.slotCtx), hpCost: Slot.rerollHpCost(p.maxHp),
-            goldCost: Slot.rerollGoldCost(s.rerollN), left: s.rerollsLeft,
+            goldCost: Slot.rerollGoldCost(s.rerollN), left: s.rerollsLeft, free: this.freeReroll > 0,
           });
         } else {
           this.applyPair(r.sym);
@@ -1836,7 +1897,7 @@ body { color: var(--paper-c); font-family: var(--f-body); -webkit-user-select: n
           const list = this.enemies.filter((e) => !e.dead);
           if (!list.length) break;
           const t = this.rng.pick(list);
-          for (const e of list) if (U.dist(e.x, e.y, t.x, t.y) < 55 + e.r) this.dealDamage(e, this.atkNow() * (e === t ? 6 : 2), { kind: 'thunder', noCombo: true });
+          for (const e of list) if (U.dist(e.x, e.y, t.x, t.y) < 55 + e.r) this.dealDamage(e, this.atkNow() * (e === t ? 3.7 : 1.25) * (this.flags.thunder || 1), { kind: 'thunder', noCombo: true });
           this.emit('thunder', { x: t.x, y: t.y });
           break;
         }
@@ -2025,7 +2086,7 @@ body { color: var(--paper-c); font-family: var(--f-body); -webkit-user-select: n
         if (!o.noCombo) this.addCombo(1);
         if (o.gaugeOk !== false) this.addGauge(kind === 'heavy' ? 2 : P.gaugeHit);
         this.addUlt(0.75);
-        if ((this.flags.burnOnHit && kind === 'tap') || this.buffs.fire2) this.burn(e, this.atkNow() * 0.8, 3);
+        if ((this.flags.burnOnHit && kind === 'tap') || this.buffs.fire2) this.burn(e, this.atkNow() * (this.flags.burnOnHit ? 0.5 * this.flags.burnOnHit : 0.8), 3);
       }
       this.emit('hit', { x: e.x, y: e.y - e.r * 0.4, dmg, crit, kind, id: e.id, boss: e.boss, heavyLv: o.heavyLv || 0 });
       if (crit) this.hitstop = Math.max(this.hitstop, 2);
@@ -2063,9 +2124,10 @@ body { color: var(--paper-c); font-family: var(--f-body); -webkit-user-select: n
       if (e.mut) this.run.mutKills++;
       this.addGauge(P.gaugeKill);
       this.addUlt(3);
-      if (this.flags.foxBead && this.rng() < 0.1) { this.addGauge(15); this.emit('foxBead', { x: e.x, y: e.y }); }
-      if (this.flags.goldBurst && this.rng() < 0.06) { this.addGold(20, false); this.emit('goldBurst', { x: e.x, y: e.y }); }
+      if (this.flags.foxBead && this.rng() < 0.06 * this.flags.foxBead) { this.addGauge(15); this.emit('foxBead', { x: e.x, y: e.y }); }
+      if (this.flags.goldBurst && this.rng() < 0.037 * this.flags.goldBurst) { this.addGold(20, false); this.emit('goldBurst', { x: e.x, y: e.y }); }
       if (this.flags.hungry) this.heal(p.maxHp * 0.015, 'leech');
+      if (this.sets.sal) { this.buffs.frenzy = { t: 0.4 }; }
       if (e.elite && !e.boss) { this.hitstop = Math.max(this.hitstop, 3); this.shake(6); }
       this.emit('kill', { x: e.x, y: e.y, foe: e.type, elite: e.elite, boss: e.boss, mut: e.mut, gold: g, r: e.r });
       const F = D.FOES[e.type];
@@ -2087,6 +2149,7 @@ body { color: var(--paper-c); font-family: var(--f-body); -webkit-user-select: n
       this.run.bossSouls += B.soul;
       this.slowT = 1.2; this.slowScale = 0.2; // purification: 1.2s slow-mo
       this.purifyT = 0; this.purify = { stage: this.stage, souls: B.soul }; // banner + soul count-up; input ignored 2s, tap to skip after
+      if (this.sets.su) { this.heal(this.p.maxHp * 0.12, 'set'); this.emit('setProc', { fam: 'su' }); }
       this.shake(22);
       this.emit('bossDown', { id: e.bossId, x: e.x, y: e.y, stage: this.stage, souls: B.soul });
       for (const o of this.enemies) if (!o.dead && o !== e) { o.noReward = true; o.dead = true; this.emit('kill', { x: o.x, y: o.y, foe: o.type, silent: true }); }
@@ -3045,6 +3108,9 @@ body { color: var(--paper-c); font-family: var(--f-body); -webkit-user-select: n
         case 'tier': for (let i = 0; i < 3; i++) tone('square', hz(PENT[(U.fin(o.tier, 0) * 2 + i) % PENT.length] + 12), 0, 0.12, 0.09, i * 0.05, 3500); break;
         case 'coin': tone('square', 1320, 1320, 0.05, 0.06, 0, 5000); tone('square', 1760, 1760, 0.08, 0.06, 0.05, 5000); break;
         case 'ui': tone('triangle', 660, 520, 0.07, 0.12); break;
+        case 'hong': tone('sine', 196, 194, 1.4, 0.4); [0, 7, 12, 19].forEach((q, i) => tone('triangle', hz(q + 12), 0, 0.5, 0.16, i * 0.06)); noise(0.3, 0.35, 900, 'bandpass'); break; // red-grade relic: low bell + rising pentatonic
+        case 'goldGrade': [0, 7].forEach((q, i) => tone('triangle', hz(q + 14), 0, 0.3, 0.12, i * 0.07)); break;
+        case 'setBonus': tone('sawtooth', 110, 55, 0.6, 0.3, 0, 900); noise(0.5, 0.5, 400, 'lowpass'); [0, 4, 7, 12, 16].forEach((q, i) => tone('square', hz(q + 12), 0, 0.18, 0.08, 0.1 + i * 0.05, 3500)); break;
         case 'heart': tone('sine', 60, 40, 0.14, 0.5); tone('sine', 55, 38, 0.12, 0.38, 0.18); break;
         case 'explode': noise(0.5, 0.6, 250, 'lowpass'); tone('sine', 90, 30, 0.5, 0.5); break;
         case 'ult': tone('sawtooth', 220, 880, 0.5, 0.2, 0, 3000); noise(0.7, 0.3, 3000, 'highpass'); tone('sine', 80, 40, 0.9, 0.5, 0.2); break;
@@ -4368,7 +4434,20 @@ body { color: var(--paper-c); font-family: var(--f-body); -webkit-user-select: n
       case 'awaken': R.cut = { kind: 'awaken', form: e.form, t: 0, dur: 2.3 }; R.trail = []; OF.Audio.play('awaken'); break;
       case 'death': flash('#000000', 0.5); burst(e.x, e.y, 40, '#1a1020', 240, { kind: 'ink', add: false, life: 1.2, size: 5 }); OF.Audio.play('death'); break;
       case 'gamble': OF.Audio.play(e.win ? 'win' : 'lose'); break;
-      case 'relic': case 'shopBuy': OF.Audio.play('coin'); break;
+      case 'relic': { // acquisition: card flip 0.25s → grade halo; 紅 adds flash + slow-mo (sim) + ink stamp + its own sound
+        const G = D.GRADES[e.grade | 0];
+        R.relicGet = { id: e.id, grade: e.grade | 0, t: 0, dur: e.grade === 2 ? 1.6 : e.grade === 1 ? 1.2 : 0.9 };
+        if (e.grade === 2) { flash(G.color, 0.35); OF.Audio.play('hong'); vibe([30, 40, 60]); }
+        else if (e.grade === 1) OF.Audio.play('goldGrade');
+        else OF.Audio.play('coin');
+        break;
+      }
+      case 'shopBuy': if (e.kind !== 'relic') OF.Audio.play('coin'); break;
+      case 'setBonus': { const F = D.FAMILIES.find((q) => q.id === e.fam);
+        R.setFx = { fam: e.fam, t: 0, dur: 1.4 }; R.relicGet = null; flash(F.color, 0.45); shake(14); // the set burst takes over from the card
+        ring(W / 2, 270, 20, 300, F.color, 0.6, 8); ring(W / 2, 270, 10, 200, '#F2E8D5', 0.45, 3); burst(W / 2, 270, 46, F.color, 420, { life: 0.9 });
+        banner(F.mark + ' 세트 완성', F.desc, F.color, 1.8, { small: true }); OF.Audio.play('setBonus'); vibe([40, 30, 80]); break; }
+      case 'setProc': if (e.fam === 'su') text(p.x, p.y - 70, '守 +12%', PAL.jade, 15); else text(p.x, p.y - 70, '運 무료 재굴림', '#FFD45A', 14); break;
       case 'shake': shake(e.m); break;
       case 'foxBead': text(e.x, e.y - 20, '운기 +15', PAL.gold, 13); break;
       case 'goldBurst': burst(e.x, e.y, 20, '#FFD45A', 260, { kind: 'leaf', gy: 200, life: 1 }); text(e.x, e.y - 20, '+20', '#FFD45A', 14); break;
@@ -4417,6 +4496,8 @@ body { color: var(--paper-c); font-family: var(--f-body); -webkit-user-select: n
     R.shakeX = (U.rand() - 0.5) * 2 * m; R.shakeY = (U.rand() - 0.5) * 2 * m;
     if (R.bgFade > 0) R.bgFade = Math.max(0, R.bgFade - dt / 0.8);
     if (R.themeBan) { R.themeBan.t += dt; if (R.themeBan.t >= R.themeBan.dur) R.themeBan = null; }
+    if (R.relicGet) { R.relicGet.t += (sim && sim.slowT > 0 ? dt * sim.slowScale : dt); if (R.relicGet.t >= R.relicGet.dur) R.relicGet = null; }
+    if (R.setFx) { R.setFx.t += dt; if (R.setFx.t >= R.setFx.dur) R.setFx = null; }
     for (const st of R.stains) st.t += dt;
     if (R.stains.length && R.stains[0].t >= R.stains[0].max) R.stains = R.stains.filter((st) => st.t < st.max);
     if (sim) {
@@ -4477,7 +4558,7 @@ body { color: var(--paper-c); font-family: var(--f-body); -webkit-user-select: n
     if (!X.screen) drawScreenFx(g, sim);
     if (!X.hud) drawHUD(g, sim);
     if (!X.slot) drawSlot(g, sim);
-    if (!X.banners) { drawPurify(g, sim); drawBanners(g); drawThemeBan(g); }
+    if (!X.banners) { drawPurify(g, sim); drawBanners(g); drawThemeBan(g); drawRelicGet(g); drawSetFx(g); }
     if (!X.cut) drawCut(g, sim);
     setFlash(R.flash && !X.flash ? R.flash : null);
   };
@@ -4593,6 +4674,66 @@ body { color: var(--paper-c); font-family: var(--f-body); -webkit-user-select: n
     }
     g.globalAlpha = 1;
   }
+  /** Relic acquisition: the card flips in (0.25s), then a grade-coloured halo; 紅 gets particles + an ink stamp. */
+  function drawRelicGet(g) {
+    const q = R.relicGet; if (!q) return;
+    const G = D.GRADES[q.grade], r = D.RELIC_BY_ID[q.id]; if (!r) return;
+    const cx = W / 2, cy = 300, flip = Math.min(1, q.t / 0.25), out = U.clamp01((q.dur - q.t) / 0.25);
+    g.save(); g.globalAlpha = out;
+    if (flip >= 1 && q.grade > 0) { // halo
+      const k = Math.min(1, (q.t - 0.25) / 0.3), rr = 70 + k * 30;
+      g.globalCompositeOperation = 'lighter'; g.globalAlpha = out * (q.grade === 2 ? 0.85 : 0.6);
+      g.drawImage(A.glow(G.color, 128), cx - rr * 1.3, cy - rr * 1.3, rr * 2.6, rr * 2.6);
+      g.globalCompositeOperation = 'source-over'; g.globalAlpha = out;
+      if (q.t - 0.25 < dt0Safe() * 1.5 && !q.burst) { q.burst = 1; burst(cx, cy, q.grade === 2 ? 40 : 18, G.color, q.grade === 2 ? 320 : 200, { life: 0.8 }); ring(cx, cy, 30, q.grade === 2 ? 180 : 120, G.color, 0.45, 4); }
+    }
+    // card (flip = horizontal scale through 0)
+    g.translate(cx, cy); g.scale(Math.max(0.04, flip < 0.5 ? 1 - flip * 2 : (flip - 0.5) * 2), 1);
+    const back = flip < 0.5;
+    g.fillStyle = back ? '#1a1410' : '#16121c'; g.strokeStyle = back ? '#8a6a18' : G.color; g.lineWidth = 3;
+    frameBox(g, -62, -80, 124, 160, 10); g.fill(); g.stroke();
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    if (back) { g.font = '40px ' + FONT; g.fillStyle = '#8a6a18'; g.fillText('?', 0, 0); }
+    else {
+      g.font = '46px ' + FONT; g.fillStyle = r.cursed ? '#FF9A8A' : '#F2E8D5'; g.fillText((OF.UI && OF.UI.RELIC_GLYPH[q.id]) || '寶', 0, -18);
+      g.font = '15px ' + FONT; g.fillStyle = G.color; g.fillText(fitText(g, r.name, 112, 15, '#px ' + FONT), 0, 36);
+      g.font = 'bold 12px ' + FONT_B; g.fillText(G.name + '(' + G.han + ') 등급' + (r.fam ? ' · ' + D.FAMILIES.find((F) => F.id === r.fam).mark : ''), 0, 58);
+    }
+    g.restore();
+    if (q.grade === 2 && q.t > 0.25) { // 紅 stamp slams onto the card's corner
+      const k = U.clamp01((q.t - 0.25) / 0.18), sc = 2.2 - 1.2 * k;
+      g.save(); g.globalAlpha = out * Math.min(1, k * 2); g.translate(cx + 50, cy - 64); g.rotate(-0.2); g.scale(sc, sc);
+      g.fillStyle = 'rgba(194,20,40,0.92)'; frameBox(g, -20, -20, 40, 40, 4); g.fill();
+      g.strokeStyle = '#F2E8D5'; g.lineWidth = 1.5; frameBox(g, -16, -16, 32, 32, 3); g.stroke();
+      g.font = '26px ' + FONT; g.fillStyle = '#F2E8D5'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('紅', 0, 1);
+      g.restore();
+    }
+  }
+  function drawSetFx(g) {
+    if (!R.setFx) return; // set completion: the family mark swells out of the burst, above the banner
+    const F = D.FAMILIES.find((q2) => q2.id === R.setFx.fam), k = R.setFx.t / R.setFx.dur;
+    g.save(); g.globalAlpha = U.clamp01(1 - k) * 0.9; g.font = (60 + k * 60) + 'px ' + FONT; g.fillStyle = F.color; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.globalCompositeOperation = 'lighter'; g.fillText(F.mark, W / 2, 270); g.restore();
+  }
+  function dt0Safe() { return 1 / 60; }
+  /** HUD: 3 pips per family (殺/守/運) in the gold block, x 278–336, above the 運気 row; a finished set glows. */
+  function drawFamPips(g, sim) {
+    const n = sim.famN || {}, sets = sim.sets || {};
+    g.save(); g.textAlign = 'center'; g.textBaseline = 'alphabetic';
+    D.FAMILIES.forEach((F, i) => {
+      const x0 = 280 + i * 20, c = Math.min(D.SET_N, n[F.id] || 0), done = !!sets[F.id];
+      for (let k = 0; k < D.SET_N; k++) {
+        g.beginPath(); g.arc(x0 + k * 5.5, 57, 2.1, 0, 7);
+        if (k < c) { g.fillStyle = F.color; g.fill(); } else { g.strokeStyle = 'rgba(242,232,213,0.35)'; g.lineWidth = 1; g.stroke(); }
+      }
+      if (done) { g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.5 + 0.3 * Math.sin(R.time * 5); g.drawImage(A.glow(F.color, 32), x0 - 6, 47, 23, 20); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; }
+      g.font = (done ? 'bold ' : '') + '10px ' + FONT; g.fillStyle = done ? F.color : c ? 'rgba(242,232,213,0.75)' : 'rgba(242,232,213,0.3)';
+      g.fillText(F.mark, x0 + 5.5, 72);
+    });
+    g.restore();
+    R.pipRect = { x0: 277, x1: 339, y0: 54, y1: 73 };
+  }
+
   /** Small theme-name plate under the HUD (1.2s) when a new theme begins. */
   function drawThemeBan(g) {
     const b = R.themeBan; if (!b) return;
@@ -5386,8 +5527,7 @@ body { color: var(--paper-c); font-family: var(--f-body); -webkit-user-select: n
     g.font = 'bold 13px ' + FONT_B; g.fillStyle = '#E8C25A';
     g.fillText(U.fmt(sim.gold), W - 52, 45);
     coin(g, W - 52 - g.measureText(U.fmt(sim.gold)).width - 9, 41, 5.5);
-    g.font = 'bold 12px ' + FONT_B; g.fillStyle = '#B9B2C9';
-    g.fillText(sim.relics.length ? '유물 ' + sim.relics.length : '', W - 52, 62);
+    drawFamPips(g, sim);
     // progress hooks: text row (y 90) and the stage track on its own row (y 102) — never overlapping
     g.textAlign = 'left'; g.font = 'bold 12px ' + FONT_B; g.textBaseline = 'alphabetic';
     // one line: awakening and boss share stages 5/10/15, so they are a single hook (no duplicate right-hand text)
@@ -5865,12 +6005,26 @@ body { color: var(--paper-c); font-family: var(--f-body); -webkit-user-select: n
     });
   }
 
-  function relicCard(id, extra, act, arg, cls) {
-    const r = D.RELIC_BY_ID[id];
-    return '<button class="card relic ' + (r.cursed ? 'cursed ' : '') + (cls || '') + '" data-act="' + act + '" data-arg="' + arg + '">' +
+  // grade scales the numbers in a relic's text (curse downsides stay as written)
+  function gradeDesc(r, grade) {
+    const m = (D.GRADES[grade | 0] || D.GRADES[0]).mult;
+    if (m === 1) return r.desc;
+    if (r.cursed && !(r.mod && Object.values(r.mod).some((v) => v > 0))) return r.desc; // curse with no upside: nothing scales
+    let first = true;
+    return r.desc.replace(/([+]?)(\d+(?:\.\d+)?)(%p|%)/g, (all, sign, num, unit) => {
+      if (r.cursed && !first) return all; first = false;
+      const v = +num * m; return sign + (v >= 10 ? Math.round(v) : Math.round(v * 10) / 10) + unit;
+    });
+  }
+  UI.gradeDesc = gradeDesc;
+  function relicCard(id, extra, act, arg, cls, grade, i) {
+    const r = D.RELIC_BY_ID[id], gr = grade === undefined ? -1 : grade | 0, G = D.GRADES[gr];
+    const F = r.fam ? D.FAMILIES.find((q) => q.id === r.fam) : null;
+    return '<button class="card relic ' + (r.cursed ? 'cursed ' : '') + (G ? 'g-' + G.id + ' flip ' : '') + (cls || '') + '" data-act="' + act + '" data-arg="' + arg + '"' + (G ? ' style="animation-delay:' + ((i | 0) * 0.08) + 's"' : '') + '>' +
       '<span class="seal">' + RELIC_GLYPH[id] + '</span>' +
       '<span class="cname fit">' + esc(r.name) + (r.cursed ? ' <em>저주</em>' : '') + '</span>' +
-      '<span class="cdesc">' + esc(r.desc) + '</span>' + (extra || '') + '</button>';
+      (G || F ? '<span class="ctags">' + (G ? '<i class="grade">' + G.name + '·' + G.han + '</i>' : '') + (F ? '<i class="fam f-' + F.id + '">' + F.mark + '</i>' : '') + '</span>' : '') +
+      '<span class="cdesc">' + esc(G ? gradeDesc(r, gr) : r.desc) + '</span>' + (extra || '') + '</button>';
   }
 
   /* ------------------------------------------------------------ title & meta */
@@ -5966,7 +6120,7 @@ body { color: var(--paper-c); font-family: var(--f-body); -webkit-user-select: n
   UI.relic = function (sim) {
     const c = sim.choice;
     UI.show('relic', '<div class="panel mid"><h2>유물 제단</h2><div class="sub">하나를 고른다 — 이번엔 무엇이 나올까</div><div class="cards3">' +
-      c.options.map((id, i) => relicCard(id, '', 'relic', i)).join('') + '</div>' +
+      c.options.map((id, i) => relicCard(id, '', 'relic', i, '', (c.grades || [])[i] | 0, i)).join('') + '</div>' +
       '<button class="btn sm" data-act="relic" data-arg="-1">지나친다 (+15 골드)</button></div>');
   };
 
@@ -6028,7 +6182,7 @@ body { color: var(--paper-c); font-family: var(--f-body); -webkit-user-select: n
 
   UI.shop = function (sim) {
     const items = sim.choice.items.map((it, i) => {
-      if (it.kind === 'relic') return relicCard(it.id, '<span class="price ' + (sim.gold >= it.price ? '' : 'no') + '">' + it.price + ' 골드</span>', 'shop', i, it.sold ? 'sold' : sim.gold >= it.price ? '' : 'poor');
+      if (it.kind === 'relic') return relicCard(it.id, '<span class="price ' + (sim.gold >= it.price ? '' : 'no') + '">' + it.price + ' 골드</span>', 'shop', i, it.sold ? 'sold' : sim.gold >= it.price ? '' : 'poor', it.grade | 0, i);
       if (it.kind === 'heal') return '<button class="card relic ' + (it.sold ? 'sold' : sim.gold >= it.price ? '' : 'poor') + '" data-act="shop" data-arg="' + i + '"><span class="seal">藥</span><span class="cname">약초 꾸러미</span><span class="cdesc">체력 40% 회복</span><span class="price">' + it.price + ' 골드</span></button>';
       return '<button class="card relic cursed ' + (it.sold ? 'sold' : '') + '" data-act="shop" data-arg="' + i + '"><span class="seal">血</span><span class="cname">피의 거래</span><span class="cdesc">최대 체력 -15% → 공격력 +20%</span><span class="price">체력으로 지불</span></button>';
     }).join('');
@@ -6405,6 +6559,7 @@ body { color: var(--paper-c); font-family: var(--f-body); -webkit-user-select: n
       clear: () => { const s = S.sim; for (const e of s.enemies) { e.noReward = false; e.shield = 0; e.revive = 0; s.dealDamage(e, 1e9, { kind: 'ult', noCombo: true }); } s.queue = []; },
       die: () => { const s = S.sim; s.p.invuln = 0; s.hurtPlayer(1e6, { unblockable: true, src: 'test' }); },
       bot: (on) => { S.bot = on ? new OF.Bot(S.sim, 5, 'random') : null; },
+      relic: (id, grade) => { S.sim.addRelic(id, grade | 0); },
     },
   };
 

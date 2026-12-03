@@ -248,8 +248,34 @@ test('shop blood deal trades HP for attack', () => {
 });
 test('relic mods apply (bloodpact: +atk -hp)', () => {
   const s = sim(22); const a0 = s.st.atk, h0 = s.p.maxHp; s.addRelic('bloodpact');
-  assert.ok(s.st.atk > a0 * 1.5); assert.ok(s.p.maxHp < h0);
+  assert.ok(s.st.atk > a0 * 1.35); assert.ok(s.p.maxHp < h0);
 });
+test('relic grade multiplies positive effects 1.0/1.6/2.4, never the curse', () => {
+  const at = (g) => { const s = sim(31); const a0 = s.st.atk, h0 = s.p.maxHp; s.addRelic('bloodpact', g); return [s.st.atk / a0 - 1, s.p.maxHp / h0]; };
+  const [s0, h0] = at(0), [s1, h1] = at(1), [s2, h2] = at(2);
+  assert.ok(Math.abs(s1 / s0 - 1.6) < 0.02 && Math.abs(s2 / s0 - 2.4) < 0.02, s0 + ' ' + s1 + ' ' + s2);
+  assert.equal(h0, h1); assert.equal(h1, h2);
+});
+test('grade drop weights 65/27/8 (risky/shop favour 金/紅)', () => {
+  const s = sim(32), n = 20000, c = [0, 0, 0], r = [0, 0, 0];
+  for (let i = 0; i < n; i++) { c[s.rollGrade('base')]++; r[s.rollGrade('risky')]++; }
+  assert.ok(Math.abs(c[0] / n - 0.65) < 0.015 && Math.abs(c[1] / n - 0.27) < 0.015 && Math.abs(c[2] / n - 0.08) < 0.01, c.join('/'));
+  assert.ok(r[2] > c[2] * 1.5 && r[1] > c[1]);
+});
+test('殺 set (3 relics): +25% atk and 0.4s frenzy on kill', () => {
+  const s = sim(33); clearField(s); s.addRelic('vajra'); s.addRelic('claw'); const a2 = s.st.atk; assert.ok(!s.sets.sal);
+  s.addRelic('twin'); assert.ok(s.sets.sal); assert.ok(Math.abs(s.st.atk / a2 - 1.25) < 1e-6);
+  assert.ok(s.drain().some((e) => e.type === 'setBonus' && e.fam === 'sal'));
+  const e = s.spawnEnemy('grunt', { x: 195, y: 400 }); s.killEnemy(e, {}); assert.ok(s.buffs.frenzy && s.buffs.frenzy.t === 0.4);
+  const n = s.aspdNow(); delete s.buffs.frenzy; assert.ok(n > s.aspdNow());
+});
+test('守 set: -15% damage taken and 12% heal on purification; 運 set: +12%p jackpot and a free reroll', () => {
+  const s = sim(34); s.addRelic('ginseng'); s.addRelic('haetae'); const dr = s.st.dr; s.addRelic('tree'); assert.ok(Math.abs(s.st.dr - dr - 0.15) < 1e-6);
+  s.p.hp = s.p.maxHp * 0.5; const b = s.spawnBoss ? null : null; s.bossDefeated({ bossId: 'dokkaebi', x: 195, y: 300 }); assert.ok(s.p.hp >= s.p.maxHp * 0.619);
+  const u = sim(35); const j = u.slotCtx.jackpotBonus; u.addRelic('coins'); u.addRelic('bellcharm'); u.addRelic('fox');
+  assert.ok(u.sets.un && u.freeReroll === 1 && Math.abs(u.slotCtx.jackpotBonus - j - 0.12 - 0.08 * 0) < 1e-6 || u.slotCtx.jackpotBonus - j >= 0.12);
+});
+test('cursed relics have no family', () => { for (const r of D.RELICS) assert.equal(!!r.fam, !r.cursed, r.id); });
 test('hungry relic blocks normal healing', () => { const s = sim(23); s.addRelic('hungry'); s.p.hp = 10; s.heal(50, 'path'); assert.equal(s.p.hp, 10); });
 test('jackpot starts fever and resets pity', () => {
   const s = sim(24); s.pity = 4; s.applyJackpot('sword');

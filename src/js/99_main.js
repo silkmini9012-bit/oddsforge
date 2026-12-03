@@ -316,6 +316,7 @@
       clear: () => { const s = S.sim; for (const e of s.enemies) { e.noReward = false; e.shield = 0; e.revive = 0; s.dealDamage(e, 1e9, { kind: 'ult', noCombo: true }); } s.queue = []; },
       die: () => { const s = S.sim; s.p.invuln = 0; s.hurtPlayer(1e6, { unblockable: true, src: 'test' }); },
       bot: (on) => { S.bot = on ? new OF.Bot(S.sim, 5, 'random') : null; },
+      relic: (id, grade) => { S.sim.addRelic(id, grade | 0); },
     },
   };
 

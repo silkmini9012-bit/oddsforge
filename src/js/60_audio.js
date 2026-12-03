@@ -98,6 +98,9 @@
         case 'tier': for (let i = 0; i < 3; i++) tone('square', hz(PENT[(U.fin(o.tier, 0) * 2 + i) % PENT.length] + 12), 0, 0.12, 0.09, i * 0.05, 3500); break;
         case 'coin': tone('square', 1320, 1320, 0.05, 0.06, 0, 5000); tone('square', 1760, 1760, 0.08, 0.06, 0.05, 5000); break;
         case 'ui': tone('triangle', 660, 520, 0.07, 0.12); break;
+        case 'hong': tone('sine', 196, 194, 1.4, 0.4); [0, 7, 12, 19].forEach((q, i) => tone('triangle', hz(q + 12), 0, 0.5, 0.16, i * 0.06)); noise(0.3, 0.35, 900, 'bandpass'); break; // red-grade relic: low bell + rising pentatonic
+        case 'goldGrade': [0, 7].forEach((q, i) => tone('triangle', hz(q + 14), 0, 0.3, 0.12, i * 0.07)); break;
+        case 'setBonus': tone('sawtooth', 110, 55, 0.6, 0.3, 0, 900); noise(0.5, 0.5, 400, 'lowpass'); [0, 4, 7, 12, 16].forEach((q, i) => tone('square', hz(q + 12), 0, 0.18, 0.08, 0.1 + i * 0.05, 3500)); break;
         case 'heart': tone('sine', 60, 40, 0.14, 0.5); tone('sine', 55, 38, 0.12, 0.38, 0.18); break;
         case 'explode': noise(0.5, 0.6, 250, 'lowpass'); tone('sine', 90, 30, 0.5, 0.5); break;
         case 'ult': tone('sawtooth', 220, 880, 0.5, 0.2, 0, 3000); noise(0.7, 0.3, 3000, 'highpass'); tone('sine', 80, 40, 0.9, 0.5, 0.2); break;

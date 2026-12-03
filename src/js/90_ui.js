@@ -66,12 +66,26 @@
     });
   }
 
-  function relicCard(id, extra, act, arg, cls) {
-    const r = D.RELIC_BY_ID[id];
-    return '<button class="card relic ' + (r.cursed ? 'cursed ' : '') + (cls || '') + '" data-act="' + act + '" data-arg="' + arg + '">' +
+  // grade scales the numbers in a relic's text (curse downsides stay as written)
+  function gradeDesc(r, grade) {
+    const m = (D.GRADES[grade | 0] || D.GRADES[0]).mult;
+    if (m === 1) return r.desc;
+    if (r.cursed && !(r.mod && Object.values(r.mod).some((v) => v > 0))) return r.desc; // curse with no upside: nothing scales
+    let first = true;
+    return r.desc.replace(/([+]?)(\d+(?:\.\d+)?)(%p|%)/g, (all, sign, num, unit) => {
+      if (r.cursed && !first) return all; first = false;
+      const v = +num * m; return sign + (v >= 10 ? Math.round(v) : Math.round(v * 10) / 10) + unit;
+    });
+  }
+  UI.gradeDesc = gradeDesc;
+  function relicCard(id, extra, act, arg, cls, grade, i) {
+    const r = D.RELIC_BY_ID[id], gr = grade === undefined ? -1 : grade | 0, G = D.GRADES[gr];
+    const F = r.fam ? D.FAMILIES.find((q) => q.id === r.fam) : null;
+    return '<button class="card relic ' + (r.cursed ? 'cursed ' : '') + (G ? 'g-' + G.id + ' flip ' : '') + (cls || '') + '" data-act="' + act + '" data-arg="' + arg + '"' + (G ? ' style="animation-delay:' + ((i | 0) * 0.08) + 's"' : '') + '>' +
       '<span class="seal">' + RELIC_GLYPH[id] + '</span>' +
       '<span class="cname fit">' + esc(r.name) + (r.cursed ? ' <em>저주</em>' : '') + '</span>' +
-      '<span class="cdesc">' + esc(r.desc) + '</span>' + (extra || '') + '</button>';
+      (G || F ? '<span class="ctags">' + (G ? '<i class="grade">' + G.name + '·' + G.han + '</i>' : '') + (F ? '<i class="fam f-' + F.id + '">' + F.mark + '</i>' : '') + '</span>' : '') +
+      '<span class="cdesc">' + esc(G ? gradeDesc(r, gr) : r.desc) + '</span>' + (extra || '') + '</button>';
   }
 
   /* ------------------------------------------------------------ title & meta */
@@ -167,7 +181,7 @@
   UI.relic = function (sim) {
     const c = sim.choice;
     UI.show('relic', '<div class="panel mid"><h2>유물 제단</h2><div class="sub">하나를 고른다 — 이번엔 무엇이 나올까</div><div class="cards3">' +
-      c.options.map((id, i) => relicCard(id, '', 'relic', i)).join('') + '</div>' +
+      c.options.map((id, i) => relicCard(id, '', 'relic', i, '', (c.grades || [])[i] | 0, i)).join('') + '</div>' +
       '<button class="btn sm" data-act="relic" data-arg="-1">지나친다 (+15 골드)</button></div>');
   };
 
@@ -229,7 +243,7 @@
 
   UI.shop = function (sim) {
     const items = sim.choice.items.map((it, i) => {
-      if (it.kind === 'relic') return relicCard(it.id, '<span class="price ' + (sim.gold >= it.price ? '' : 'no') + '">' + it.price + ' 골드</span>', 'shop', i, it.sold ? 'sold' : sim.gold >= it.price ? '' : 'poor');
+      if (it.kind === 'relic') return relicCard(it.id, '<span class="price ' + (sim.gold >= it.price ? '' : 'no') + '">' + it.price + ' 골드</span>', 'shop', i, it.sold ? 'sold' : sim.gold >= it.price ? '' : 'poor', it.grade | 0, i);
       if (it.kind === 'heal') return '<button class="card relic ' + (it.sold ? 'sold' : sim.gold >= it.price ? '' : 'poor') + '" data-act="shop" data-arg="' + i + '"><span class="seal">藥</span><span class="cname">약초 꾸러미</span><span class="cdesc">체력 40% 회복</span><span class="price">' + it.price + ' 골드</span></button>';
       return '<button class="card relic cursed ' + (it.sold ? 'sold' : '') + '" data-act="shop" data-arg="' + i + '"><span class="seal">血</span><span class="cname">피의 거래</span><span class="cdesc">최대 체력 -15% → 공격력 +20%</span><span class="price">체력으로 지불</span></button>';
     }).join('');
