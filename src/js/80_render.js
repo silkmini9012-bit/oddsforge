@@ -146,7 +146,7 @@
       case 'chargeLv': ring(e.x, e.y, 40, 14, e.lv === 2 ? '#FFD45A' : D.FORMS[p.form].glow, 0.25, 3); OF.Audio.play('charge', { lv: e.lv }); break;
       case 'dash': for (let i = 0; i < 8; i++) part({ x: e.x, y: e.y + 10, vx: -e.dx * 120 + (U.rand() - 0.5) * 60, vy: -e.dy * 120 + (U.rand() - 0.5) * 60, size: 5, color: 'rgba(242,232,213,0.5)', max: 0.35, drag: 4, kind: 'puff', add: false }); OF.Audio.play('dash'); break;
       case 'playerHit':
-        shake(e.dmg > 20 ? 14 : 7); flash('#C2263B', 0.32);
+        shake(e.dmg > 20 ? 14 : 7); flash('#C2263B', 0.1); R.hurtEdge = 0.3;
         R.hurtDir = U.rand() < 0.5 ? -1 : 1;
         text(e.x, e.y - 70, '-' + U.fmt(e.dmg), '#FF4A5A', 18, { vy: -50 });
         burst(e.x, e.y, 12, '#C2263B', 220, { life: 0.4, add: false });
@@ -283,6 +283,7 @@
     R.banners = R.banners.filter((b) => b.t < b.dur);
     if (R.banners.length > 4) R.banners.splice(0, R.banners.length - 4);
     if (R.cut) { R.cut.t += dt; if (R.cut.t >= R.cut.dur) R.cut = null; }
+    if (R.hurtEdge > 0) R.hurtEdge = Math.max(0, R.hurtEdge - dt * 1.2);
     if (R.flash) { R.flash.a -= dt * 2.2; if (R.flash.a <= 0) R.flash = null; }
     R.shakeM *= Math.exp(-dt * 9);
     if (R.shakeM < 0.3) R.shakeM = 0;
@@ -543,7 +544,10 @@
       if (e.state === 'windup') { const k = 1 - U.clamp01(e.windT / 0.6); sx *= 1 - 0.03 * k; sy *= 1 + 0.05 * k; ox += Math.sin(t * 60) * 1.5 * k; }
       if (e.ai === 'kamikaze') sx *= 1 + Math.sin(e.t * 12) * 0.05;
       if (e.hitT > 0) { const k = U.clamp01(e.hitT / 0.12); ox -= (dx / dl) * 6 * k; oy -= (dy / dl) * 6 * k; } // 6px knockback
-      const flash = e.hitT > 0.04 ? 0.85 : 0; // ~80ms white flash
+      // white flash: 60ms once per hit, re-armed at most every 180ms (constant hits never paint the foe white)
+      if (e.hitT > (ac.lastHitT || 0) + 0.001 && R.time - (ac.flashAt || -1) > 0.18) ac.flashAt = R.time;
+      ac.lastHitT = e.hitT;
+      const flash = R.time - (ac.flashAt || -1) < 0.06 ? 0.7 : 0;
       const fy = pos.y + hpx * 0.35;
       const cy = fy - hpx * 0.5;
       let a = 1, rise = 1;
@@ -594,7 +598,7 @@
       const k = U.clamp01(c.t / c.dur);
       const spr = A.battle(c.kind, c.id, c.mut, c.h);
       const e = U.ease.outCubic(k);
-      drawActor(g, spr, c.x, c.fy + 10 * e, { rot: c.dir * 1.15 * e, sx: 1 - 0.15 * e, sy: 1 - 0.25 * e, alpha: 1 - k, flash: k < 0.15 ? 0.9 : 0, patch: 0.3 * (1 - k), rim: false, shadowK: 1 - e * 0.5 });
+      drawActor(g, spr, c.x, c.fy + 10 * e, { rot: c.dir * 1.15 * e, sx: 1 - 0.15 * e, sy: 1 - 0.25 * e, alpha: 1 - k, flash: c.t < 0.06 ? 0.6 : 0, patch: 0.3 * (1 - k), rim: false, shadowK: 1 - e * 0.5 });
     }
   }
 
@@ -690,7 +694,9 @@
       g.drawImage(A.glow('#FF3B2C', 128), pos.x - gs / 2, cy - gs / 2, gs, gs);
       g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
     }
-    drawActor(g, spr, pos.x + ox, fy + oy, { sx, sy, rot: ac.tilt, alpha: e.dmgTakenMul === 0 ? 0.55 : 1, flash: e.hitT > 0.04 ? 0.5 : 0, patch: 0.55, shadowK: 1.1 });
+    if (e.hitT > (ac.lastHitT || 0) + 0.001 && R.time - (ac.flashAt || -1) > 0.18) ac.flashAt = R.time;
+    ac.lastHitT = e.hitT;
+    drawActor(g, spr, pos.x + ox, fy + oy, { sx, sy, rot: ac.tilt, alpha: e.dmgTakenMul === 0 ? 0.55 : 1, flash: R.time - (ac.flashAt || -1) < 0.06 ? 0.45 : 0, patch: 0.55, shadowK: 1.1 });
     const rr = Math.max(e.r * 1.25, spr.w * 0.5);
     if (e.shield > 0) {
       drawBeadShield(g, pos.x, cy, rr, t);
@@ -726,12 +732,13 @@
     }
     if (p.dashT > 0) { const l = Math.hypot(p.dvx || 0, p.dvy || 0) || 1; sx *= 0.92; sy *= 1.08; rot += U.clamp((p.dvx || 0) / l, -1, 1) * 0.12; }
     let flash = 0;
-    if (p.hurtT > 0) { const k = U.clamp01(p.hurtT / 0.28); oy += 6 * k; ox += R.hurtDir * 2 * k; flash = p.hurtT > 0.2 ? 0.9 : 0; }
+    // one 60ms white flash per hit, never a persistent overlay; the painted art is always visible
+    if (p.hurtT > 0) { const k = U.clamp01(p.hurtT / 0.28); oy += 6 * k; ox += R.hurtDir * 2 * k; flash = p.hurtT > 0.22 ? 0.75 : 0; }
     let a = 1;
     if (p.dead) {
       const k = U.clamp01(p.deadT / 0.9);
       rot += 1.25 * U.ease.outCubic(k) * R.hurtDir; a = 1 - U.clamp01((p.deadT - 0.3) / 0.9); oy += 10 * k; flash = 0;
-    } else if (p.invuln > 0 && p.hurtT <= 0 && p.dashT <= 0 && p.invuln < 30) flash = Math.max(flash, 0.28 * (0.5 + 0.5 * Math.sin(R.time * 40))); // i-frame shimmer
+    } else if (p.invuln > 0 && p.invuln < 30 && flash === 0) a = Math.floor(R.time / 0.06) % 2 ? 0.5 : 1; // i-frames: alpha 1.0↔0.5, 120ms cycle
     const fy = pos.y + hpx * 0.3;
     const cy = fy - hpx * 0.5;
     // fever / ult aura (the awakened-form glow is baked into the under-layer)
@@ -976,12 +983,13 @@
   }
   function drawScreenFx(g, sim) {
     const t = R.time;
-    if (sim.berserk()) { // red pulse on the screen edges only (four cached strips, not a full-screen layer)
+    const zb = sim.berserk();
+    if (zb || R.hurtEdge > 0.01) { // red pulse on the screen edges only (cached strips, not a full-screen layer)
       const v = berserkVignette();
-      g.globalAlpha = 0.55 + 0.25 * Math.sin(t * 8.4);
-      g.drawImage(v.side, 0, 0, 56, H);
-      g.save(); g.translate(W, 0); g.scale(-1, 1); g.drawImage(v.side, 0, 0, 56, H); g.restore();
-      g.drawImage(v.top, 0, H - 70, W, 70);
+      g.globalAlpha = Math.min(0.3, Math.max(zb ? 0.24 + 0.06 * Math.sin(t * 8.4) : 0, R.hurtEdge || 0)); // ≤0.3; centre 55% keeps original colour
+      g.drawImage(v.side, 0, 0, 64, H);
+      g.save(); g.translate(W, 0); g.scale(-1, 1); g.drawImage(v.side, 0, 0, 64, H); g.restore();
+      g.drawImage(v.top, 0, H - 80, W, 80);
       g.globalAlpha = 1;
     }
     if (sim.fever > 0) { // fever frame: field only, so it never runs through the HUD / portrait talisman

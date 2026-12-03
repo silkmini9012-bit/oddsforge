@@ -415,16 +415,30 @@
     }
     if (mut && D.MUTATIONS[mut]) base = tintOf(base, D.MUTATIONS[mut].color, mut === 'glass' ? 0.38 : 0.3);
     const tintCol = kind === 'hero' ? D.FORMS[id].glow : PAL.gold;
-    // rim light baked into the body: gold silhouette offset 2px (and a fainter second pass), body on top
+    // rim light: a 1px gold OUTLINE only (offset 1px up-right, alpha 0.28), cut by a hard body mask so it never
+    // tints the interior of soft / semi-transparent painted areas — interior brightness is untouched.
     const pad = 3, pp = Math.round(pad * k);
     const withPad = (src2) => { const c = A.canvas(base.width + pp * 2, base.height + pp * 2); c.getContext('2d').drawImage(src2, pp, pp); return c; };
     const plain = withPad(base);
-    const rimSil = tintOf(base, PAL.gold, 1);
-    const img = A.canvas(plain.width, plain.height);
-    { const g = img.getContext('2d');
-      g.globalAlpha = 0.7; g.drawImage(rimSil, pp + 2 * k, pp - 2 * k);
-      g.globalAlpha = 0.3; g.drawImage(rimSil, pp - 2 * k, pp - 1 * k);
-      g.globalAlpha = 1; g.drawImage(base, pp, pp); }
+    const img = withPad(base);
+    try {
+      const W2 = plain.width, H2 = plain.height;
+      const pg = plain.getContext('2d');
+      const src3 = pg.getImageData(0, 0, W2, H2).data;
+      const rim = pg.createImageData(W2, H2), rd = rim.data;
+      const off = Math.max(1, Math.round(k)), th = 40;
+      for (let y = 0; y < H2; y++) {
+        for (let x = 0; x < W2; x++) {
+          const i = (y * W2 + x) * 4;
+          if (src3[i + 3] > th) continue;
+          const sx = x - off, sy = y + off; // pixel to the lower-left belongs to the body → this pixel is the up-right edge
+          if (sx < 0 || sy >= H2) continue;
+          if (src3[(sy * W2 + sx) * 4 + 3] > th) { rd[i] = 232; rd[i + 1] = 194; rd[i + 2] = 90; rd[i + 3] = 71; } // 0.28 alpha
+        }
+      }
+      const rc = A.canvas(W2, H2); rc.getContext('2d').putImageData(rim, 0, 0);
+      img.getContext('2d').drawImage(rc, 0, 0);
+    } catch (e) { /* tainted canvas (file:// dev) → no rim, body stays original */ }
     const bw = base.width / k, bh = base.height / k;
     // under-layer: radial dark patch behind the body + ground contact shadow (+ boss back-glow), one blit per frame
     const uk = k * 0.5, uw = Math.max(bw * 1.8, kind === "boss" ? bh * 1.3 : 0), uh = bh * 1.0 + 14;

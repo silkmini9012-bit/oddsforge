@@ -1,0 +1,8 @@
+{
+ "assets": [
+  {
+   "file": "assets/battle/npc_dealer.webp",
+   "use": "도박장 딜러(도깨비 도박꾼) — 도박장/상점 화면에 크게 배치, 주사위를 굴리는 연출"
+  }
+ ]
+}
