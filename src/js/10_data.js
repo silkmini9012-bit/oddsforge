@@ -38,13 +38,13 @@
       heavy: { lv1: 4.0, lv2: 8.5, crack: 5.0, crackW: 112, wave: 3.8, waveR: 260 },
       ult: { name: '만귀참(萬鬼斬)', mult: 2.6, hits: 10 },
       skills: ['귀검파', '지맥 균열', '만귀참'] },
-    { id: 2, name: '염화 신장', title: '불의 장수 단월', role: '원거리 폭딜', atkMul: 1.55 * 1.5, hpAdd: 50,
+    { id: 2, name: '염화 신장', title: '불의 장수 단월', role: '원거리 폭딜', atkMul: 1.55 * 1.42, hpAdd: 50,
       color: '#FFD9B8', glow: '#FF6B2C', accent: '#7A5CFF',
       tap: { kind: 'bolt', count: 3, spread: 0.16, speed: 980, mult: 0.62, mults: [1, 1, 1.35] },
       heavy: { lv1: 1.1, lv1Count: 7, lv2: 11, beamW: 64, wave: 2.8, waveR: 200 },
       ult: { name: '천화우(天火雨)', mult: 2.2, hits: 42 },
       skills: ['화염 삼연참', '염주 화주', '천화우'] },
-    { id: 3, name: '만신', title: '신령의 만신 단월', role: '소환·지속딜', atkMul: 1.55 * 1.5 * 1.45, hpAdd: 80,
+    { id: 3, name: '만신', title: '신령의 만신 단월', role: '소환·지속딜', atkMul: 1.55 * 1.42 * 1.32, hpAdd: 80,
       color: '#FFE7B0', glow: '#C9A227', accent: '#7A5CFF',
       tap: { kind: 'bell', radius: 132, mult: 0.85, spirit: 1.0, mults: [1, 1, 1.4] },
       spirits: { count: 3, interval: 0.55, mult: 0.38 },
@@ -104,13 +104,13 @@
   D.FOE_ORDER = ['grunt', 'paper', 'lantern', 'monk', 'crow', 'archer', 'hound', 'effigy'];
 
   D.BOSSES = {
-    dokkaebi: { no: 1, name: '도깨비 대왕', title: '금강방망이의 주인', hp: 1300, dmg: 16, r: 46, gold: 80, soul: 15,
+    dokkaebi: { no: 1, name: '도깨비 대왕', title: '금강방망이의 주인', hp: 1150, dmg: 14, r: 46, gold: 80, soul: 15,
       desc: '내려찍기와 금강 방패. 방패는 강타 2회로만 깨진다.', color: '#FF6B2C' },
     gumiho: { no: 2, name: '구미호', title: '천년 여우', hp: 4200, dmg: 20, r: 40, gold: 120, soul: 25,
       desc: '여우불 탄막과 분신. 분신은 광역으로 걷어내라.', color: '#F2E8D5' },
-    bride: { no: 3, name: '원귀 신부', title: '혼례를 못 치른 한', hp: 8600, dmg: 27, r: 42, gold: 170, soul: 35,
+    bride: { no: 3, name: '원귀 신부', title: '혼례를 못 치른 한', hp: 9800, dmg: 32, r: 42, gold: 170, soul: 35,
       desc: '슬롯을 봉인하는 혼서(婚書). 혼서 두 장을 찢으면 봉인이 풀린다.', color: '#C2263B' },
-    imugi: { no: 4, name: '먹 이무기', title: '승천을 꿈꾸는 먹룡', hp: 16000, dmg: 32, r: 52, gold: 260, soul: 60,
+    imugi: { no: 4, name: '먹 이무기', title: '승천을 꿈꾸는 먹룡', hp: 19500, dmg: 38, r: 52, gold: 260, soul: 60,
       desc: '역린 방패와 승천 시한. 시한 안에 쓰러뜨려라.', color: '#35E0A1' },
   };
 
@@ -132,9 +132,9 @@
     s = Math.max(1, OF.U.fin(s, 1));
     const k = s - 1;
     return {
-      hp: 1 + 0.27 * k + 0.018 * k * k,
-      dmg: 1 + 0.07 * k,
-      count: Math.round(7 + k * 0.85),
+      hp: 1 + 0.25 * k + 0.03 * k * k,
+      dmg: 1 + 0.09 * k,
+      count: Math.round(6 + k * 0.42),
     };
   };
   D.bossScale = function (s) {

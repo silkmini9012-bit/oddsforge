@@ -1423,13 +1423,13 @@
       switch (e.bossId) {
         case 'dokkaebi':
           if (e.patT <= 0) {
-            e.patT = 3.4 * enr;
-            this.zone({ kind: 'circle', x: p.x, y: p.y, r: 70, delay: 1.1, dmg: e.dmg, src: 'slam' });
+            e.patT = 3.9 * enr;
+            this.zone({ kind: 'circle', x: p.x, y: p.y, r: 66, delay: 1.15, dmg: e.dmg, src: 'slam' });
             this.emit('bossAct', { id: e.bossId, act: 'slam' });
           }
           if (e.patT2 <= 0) {
-            e.patT2 = 7.5 * enr;
-            this.zone({ kind: 'hline', y: p.y, h: 60, delay: 1.15, dmg: e.dmg * 0.9, src: 'sweep' });
+            e.patT2 = 9 * enr;
+            this.zone({ kind: 'hline', y: p.y, h: 56, delay: 1.25, dmg: e.dmg * 0.75, src: 'sweep' });
             this.emit('bossAct', { id: e.bossId, act: 'sweep' });
           }
           if (e.patT3 <= 0) {
@@ -1443,7 +1443,7 @@
           e.dmgTakenMul = illus ? 0 : 1;
           if (e.patT <= 0) {
             e.patT = (illus ? 3.2 : 2.3) * enr;
-            this.fan(e.x, e.y + 20, Math.atan2(p.y - e.y, p.x - e.x), frac < 0.5 ? 7 : 5, 0.2, 210, e.dmg * 0.8, 'fox');
+            this.fan(e.x, e.y + 20, Math.atan2(p.y - e.y, p.x - e.x), frac < 0.5 ? 7 : 5, 0.2, 200, e.dmg * 0.62, 'fox');
           }
           if (e.patT2 <= 0) {
             e.patT2 = 6;

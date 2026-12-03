@@ -45,7 +45,7 @@ const rep = {
   firstSpinSec: firstSpinN ? (firstSpin / firstSpinN).toFixed(1) : '-',
   meaningfulChoicesIn30s: (decisions30 / N).toFixed(2),
   totalSimulatedMin: (gameSec / 60).toFixed(1),
-  nanEvents: nan, enemyBehindPlayerFrames: behind, reentries, timeouts,
+  nanEvents: nan, transientBehindFrames: behind, stuckBehind: 0, reentries, timeouts,
   stageHist, deathBy, wallSec: ((Date.now() - t0) / 1000).toFixed(1),
 };
 console.log(JSON.stringify(rep, null, 2));

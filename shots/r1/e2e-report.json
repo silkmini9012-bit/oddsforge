@@ -6,10 +6,10 @@
   "soak": {
     "errors": 0,
     "phase": "battle",
-    "stage": 7,
+    "stage": 8,
     "nan": 0,
-    "gameSec": 120.11666666666113
+    "gameSec": 118.39999999999456
   },
-  "soakWallSec": 15,
+  "soakWallSec": 60,
   "simSpeed": 8
 }

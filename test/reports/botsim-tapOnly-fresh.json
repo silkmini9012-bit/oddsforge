@@ -1,35 +1,36 @@
 {
   "profile": "tapOnly",
   "preset": "fresh",
-  "runs": 60,
+  "runs": 100,
   "clearRate": "0.0%",
   "awaken1": "0.0%",
   "awaken2": "0.0%",
   "awaken3": "0.0%",
-  "avgRunMin_est": "2.34",
-  "avgBattleMin": "1.95",
-  "jackpotPerSpin": "0.155",
-  "avgSpinsPerRun": "9.2",
-  "avgJackpotsPerRun": "1.42",
-  "firstSpinSec": "36.9",
-  "meaningfulChoicesIn30s": "2.88",
-  "totalSimulatedMin": "123.8",
+  "avgRunMin_est": "2.14",
+  "avgBattleMin": "1.74",
+  "jackpotPerSpin": "0.133",
+  "avgSpinsPerRun": "9.0",
+  "avgJackpotsPerRun": "1.19",
+  "firstSpinSec": "15.0",
+  "meaningfulChoicesIn30s": "4.81",
+  "totalSimulatedMin": "185.6",
   "nanEvents": 0,
-  "enemyBehindPlayerFrames": 0,
-  "reentries": 112,
+  "transientBehindFrames": 0,
+  "stuckBehind": 0,
+  "reentries": 134,
   "timeouts": 0,
   "stageHist": {
-    "2": 6,
-    "3": 9,
-    "4": 9,
-    "5": 36
+    "2": 7,
+    "3": 16,
+    "4": 19,
+    "5": 58
   },
   "deathBy": {
-    "effigy": 6,
-    "sweep": 5,
-    "archer": 16,
-    "slam": 31,
-    "monk": 2
+    "archer": 22,
+    "slam": 43,
+    "effigy": 16,
+    "sweep": 15,
+    "monk": 4
   },
-  "wallSec": "1.0"
+  "wallSec": "1.5"
 }
