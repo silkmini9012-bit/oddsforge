@@ -4,7 +4,7 @@ const { chromium } = require('playwright');
 const fs = require('fs');
 const path = require('path');
 const ROOT = path.join(__dirname, '..');
-const OUT = path.join(ROOT, 'shots', process.env.ROUND || 'r5');
+const OUT = path.join(ROOT, 'shots', process.env.ROUND || 'r6');
 fs.mkdirSync(OUT, { recursive: true });
 
 (async () => {
@@ -88,6 +88,15 @@ fs.mkdirSync(OUT, { recursive: true });
   await ev(() => { const s = window.__OF.state.sim; const e = s.spawnEnemy('monk', { noMut: true, x: 195, y: 330 }); if (e) { e.emerge = 0.02; e.shield = Math.max(e.shield, 2); e.shieldMax = Math.max(e.shieldMax, 2); } });
   await wait(700);
   await shot('b_bead_barrier');
+  // R6 (1): three elites side by side — ⚠ > name(+badge) > hint, ≤2 labels each, no label rectangles touching
+  await ev(() => { const s = window.__OF.state.sim; const xs = [92, 195, 298];
+    ['monk', 'hound', 'effigy'].forEach((t, i) => { const e = s.spawnEnemy(t, { noMut: true, x: xs[i], y: 300 }); if (e) { e.emerge = 0.02; if (i === 1) e.mut = 'glass'; } }); });
+  await wait(2600); // let the elite intro banners pass
+  await page.waitForFunction(() => { const s = window.__OF.state.sim; const el = s.enemies.filter((q) => !q.dead && q.elite && q.type === 'hound'); if (el[0] && el[0].state !== 'windup') { el[0].state = 'windup'; el[0].windT = 0.55; } return (window.OF.Render.labelsFrame || []).some((r) => r.kind === 'warn'); }, null, { timeout: 3000, polling: 'raf' }).catch(() => {});
+  const labelShot = await ev(() => { const L = window.OF.Render.labelsFrame || []; const per = {}; let inter = 0;
+    for (let i = 0; i < L.length; i++) { per[L[i].id] = (per[L[i].id] || 0) + 1; for (let j = i + 1; j < L.length; j++) { const a = L[i], b = L[j]; if (a.x0 < b.x1 && a.x1 > b.x0 && a.y0 < b.y1 && a.y1 > b.y0) inter++; } }
+    return { labels: L.map((r) => r.kind), maxPer: Math.max(0, ...Object.values(per)), intersections: inter, elites: window.__OF.state.sim.enemies.filter((q) => !q.dead && q.elite).length }; });
+  await shot('a_labels');
 
   // (a) drag the hero all the way to the left / right wall (and past it): the WHOLE sprite (idle and attack pose) must stay on screen
   const heroBox = () => ev(() => { const s = window.__OF.state.sim, p = s.p, A = window.OF.Art, D = window.OF.D;
@@ -261,12 +270,14 @@ fs.mkdirSync(OUT, { recursive: true });
   await page2.waitForTimeout(2500);
   await page2.evaluate(() => window.__OF.perf(true));
   // every rendered frame: no (non-boss) enemy sprite within 24px of the hero's body centre
-  await page2.evaluate(() => { window.__cov = { frames: 0, bad: 0, worst: 999 }; const loop = () => { const s = window.__OF.state.sim;
+  await page2.evaluate(() => { window.__cov = { frames: 0, bad: 0, worst: 999, lblOver: 0, lblInter: 0, lblFrames: 0 }; const loop = () => { const s = window.__OF.state.sim;
+    { const L = window.OF.Render.labelsFrame || []; const per = {}; for (let i = 0; i < L.length; i++) { per[L[i].id] = (per[L[i].id] || 0) + 1; if (per[L[i].id] > 2) window.__cov.lblOver++;
+        for (let j = i + 1; j < L.length; j++) { const a = L[i], b = L[j]; if (a.x0 < b.x1 && a.x1 > b.x0 && a.y0 < b.y1 && a.y1 > b.y0) window.__cov.lblInter++; } } if (L.length) window.__cov.lblFrames++; }
     if (s && s.phase === 'battle' && !s.p.dead) { window.__cov.frames++; for (const e of s.enemies) { if (e.dead || e.boss) continue; const d = s.rectToHeroCore(e); if (d < window.__cov.worst) window.__cov.worst = d; if (d < 24) { window.__cov.bad++; break; } } }
     requestAnimationFrame(loop); }; requestAnimationFrame(loop); });
   await page2.waitForTimeout(+(process.env.RT_MS || 30000));
   perf.autoplay_1x = await page2.evaluate(() => window.__OF.perf());
-  const cover = await page2.evaluate(() => ({ frames: window.__cov.frames, framesWithCover: window.__cov.bad, minRectToCorePx: Math.round(window.__cov.worst) }));
+  const cover = await page2.evaluate(() => ({ frames: window.__cov.frames, framesWithCover: window.__cov.bad, minRectToCorePx: Math.round(window.__cov.worst), labelFrames: window.__cov.lblFrames, labelIntersections: window.__cov.lblInter, labelOverTwo: window.__cov.lblOver }));
   // 2) 8x soak: many full runs for errors / NaN (8 sim steps per frame, reported but not a real-time scene)
   await page2.evaluate(() => window.__OF.setSpeed(8));
   const soakMs = +(process.env.SOAK_MS || 60000);
@@ -280,9 +291,9 @@ fs.mkdirSync(OUT, { recursive: true });
   const p95Max = Math.max(...Object.values(perf).map((q) => q.ivP95)); // real-time scenes only
   perf.soak_8x_info = soak8;
   const report = { url, viewport: '390x844@2x', consoleProblems: problems, externalRequests: external, pageErrorCounter: errs, nan: soak.nan,
-    debugOverlayInNormalBuild: dbgPresent, battleState, contractOk, clearShot, purify, cover, spinState, barrier, edge, edgeOk, frameIntervalP95MaxMs: p95Max, perf, soak, soakWallSec: soakMs / 1000, simSpeed: 8 };
+    debugOverlayInNormalBuild: dbgPresent, battleState, labelShot, contractOk, clearShot, purify, cover, spinState, barrier, edge, edgeOk, frameIntervalP95MaxMs: p95Max, perf, soak, soakWallSec: soakMs / 1000, simSpeed: 8 };
   fs.writeFileSync(path.join(OUT, 'e2e-report.json'), JSON.stringify(report, null, 2));
   console.log(JSON.stringify(report, null, 2));
   await browser.close();
-  if (problems.length || external.length || errs || soak.nan || dbgPresent || p95Max > 22 || battleState.alive < 3 || !edgeOk || !contractOk || cover.framesWithCover > 0 || cover.frames < 600 || clearShot < 24 || purify.skipEarly || !barrier || !(barrier.shield > 0) || !spinState || spinState.alive < 2 || spinState.enemyFeetMax >= spinState.sheetTop) process.exit(1);
+  if (problems.length || external.length || errs || soak.nan || dbgPresent || p95Max > 22 || battleState.alive < 3 || !edgeOk || labelShot.intersections > 0 || labelShot.maxPer > 2 || labelShot.elites < 3 || cover.labelIntersections > 0 || cover.labelOverTwo > 0 || !contractOk || cover.framesWithCover > 0 || cover.frames < 600 || clearShot < 24 || purify.skipEarly || !barrier || !(barrier.shield > 0) || !spinState || spinState.alive < 2 || spinState.enemyFeetMax >= spinState.sheetTop) process.exit(1);
 })().catch((e) => { console.error(e); process.exit(1); });

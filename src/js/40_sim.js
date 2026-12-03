@@ -1112,7 +1112,7 @@
           if (e.shield > 0) dmg *= 0.5;
         } else {
           dmg *= 0.1;
-          if (this.blockEvT <= 0) { this.blockEvT = 0.5; this.emit('blocked', { x: e.x, y: e.y }); }
+          if (this.blockEvT <= 0) { this.blockEvT = 0.5; this.emit('blocked', { x: e.x, y: e.y, boss: !!e.boss }); }
         }
       }
       dmg *= U.fin(e.dmgTakenMul, 1);

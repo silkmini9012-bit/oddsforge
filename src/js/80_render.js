@@ -150,7 +150,7 @@
         break;
       }
       case 'split': burst(e.x, e.y, 12, PAL.violet, 200, { life: 0.5 }); break;
-      case 'heavy': { if (R.used) R.used.heavy = 1;
+      case 'heavy': { if (R.used) R.used.heavy = 1; R.lastHeavy = R.time;
         const col = D.FORMS[p.form].glow;
         shake(e.lv === 2 ? 14 : 7);
         ring(e.x, e.y, 20, e.lv === 2 ? e.r : 150, col, e.lv === 2 ? 0.45 : 0.3, e.lv === 2 ? 10 : 6);
@@ -178,7 +178,7 @@
         break;
       case 'reflect': text(e.x, e.y - 24, '반사!', '#FF4A5A', 14, { max: 0.6 }); ring(e.x, e.y, 10, 36, '#FF3B2C', 0.2, 3); break;
       case 'mirrorBreak': burst(e.x, e.y, 22, '#FFB0B0', 300, { life: 0.6, kind: 'shard' }); text(e.x, e.y - 34, '가시털 꺾임!', '#FFD45A', 16, { max: 0.9 }); shake(6); OF.Audio.play('shield'); break;
-      case 'blocked': text(e.x, e.y - 64, '막힘 — 강타!', '#C9A227', 13, { max: 0.7, vy: -40 }); ring(e.x, e.y, e.boss ? 60 : 26, e.boss ? 66 : 32, '#C9A227', 0.2, 3); OF.Audio.play('block'); break;
+      case 'blocked': if (e.boss) text(e.x, e.y - 64, '막힘 — 강타!', '#C9A227', 13, { max: 0.7, vy: -40 }); ring(e.x, e.y, e.boss ? 60 : 26, e.boss ? 66 : 32, '#C9A227', 0.2, 3); OF.Audio.play('block'); break;
       case 'immune': text(e.x, e.y - 30, '분신을 먼저!', '#F2E8D5', 13, { max: 0.6 }); break;
       case 'shieldCrack': ring(e.x, e.y, 20, 80, PAL.gold, 0.3, 5); burst(e.x, e.y, 18, PAL.gold, 300, { kind: 'shard', life: 0.6 }); OF.Audio.play('shield'); text(e.x, e.y - 50, '결계 균열!', '#FFD45A', 16, { max: 0.8 }); break;
       case 'heavyFreeze': flash('#FFFFFF', 0.22); shake(14); ring(e.x, e.y, 16, 160, '#FFF1C2', 0.35, 7); text(e.x, e.y - 84, '관통 파쇄!', '#FFF1C2', 22, { big: true, max: 0.9, lane: 0 }); break;
@@ -578,6 +578,65 @@
   }
   R.drawActor = drawActor;
 
+  /*
+   * Enemy labels — at most 2 per enemy, priority ⚠ warning (3) > name+badge (2) > hint '막힘—강타!' (1).
+   * The hint REPLACES the name tag while a barrier is up and no heavy was used for 2.5s. Requests are placed after all
+   * enemies are drawn: highest priority first, ⚠ pinned 6px above the HP bar, the rest stacked upward in 14px steps
+   * until they clear every placed label by ≥2px; a label that still collides is hidden (lowest priority loses).
+   */
+  R.labelReq = []; R.labelsFrame = [];
+  function queueLabels(e, F, x, barY, ac) {
+    const req = R.labelReq;
+    let n = 0;
+    if (e.state === 'windup') {
+      const wk = 1 - U.clamp01(e.windT / 0.6), sc = 0.8 + wk * 0.4, hw = 12 * sc;
+      req.push({ id: e.id, pri: 3, kind: 'warn', fixed: true, w: hw * 2, h: 22 * sc, x, bot: barY - 6, draw: (gx, gb) => warnMark(R.g2, gx, gb - 9 * sc, wk) });
+      n++;
+    }
+    const hint = e.shield > 0 && R.time - (R.lastHeavy === undefined ? -1e9 : R.lastHeavy) >= 2.5;
+    if (n < 2 && hint) req.push({ id: e.id, pri: 1, kind: 'hint', w: 0, h: 15, x, bot: barY - 6, e, ac, draw: null });
+    else if (n < 2 && (e.mut || e.elite)) req.push({ id: e.id, pri: 2, kind: 'name', w: 0, h: 14, x, bot: barY - 6, e, F, ac, draw: null });
+  }
+  function placeLabels(g) {
+    const req = R.labelReq, placed = [];
+    R.g2 = g;
+    req.sort((a, b) => b.pri - a.pri);
+    const hits = (r) => placed.some((q) => r.x0 < q.x1 + 2 && r.x1 > q.x0 - 2 && r.y0 < q.y1 + 2 && r.y1 > q.y0 - 2);
+    for (const q of req) {
+      if (q.kind === 'name') q.w = nameTagW(g, q.e, q.F);
+      else if (q.kind === 'hint') { g.font = 'bold 11px ' + FONT_B; q.w = g.measureText('막힘 — 강타!').width + 12; }
+      // above the ⚠ of the same enemy when it is showing
+      const own = placed.find((r) => r.id === q.id && r.kind === 'warn');
+      let bot = own ? own.y0 - 3 : q.bot;
+      let rect = null;
+      for (let step = 0; step < (q.fixed ? 1 : 4); step++) {
+        const x0 = U.clamp(q.x - q.w / 2, 4, W - 4 - q.w);
+        const r = { id: q.id, kind: q.kind, pri: q.pri, x0, x1: x0 + q.w, y0: bot - q.h, y1: bot };
+        if (!hits(r)) { rect = r; break; }
+        bot -= 14;
+      }
+      if (!rect) continue; // still colliding → hidden
+      placed.push(rect);
+      if (q.kind === 'warn') q.draw(q.x, rect.y1);
+      else if (q.kind === 'name') { q.ac.lab = rect; drawNameTagAt(g, q.e, q.F, rect.x0, rect.y1); }
+      else { q.ac.lab = rect; drawHint(g, rect); }
+    }
+    R.labelsFrame = placed;
+    R.labelReq = [];
+  }
+  function drawHint(g, r) {
+    g.fillStyle = 'rgba(11,10,15,0.85)'; frameBox(g, r.x0, r.y0, r.x1 - r.x0, r.y1 - r.y0, 4); g.fill();
+    g.strokeStyle = '#C9A227'; g.lineWidth = 1; frameBox(g, r.x0, r.y0, r.x1 - r.x0, r.y1 - r.y0, 4); g.stroke();
+    g.font = 'bold 11px ' + FONT_B; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#FFD45A';
+    g.fillText('막힘 — 강타!', (r.x0 + r.x1) / 2, (r.y0 + r.y1) / 2 + 0.5); g.textBaseline = 'alphabetic';
+  }
+  function nameTagW(g, e, F) {
+    g.font = 'bold 11px ' + FONT_B;
+    const name = e.elite && F ? F.name : '', M = e.mut ? D.MUTATIONS[e.mut] : null;
+    const nw = name ? g.measureText(name).width : 0, bw = M ? g.measureText(M.name.slice(0, 2)).width + 8 : 0;
+    return nw + (name && M ? 4 : 0) + bw;
+  }
+  function drawNameTagAt(g, e, F, x0, bot) { drawNameTag(g, e, F, x0 + nameTagW(g, e, F) / 2, bot, true); }
   /** Elite / mutant name tag: name + inline mutation badge, bottom edge at `bot`. Returns its rect (for text avoidance). */
   function drawNameTag(g, e, F, x, bot) {
     const name = e.elite && F ? F.name : '';
@@ -603,6 +662,7 @@
 
   function drawEnemies(g, sim, alpha) {
     const t = R.time, p = sim.p;
+    R.labelReq = [];
     const list = sim.enemies.filter((e) => !e.dead).sort((a, b) => a.y - b.y);
     for (const e of list) {
       const pos = lerpPos(e, alpha);
@@ -652,23 +712,30 @@
       drawActor(g, spr, pos.x + ox, fy + oy, { sx, sy: sy * rise, rot: ac.tilt, alpha: a, flash, patch: 0.5 });
       // overlays (sized to the sprite, centred on the body)
       const rr = Math.max(e.r * 1.35, spr.w * 0.42, hpx * 0.32);
-      if (e.shield > 0) { if (!e.shieldMax0 || e.shield > e.shieldMax0) e.shieldMax0 = e.shield; drawBeadShield(g, pos.x, cy, rr, t, e); }
+      if (e.shield > 0) { if (!e.shieldMax0 || e.shield > e.shieldMax0) e.shieldMax0 = e.shield; drawBeadShield(g, pos.x, cy, rr, t, e, false, true); }
       if (e.reflecting) drawSpikes(g, pos.x, cy, rr * 0.95, t);
       if (e.curse) drawCurse(g, pos.x, cy, rr * 0.7, t);
       if (e.type === 'lantern') drawFuse(g, pos.x, cy, rr * 0.75, e.fuse, D.FOES.lantern.fuse);
       const top = fy - hpx;
       if (e.stun > 0) drawStun(g, pos.x, top + 2, t);
       const barY = top - 4;
-      let labBot = barY - 3; // label row sits above the bar (and above the warning while it shows)
-      if (e.state === 'windup') { const wk = 1 - U.clamp01(e.windT / 0.6), sc = 0.8 + wk * 0.4; warnMark(g, pos.x, barY - 6 - 9 * sc, wk); labBot = barY - 6 - 22 * sc - 3; }
-      if (a >= 0.99 && (e.hp < e.maxHp || e.elite)) {
-        const w = Math.max(34, spr.w * 0.6), x = pos.x - w / 2, y = barY;
-        g.fillStyle = 'rgba(11,10,15,0.85)'; g.fillRect(x - 1, y - 1, w + 2, 5);
-        g.fillStyle = e.elite ? '#E8C25A' : '#C2263B'; g.fillRect(x, y, w * U.clamp01(e.hp / e.maxHp), 3);
+      const bw = Math.max(34, spr.w * 0.6);
+      if (a >= 0.99 && (e.hp < e.maxHp || e.elite || e.shield > 0)) {
+        const x = pos.x - bw / 2, y = barY;
+        g.fillStyle = 'rgba(11,10,15,0.85)'; g.fillRect(x - 1, y - 1, bw + 2, 5);
+        g.fillStyle = e.elite ? '#E8C25A' : '#C2263B'; g.fillRect(x, y, bw * U.clamp01(e.hp / e.maxHp), 3);
+      }
+      if (e.shield > 0) { // barrier strength: a thin arc just above the HP bar (never a number)
+        const mx = Math.max(1, e.shieldMax0 || e.shieldMax || e.shield), k = U.clamp01(e.shield / mx), x0 = pos.x - bw / 2;
+        g.lineWidth = 2; g.strokeStyle = 'rgba(11,10,15,0.75)'; g.beginPath(); g.moveTo(x0, barY - 1); g.quadraticCurveTo(pos.x, barY - 7, x0 + bw, barY - 1); g.stroke();
+        g.lineWidth = 1.5; g.strokeStyle = '#FFD45A'; g.beginPath();
+        for (let i = 0; i <= 12; i++) { const u = (i / 12) * k; const px = x0 + bw * u, py = barY - 1 - 12 * u * (1 - u); if (i) g.lineTo(px, py); else g.moveTo(px, py); } // same curve as the track
+        g.stroke();
       }
       ac.lab = null;
-      if ((e.mut || e.elite) && a >= 0.6) ac.lab = drawNameTag(g, e, F, pos.x, labBot);
+      if (a >= 0.6) queueLabels(e, F, pos.x, barY, ac);
     }
+    placeLabels(g);
   }
 
   /** Death: spin + fade + sink; an ink stain stays on the ground for a few seconds. */
@@ -685,7 +752,7 @@
    * Bead barrier: a faint dome (half the old alpha, no additive glow so it never reads as a body), prayer beads
    * running along the barrier rim, the barrier's remaining strength as a thin arc and a small '결계' tag on top.
    */
-  function drawBeadShield(g, x, y, r, t, e, label) {
+  function drawBeadShield(g, x, y, r, t, e, label, noArc) {
     g.save(); g.translate(x, y);
     g.fillStyle = 'rgba(232,194,90,0.06)'; g.beginPath(); g.arc(0, 0, r, 0, 7); g.fill();
     g.strokeStyle = 'rgba(201,162,39,0.28)'; g.lineWidth = 1.5;
@@ -695,8 +762,10 @@
     for (let i = 0; i < 16; i++) { const a = t * 0.9 + (i / 16) * 6.283; g.beginPath(); g.arc(Math.cos(a) * r, Math.sin(a) * r, 2.4, 0, 7); g.fill(); g.stroke(); }
     // strength: thin arc just outside the rim (shield / shieldMax)
     const mx = Math.max(1, (e && (e.shieldMax || e.shieldMax0)) || (e ? e.shield : 1)), k = e ? U.clamp01(e.shield / mx) : 1;
-    g.strokeStyle = 'rgba(11,10,15,0.7)'; g.lineWidth = 3; g.beginPath(); g.arc(0, 0, r + 5, -Math.PI * 0.8, -Math.PI * 0.2); g.stroke();
-    g.strokeStyle = '#FFD45A'; g.lineWidth = 2; g.beginPath(); g.arc(0, 0, r + 5, -Math.PI * 0.8, -Math.PI * 0.8 + Math.PI * 0.6 * k); g.stroke();
+    if (!noArc) {
+      g.strokeStyle = 'rgba(11,10,15,0.7)'; g.lineWidth = 3; g.beginPath(); g.arc(0, 0, r + 5, -Math.PI * 0.8, -Math.PI * 0.2); g.stroke();
+      g.strokeStyle = '#FFD45A'; g.lineWidth = 2; g.beginPath(); g.arc(0, 0, r + 5, -Math.PI * 0.8, -Math.PI * 0.8 + Math.PI * 0.6 * k); g.stroke();
+    }
     if (label !== false) {
       g.font = 'bold 10px ' + FONT_B; g.textAlign = 'center'; g.textBaseline = 'alphabetic';
       g.lineWidth = 3; g.strokeStyle = '#0B0A0F'; g.strokeText('결계', 0, -r - 10); g.fillStyle = '#FFE7A0'; g.fillText('결계', 0, -r - 10);
@@ -790,10 +859,7 @@
     drawActor(g, spr, pos.x + ox, fy + oy, { sx, sy, rot: ac.tilt, alpha: e.dmgTakenMul === 0 ? 0.55 : 1, flash: R.time - (ac.flashAt || -1) < 0.06 ? 0.45 : 0, patch: 0.55, shadowK: 1.1 });
     const rr = Math.max(e.r * 1.25, spr.w * 0.5);
     if (e.shield > 0) {
-      drawBeadShield(g, pos.x, cy, rr, t, e, false);
-      g.font = '14px ' + FONT; g.textAlign = 'center'; g.textBaseline = 'alphabetic';
-      g.lineWidth = 4; g.strokeStyle = '#0B0A0F'; g.strokeText('결계 ' + e.shield, pos.x, fy + 20);
-      g.fillStyle = '#FFD45A'; g.fillText('결계 ' + e.shield, pos.x, fy + 20);
+      drawBeadShield(g, pos.x, cy, rr, t, e, false); // strength = arc on the dome (no number text)
     }
     if (e.reflecting) drawSpikes(g, pos.x, cy, rr * 0.9, t);
     if (e.stun > 0) drawStun(g, pos.x, fy - hpx + 6, t);
