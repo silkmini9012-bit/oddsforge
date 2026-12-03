@@ -562,6 +562,7 @@
     if (o.rot) g.rotate(o.rot);
     if (o.sx !== 1 || o.sy !== 1) g.scale(o.sx || 1, o.sy || 1);
     g.globalAlpha = a;
+    if (spr.edge && o.edge !== false) { g.globalAlpha = a * 0.85; g.drawImage(spr.edge, x0, y0, spr.cw, spr.ch); g.globalAlpha = a; } // hero outline
     // rim is pre-composited into spr.img; a fading body uses the rim-less copy so the rim never bleeds through
     g.drawImage(o.rim === false || a < 0.98 ? spr.plain : spr.img, x0, y0, spr.cw, spr.ch);
     if (o.flash > 0) { g.globalAlpha = a * U.clamp01(o.flash); g.drawImage(spr.white, x0, y0, spr.cw, spr.ch); }
@@ -644,7 +645,7 @@
       drawActor(g, spr, pos.x + ox, fy + oy, { sx, sy: sy * rise, rot: ac.tilt, alpha: a, flash, patch: 0.5 });
       // overlays (sized to the sprite, centred on the body)
       const rr = Math.max(e.r * 1.35, spr.w * 0.42, hpx * 0.32);
-      if (e.shield > 0) drawBeadShield(g, pos.x, cy, rr, t);
+      if (e.shield > 0) { if (!e.shieldMax0 || e.shield > e.shieldMax0) e.shieldMax0 = e.shield; drawBeadShield(g, pos.x, cy, rr, t, e); }
       if (e.reflecting) drawSpikes(g, pos.x, cy, rr * 0.95, t);
       if (e.curse) drawCurse(g, pos.x, cy, rr * 0.7, t);
       if (e.type === 'lantern') drawFuse(g, pos.x, cy, rr * 0.75, e.fuse, D.FOES.lantern.fuse);
@@ -673,14 +674,26 @@
     }
   }
 
-  function drawBeadShield(g, x, y, r, t) {
+  /**
+   * Bead barrier: a faint dome (half the old alpha, no additive glow so it never reads as a body), prayer beads
+   * running along the barrier rim, the barrier's remaining strength as a thin arc and a small '결계' tag on top.
+   */
+  function drawBeadShield(g, x, y, r, t, e, label) {
     g.save(); g.translate(x, y);
-    g.globalCompositeOperation = 'lighter';
-    g.strokeStyle = 'rgba(201,162,39,0.55)'; g.lineWidth = 2;
+    g.fillStyle = 'rgba(232,194,90,0.06)'; g.beginPath(); g.arc(0, 0, r, 0, 7); g.fill();
+    g.strokeStyle = 'rgba(201,162,39,0.28)'; g.lineWidth = 1.5;
     g.beginPath(); g.arc(0, 0, r, 0, 7); g.stroke();
-    g.fillStyle = '#E8C25A';
-    for (let i = 0; i < 14; i++) { const a = t * 0.8 + (i / 14) * 6.283; g.beginPath(); g.arc(Math.cos(a) * r, Math.sin(a) * r, 2.6, 0, 7); g.fill(); }
-    g.font = 'bold 12px serif'; g.textAlign = 'center'; g.fillText('卍', 0, -r - 4);
+    // beads orbit ON the rim
+    g.fillStyle = '#E8C25A'; g.strokeStyle = '#3a2a08'; g.lineWidth = 1;
+    for (let i = 0; i < 16; i++) { const a = t * 0.9 + (i / 16) * 6.283; g.beginPath(); g.arc(Math.cos(a) * r, Math.sin(a) * r, 2.4, 0, 7); g.fill(); g.stroke(); }
+    // strength: thin arc just outside the rim (shield / shieldMax)
+    const mx = Math.max(1, (e && (e.shieldMax || e.shieldMax0)) || (e ? e.shield : 1)), k = e ? U.clamp01(e.shield / mx) : 1;
+    g.strokeStyle = 'rgba(11,10,15,0.7)'; g.lineWidth = 3; g.beginPath(); g.arc(0, 0, r + 5, -Math.PI * 0.8, -Math.PI * 0.2); g.stroke();
+    g.strokeStyle = '#FFD45A'; g.lineWidth = 2; g.beginPath(); g.arc(0, 0, r + 5, -Math.PI * 0.8, -Math.PI * 0.8 + Math.PI * 0.6 * k); g.stroke();
+    if (label !== false) {
+      g.font = 'bold 10px ' + FONT_B; g.textAlign = 'center'; g.textBaseline = 'alphabetic';
+      g.lineWidth = 3; g.strokeStyle = '#0B0A0F'; g.strokeText('결계', 0, -r - 10); g.fillStyle = '#FFE7A0'; g.fillText('결계', 0, -r - 10);
+    }
     g.restore();
   }
   function drawSpikes(g, x, y, r, t) {
@@ -770,7 +783,7 @@
     drawActor(g, spr, pos.x + ox, fy + oy, { sx, sy, rot: ac.tilt, alpha: e.dmgTakenMul === 0 ? 0.55 : 1, flash: R.time - (ac.flashAt || -1) < 0.06 ? 0.45 : 0, patch: 0.55, shadowK: 1.1 });
     const rr = Math.max(e.r * 1.25, spr.w * 0.5);
     if (e.shield > 0) {
-      drawBeadShield(g, pos.x, cy, rr, t);
+      drawBeadShield(g, pos.x, cy, rr, t, e, false);
       g.font = '14px ' + FONT; g.textAlign = 'center'; g.textBaseline = 'alphabetic';
       g.lineWidth = 4; g.strokeStyle = '#0B0A0F'; g.strokeText('결계 ' + e.shield, pos.x, fy + 20);
       g.fillStyle = '#FFD45A'; g.fillText('결계 ' + e.shield, pos.x, fy + 20);
@@ -1182,7 +1195,7 @@
     else if (prog.nextBoss) pl = prog.toBoss === 0 ? '최종 각성 완료 · ' + prog.nextBoss + '관 보스 등장!' : '최종 각성 완료 · ' + prog.nextBoss + '관 보스까지 ' + prog.toBoss + '관';
     else pl = '최종 각성 완료';
     g.fillStyle = prog.toBoss === 0 && prog.nextBoss ? '#FF6B5A' : f.glow;
-    g.fillText(fitText(g, pl, sim.combo >= 2 ? 206 : 280, 12, 'bold #px ' + FONT_B), 88, 92);
+    g.fillText(fitText(g, pl, 270, 12, 'bold #px ' + FONT_B), 88, 92);
     const tx0 = 22, tx1 = W - 22, ty = 104;
     g.strokeStyle = 'rgba(242,232,213,0.22)'; g.lineWidth = 2; g.beginPath(); g.moveTo(tx0, ty); g.lineTo(tx1, ty); g.stroke();
     const kx = (s) => tx0 + ((s - 1) / (D.FINAL_STAGE - 1)) * (tx1 - tx0);
@@ -1252,19 +1265,18 @@
     if (sim.combo >= 2) {
       const ct = D.comboTier(sim.combo);
       const col = ct >= 0 ? D.COMBO_TIERS[ct].color : '#F2E8D5';
-      // lives inside the HUD (right column under gold/relics) — never floats over the battlefield
-      const s = 1 + R.comboPop * 0.22;
-      g.save(); g.translate(W - 16, 92); g.scale(s, s);
+      // inside the HUD's gold/relic block, under the pause button (x ≥ 340, y 50–88), ≥ 6px above the stage track (top ≈ 97)
+      const s = 1 + R.comboPop * 0.18;
+      g.save(); g.translate(W - 12, 68); g.scale(s, s);
       g.textAlign = 'right'; g.textBaseline = 'alphabetic';
-      g.font = '12px ' + FONT; const lw = g.measureText('連擊').width;
-      if (ct >= 1) { g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.45; g.drawImage(A.glow(col, 64), -lw - 70, -30, 80, 40); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; }
-      g.lineWidth = 3; g.strokeStyle = '#0B0A0F'; g.fillStyle = '#F2E8D5'; g.strokeText('連擊', 0, 0); g.fillText('連擊', 0, 0);
-      g.font = '24px ' + FONT; g.lineWidth = 4; g.strokeText(sim.combo, -lw - 2, 1);
-      g.fillStyle = col; g.fillText(sim.combo, -lw - 2, 1);
+      if (ct >= 1) { g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.45; g.drawImage(A.glow(col, 64), -46, -26, 48, 40); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; }
+      g.font = (sim.combo >= 100 ? 19 : 22) + 'px ' + FONT; g.lineWidth = 4; g.strokeStyle = '#0B0A0F';
+      g.strokeText(sim.combo, 0, 0); g.fillStyle = col; g.fillText(sim.combo, 0, 0);
+      g.font = '11px ' + FONT; g.lineWidth = 3; g.fillStyle = '#F2E8D5'; g.strokeText('連擊', 0, 13); g.fillText('連擊', 0, 13);
       g.restore();
       const k = U.clamp01(sim.comboT / D.COMBO_TIMEOUT);
-      g.fillStyle = 'rgba(11,10,15,0.8)'; g.fillRect(W - 76, 96, 60, 3);
-      g.fillStyle = col; g.fillRect(W - 76, 96, 60 * k, 3);
+      g.fillStyle = 'rgba(11,10,15,0.8)'; g.fillRect(W - 50, 86, 38, 3);
+      g.fillStyle = col; g.fillRect(W - 50, 86, 38 * k, 3);
     }
 
     // bottom: ult button + dash pip + hint (lifted by the safe-area inset); the reel sheet covers them while open

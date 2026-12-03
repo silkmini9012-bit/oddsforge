@@ -458,8 +458,18 @@
       const sw = Math.max(34, bw * 0.78) * (kind === 'boss' ? 1.1 : 1);
       g.globalAlpha = 0.75; g.drawImage(A.glow('#000000', 64), uw / 2 - sw / 2, bh - 9, sw, 18);
     }
+    // hero only: a dark 1px outline (silhouette dilated 1px) drawn behind the body, so the hero reads over any foe / white effigy
+    let edge = null;
+    if (kind === 'hero') {
+      const sil = A.canvas(base.width, base.height), sg = sil.getContext('2d');
+      sg.drawImage(base, 0, 0); sg.globalCompositeOperation = 'source-in'; sg.fillStyle = '#07060a'; sg.fillRect(0, 0, sil.width, sil.height);
+      edge = A.canvas(base.width + pp * 2, base.height + pp * 2);
+      const eg = edge.getContext('2d'), o = Math.max(1, Math.round(k));
+      for (const [ox, oy] of [[-o, 0], [o, 0], [0, -o], [0, o], [-o, -o], [o, -o], [-o, o], [o, o]]) eg.drawImage(sil, pp + ox, pp + oy);
+      eg.globalCompositeOperation = 'source-over';
+    }
     const out = {
-      img, plain, white: withPad(whiteOf(base)), tint: withPad(tintOf(base, tintCol, 1)), under,
+      img, plain, edge, white: withPad(whiteOf(base)), tint: withPad(tintOf(base, tintCol, 1)), under,
       w: bw, h: bh, pad, cw: plain.width / k, ch: plain.height / k, uw, uh, art,
     };
     return (A.cache[key] = out);

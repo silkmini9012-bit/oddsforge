@@ -48,6 +48,17 @@
     const h = D.SPRITE_H.hero[f] || 172, half = (h * D.HERO_ASPECT[f]) / 2;
     return { minX: Math.ceil(half + 8), maxX: Math.floor(390 - half - 8), minY: Math.max(D.PLAYER.minY, Math.ceil(124 + h * 0.7)), maxY: Math.min(D.PLAYER.maxY, Math.floor(724 - h * 0.3)), half };
   };
+  /** Width/height of the foe cut-outs (fb_01..08, by foe `no`); bosses/illusion use ~0.7. */
+  /** Extra melee reach for the hero (and tap arc) matching the sprite body guard spacing. */
+  D.GUARD_REACH = 36;
+  D.FOE_ASPECT = [0.6, 0.603, 0.773, 0.44, 0.643, 0.853, 0.517, 1.34, 0.45];
+  D.HERO_IDLE_ASPECT = [347 / 520, 347 / 520, 335 / 520, 351 / 520];
+  /** Displayed sprite width (CSS px) of an enemy. */
+  D.spriteW = function (e) {
+    const F = e && D.FOES[e.type];
+    const asp = e && e.boss ? 0.7 : F && F.no ? (D.FOE_ASPECT[F.no] || 0.6) : 0.7;
+    return D.spriteH(e) * asp;
+  };
   D.spriteH = function (e) {
     const SH = D.SPRITE_H;
     if (!e) return 100;

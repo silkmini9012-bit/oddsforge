@@ -398,6 +398,17 @@ body { color: var(--paper-c); font-family: var(--f-body); -webkit-user-select: n
     const h = D.SPRITE_H.hero[f] || 172, half = (h * D.HERO_ASPECT[f]) / 2;
     return { minX: Math.ceil(half + 8), maxX: Math.floor(390 - half - 8), minY: Math.max(D.PLAYER.minY, Math.ceil(124 + h * 0.7)), maxY: Math.min(D.PLAYER.maxY, Math.floor(724 - h * 0.3)), half };
   };
+  /** Width/height of the foe cut-outs (fb_01..08, by foe `no`); bosses/illusion use ~0.7. */
+  /** Extra melee reach for the hero (and tap arc) matching the sprite body guard spacing. */
+  D.GUARD_REACH = 36;
+  D.FOE_ASPECT = [0.6, 0.603, 0.773, 0.44, 0.643, 0.853, 0.517, 1.34, 0.45];
+  D.HERO_IDLE_ASPECT = [347 / 520, 347 / 520, 335 / 520, 351 / 520];
+  /** Displayed sprite width (CSS px) of an enemy. */
+  D.spriteW = function (e) {
+    const F = e && D.FOES[e.type];
+    const asp = e && e.boss ? 0.7 : F && F.no ? (D.FOE_ASPECT[F.no] || 0.6) : 0.7;
+    return D.spriteH(e) * asp;
+  };
   D.spriteH = function (e) {
     const SH = D.SPRITE_H;
     if (!e) return 100;
@@ -1807,7 +1818,7 @@ body { color: var(--paper-c); font-family: var(--f-body); -webkit-user-select: n
         for (const e of this.enemies) {
           if (e.dead) continue;
           const d = U.dist(ox, oy, e.x, e.y);
-          if (d > T.range + e.r) continue;
+          if (d > T.range + e.r + D.GUARD_REACH) continue; // + body-guard offset: foes now stand clear of the hero's sprite
           const ang = Math.atan2(e.y - oy, e.x - ox);
           const inArc = Math.abs(U.angDiff(-Math.PI / 2, ang)) <= T.half;
           if (!inArc && d > p.r + e.r + 18) continue;
@@ -1864,7 +1875,7 @@ body { color: var(--paper-c); font-family: var(--f-body); -webkit-user-select: n
             this.bolts.push({ kind: 'bolt', x: p.x, y: p.y - 22, px: p.x, py: p.y - 22, vx: Math.cos(a) * 1100, vy: Math.sin(a) * 1100,
               r: 11, dmg: atk * Hh.lv1, life: 1.0, hit: {}, pierce: 3, form: 2, heavy: true });
           }
-          for (const e of this.enemies) if (!e.dead && U.dist(e.x, e.y, p.x, p.y) < 90 + e.r) this.dealDamage(e, atk * 1.5, { kind: 'heavy', heavyLv: 1, breakShield: true, kb: 90 });
+          for (const e of this.enemies) if (!e.dead && U.dist(e.x, e.y, p.x, p.y) < 90 + e.r + D.GUARD_REACH) this.dealDamage(e, atk * 1.5, { kind: 'heavy', heavyLv: 1, breakShield: true, kb: 90 });
         } else {
           for (const e of this.enemies) {
             if (e.dead) continue;
@@ -2160,6 +2171,33 @@ body { color: var(--paper-c); font-family: var(--f-body); -webkit-user-select: n
       }
     }
 
+    /**
+     * Hero body guard (sprite-based): a non-boss enemy may stand beside the hero only with
+     * |dx| ≥ heroHalfW + enemyHalfW + 12 and its feet ≥ 18px above the hero's feet, otherwise its feet must stay
+     * ≥ 30px above the hero's body centre — so no enemy sprite ever covers the hero's middle.
+     */
+    heroGuard(e) {
+      const p = this.p, f = p.form;
+      const hh = D.SPRITE_H.hero[f] || 172, hHalf = (hh * D.HERO_IDLE_ASPECT[f]) / 2;
+      const eh = D.spriteH(e), eHalf = D.spriteW(e) / 2;
+      const hFeet = p.y + hh * 0.3, hCenter = hFeet - hh * 0.5;
+      return { gx: hHalf + eHalf + 12, sideFeet: hFeet - 18, topFeet: hCenter - 30, feetOff: eh * 0.35, eHalf, hCenter, hFeet };
+    }
+    /** Distance from the hero's body centre to the enemy's sprite rectangle (0 = overlapping). */
+    rectToHeroCore(e) {
+      const G = this.heroGuard(e), ef = e.y + G.feetOff, et = ef - D.spriteH(e);
+      const cx = this.p.x, cy = G.hCenter;
+      const ddx = Math.max(e.x - G.eHalf - cx, 0, cx - (e.x + G.eHalf)), ddy = Math.max(et - cy, 0, cy - ef);
+      return Math.hypot(ddx, ddy);
+    }
+    /** true when the enemy's sprite would cover the hero's body (see heroGuard). */
+    coversHero(e) {
+      const G = this.heroGuard(e), dx = Math.abs(e.x - this.p.x), ef = e.y + G.feetOff;
+      if (ef > G.hFeet + 40) return false; // behind / below the hero (handled by the behind-player rule)
+      if (ef <= G.topFeet) return false;
+      return !(dx >= G.gx && ef <= G.sideFeet);
+    }
+
     moveToward(e, tx, ty, sp, dt) {
       const dx = tx - e.x, dy = ty - e.y;
       const l = Math.hypot(dx, dy);
@@ -2172,7 +2210,9 @@ body { color: var(--paper-c); font-family: var(--f-body); -webkit-user-select: n
     aiMelee(e, dt, sp) {
       const p = this.p;
       const F = D.FOES[e.type];
-      const reach = e.r + p.r + F.range + P.standOff;
+      const G = this.heroGuard(e);
+      const stopY = G.topFeet - 4 - G.feetOff; // feet 34px above the hero's body centre
+      const reach = Math.max(e.r + p.r + F.range + P.standOff, Math.hypot(26, p.y - stopY) + F.range * 0.5 + 8);
       const d = U.dist(e.x, e.y, p.x, p.y);
       if (e.state === 'windup') {
         e.windT -= dt;
@@ -2180,16 +2220,16 @@ body { color: var(--paper-c); font-family: var(--f-body); -webkit-user-select: n
           e.state = 'recover'; e.recT = 0.35;
           e.atkT = this.rng.range(1.0, 1.6);
           this.emit('enemyStrike', { x: e.x, y: e.y, id: e.id });
-          if (d < reach + 12) this.hurtPlayer(e.dmg, { src: e.type });
+          if (d < reach + 12 && e.y + G.feetOff <= G.topFeet + 14) this.hurtPlayer(e.dmg, { src: e.type });
         }
         return;
       }
       if (e.state === 'recover') { e.recT -= dt; if (e.recT <= 0) e.state = 'act'; return; }
       e.atkT -= dt;
       const tx = U.clamp(p.x + e.side * 26, e.r, W - e.r);
-      const ty = p.y - (e.r + p.r + 4 + P.standOff);
+      const ty = Math.min(stopY, p.y - (e.r + p.r + 4 + P.standOff));
       this.moveToward(e, tx, ty, sp, dt);
-      if (d < reach && e.atkT <= 0) {
+      if (d < reach && e.atkT <= 0 && e.y + G.feetOff <= G.topFeet + 8) { // strikes only from its stop above the hero (inside the tap arc)
         e.state = 'windup';
         e.windT = F.windup * (e.mut === 'rage' ? 0.75 : 1);
         this.emit('windup', { x: e.x, y: e.y, id: e.id, t: e.windT });
@@ -2203,7 +2243,7 @@ body { color: var(--paper-c); font-family: var(--f-body); -webkit-user-select: n
       const l = Math.hypot(dx, dy) || 1;
       e.x += ((dx / l) * sp + (-dy / l) * zig * 0.5) * dt;
       e.y += ((dy / l) * sp) * dt + Math.abs(zig) * 0.05 * dt;
-      if (l < e.r + p.r + 3) {
+      if (l < e.r + p.r + 3 || this.rectToHeroCore(e) < 26) { // detonates just before its sprite reaches the hero's core
         e.dead = true;
         this.emit('explode', { x: e.x, y: e.y, r: 40 });
         this.hurtPlayer(e.dmg, { src: e.type });
@@ -2569,8 +2609,17 @@ body { color: var(--paper-c); font-family: var(--f-body); -webkit-user-select: n
           const o = list[j];
           if (o.dead) continue;
           const dx = o.x - e.x, dy = o.y - e.y;
-          const min = Math.max((e.r + o.r) * 0.85, e.boss || o.boss ? 0 : 46);
+          let min = Math.max((e.r + o.r) * 0.85, e.boss || o.boss ? 0 : 46);
           const d2 = dx * dx + dy * dy;
+          if (!e.boss && !o.boss && Math.abs((o.y + D.spriteH(o) * 0.35) - (e.y + D.spriteH(e) * 0.35)) < 24) { // side by side: body widths + 8px apart
+            const need = (D.spriteW(e) + D.spriteW(o)) / 2 + 8;
+            if (Math.abs(dx) < need) {
+              const sx = dx >= 0 ? 1 : -1, push = (need - Math.abs(dx)) / 2;
+              const we = e.boss ? 0 : 0.5, wo = 0.5;
+              e.x -= sx * push * 2 * we; o.x += sx * push * 2 * wo;
+              continue;
+            }
+          }
           if (d2 < min * min) {
             const d = Math.sqrt(d2) || 0.01;
             const push = (min - d) / 2;
@@ -2586,7 +2635,22 @@ body { color: var(--paper-c); font-family: var(--f-body); -webkit-user-select: n
           const dx = e.x - p.x, dy = e.y - p.y;
           const min = e.r + p.r + 2 + (e.boss ? 0 : P.standOff * 0.75);
           const d = Math.hypot(dx, dy);
-          if (d < min) {
+          if (!e.boss && e.ai !== 'kamikaze' && this.coversHero(e)) { // sprite guard: step up above the body, or out to the side
+            const G = this.heroGuard(e), ef = e.y + G.feetOff;
+            const upY = G.topFeet - G.feetOff;
+            const sideX = p.x + (dx >= 0 ? 1 : -1) * G.gx, sideX2 = p.x - (dx >= 0 ? 1 : -1) * G.gx;
+            const lo = G.eHalf * 0.6, hi = W - G.eHalf * 0.6;
+            // prefer stepping UP (stays inside the hero's tap arc); go to the side only when it cannot go higher
+            let best = { x: e.x, y: upY, c: upY >= D.LAYOUT.enemyMinY - 10 ? 0 : 1e9 };
+            if (best.c > 0) for (const sx of [sideX, sideX2]) {
+              if (sx < lo || sx > hi) continue;
+              const sy = Math.min(e.y, G.sideFeet - G.feetOff);
+              const c = Math.abs(sx - e.x) + Math.abs(sy - e.y);
+              if (c < best.c) best = { x: sx, y: sy, c };
+            }
+            void ef;
+            e.x = best.x; e.y = best.y;
+          } else if (d < min) {
             let nx = d > 0.01 ? dx / d : 0, ny = d > 0.01 ? dy / d : -1;
             if (ny > -0.35) { ny = -0.75; nx = nx === 0 ? (e.side >= 0 ? 0.66 : -0.66) : Math.sign(nx) * 0.66; }
             const l = Math.hypot(nx, ny);
@@ -3418,8 +3482,18 @@ body { color: var(--paper-c); font-family: var(--f-body); -webkit-user-select: n
       const sw = Math.max(34, bw * 0.78) * (kind === 'boss' ? 1.1 : 1);
       g.globalAlpha = 0.75; g.drawImage(A.glow('#000000', 64), uw / 2 - sw / 2, bh - 9, sw, 18);
     }
+    // hero only: a dark 1px outline (silhouette dilated 1px) drawn behind the body, so the hero reads over any foe / white effigy
+    let edge = null;
+    if (kind === 'hero') {
+      const sil = A.canvas(base.width, base.height), sg = sil.getContext('2d');
+      sg.drawImage(base, 0, 0); sg.globalCompositeOperation = 'source-in'; sg.fillStyle = '#07060a'; sg.fillRect(0, 0, sil.width, sil.height);
+      edge = A.canvas(base.width + pp * 2, base.height + pp * 2);
+      const eg = edge.getContext('2d'), o = Math.max(1, Math.round(k));
+      for (const [ox, oy] of [[-o, 0], [o, 0], [0, -o], [0, o], [-o, -o], [o, -o], [-o, o], [o, o]]) eg.drawImage(sil, pp + ox, pp + oy);
+      eg.globalCompositeOperation = 'source-over';
+    }
     const out = {
-      img, plain, white: withPad(whiteOf(base)), tint: withPad(tintOf(base, tintCol, 1)), under,
+      img, plain, edge, white: withPad(whiteOf(base)), tint: withPad(tintOf(base, tintCol, 1)), under,
       w: bw, h: bh, pad, cw: plain.width / k, ch: plain.height / k, uw, uh, art,
     };
     return (A.cache[key] = out);
@@ -4358,6 +4432,7 @@ body { color: var(--paper-c); font-family: var(--f-body); -webkit-user-select: n
     if (o.rot) g.rotate(o.rot);
     if (o.sx !== 1 || o.sy !== 1) g.scale(o.sx || 1, o.sy || 1);
     g.globalAlpha = a;
+    if (spr.edge && o.edge !== false) { g.globalAlpha = a * 0.85; g.drawImage(spr.edge, x0, y0, spr.cw, spr.ch); g.globalAlpha = a; } // hero outline
     // rim is pre-composited into spr.img; a fading body uses the rim-less copy so the rim never bleeds through
     g.drawImage(o.rim === false || a < 0.98 ? spr.plain : spr.img, x0, y0, spr.cw, spr.ch);
     if (o.flash > 0) { g.globalAlpha = a * U.clamp01(o.flash); g.drawImage(spr.white, x0, y0, spr.cw, spr.ch); }
@@ -4440,7 +4515,7 @@ body { color: var(--paper-c); font-family: var(--f-body); -webkit-user-select: n
       drawActor(g, spr, pos.x + ox, fy + oy, { sx, sy: sy * rise, rot: ac.tilt, alpha: a, flash, patch: 0.5 });
       // overlays (sized to the sprite, centred on the body)
       const rr = Math.max(e.r * 1.35, spr.w * 0.42, hpx * 0.32);
-      if (e.shield > 0) drawBeadShield(g, pos.x, cy, rr, t);
+      if (e.shield > 0) { if (!e.shieldMax0 || e.shield > e.shieldMax0) e.shieldMax0 = e.shield; drawBeadShield(g, pos.x, cy, rr, t, e); }
       if (e.reflecting) drawSpikes(g, pos.x, cy, rr * 0.95, t);
       if (e.curse) drawCurse(g, pos.x, cy, rr * 0.7, t);
       if (e.type === 'lantern') drawFuse(g, pos.x, cy, rr * 0.75, e.fuse, D.FOES.lantern.fuse);
@@ -4469,14 +4544,26 @@ body { color: var(--paper-c); font-family: var(--f-body); -webkit-user-select: n
     }
   }
 
-  function drawBeadShield(g, x, y, r, t) {
+  /**
+   * Bead barrier: a faint dome (half the old alpha, no additive glow so it never reads as a body), prayer beads
+   * running along the barrier rim, the barrier's remaining strength as a thin arc and a small '결계' tag on top.
+   */
+  function drawBeadShield(g, x, y, r, t, e, label) {
     g.save(); g.translate(x, y);
-    g.globalCompositeOperation = 'lighter';
-    g.strokeStyle = 'rgba(201,162,39,0.55)'; g.lineWidth = 2;
+    g.fillStyle = 'rgba(232,194,90,0.06)'; g.beginPath(); g.arc(0, 0, r, 0, 7); g.fill();
+    g.strokeStyle = 'rgba(201,162,39,0.28)'; g.lineWidth = 1.5;
     g.beginPath(); g.arc(0, 0, r, 0, 7); g.stroke();
-    g.fillStyle = '#E8C25A';
-    for (let i = 0; i < 14; i++) { const a = t * 0.8 + (i / 14) * 6.283; g.beginPath(); g.arc(Math.cos(a) * r, Math.sin(a) * r, 2.6, 0, 7); g.fill(); }
-    g.font = 'bold 12px serif'; g.textAlign = 'center'; g.fillText('卍', 0, -r - 4);
+    // beads orbit ON the rim
+    g.fillStyle = '#E8C25A'; g.strokeStyle = '#3a2a08'; g.lineWidth = 1;
+    for (let i = 0; i < 16; i++) { const a = t * 0.9 + (i / 16) * 6.283; g.beginPath(); g.arc(Math.cos(a) * r, Math.sin(a) * r, 2.4, 0, 7); g.fill(); g.stroke(); }
+    // strength: thin arc just outside the rim (shield / shieldMax)
+    const mx = Math.max(1, (e && (e.shieldMax || e.shieldMax0)) || (e ? e.shield : 1)), k = e ? U.clamp01(e.shield / mx) : 1;
+    g.strokeStyle = 'rgba(11,10,15,0.7)'; g.lineWidth = 3; g.beginPath(); g.arc(0, 0, r + 5, -Math.PI * 0.8, -Math.PI * 0.2); g.stroke();
+    g.strokeStyle = '#FFD45A'; g.lineWidth = 2; g.beginPath(); g.arc(0, 0, r + 5, -Math.PI * 0.8, -Math.PI * 0.8 + Math.PI * 0.6 * k); g.stroke();
+    if (label !== false) {
+      g.font = 'bold 10px ' + FONT_B; g.textAlign = 'center'; g.textBaseline = 'alphabetic';
+      g.lineWidth = 3; g.strokeStyle = '#0B0A0F'; g.strokeText('결계', 0, -r - 10); g.fillStyle = '#FFE7A0'; g.fillText('결계', 0, -r - 10);
+    }
     g.restore();
   }
   function drawSpikes(g, x, y, r, t) {
@@ -4566,7 +4653,7 @@ body { color: var(--paper-c); font-family: var(--f-body); -webkit-user-select: n
     drawActor(g, spr, pos.x + ox, fy + oy, { sx, sy, rot: ac.tilt, alpha: e.dmgTakenMul === 0 ? 0.55 : 1, flash: R.time - (ac.flashAt || -1) < 0.06 ? 0.45 : 0, patch: 0.55, shadowK: 1.1 });
     const rr = Math.max(e.r * 1.25, spr.w * 0.5);
     if (e.shield > 0) {
-      drawBeadShield(g, pos.x, cy, rr, t);
+      drawBeadShield(g, pos.x, cy, rr, t, e, false);
       g.font = '14px ' + FONT; g.textAlign = 'center'; g.textBaseline = 'alphabetic';
       g.lineWidth = 4; g.strokeStyle = '#0B0A0F'; g.strokeText('결계 ' + e.shield, pos.x, fy + 20);
       g.fillStyle = '#FFD45A'; g.fillText('결계 ' + e.shield, pos.x, fy + 20);
@@ -4978,7 +5065,7 @@ body { color: var(--paper-c); font-family: var(--f-body); -webkit-user-select: n
     else if (prog.nextBoss) pl = prog.toBoss === 0 ? '최종 각성 완료 · ' + prog.nextBoss + '관 보스 등장!' : '최종 각성 완료 · ' + prog.nextBoss + '관 보스까지 ' + prog.toBoss + '관';
     else pl = '최종 각성 완료';
     g.fillStyle = prog.toBoss === 0 && prog.nextBoss ? '#FF6B5A' : f.glow;
-    g.fillText(fitText(g, pl, sim.combo >= 2 ? 206 : 280, 12, 'bold #px ' + FONT_B), 88, 92);
+    g.fillText(fitText(g, pl, 270, 12, 'bold #px ' + FONT_B), 88, 92);
     const tx0 = 22, tx1 = W - 22, ty = 104;
     g.strokeStyle = 'rgba(242,232,213,0.22)'; g.lineWidth = 2; g.beginPath(); g.moveTo(tx0, ty); g.lineTo(tx1, ty); g.stroke();
     const kx = (s) => tx0 + ((s - 1) / (D.FINAL_STAGE - 1)) * (tx1 - tx0);
@@ -5048,19 +5135,18 @@ body { color: var(--paper-c); font-family: var(--f-body); -webkit-user-select: n
     if (sim.combo >= 2) {
       const ct = D.comboTier(sim.combo);
       const col = ct >= 0 ? D.COMBO_TIERS[ct].color : '#F2E8D5';
-      // lives inside the HUD (right column under gold/relics) — never floats over the battlefield
-      const s = 1 + R.comboPop * 0.22;
-      g.save(); g.translate(W - 16, 92); g.scale(s, s);
+      // inside the HUD's gold/relic block, under the pause button (x ≥ 340, y 50–88), ≥ 6px above the stage track (top ≈ 97)
+      const s = 1 + R.comboPop * 0.18;
+      g.save(); g.translate(W - 12, 68); g.scale(s, s);
       g.textAlign = 'right'; g.textBaseline = 'alphabetic';
-      g.font = '12px ' + FONT; const lw = g.measureText('連擊').width;
-      if (ct >= 1) { g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.45; g.drawImage(A.glow(col, 64), -lw - 70, -30, 80, 40); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; }
-      g.lineWidth = 3; g.strokeStyle = '#0B0A0F'; g.fillStyle = '#F2E8D5'; g.strokeText('連擊', 0, 0); g.fillText('連擊', 0, 0);
-      g.font = '24px ' + FONT; g.lineWidth = 4; g.strokeText(sim.combo, -lw - 2, 1);
-      g.fillStyle = col; g.fillText(sim.combo, -lw - 2, 1);
+      if (ct >= 1) { g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.45; g.drawImage(A.glow(col, 64), -46, -26, 48, 40); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; }
+      g.font = (sim.combo >= 100 ? 19 : 22) + 'px ' + FONT; g.lineWidth = 4; g.strokeStyle = '#0B0A0F';
+      g.strokeText(sim.combo, 0, 0); g.fillStyle = col; g.fillText(sim.combo, 0, 0);
+      g.font = '11px ' + FONT; g.lineWidth = 3; g.fillStyle = '#F2E8D5'; g.strokeText('連擊', 0, 13); g.fillText('連擊', 0, 13);
       g.restore();
       const k = U.clamp01(sim.comboT / D.COMBO_TIMEOUT);
-      g.fillStyle = 'rgba(11,10,15,0.8)'; g.fillRect(W - 76, 96, 60, 3);
-      g.fillStyle = col; g.fillRect(W - 76, 96, 60 * k, 3);
+      g.fillStyle = 'rgba(11,10,15,0.8)'; g.fillRect(W - 50, 86, 38, 3);
+      g.fillStyle = col; g.fillRect(W - 50, 86, 38 * k, 3);
     }
 
     // bottom: ult button + dash pip + hint (lifted by the safe-area inset); the reel sheet covers them while open

@@ -949,7 +949,7 @@
         for (const e of this.enemies) {
           if (e.dead) continue;
           const d = U.dist(ox, oy, e.x, e.y);
-          if (d > T.range + e.r) continue;
+          if (d > T.range + e.r + D.GUARD_REACH) continue; // + body-guard offset: foes now stand clear of the hero's sprite
           const ang = Math.atan2(e.y - oy, e.x - ox);
           const inArc = Math.abs(U.angDiff(-Math.PI / 2, ang)) <= T.half;
           if (!inArc && d > p.r + e.r + 18) continue;
@@ -1006,7 +1006,7 @@
             this.bolts.push({ kind: 'bolt', x: p.x, y: p.y - 22, px: p.x, py: p.y - 22, vx: Math.cos(a) * 1100, vy: Math.sin(a) * 1100,
               r: 11, dmg: atk * Hh.lv1, life: 1.0, hit: {}, pierce: 3, form: 2, heavy: true });
           }
-          for (const e of this.enemies) if (!e.dead && U.dist(e.x, e.y, p.x, p.y) < 90 + e.r) this.dealDamage(e, atk * 1.5, { kind: 'heavy', heavyLv: 1, breakShield: true, kb: 90 });
+          for (const e of this.enemies) if (!e.dead && U.dist(e.x, e.y, p.x, p.y) < 90 + e.r + D.GUARD_REACH) this.dealDamage(e, atk * 1.5, { kind: 'heavy', heavyLv: 1, breakShield: true, kb: 90 });
         } else {
           for (const e of this.enemies) {
             if (e.dead) continue;
@@ -1302,6 +1302,33 @@
       }
     }
 
+    /**
+     * Hero body guard (sprite-based): a non-boss enemy may stand beside the hero only with
+     * |dx| ≥ heroHalfW + enemyHalfW + 12 and its feet ≥ 18px above the hero's feet, otherwise its feet must stay
+     * ≥ 30px above the hero's body centre — so no enemy sprite ever covers the hero's middle.
+     */
+    heroGuard(e) {
+      const p = this.p, f = p.form;
+      const hh = D.SPRITE_H.hero[f] || 172, hHalf = (hh * D.HERO_IDLE_ASPECT[f]) / 2;
+      const eh = D.spriteH(e), eHalf = D.spriteW(e) / 2;
+      const hFeet = p.y + hh * 0.3, hCenter = hFeet - hh * 0.5;
+      return { gx: hHalf + eHalf + 12, sideFeet: hFeet - 18, topFeet: hCenter - 30, feetOff: eh * 0.35, eHalf, hCenter, hFeet };
+    }
+    /** Distance from the hero's body centre to the enemy's sprite rectangle (0 = overlapping). */
+    rectToHeroCore(e) {
+      const G = this.heroGuard(e), ef = e.y + G.feetOff, et = ef - D.spriteH(e);
+      const cx = this.p.x, cy = G.hCenter;
+      const ddx = Math.max(e.x - G.eHalf - cx, 0, cx - (e.x + G.eHalf)), ddy = Math.max(et - cy, 0, cy - ef);
+      return Math.hypot(ddx, ddy);
+    }
+    /** true when the enemy's sprite would cover the hero's body (see heroGuard). */
+    coversHero(e) {
+      const G = this.heroGuard(e), dx = Math.abs(e.x - this.p.x), ef = e.y + G.feetOff;
+      if (ef > G.hFeet + 40) return false; // behind / below the hero (handled by the behind-player rule)
+      if (ef <= G.topFeet) return false;
+      return !(dx >= G.gx && ef <= G.sideFeet);
+    }
+
     moveToward(e, tx, ty, sp, dt) {
       const dx = tx - e.x, dy = ty - e.y;
       const l = Math.hypot(dx, dy);
@@ -1314,7 +1341,9 @@
     aiMelee(e, dt, sp) {
       const p = this.p;
       const F = D.FOES[e.type];
-      const reach = e.r + p.r + F.range + P.standOff;
+      const G = this.heroGuard(e);
+      const stopY = G.topFeet - 4 - G.feetOff; // feet 34px above the hero's body centre
+      const reach = Math.max(e.r + p.r + F.range + P.standOff, Math.hypot(26, p.y - stopY) + F.range * 0.5 + 8);
       const d = U.dist(e.x, e.y, p.x, p.y);
       if (e.state === 'windup') {
         e.windT -= dt;
@@ -1322,16 +1351,16 @@
           e.state = 'recover'; e.recT = 0.35;
           e.atkT = this.rng.range(1.0, 1.6);
           this.emit('enemyStrike', { x: e.x, y: e.y, id: e.id });
-          if (d < reach + 12) this.hurtPlayer(e.dmg, { src: e.type });
+          if (d < reach + 12 && e.y + G.feetOff <= G.topFeet + 14) this.hurtPlayer(e.dmg, { src: e.type });
         }
         return;
       }
       if (e.state === 'recover') { e.recT -= dt; if (e.recT <= 0) e.state = 'act'; return; }
       e.atkT -= dt;
       const tx = U.clamp(p.x + e.side * 26, e.r, W - e.r);
-      const ty = p.y - (e.r + p.r + 4 + P.standOff);
+      const ty = Math.min(stopY, p.y - (e.r + p.r + 4 + P.standOff));
       this.moveToward(e, tx, ty, sp, dt);
-      if (d < reach && e.atkT <= 0) {
+      if (d < reach && e.atkT <= 0 && e.y + G.feetOff <= G.topFeet + 8) { // strikes only from its stop above the hero (inside the tap arc)
         e.state = 'windup';
         e.windT = F.windup * (e.mut === 'rage' ? 0.75 : 1);
         this.emit('windup', { x: e.x, y: e.y, id: e.id, t: e.windT });
@@ -1345,7 +1374,7 @@
       const l = Math.hypot(dx, dy) || 1;
       e.x += ((dx / l) * sp + (-dy / l) * zig * 0.5) * dt;
       e.y += ((dy / l) * sp) * dt + Math.abs(zig) * 0.05 * dt;
-      if (l < e.r + p.r + 3) {
+      if (l < e.r + p.r + 3 || this.rectToHeroCore(e) < 26) { // detonates just before its sprite reaches the hero's core
         e.dead = true;
         this.emit('explode', { x: e.x, y: e.y, r: 40 });
         this.hurtPlayer(e.dmg, { src: e.type });
@@ -1711,8 +1740,17 @@
           const o = list[j];
           if (o.dead) continue;
           const dx = o.x - e.x, dy = o.y - e.y;
-          const min = Math.max((e.r + o.r) * 0.85, e.boss || o.boss ? 0 : 46);
+          let min = Math.max((e.r + o.r) * 0.85, e.boss || o.boss ? 0 : 46);
           const d2 = dx * dx + dy * dy;
+          if (!e.boss && !o.boss && Math.abs((o.y + D.spriteH(o) * 0.35) - (e.y + D.spriteH(e) * 0.35)) < 24) { // side by side: body widths + 8px apart
+            const need = (D.spriteW(e) + D.spriteW(o)) / 2 + 8;
+            if (Math.abs(dx) < need) {
+              const sx = dx >= 0 ? 1 : -1, push = (need - Math.abs(dx)) / 2;
+              const we = e.boss ? 0 : 0.5, wo = 0.5;
+              e.x -= sx * push * 2 * we; o.x += sx * push * 2 * wo;
+              continue;
+            }
+          }
           if (d2 < min * min) {
             const d = Math.sqrt(d2) || 0.01;
             const push = (min - d) / 2;
@@ -1728,7 +1766,22 @@
           const dx = e.x - p.x, dy = e.y - p.y;
           const min = e.r + p.r + 2 + (e.boss ? 0 : P.standOff * 0.75);
           const d = Math.hypot(dx, dy);
-          if (d < min) {
+          if (!e.boss && e.ai !== 'kamikaze' && this.coversHero(e)) { // sprite guard: step up above the body, or out to the side
+            const G = this.heroGuard(e), ef = e.y + G.feetOff;
+            const upY = G.topFeet - G.feetOff;
+            const sideX = p.x + (dx >= 0 ? 1 : -1) * G.gx, sideX2 = p.x - (dx >= 0 ? 1 : -1) * G.gx;
+            const lo = G.eHalf * 0.6, hi = W - G.eHalf * 0.6;
+            // prefer stepping UP (stays inside the hero's tap arc); go to the side only when it cannot go higher
+            let best = { x: e.x, y: upY, c: upY >= D.LAYOUT.enemyMinY - 10 ? 0 : 1e9 };
+            if (best.c > 0) for (const sx of [sideX, sideX2]) {
+              if (sx < lo || sx > hi) continue;
+              const sy = Math.min(e.y, G.sideFeet - G.feetOff);
+              const c = Math.abs(sx - e.x) + Math.abs(sy - e.y);
+              if (c < best.c) best = { x: sx, y: sy, c };
+            }
+            void ef;
+            e.x = best.x; e.y = best.y;
+          } else if (d < min) {
             let nx = d > 0.01 ? dx / d : 0, ny = d > 0.01 ? dy / d : -1;
             if (ny > -0.35) { ny = -0.75; nx = nx === 0 ? (e.side >= 0 ? 0.66 : -0.66) : Math.sign(nx) * 0.66; }
             const l = Math.hypot(nx, ny);
