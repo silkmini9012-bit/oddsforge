@@ -16,7 +16,7 @@
     comboPop: 0, comboShown: 0, time: 0, heroCv: null, hintT: 0, hints: true, bgTheme: 0, bgFrom: null, bgFade: 0,
     slotAnim: { reelPos: [0, 0, 0], stopped: [true, true, true], shown: [null, null, null], bounce: [0, 0, 0] },
     titleMode: false, bossIntro: null, reduced: false, maxParts: 300,
-    act: new Map(), skip: {}, corpses: [], slashes: [], hurtDir: 1, bgCache: {}, hudCache: null, safeB: 0, textMinY: 160,
+    act: new Map(), skip: {}, frameTxt: 0, laneFlip: false, corpses: [], slashes: [], hurtDir: 1, bgCache: {}, hudCache: null, safeB: 0, textMinY: 160,
   });
 
   R.init = function (cv) {
@@ -77,9 +77,19 @@
     }
     g.globalAlpha = 1;
   }
+  /**
+   * Floating text. Numbers ride lanes (target x ± 40px: left/right alternate), rise for 0.45s then fade;
+   * every further text spawned in the same frame is pushed up 18px so "21", "-14", "막힘!" never pile up.
+   */
   function text(x, y, s, col, size, o) {
+    o = o || {};
     if (R.texts.length > 60) R.texts.shift();
-    R.texts.push(Object.assign({ x: x + (U.rand() - 0.5) * 14, y, s, col, size, t: 0, max: 0.8, vy: -60 }, o || {}));
+    let lx = x;
+    if (o.lane === 'auto') { R.laneFlip = !R.laneFlip; lx = x + (R.laneFlip ? 40 : -40); }
+    else if (typeof o.lane === 'number') lx = x + o.lane;
+    const idx = R.frameTxt++;
+    const yy = y - 18 * Math.min(6, idx);
+    R.texts.push(Object.assign({ x: lx, y: yy, s, col, size, t: 0, rise: 0.45, max: 0.7, vy: -70 }, o, { lane: undefined }));
   }
   function ring(x, y, r0, r1, col, dur, w) { R.rings.push({ x, y, r0, r1, col, t: 0, dur, w: w || 4 }); }
   function banner(txt, sub, col, dur, o) { R.banners.push(Object.assign({ txt, sub, col: col || PAL.gold, t: 0, dur: dur || 1.4 }, o || {})); }
@@ -97,7 +107,7 @@
       case 'hit': {
         const big = e.kind === 'heavy' || e.kind === 'ult';
         const col = e.crit ? '#FFD45A' : big ? '#FF8A4C' : '#F2E8D5';
-        text(e.x, e.y - 6, U.fmt(e.dmg), col, e.crit ? 24 : big ? 22 : 15, { crit: e.crit, big });
+        text(e.x, e.y - 30, U.fmt(e.dmg), col, e.crit ? 24 : big ? 22 : 15, { crit: e.crit, big, lane: 'auto' });
         burst(e.x, e.y, e.crit ? 10 : big ? 12 : 5, e.crit ? '#FFD45A' : D.FORMS[p.form].glow, e.crit ? 260 : 180, { life: 0.35, size: 2.5 });
         if (e.crit) { burst(e.x, e.y, 6, '#ffffff', 340, { life: 0.25, size: 2 }); ring(e.x, e.y, 6, 40, '#FFD45A', 0.25, 3); }
         if (big) ring(e.x, e.y, 10, 54, '#FF8A4C', 0.3, 4);
@@ -148,13 +158,13 @@
       case 'playerHit':
         shake(e.dmg > 20 ? 14 : 7); flash('#C2263B', 0.1); R.hurtEdge = 0.3;
         R.hurtDir = U.rand() < 0.5 ? -1 : 1;
-        text(e.x, e.y - 70, '-' + U.fmt(e.dmg), '#FF4A5A', 18, { vy: -50 });
+        text(e.x, e.y - 90, '-' + U.fmt(e.dmg), '#FF4A5A', 18, { lane: -44 });
         burst(e.x, e.y, 12, '#C2263B', 220, { life: 0.4, add: false });
         OF.Audio.play('hurt');
         break;
       case 'reflect': text(e.x, e.y - 24, '반사!', '#FF4A5A', 14, { max: 0.6 }); ring(e.x, e.y, 10, 36, '#FF3B2C', 0.2, 3); break;
       case 'mirrorBreak': burst(e.x, e.y, 22, '#FFB0B0', 300, { life: 0.6, kind: 'shard' }); text(e.x, e.y - 34, '가시털 꺾임!', '#FFD45A', 16, { max: 0.9 }); shake(6); OF.Audio.play('shield'); break;
-      case 'blocked': text(e.x, e.y - 30, '막힘 — 강타!', '#C9A227', 13, { max: 0.6, vy: -30 }); ring(e.x, e.y, e.boss ? 60 : 26, e.boss ? 66 : 32, '#C9A227', 0.2, 3); OF.Audio.play('block'); break;
+      case 'blocked': text(e.x, e.y - 64, '막힘 — 강타!', '#C9A227', 13, { max: 0.7, vy: -40 }); ring(e.x, e.y, e.boss ? 60 : 26, e.boss ? 66 : 32, '#C9A227', 0.2, 3); OF.Audio.play('block'); break;
       case 'immune': text(e.x, e.y - 30, '분신을 먼저!', '#F2E8D5', 13, { max: 0.6 }); break;
       case 'shieldCrack': ring(e.x, e.y, 20, 80, PAL.gold, 0.3, 5); burst(e.x, e.y, 18, PAL.gold, 300, { kind: 'shard', life: 0.6 }); OF.Audio.play('shield'); text(e.x, e.y - 50, '결계 균열!', '#FFD45A', 16, { max: 0.8 }); break;
       case 'shieldBreak': ring(e.x, e.y, 20, 110, '#FFD45A', 0.4, 6); burst(e.x, e.y, 34, '#FFD45A', 380, { kind: 'shard', life: 0.8 }); flash('#FFD45A', 0.25); shake(10); OF.Audio.play('shield'); text(e.x, e.y - 50, '결계 파쇄!', '#FFFFFF', 20, { max: 1.0, big: true }); break;
@@ -221,12 +231,12 @@
         R.cut = { kind: 'jackpot', sym: e.sym, t: 0, dur: 1.5, clutch: e.clutch };
         banner(e.clutch ? '벼랑 끝 잭팟!' : '大吉 · 잭팟!', S.name + '×3 — ' + S.three + ' · 피버 10초', '#FFD45A', 2.4);
         flash('#FFD45A', 0.7); shake(12);
-        burst(W / 2, 160, 70, '#FFD45A', 520, { kind: 'leaf', life: 1.6, gy: 220, size: 3.5 });
+        { const L = R.slotSheet(false); burst(L.cx, L.cy, 70, '#FFD45A', 520, { kind: 'leaf', life: 1.6, gy: 220, size: 3.5, up: 300 }); }
         OF.Audio.play('jackpot');
         break;
       }
       case 'pair': { const S = SYM_NAME[e.sym]; banner(S.name + '×2', S.two, S.color, 1.4, { small: true }); OF.Audio.play('pair'); break; }
-      case 'slotNone': text(W / 2, 210, '꽝 — 운기 30% 환급 · 다음 잭팟 확률↑', '#B9B2C9', 13, { max: 1.3, vy: -10 }); OF.Audio.play('none'); break;
+      case 'slotNone': text(W / 2, R.slotSheet(false).y - 18, '꽝 — 운기 30% 환급 · 다음 잭팟 확률↑', '#B9B2C9', 13, { max: 1.3, vy: -10 }); OF.Audio.play('none'); break;
       case 'sealed': banner('슬롯 봉인', '저주를 거는 적을 처치하라', '#7A5CFF', 1.6, { small: true }); break;
       case 'feverEnd': break;
       case 'ult': {
@@ -267,7 +277,8 @@
       p.rot += dt * 6;
     }
     R.parts = R.parts.filter((p) => p.t < p.max);
-    for (const t of R.texts) { t.t += dt; t.y += t.vy * dt; t.vy *= Math.exp(-dt * 3); }
+    R.frameTxt = 0;
+    for (const t of R.texts) { t.t += dt; if (t.t < (t.rise || 0.45)) t.y += t.vy * dt; }
     R.texts = R.texts.filter((t) => t.t < t.max);
     for (const r of R.rings) r.t += dt;
     R.rings = R.rings.filter((r) => r.t < r.dur);
@@ -959,7 +970,8 @@
       if (t.y > maxY) t.y = maxY;
       const pop = t.t < 0.08 ? 0.6 + (t.t / 0.08) * 0.7 : t.t < 0.16 ? 1.3 - ((t.t - 0.08) / 0.08) * 0.3 : 1;
       const size = Math.max(12, t.size * pop);
-      g.globalAlpha = k > 0.7 ? 1 - (k - 0.7) / 0.3 : 1;
+      const rise = t.rise || 0.45;
+      g.globalAlpha = t.t <= rise ? 1 : U.clamp01(1 - (t.t - rise) / Math.max(0.05, t.max - rise)); // rise, then fade
       g.font = (t.crit || t.big ? size + 'px ' + FONT : 'bold ' + size + 'px ' + FONT_B);
       g.lineWidth = t.crit ? 5 : 3.5; g.strokeStyle = '#0B0A0F';
       g.strokeText(t.s, t.x, t.y);
@@ -1171,7 +1183,8 @@
       g.fillStyle = col; g.fillRect(W - 80, 336, 60 * k, 4);
     }
 
-    // bottom: ult button + dash pip + hint (lifted by the safe-area inset)
+    // bottom: ult button + dash pip + hint (lifted by the safe-area inset); the reel sheet covers them while open
+    if (sim.slot.state !== 'idle') return;
     const ux = W - 54, uy = R.ultY(), ur = 32;
     const uk = sim.ult / D.PLAYER.ultMax;
     const ready = uk >= 1;
@@ -1232,34 +1245,43 @@
   }
 
   /* ------------------------------------------------------------ slot panel */
+  /** Bottom-sheet geometry for the reels (≤ 186px tall, above the screen bottom / safe area). */
+  R.slotSheet = function (prompt) {
+    const h = 186, top = H - R.safeB - 8 - h;
+    const rs = prompt ? 52 : 64, gap = 12;
+    return { x: 10, y: top, w: W - 20, h, rs, gap, ry: top + (prompt ? 26 : 30), cx: W / 2, cy: top + (prompt ? 52 : 62) };
+  };
+
+  /* ------------------------------------------------------------ slot bottom sheet */
   function drawSlot(g, sim) {
     const s = sim.slot;
     if (s.state === 'idle') return;
     const sa = R.slotAnim;
-    const x = W / 2 - 150, y = 176, w = 300, h = 112;
-    const appear = s.state === 'spinning' ? U.ease.outBack(Math.min(1, s.t / 0.2)) : 1;
+    const L = R.slotSheet(sim.phase === 'slotPrompt');
+    const { x, y, w, h, rs, gap } = L;
+    const appear = s.state === 'spinning' ? U.ease.outCubic(Math.min(1, s.t / 0.2)) : 1;
     const fade = s.state === 'show' ? U.clamp01(s.showT / 0.4) : 1;
     g.save();
     g.globalAlpha = fade;
-    g.translate(W / 2, y + h / 2); g.scale(appear, appear); g.translate(-W / 2, -(y + h / 2));
-    if (sa.jack > 0 && !(R.cut && R.cut.kind === 'jackpot')) { // the jackpot cut-in already draws its own halo
-      g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = U.clamp01(sa.jack) * fade;
-      g.translate(W / 2, y + h / 2); g.rotate(R.time * 0.6);
-      const hs = 420; g.drawImage(A.halo(512), -hs / 2, -hs / 2, hs, hs);
+    g.translate(0, (1 - appear) * (h + 20)); // slides up from the bottom
+    if (sa.jack > 0 && !(R.cut && R.cut.kind === 'jackpot')) {
+      g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = U.clamp01(sa.jack) * fade * 0.8;
+      g.translate(L.cx, L.cy); g.rotate(R.time * 0.6);
+      const hs = 300; g.drawImage(A.halo(512), -hs / 2, -hs / 2, hs, hs);
       g.restore();
     }
-    // lacquer box
+    // lacquer sheet
     const bg = g.createLinearGradient(0, y, 0, y + h);
-    bg.addColorStop(0, '#2a1a12'); bg.addColorStop(0.5, '#120c10'); bg.addColorStop(1, '#2a1a12');
-    g.fillStyle = bg; frameBox(g, x, y, w, h, 10); g.fill();
-    g.strokeStyle = PAL.gold; g.lineWidth = 2.5; frameBox(g, x, y, w, h, 10); g.stroke();
-    g.strokeStyle = 'rgba(201,162,39,0.5)'; g.lineWidth = 1; frameBox(g, x + 5, y + 5, w - 10, h - 10, 7); g.stroke();
-    filigree(g, x + 8, y + 8, 0.7, false); filigree(g, x + w - 8, y + 8, 0.7, true);
-    g.textAlign = 'center'; g.font = '13px ' + FONT; g.fillStyle = sa.rift ? '#FFD45A' : '#E8C25A';
-    g.fillText(sa.rift ? '황금 균열의 릴' : '운명의 릴', W / 2, y + 16);
-    const rs = 78, gap = 10, rx0 = W / 2 - rs * 1.5 - gap;
+    bg.addColorStop(0, 'rgba(42,26,18,0.97)'); bg.addColorStop(0.5, 'rgba(18,12,16,0.97)'); bg.addColorStop(1, 'rgba(26,18,24,0.97)');
+    g.fillStyle = bg; frameBox(g, x, y, w, h, 14); g.fill();
+    g.strokeStyle = PAL.gold; g.lineWidth = 2; frameBox(g, x, y, w, h, 14); g.stroke();
+    g.strokeStyle = 'rgba(201,162,39,0.45)'; g.lineWidth = 1; frameBox(g, x + 5, y + 5, w - 10, h - 10, 10); g.stroke();
+    filigree(g, x + 9, y + 9, 0.6, false); filigree(g, x + w - 9, y + 9, 0.6, true);
+    g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.font = '13px ' + FONT; g.fillStyle = sa.rift ? '#FFD45A' : '#E8C25A';
+    g.fillText(sa.rift ? '황금 균열의 릴' : '운명의 릴', W / 2, y + 19);
+    const rx0 = W / 2 - rs * 1.5 - gap;
     for (let i = 0; i < 3; i++) {
-      const rx = rx0 + i * (rs + gap), ry = y + 24;
+      const rx = rx0 + i * (rs + gap), ry = L.ry;
       g.fillStyle = '#07060a'; frameBox(g, rx, ry, rs, rs, 8); g.fill();
       g.save(); frameBox(g, rx, ry, rs, rs, 8); g.clip();
       if (!sa.stopped[i]) {
@@ -1275,21 +1297,22 @@
         g.fillStyle = 'rgba(11,10,15,0.35)'; g.fillRect(rx, ry, rs, rs);
       } else if (sa.shown[i]) {
         const b = sa.bounce[i];
-        const off = -Math.sin(b * Math.PI) * 8 * b;
+        const off = -Math.sin(b * Math.PI) * 6 * b;
         const sym = sa.shown[i];
         const res = s.res;
         const matched = res && (res.kind === 'jackpot' || (res.kind === 'pair' && i !== res.odd));
-        if (matched) { g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.55 * fade; g.drawImage(A.glow(OF.Slot.symbol(sym).color, 128), rx - 10, ry - 10, rs + 20, rs + 20); g.restore(); }
+        if (matched) { g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.55 * fade; g.drawImage(A.glow(OF.Slot.symbol(sym).color, 128), rx - 8, ry - 8, rs + 16, rs + 16); g.restore(); }
         g.drawImage(sa.rift ? A.symGold(sym, 128) : A.sym(sym, 128), rx + 3, ry + 3 + off, rs - 6, rs - 6);
         if (res && res.kind === 'pair' && i === res.odd && s.state === 'prompt') { g.fillStyle = 'rgba(11,10,15,0.55)'; g.fillRect(rx, ry, rs, rs); }
       }
       g.restore();
       g.strokeStyle = PAL.gold; g.lineWidth = 1.5; frameBox(g, rx, ry, rs, rs, 8); g.stroke();
-      // glyph label for accessibility (shape + text)
+      // symbol name under the reel — inside the sheet with ≥16px inner margin, never clipped
       if (sa.stopped[i] && sa.shown[i]) {
         const S = OF.Slot.symbol(sa.shown[i]);
-        g.font = 'bold 12px ' + FONT_B; g.fillStyle = '#F2E8D5'; g.textAlign = 'center';
-        g.fillText(S.name, rx + rs / 2, ry + rs + 10);
+        g.font = 'bold 12px ' + FONT_B; g.fillStyle = '#F2E8D5'; g.textAlign = 'center'; g.textBaseline = 'middle';
+        g.fillText(S.name, rx + rs / 2, ry + rs + 11);
+        g.textBaseline = 'alphabetic';
       }
     }
     g.restore();
@@ -1424,10 +1447,11 @@
     } else if (c.kind === 'jackpot') {
       const a = U.clamp01((c.dur - c.t) / 0.5);
       g.globalAlpha = a * 0.9;
-      g.save(); g.globalCompositeOperation = 'lighter'; g.translate(W / 2, 232); g.rotate(-R.time);
+      const L = R.slotSheet(false);
+      g.save(); g.globalCompositeOperation = 'lighter'; g.translate(L.cx, L.cy); g.rotate(-R.time);
       const hs = 240 + 140 * U.ease.outCubic(k); g.drawImage(A.halo(512), -hs / 2, -hs / 2, hs, hs); g.restore();
-      const sz = 120 * U.ease.outBack(U.clamp01(c.t / 0.3));
-      g.drawImage(A.sym(c.sym, 256), W / 2 - sz / 2, 560 - sz / 2, sz, sz);
+      const sz = 92 * U.ease.outBack(U.clamp01(c.t / 0.3));
+      g.drawImage(A.sym(c.sym, 256), W / 2 - sz / 2, L.y - 58 - sz / 2, sz, sz);
     } else if (c.kind === 'ult') {
       const f = D.FORMS[c.form];
       const a = Math.min(U.clamp01(c.t / 0.1), U.clamp01((c.dur - c.t) / 0.3));

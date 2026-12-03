@@ -145,9 +145,10 @@
     const S = OF.Slot.symbol(ev.sym);
     const hpOk = sim.p.hp > ev.hpCost;
     const goldOk = sim.gold >= ev.goldCost;
+    // lives inside the bottom reel sheet (under the canvas reels), so the battlefield stays visible
     UI.show('prompt', '<div class="panel prompt">' +
-      '<div class="ph"><img alt="" src="' + symImg(ev.sym) + '"><div><b class="fit">' + esc(S.name) + ' 2개 일치!</b><span class="fit">받기: ' + esc(S.two) + '</span></div></div>' +
-      '<div class="odds">재도전 적중 확률 <b>' + Math.round(ev.chance * 100) + '%</b> → ' + esc(S.name) + '×3 잭팟 · 남은 기회 ' + ev.left + '</div>' +
+      '<div class="pline fit"><b>' + esc(S.name) + '×2</b> 받기: ' + esc(S.two) + '</div>' +
+      '<div class="pline odds fit">재도전 적중 <b>' + Math.round(ev.chance * 100) + '%</b> → ' + esc(S.name) + '×3 잭팟 · 남은 기회 ' + ev.left + '</div>' +
       '<div class="row3">' +
       '<button class="btn" data-act="slot" data-arg="accept">받기</button>' +
       '<button class="btn red ' + (hpOk ? '' : 'off') + '" data-act="slot" data-arg="hp">재도전<small>체력 -' + ev.hpCost + '</small></button>' +

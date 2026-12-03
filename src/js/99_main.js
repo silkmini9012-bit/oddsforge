@@ -144,7 +144,7 @@
     try { cv.setPointerCapture(ev.pointerId); } catch (e) { /* noop */ }
     const L = toLogical(ev);
     // ultimate button
-    if (U.dist(L.x, L.y, U.W - 54, R.ultY()) < 40) { S.sim.cmd('ult'); return; }
+    if (S.sim.slot.state === 'idle' && U.dist(L.x, L.y, U.W - 54, R.ultY()) < 40) { S.sim.cmd('ult'); return; }
     const now = performance.now() / 1000;
     // two-finger tap → ultimate
     for (const p of ptrs.values()) {

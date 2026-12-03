@@ -103,16 +103,15 @@ body { color: var(--paper-c); font-family: var(--f-body); -webkit-user-select: n
 .card.bet .cname { font-size: 30px; }
 .card.bet.hot { border-color: #FF6B2C; }
 
-/* ---------- slot prompt (sits under the canvas slot panel) */
-.panel.prompt { top: 296px; padding: 12px; gap: 8px; }
+/* ---------- slot prompt: lower part of the bottom reel sheet (canvas draws the sheet + reels above it) */
+.panel.prompt { top: auto; bottom: calc(14px + var(--sb, 0px)); left: 26px; right: 26px; height: 86px; padding: 0; gap: 4px;
+  background: none; border: 0; box-shadow: none; }
 .panel.prompt::before, .panel.prompt::after { display: none; }
-.ph { display: flex; gap: 10px; align-items: center; }
-.ph img { width: 52px; height: 52px; }
-.ph b { font: 20px var(--f-title); color: var(--gold2); }
-.ph span { font-size: 13px; color: #e6dccb; max-width: 270px; }
-.ph > div { min-width: 0; flex: 1; }
-.odds { text-align: center; font-size: 13px; color: #e6dccb; }
-.odds b { color: var(--jade); font: 20px var(--f-title); }
+.pline { font-size: 12px; color: #e6dccb; text-align: center; white-space: nowrap; overflow: hidden; line-height: 15px; }
+.pline b { font: 14px var(--f-title); color: var(--gold2); }
+.pline.odds b { color: var(--jade); }
+.panel.prompt .row3 .btn { min-height: 40px; padding: 2px 4px; font-size: 15px; }
+.panel.prompt .row3 .btn small { font-size: 11px; }
 .timer { height: 4px; background: rgba(0,0,0,.6); border-radius: 2px; overflow: hidden; }
 .timer i { display: block; height: 100%; background: var(--gold); animation: shrink linear forwards; }
 @keyframes shrink { from { width: 100%; } to { width: 0; } }
