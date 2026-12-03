@@ -69,6 +69,13 @@
     return true;
   };
 
+  /** Cheapest upgrade still buyable (any price); null when everything is maxed. */
+  M.cheapest = function (meta) {
+    let best = null;
+    for (const u of D.META_UPG) { const c = M.cost(meta, u.id); if (Number.isFinite(c) && (!best || c < best.cost)) best = { id: u.id, name: u.name, unit: u.unit, cost: c, lv: meta.upg[u.id] || 0 }; }
+    if (best) { best.affordable = meta.souls >= best.cost; best.short = Math.max(0, best.cost - meta.souls); }
+    return best;
+  };
   /** Run-derived bonuses used by Sim. */
   M.bonuses = function (meta) {
     const u = (meta && meta.upg) || {};

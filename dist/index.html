@@ -243,6 +243,12 @@ body { color: var(--paper-c); font-family: var(--f-body); -webkit-user-select: n
 .results .cline b { color: var(--gold2); font-family: var(--f-title); }
 .results .cline em { font-style: normal; font-size: 11px; color: #FFD45A; border: 1px solid currentColor; border-radius: 4px; padding: 0 4px; margin-left: 4px; }
 
+.btn.up2 { display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 19px; letter-spacing: 0; line-height: 1.15; padding: 6px 10px; width: 100%; }
+.btn.up2 > span { max-width: 100%; white-space: nowrap; }
+.btn.up2 b { font-weight: normal; font-size: 16px; }
+.btn.up2.dim { filter: grayscale(1) brightness(.62); color: #2a2418; }
+.results .lnk { background: none; border: 0; color: #bfb3a0; font: 13px var(--f-body); text-decoration: underline; margin: 2px auto 0; display: block; cursor: pointer; padding: 6px; }
+
 </style>
 </head>
 <body>
@@ -867,6 +873,13 @@ body { color: var(--paper-c); font-family: var(--f-body); -webkit-user-select: n
     return true;
   };
 
+  /** Cheapest upgrade still buyable (any price); null when everything is maxed. */
+  M.cheapest = function (meta) {
+    let best = null;
+    for (const u of D.META_UPG) { const c = M.cost(meta, u.id); if (Number.isFinite(c) && (!best || c < best.cost)) best = { id: u.id, name: u.name, unit: u.unit, cost: c, lv: meta.upg[u.id] || 0 }; }
+    if (best) { best.affordable = meta.souls >= best.cost; best.short = Math.max(0, best.cost - meta.souls); }
+    return best;
+  };
   /** Run-derived bonuses used by Sim. */
   M.bonuses = function (meta) {
     const u = (meta && meta.upg) || {};
@@ -6270,8 +6283,9 @@ body { color: var(--paper-c); font-family: var(--f-body); -webkit-user-select: n
       (r.contract ? '<div class="cline">이번 판 계약: <b>' + esc(r.contract.mark) + (r.contract.up ? ' → Lv' + r.contract.lv + '</b> <em>승급</em>' : ' Lv' + r.contract.lv + '</b>' + (r.contract.from >= D.CONTRACT_MAX ? ' <em>최대</em>' : '')) + '</div>' : '') +
       '<ul class="news">' + rec + unl + ach + '</ul>' +
       (nu ? '<div class="unlock fit">다음 판에 해금 · ' + esc(D.unlockNeedText(nu)) + ': ' + esc(nu.text) + '</div>' : '<div class="unlock">모든 해금 완료 — 이제 최단 토벌에 도전하라</div>') +
-      '<button class="btn big gold" data-act="start">한 판 더</button>' +
-      '<div class="row2"><button class="btn" data-act="meta">영혼 제단</button><button class="btn" data-act="toTitle">타이틀</button></div></div>');
+      primaryBtn(meta) +
+      '<div class="row2"><button class="btn" data-act="meta">영혼 제단</button><button class="btn" data-act="start">한 판 더</button></div>' +
+      '<button class="lnk" data-act="toTitle">타이틀로</button></div>');
     const el = UI.ov.querySelector('[data-count]');
     if (el) {
       const target = res.souls; let v = 0;
@@ -6279,6 +6293,14 @@ body { color: var(--paper-c); font-family: var(--f-body); -webkit-user-select: n
       requestAnimationFrame(step);
     }
   };
+  /** Results primary: buy the cheapest upgrade and go again in one tap; greyed (→ altar) when short of souls. */
+  function primaryBtn(meta) {
+    const c = OF.Meta.cheapest(meta);
+    if (!c) return '<button class="btn big gold" data-act="start">한 판 더</button>';
+    if (c.affordable) return '<button class="btn big gold up2" data-act="upgradeGo" data-arg="' + c.id + '"><span class="fit">강화하고 한 판 더 <b>(' + c.cost + '영혼)</b></span><small>' + esc(c.name) + ' Lv' + c.lv + '→' + (c.lv + 1) + ' · ' + esc(c.unit) + '</small></button>';
+    return '<button class="btn big gold up2 dim" data-act="meta"><span class="fit">강화하고 한 판 더 <b>(' + c.cost + '영혼)</b></span><small>' + c.short + '영혼 더 필요 · 누르면 영혼 제단</small></button>';
+  }
+  UI.primaryBtn = primaryBtn;
   function stat(k, v) { return '<div class="st"><span>' + k + '</span><b>' + v + '</b></div>'; }
 })(typeof globalThis !== 'undefined' ? globalThis : window);
 
@@ -6387,6 +6409,13 @@ body { color: var(--paper-c); font-family: var(--f-body); -webkit-user-select: n
   /* ---------------- UI handlers */
   UI.on('start', () => { OF.Audio.init(); startRun(); });
   UI.on('meta', () => UI.meta(S.meta));
+  UI.on('upgradeGo', (id) => { // one tap: buy the cheapest upgrade, save, start the next run
+    const c = OF.Meta.cheapest(S.meta);
+    if (!c || c.id !== id || !OF.Meta.buy(S.meta, id)) { UI.meta(S.meta); return; }
+    OF.Meta.save(S.meta, storage); OF.Audio.init(); OF.Audio.play('coin');
+    S.lastUpgrade = { id, lv: S.meta.upg[id] };
+    startRun();
+  });
   UI.on('codex', () => UI.codex(S.meta, 'foe'));
   UI.on('codexTab', (t) => UI.codex(S.meta, t));
   UI.on('ach', () => UI.ach(S.meta));

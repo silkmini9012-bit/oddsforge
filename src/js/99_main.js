@@ -102,6 +102,13 @@
   /* ---------------- UI handlers */
   UI.on('start', () => { OF.Audio.init(); startRun(); });
   UI.on('meta', () => UI.meta(S.meta));
+  UI.on('upgradeGo', (id) => { // one tap: buy the cheapest upgrade, save, start the next run
+    const c = OF.Meta.cheapest(S.meta);
+    if (!c || c.id !== id || !OF.Meta.buy(S.meta, id)) { UI.meta(S.meta); return; }
+    OF.Meta.save(S.meta, storage); OF.Audio.init(); OF.Audio.play('coin');
+    S.lastUpgrade = { id, lv: S.meta.upg[id] };
+    startRun();
+  });
   UI.on('codex', () => UI.codex(S.meta, 'foe'));
   UI.on('codexTab', (t) => UI.codex(S.meta, t));
   UI.on('ach', () => UI.ach(S.meta));

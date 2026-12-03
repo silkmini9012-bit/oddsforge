@@ -80,6 +80,10 @@ fs.mkdirSync(OUT, { recursive: true });
   await tapAt(195, 760);
   await wait(120);
   await ev(() => { const s = window.__OF.state.sim; for (let i = 0; i < 24; i++) s.queue.push('grunt'); }); // keep stage 1 going through the edge test + slot shots
+  if (await ev(() => window.__OF.state.sim.enemies.filter((q) => !q.dead).length < 3)) { // the last tap can kill one: top up again before the shot
+    await ev(() => { const s = window.__OF.state.sim; const alive = s.enemies.filter((q) => !q.dead); for (let i = alive.length; i < 3; i++) { const e = s.spawnEnemy('grunt', { noMut: true }); if (e) e.emerge = 0.02; } });
+    await wait(200);
+  }
   let spinState = null;
   const battleState = await ev(() => { const s = window.__OF.state.sim; return { alive: s.enemies.filter((q) => !q.dead).length, combo: s.combo, enemyYs: s.enemies.filter((q) => !q.dead).map((q) => Math.round(q.y)), heroY: Math.round(s.p.y) }; });
   await shot('02_battle_3foes_combo');
@@ -334,6 +338,32 @@ fs.mkdirSync(OUT, { recursive: true });
   }
   const rankCheck = { runs: rankRuns, ranks: rankRuns.map((r) => r.rank), ok: rankRuns.map((r) => r.rank).join() === '1,2,3,3' && rankRuns.every((r) => r.saved === r.rank && Math.abs(r.atkDelta - (0.12 + 0.04 * (r.rank - 1))) < 1e-3) && /破 → Lv2/.test(rankRuns[1].resultLine) };
   await page4.screenshot({ path: path.join(OUT, 'e2_contract_result.png') });
+  // R6-5 results primary button: (a) short of souls → greyed '+N영혼 더 필요', tap → altar; (b) affordable → one tap buys the cheapest and a new run starts < 1s
+  const runToResults = async (souls) => {
+    await page4.click('.scr-results [data-act=start]'); await page4.waitForSelector('.scr-contract', { timeout: 5000 }); await page4.click('[data-act=contract][data-arg="1"]');
+    await page4.evaluate((n) => { window.__OF.state.meta.souls = n; window.__OF.cheat.die(); }, souls); await page4.waitForSelector('.scr-results', { timeout: 8000 }); await page4.waitForTimeout(700);
+  };
+  await runToResults(0);
+  const btnOff = await page4.evaluate(() => { const b = document.querySelector('.results .up2'); const r = b.getBoundingClientRect(); return { text: b.textContent, dim: b.classList.contains('dim'), act: b.getAttribute('data-act'), souls: window.__OF.state.meta.souls, w: r.width, sw: b.scrollWidth }; });
+  const offPng = (await page4.screenshot()).toString('base64');
+  await page4.click('.results .up2'); await page4.waitForTimeout(300);
+  btnOff.after = await page4.evaluate(() => window.OF.UI.cur);
+  await page4.click('[data-act=back]'); await page4.waitForTimeout(200);
+  await runToResults(100);
+  const btnOn = await page4.evaluate(() => { const b = document.querySelector('.results .up2'); const S = window.__OF.state; return { text: b.textContent, dim: b.classList.contains('dim'), act: b.getAttribute('data-act'), arg: b.getAttribute('data-arg'), souls: S.meta.souls, cheapest: window.OF.Meta.cheapest(S.meta), upg: Object.assign({}, S.meta.upg) }; });
+  const onPng = (await page4.screenshot()).toString('base64');
+  const t0 = Date.now(); await page4.click('.results .up2');
+  await page4.waitForFunction(() => { const s = window.__OF.state.sim; return s && (s.phase === 'contract' || s.phase === 'battle') && s.run.time < 1; }, null, { timeout: 3000 });
+  btnOn.startMs = Date.now() - t0;
+  btnOn.after = await page4.evaluate((id) => { const S = window.__OF.state; return { lv: S.meta.upg[id], souls: S.meta.souls, saved: JSON.parse(localStorage.getItem('oddsforge.meta')).upg[id], phase: S.sim.phase }; }, btnOn.arg);
+  const resultBtn = { off: btnOff, on: btnOn, ok: btnOff.dim && btnOff.act === 'meta' && /영혼 더 필요/.test(btnOff.text) && btnOff.after === 'meta' && btnOff.sw <= btnOff.w + 1 &&
+    !btnOn.dim && btnOn.act === 'upgradeGo' && btnOn.arg === btnOn.cheapest.id && btnOn.after.lv === btnOn.upg[btnOn.arg] + 1 && btnOn.after.saved === btnOn.after.lv && btnOn.after.souls === btnOn.souls - btnOn.cheapest.cost && btnOn.startMs < 1000 };
+  {
+    const gp = await ctx4.newPage(); await gp.setViewportSize({ width: 800, height: 470 });
+    await gp.setContent('<body style="margin:0;background:#0b0a0f;display:flex;gap:8px;padding:6px;font:13px sans-serif;color:#F2E8D5">' + [[offPng, '영혼 부족 (비활성 → 제단)'], [onPng, '강화 가능 (활성 → 구매 + 즉시 재시작)']].map((q) =>
+      '<div style="text-align:center"><img src="data:image/png;base64,' + q[0] + '" style="width:390px;height:422px;object-fit:cover;object-position:50% 70%;display:block"><div>' + q[1] + '</div></div>').join('') + '</body>');
+    await gp.waitForTimeout(300); await gp.screenshot({ path: path.join(OUT, 'f_result_button.png') }); await gp.close();
+  }
 
   // autoplay soak: full bot runs at 8x speed, looping
   const page2 = await ctx.newPage();
@@ -365,9 +395,9 @@ fs.mkdirSync(OUT, { recursive: true });
   const p95Max = Math.max(...Object.values(perf).map((q) => q.ivP95)); // real-time scenes only
   perf.soak_8x_info = soak8;
   const report = { url, viewport: '390x844@2x', consoleProblems: problems, externalRequests: external, pageErrorCounter: errs, nan: soak.nan,
-    debugOverlayInNormalBuild: dbgPresent, battleState, labelShot, contractOk, clearShot, purify, cover, themeCheck, relicCheck, rankCheck, spinState, barrier, edge, edgeOk, frameIntervalP95MaxMs: p95Max, perf, soak, soakWallSec: soakMs / 1000, simSpeed: 8 };
+    debugOverlayInNormalBuild: dbgPresent, battleState, labelShot, contractOk, clearShot, purify, cover, themeCheck, relicCheck, rankCheck, resultBtn, spinState, barrier, edge, edgeOk, frameIntervalP95MaxMs: p95Max, perf, soak, soakWallSec: soakMs / 1000, simSpeed: 8 };
   fs.writeFileSync(path.join(OUT, 'e2e-report.json'), JSON.stringify(report, null, 2));
   console.log(JSON.stringify(report, null, 2));
   await browser.close();
-  if (problems.length || external.length || errs || soak.nan || dbgPresent || p95Max > 22 || battleState.alive < 3 || !edgeOk || labelShot.intersections > 0 || labelShot.maxPer > 2 || labelShot.elites < 3 || cover.labelIntersections > 0 || cover.labelOverTwo > 0 || !contractOk || cover.framesWithCover > 0 || cover.frames < 600 || clearShot < 24 || purify.skipEarly || !barrier || !(barrier.shield > 0) || !spinState || spinState.alive < 2 || spinState.enemyFeetMax >= spinState.sheetTop || themeCheck.distinctThemes < 5 || themeCheck.minMeanColourDist < 12 || !themeCheck.themeBan || Math.max(...themeCheck.withinThemeDiffPct) > 8 || !relicCheck.stamp || relicCheck.stamp.grade !== 2 || relicCheck.setBefore || !relicCheck.setAfter || Math.abs(relicCheck.atkModDelta - 0.25) > 0.001 || !relicCheck.frenzy || !rankCheck.ok) process.exit(1);
+  if (problems.length || external.length || errs || soak.nan || dbgPresent || p95Max > 22 || battleState.alive < 3 || !edgeOk || labelShot.intersections > 0 || labelShot.maxPer > 2 || labelShot.elites < 3 || cover.labelIntersections > 0 || cover.labelOverTwo > 0 || !contractOk || cover.framesWithCover > 0 || cover.frames < 600 || clearShot < 24 || purify.skipEarly || !barrier || !(barrier.shield > 0) || !spinState || spinState.alive < 2 || spinState.enemyFeetMax >= spinState.sheetTop || themeCheck.distinctThemes < 5 || themeCheck.minMeanColourDist < 12 || !themeCheck.themeBan || Math.max(...themeCheck.withinThemeDiffPct) > 8 || !relicCheck.stamp || relicCheck.stamp.grade !== 2 || relicCheck.setBefore || !relicCheck.setAfter || Math.abs(relicCheck.atkModDelta - 0.25) > 0.001 || !relicCheck.frenzy || !rankCheck.ok || !resultBtn.ok) process.exit(1);
 })().catch((e) => { console.error(e); process.exit(1); });

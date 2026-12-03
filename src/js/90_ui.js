@@ -294,8 +294,9 @@
       (r.contract ? '<div class="cline">이번 판 계약: <b>' + esc(r.contract.mark) + (r.contract.up ? ' → Lv' + r.contract.lv + '</b> <em>승급</em>' : ' Lv' + r.contract.lv + '</b>' + (r.contract.from >= D.CONTRACT_MAX ? ' <em>최대</em>' : '')) + '</div>' : '') +
       '<ul class="news">' + rec + unl + ach + '</ul>' +
       (nu ? '<div class="unlock fit">다음 판에 해금 · ' + esc(D.unlockNeedText(nu)) + ': ' + esc(nu.text) + '</div>' : '<div class="unlock">모든 해금 완료 — 이제 최단 토벌에 도전하라</div>') +
-      '<button class="btn big gold" data-act="start">한 판 더</button>' +
-      '<div class="row2"><button class="btn" data-act="meta">영혼 제단</button><button class="btn" data-act="toTitle">타이틀</button></div></div>');
+      primaryBtn(meta) +
+      '<div class="row2"><button class="btn" data-act="meta">영혼 제단</button><button class="btn" data-act="start">한 판 더</button></div>' +
+      '<button class="lnk" data-act="toTitle">타이틀로</button></div>');
     const el = UI.ov.querySelector('[data-count]');
     if (el) {
       const target = res.souls; let v = 0;
@@ -303,5 +304,13 @@
       requestAnimationFrame(step);
     }
   };
+  /** Results primary: buy the cheapest upgrade and go again in one tap; greyed (→ altar) when short of souls. */
+  function primaryBtn(meta) {
+    const c = OF.Meta.cheapest(meta);
+    if (!c) return '<button class="btn big gold" data-act="start">한 판 더</button>';
+    if (c.affordable) return '<button class="btn big gold up2" data-act="upgradeGo" data-arg="' + c.id + '"><span class="fit">강화하고 한 판 더 <b>(' + c.cost + '영혼)</b></span><small>' + esc(c.name) + ' Lv' + c.lv + '→' + (c.lv + 1) + ' · ' + esc(c.unit) + '</small></button>';
+    return '<button class="btn big gold up2 dim" data-act="meta"><span class="fit">강화하고 한 판 더 <b>(' + c.cost + '영혼)</b></span><small>' + c.short + '영혼 더 필요 · 누르면 영혼 제단</small></button>';
+  }
+  UI.primaryBtn = primaryBtn;
   function stat(k, v) { return '<div class="st"><span>' + k + '</span><b>' + v + '</b></div>'; }
 })(typeof globalThis !== 'undefined' ? globalThis : window);
