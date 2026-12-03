@@ -590,6 +590,7 @@
       const ph = this.phase;
       // real-time counters
       if (ph !== 'dead' && ph !== 'victory') this.run.time += dt;
+      if (this.hv && this.hv.t > 0) this.hv.t -= dt;
       if (this.slowT > 0) { this.slowT -= dt; if (this.slowT <= 0) this.slowScale = 1; }
       if (this.slowCd > 0) this.slowCd -= dt;
 
@@ -759,7 +760,7 @@
       this.fever = D.SLOT.feverTime;
       const clutch = this.berserk();
       if (clutch) this.run.ach.clutch = 1;
-      this.slowT = 0.7; this.slowScale = 0.25;
+      this.slowT = 0.2; this.slowScale = 0.25; // 0.2s slow-motion on jackpot
       this.hitstop = Math.max(this.hitstop, 3);
       this.emit('jackpot', { sym, clutch, x: p.x, y: p.y });
       const atk = this.atkNow();
@@ -987,6 +988,7 @@
       const R = this.st.heavyR;
       this.emit('heavy', { lv, form: p.form, x: p.x, y: p.y, r: Hh.waveR * R, crackW: Hh.crackW || 0, beamW: Hh.beamW || 0, zoneR: Hh.zoneR || 0 });
       this.hitstop = Math.max(this.hitstop, lv === 2 ? 4 : 2);
+      this.hv = { t: 0.6, ids: {}, n: 0, brk: false, done: false }; // pierce + shield-break tally → 0.08s freeze
       this.shake(lv === 2 ? 14 : 7);
       this.addGauge(P.gaugeHeavy);
       if (lv === 2) this.addUlt(8);
@@ -1062,6 +1064,12 @@
           dmg *= 1.5;
           this.emit('mirrorBreak', { x: e.x, y: e.y, id: e.id });
         }
+      }
+      const hv = this.hv;
+      if (hv && hv.t > 0 && (o.heavyLv || 0) >= 1 && !hv.done) {
+        if (!hv.ids[e.id]) { hv.ids[e.id] = 1; hv.n++; }
+        if (e.shield === 1) hv.brk = true;
+        if (hv.n >= 2 && hv.brk) { hv.done = true; this.hitstop = Math.max(this.hitstop, 5); this.emit('heavyFreeze', { x: e.x, y: e.y, n: hv.n }); } // 5 steps ≈ 0.08s
       }
       if (e.shield > 0) {
         if (o.breakShield) {

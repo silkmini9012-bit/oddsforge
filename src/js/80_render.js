@@ -167,6 +167,7 @@
       case 'blocked': text(e.x, e.y - 64, '막힘 — 강타!', '#C9A227', 13, { max: 0.7, vy: -40 }); ring(e.x, e.y, e.boss ? 60 : 26, e.boss ? 66 : 32, '#C9A227', 0.2, 3); OF.Audio.play('block'); break;
       case 'immune': text(e.x, e.y - 30, '분신을 먼저!', '#F2E8D5', 13, { max: 0.6 }); break;
       case 'shieldCrack': ring(e.x, e.y, 20, 80, PAL.gold, 0.3, 5); burst(e.x, e.y, 18, PAL.gold, 300, { kind: 'shard', life: 0.6 }); OF.Audio.play('shield'); text(e.x, e.y - 50, '결계 균열!', '#FFD45A', 16, { max: 0.8 }); break;
+      case 'heavyFreeze': flash('#FFFFFF', 0.22); shake(14); ring(e.x, e.y, 16, 160, '#FFF1C2', 0.35, 7); text(e.x, e.y - 84, '관통 파쇄!', '#FFF1C2', 22, { big: true, max: 0.9, lane: 0 }); break;
       case 'shieldBreak': ring(e.x, e.y, 20, 110, '#FFD45A', 0.4, 6); burst(e.x, e.y, 34, '#FFD45A', 380, { kind: 'shard', life: 0.8 }); flash('#FFD45A', 0.25); shake(10); OF.Audio.play('shield'); text(e.x, e.y - 50, '결계 파쇄!', '#FFFFFF', 20, { max: 1.0, big: true }); break;
       case 'explode': burst(e.x, e.y, 22, '#F2E8D5', 260, { life: 0.5 }); ring(e.x, e.y, 10, 50, '#FF6B2C', 0.3, 5); OF.Audio.play('explode'); break;
       case 'bombBlast': burst(e.x, e.y, 60, '#FF6B2C', 500, { life: 0.9, size: 5 }); ring(e.x, e.y, 20, 420, '#FF6B2C', 0.6, 14); flash('#FF6B2C', 0.6); OF.Audio.play('explode'); banner('등롱 대폭발', '시한 안에 끊어라', '#FF6B2C', 1.2, { small: true }); break;
@@ -181,7 +182,12 @@
       case 'comboTier': {
         const T = D.COMBO_TIERS[e.tier];
         banner(T.at + ' 연격 · ' + T.name, '피해 +' + Math.round(T.dmg * 100) + '%' + (T.aspd ? ' · 공속 +' + Math.round(T.aspd * 100) + '%' : ''), T.color, 1.1, { small: true, tier: true });
-        flash(T.color, 0.18); OF.Audio.play('tier', { tier: e.tier });
+        flash(T.color, [0.12, 0.18, 0.26, 0.3][e.tier] || 0.18); OF.Audio.play('tier', { tier: e.tier });
+        // tiered feel: 10 → jade ring, 25 → violet double ring + shake, 50+ → ember triple ring, heavy shake, background tremor while held
+        { const pp = sim.p, n = Math.min(3, e.tier + 1);
+          for (let i = 0; i < n; i++) ring(pp.x, pp.y - 40, 18 + i * 14, 150 + i * 70, T.color, 0.45 + i * 0.1, 5 - i);
+          burst(pp.x, pp.y - 40, 14 + e.tier * 14, T.color, 260 + e.tier * 90, { kind: 'spark', life: 0.5 });
+          shake([2, 6, 12, 16][e.tier] || 6); }
         break;
       }
       case 'thunder': R.lines.push({ kind: 'bolt', x: e.x, y: e.y, t: 0, dur: 0.3, col: '#BFE8FF', seed: U.rand() * 99 }); flash('#BFE8FF', 0.2); burst(e.x, e.y, 16, '#BFE8FF', 300); break;
@@ -307,7 +313,9 @@
       const p = sim.p;
       // afterimage trail
       const want = p.dashT > 0 || sim.fever > 0 || sim.comboTier >= 1 || p.ultT > 0;
-      if (want) { R.trail.unshift({ x: p.x, y: p.y, a: 1 }); if (R.trail.length > 5) R.trail.length = 5; } // current + 4 afterimages
+      const tl = sim.comboTier >= 2 || p.dashT > 0 || sim.fever > 0 || p.ultT > 0 ? 5 : sim.comboTier === 1 ? 4 : 3; // afterimage count by tier
+      if (want) { R.trail.unshift({ x: p.x, y: p.y, a: 1 }); if (R.trail.length > tl) R.trail.length = tl; } // current + up to 4 afterimages
+      if (sim.comboTier >= 2 && sim.phase === 'battle') R.shakeM = Math.max(R.shakeM, sim.comboTier >= 3 ? 2.2 : 1.2); // background tremor
       else if (R.trail.length) R.trail.pop();
       if (sim.combo !== R.comboShown) { if (sim.combo > R.comboShown) R.comboPop = 1; R.comboShown = sim.combo; }
       R.comboPop = Math.max(0, R.comboPop - dt * 5);
@@ -778,6 +786,7 @@
         const tp = R.trail[i];
         g.globalAlpha = 0.34 * (1 - i / R.trail.length);
         g.drawImage(spr.tint, tp.x - spr.cw / 2, tp.y + hpx * 0.3 - spr.h - spr.pad, spr.cw, spr.ch);
+        if (sim.comboTier >= 1) { g.globalAlpha *= 0.8; g.drawImage(A.glow(D.COMBO_TIERS[sim.comboTier].color, 128), tp.x - 60, tp.y - 70, 120, 120); } // tier-coloured echo
       }
       g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
     }
