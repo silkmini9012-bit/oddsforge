@@ -30,7 +30,7 @@
       this.hitstop = 0;
       this.p = {
         x: W / 2, y: P.startY, px: W / 2, py: P.startY, tx: W / 2, ty: P.startY, vx: 0, vy: 0, r: P.r,
-        hp: P.hp, maxHp: P.hp, form: 0, invuln: 0, dashCd: 0, dashT: 0, dvx: 0, dvy: 0,
+        hp: P.hp, maxHp: P.hp, form: 0, invuln: 0, dashCd: 0, dashT: 0, dvx: 0, dvy: 0, wallT: 0, wallDir: 0,
         atkCd: 0, bufT: 0, comboStep: 0, swing: null, charging: false, charge: 0, chargeLv: 0,
         hurtT: 0, dead: false, deadT: 0, lean: 0, animT: 0, heavyT: 0, heavyLv: 0, ultT: 0, castT: 0,
       };
@@ -161,8 +161,11 @@
       switch (type) {
         case 'move': {
           const dx = U.clamp(U.fin(d.dx, 0), -200, 200), dy = U.clamp(U.fin(d.dy, 0), -200, 200);
-          p.tx = U.clamp(p.tx + dx, P.minX, P.maxX);
-          p.ty = U.clamp(p.ty + dy, P.minY, P.maxY);
+          const B = D.heroBounds(p.form);
+          const wx = p.tx + dx;
+          if (wx < B.minX - 2 || wx > B.maxX + 2) { p.wallT = 0.16; p.wallDir = wx < B.minX ? -1 : 1; } // pushing into the wall
+          p.tx = U.clamp(wx, B.minX, B.maxX);
+          p.ty = U.clamp(p.ty + dy, B.minY, B.maxY);
           return true;
         }
         case 'tap': this.doTap(); return true;
@@ -760,7 +763,7 @@
       this.fever = D.SLOT.feverTime;
       const clutch = this.berserk();
       if (clutch) this.run.ach.clutch = 1;
-      this.slowT = 0.2; this.slowScale = 0.25; // 0.2s slow-motion on jackpot
+      this.slowT = 0.2; this.slowScale = 0.15; // 0.2s slow-motion on jackpot (×0.15, felt)
       this.hitstop = Math.max(this.hitstop, 3);
       this.emit('jackpot', { sym, clutch, x: p.x, y: p.y });
       const atk = this.atkNow();
@@ -835,11 +838,14 @@
         if (lv > p.chargeLv) { p.chargeLv = lv; this.emit('chargeLv', { lv, x: p.x, y: p.y }); }
       }
       let nx = p.x, ny = p.y;
+      const B = D.heroBounds(p.form);
+      if (p.wallT > 0) p.wallT -= dt;
       if (p.dashT > 0) {
         const d = Math.min(dt, p.dashT);
         p.dashT -= dt;
         nx += p.dvx * d; ny += p.dvy * d;
-        p.tx = U.clamp(nx, P.minX, P.maxX); p.ty = U.clamp(ny, P.minY, P.maxY);
+        if (nx < B.minX || nx > B.maxX) { p.wallT = 0.16; p.wallDir = nx < B.minX ? -1 : 1; }
+        p.tx = U.clamp(nx, B.minX, B.maxX); p.ty = U.clamp(ny, B.minY, B.maxY);
         if (p.dashT <= 0 && this.flags.dashHit && p.dashFrom) this.dashSweep(p.dashFrom.x, p.dashFrom.y, nx, ny);
       } else {
         const sp = P.moveSpeed * (p.charging ? 0.55 : 1) * dt;
@@ -850,8 +856,8 @@
           nx += dx * k; ny += dy * k;
         }
       }
-      p.x = U.clamp(nx, P.minX, P.maxX);
-      p.y = U.clamp(ny, P.minY, P.maxY);
+      p.x = U.clamp(nx, B.minX, B.maxX);
+      p.y = U.clamp(ny, B.minY, B.maxY);
       p.vx = U.safeDiv(p.x - p.px, dt, 0);
       p.vy = U.safeDiv(p.y - p.py, dt, 0);
       p.lean = U.lerp(p.lean, U.clamp(p.vx / 600, -1, 1), Math.min(1, dt * 12));
@@ -1728,7 +1734,7 @@
             const l = Math.hypot(nx, ny);
             nx /= l; ny /= l;
             if (e.boss) {
-              p.x = U.clamp(e.x - nx * min, P.minX, P.maxX); p.y = U.clamp(e.y - ny * min, P.minY, P.maxY);
+              const B = D.heroBounds(p.form); p.x = U.clamp(e.x - nx * min, B.minX, B.maxX); p.y = U.clamp(e.y - ny * min, B.minY, B.maxY);
               p.tx = p.x; p.ty = p.y;
             } else {
               e.x = p.x + nx * min; e.y = p.y + ny * min;

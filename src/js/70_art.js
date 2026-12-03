@@ -9,7 +9,7 @@
   A.KEYS = ['title', 'hero_1', 'hero_2', 'hero_3', 'boss_1', 'boss_2', 'boss_3', 'boss_4', 'bg_1', 'bg_2', 'bg_3', 'fx_halo',
     'sym_01', 'sym_02', 'sym_03', 'sym_04', 'sym_05', 'sym_06', 'sym_07', 'sym_08',
     'foe_01', 'foe_02', 'foe_03', 'foe_04', 'foe_05', 'foe_06', 'foe_07', 'foe_08',
-    'hb_1', 'hb_2', 'hb_3', 'bb_1', 'bb_2', 'bb_3', 'bb_4', 'npc_dealer',
+    'hb_1', 'hb_2', 'hb_3', 'hb_1_atk', 'hb_2_atk', 'hb_3_atk', 'bb_1', 'bb_2', 'bb_3', 'bb_4', 'npc_dealer',
     'fb_01', 'fb_02', 'fb_03', 'fb_04', 'fb_05', 'fb_06', 'fb_07', 'fb_08'];
   A.BATTLE_BOSS = { dokkaebi: 'bb_1', gumiho: 'bb_2', bride: 'bb_3', imugi: 'bb_4' };
   A.SYM_FILE = { sword: 'sym_01', eye: 'sym_02', moon: 'sym_03', charm: 'sym_04', skull: 'sym_05', bell: 'sym_06', fire: 'sym_07', water: 'sym_08' };
@@ -369,7 +369,8 @@
     if (A.cache[key]) return A.cache[key];
     let src = null, aspect = 1, art = false;
     if (kind === 'hero') {
-      src = A.img['hb_' + Math.max(1, id)] || null;
+      // mut 'atk' → the attack pose (hb_N_atk), held for 0.12s at the start of each strike
+      src = (mut === 'atk' && A.img['hb_' + Math.max(1, id) + '_atk']) || A.img['hb_' + Math.max(1, id)] || null;
     } else if (kind === 'boss') {
       src = A.img[A.BATTLE_BOSS[id]] || null;
     } else {

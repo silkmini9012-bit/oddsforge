@@ -37,6 +37,17 @@
     elite: 130, eliteMax: 150,
     boss: { dokkaebi: 246, gumiho: 258, bride: 250, imugi: 268 },
   };
+  /** Width/height of each hero form's battle sprite (form 0 wears the 1st-awakening body). */
+  D.HERO_ASPECT = [347 / 520, 347 / 520, 335 / 520, 351 / 520];
+  /**
+   * Movement box for the hero so the WHOLE sprite stays on the 390×844 screen:
+   * x ∈ [halfW+8, W−halfW−8]; head below the HUD (y 124), feet above the bottom controls (y 724).
+   */
+  D.heroBounds = function (form) {
+    const f = Math.max(0, Math.min(3, form | 0));
+    const h = D.SPRITE_H.hero[f] || 172, half = (h * D.HERO_ASPECT[f]) / 2;
+    return { minX: Math.ceil(half + 8), maxX: Math.floor(390 - half - 8), minY: Math.max(D.PLAYER.minY, Math.ceil(124 + h * 0.7)), maxY: Math.min(D.PLAYER.maxY, Math.floor(724 - h * 0.3)), half };
+  };
   D.spriteH = function (e) {
     const SH = D.SPRITE_H;
     if (!e) return 100;

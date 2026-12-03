@@ -53,7 +53,7 @@
     R.parts = []; R.texts = []; R.rings = []; R.lines = []; R.banners = []; R.cut = null; R.trail = [];
     R.decalG.clearRect(0, 0, U.W, U.H);
     R.bgTheme = 0; R.bgFrom = null;
-    R.hints = !(S.meta.runs >= 2);
+    R.hints = !(S.meta.runs >= 2); R.hintT = 0; R.hintA = R.hints ? 1 : 0; R.used = {};
     if (BOT) S.bot = new OF.Bot(S.sim, 99, 'random');
     UI.hide();
     UI.setTop(true);
@@ -111,6 +111,7 @@
     if (UI.cur === 'pause') UI.pause(S.meta); else if (UI.cur === 'title') UI.title(S.meta);
   });
   UI.on('motion', () => { R.reduced = !R.reduced; UI.pause(S.meta); });
+  UI.on('vibe', () => { R.vibe = !R.vibe; S.meta.vibe = R.vibe; OF.Meta.save(S.meta, storage); if (R.vibe) R.vibeFn(30); UI.pause(S.meta); });
   UI.on('slot', (k) => { if (S.sim && S.sim.slotDecide(k)) UI.hide(); });
   UI.on('path', (i) => { if (S.sim) S.sim.choosePath(+i); });
   UI.on('relic', (i) => { if (S.sim) S.sim.pickRelic(+i); });
@@ -121,6 +122,7 @@
   UI.on('shopLeave', () => { if (S.sim) S.sim.shopLeave(); });
   UI.on('pause', () => { if (S.mode === 'game' && S.sim && (S.sim.phase === 'battle')) { S.paused = true; cancelPointers(); UI.pause(S.meta); } });
   UI.on('resume', () => { S.paused = false; UI.hide(); });
+  UI.on('controls', () => UI.controls());
   UI.on('pauseBack', () => UI.pause(S.meta));
   UI.on('giveupAsk', () => UI.confirmGiveup());
   UI.on('giveup', () => { S.paused = false; UI.hide(); if (S.sim) { S.sim.run.deathBy = 'giveup'; S.sim.finish(false); } });
@@ -270,6 +272,7 @@
   function boot() {
     S.meta = OF.Meta.load(storage);
     OF.Audio.muted = S.meta.mute;
+    R.vibe = S.meta.vibe !== false;
     R.init(cv);
     R.flashEl = document.getElementById('flash');
     UI.init(ui);

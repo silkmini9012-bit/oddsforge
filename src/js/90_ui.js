@@ -228,8 +228,17 @@
     UI.show('pause', '<div class="panel mid"><h2>잠시 멈춤</h2>' +
       '<button class="btn gold" data-act="resume">계속하기</button>' +
       '<button class="btn" data-act="mute">' + (meta.mute ? '소리 켜기' : '소리 끄기') + '</button>' +
-      '<button class="btn" data-act="motion">' + (OF.Render.reduced ? '화면 흔들림 켜기' : '화면 흔들림 줄이기') + '</button>' +
+      '<button class="btn" data-act="controls">조작 안내</button>' +
+      '<button class="btn" data-act="motion">' + (OF.Render.reduced ? '화면 흔들림 켜기' : '화면 흔들림 끄기') + '</button>' +
+      '<button class="btn" data-act="vibe">' + (OF.Render.vibe ? '진동 끄기' : '진동 켜기') + '</button>' +
       '<button class="btn red" data-act="giveupAsk">포기하기</button></div>');
+  };
+  /** Pause → '조작 안내': the full control sheet (the in-field hint fades after 8s / once each input is used). */
+  UI.controls = function () {
+    const rows = [['탭', '베기 · 연타하면 콤보'], ['길게 눌렀다 떼기', '강타 · 결계(방패) 파쇄'], ['드래그', '이동'], ['빠르게 쓸기', '회피 (잠깐 무적)'], ['두 손가락 탭 / 必殺', '필살기 (게이지 가득)']];
+    UI.show('pause', '<div class="panel mid"><h2>조작 안내</h2><div class="ctl">' +
+      rows.map((r) => '<div class="crow"><b>' + esc(r[0]) + '</b><span>' + esc(r[1]) + '</span></div>').join('') +
+      '</div><button class="btn" data-act="pauseBack">돌아가기</button></div>');
   };
   UI.confirmGiveup = function () {
     UI.show('confirm', '<div class="panel mid"><h2>정말 포기할까?</h2><div class="sub">지금까지의 기록으로 영혼을 받는다.</div>' +

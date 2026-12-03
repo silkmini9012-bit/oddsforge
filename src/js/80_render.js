@@ -13,7 +13,7 @@
     cv: null, g: null, scale: 1, dpr: 1,
     parts: [], texts: [], rings: [], lines: [], banners: [], cut: null, flash: null,
     shakeM: 0, shakeX: 0, shakeY: 0, trail: [], stains: [], decalG: null,
-    comboPop: 0, comboShown: 0, time: 0, heroCv: null, hintT: 0, hints: true, bgTheme: 0, bgFrom: null, bgFade: 0,
+    comboPop: 0, comboShown: 0, time: 0, heroCv: null, hintT: 0, hintA: 0, hints: true, vibe: true, bgTheme: 0, bgFrom: null, bgFade: 0,
     slotAnim: { reelPos: [0, 0, 0], stopped: [true, true, true], shown: [null, null, null], bounce: [0, 0, 0] },
     titleMode: false, bossIntro: null, reduced: false, maxParts: 300,
     act: new Map(), skip: {}, frameTxt: 0, laneFlip: false, corpses: [], slashes: [], hurtDir: 1, bgCache: {}, hudCache: null, safeB: 0, textMinY: 160,
@@ -88,13 +88,25 @@
     if (o.lane === 'auto') { R.laneFlip = !R.laneFlip; lx = x + (R.laneFlip ? 40 : -40); }
     else if (typeof o.lane === 'number') lx = x + o.lane;
     const idx = R.frameTxt++;
-    const yy = y - 18 * Math.min(6, idx);
-    R.texts.push(Object.assign({ x: lx, y: yy, s, col, size, t: 0, rise: 0.45, max: 0.7, vy: -70 }, o, { lane: undefined }));
+    if (idx >= 2) { // 3+ in one frame: smaller font and a tighter lane so they never overlap
+      size = Math.round(size * 0.78);
+      for (let i = R.texts.length - 1, n = 0; i >= 0 && n < 2; i--, n++) if (R.texts[i].frame === R.frameNo) { R.texts[i].size = Math.round(R.texts[i].size * 0.85); R.texts[i].small = true; }
+      if (o.lane === 'auto') lx = x + (lx - x) * 0.7;
+    }
+    const yy = y + 18 * Math.min(6, idx); // stack downward, away from the name tag above the head
+    R.texts.push(Object.assign({ x: lx, y: yy, s, col, size, t: 0, rise: 0.45, max: 0.7, vy: -70, frame: R.frameNo }, o, { lane: undefined }));
   }
   function ring(x, y, r0, r1, col, dur, w) { R.rings.push({ x, y, r0, r1, col, t: 0, dur, w: w || 4 }); }
   function banner(txt, sub, col, dur, o) { R.banners.push(Object.assign({ txt, sub, col: col || PAL.gold, t: 0, dur: dur || 1.4 }, o || {})); }
   R.banner = banner;
   function flash(col, a) { R.flash = { col, a: Math.max(R.flash ? R.flash.a : 0, a) }; }
+  /** Short haptic pulse on supporting devices (setting toggle; ignored where unsupported or before a user gesture). */
+  function vibe(pat) {
+    if (!R.vibe || typeof navigator === 'undefined' || typeof navigator.vibrate !== 'function') return;
+    if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return;
+    try { navigator.vibrate(pat); } catch (e) { /* unsupported */ }
+  }
+  R.vibeFn = vibe;
   function shake(m) { R.shakeM = Math.min(26, Math.max(R.shakeM, m)); }
 
   const SYM_NAME = {};
@@ -107,13 +119,13 @@
       case 'hit': {
         const big = e.kind === 'heavy' || e.kind === 'ult';
         const col = e.crit ? '#FFD45A' : big ? '#FF8A4C' : '#F2E8D5';
-        text(e.x, e.y - 30, U.fmt(e.dmg), col, e.crit ? 24 : big ? 22 : 15, { crit: e.crit, big, lane: 'auto' });
+        text(e.x, e.y - 30, U.fmt(e.dmg), col, e.crit ? 24 : big ? 22 : 15, { crit: e.crit, big, lane: 'auto', owner: e.id });
         burst(e.x, e.y, e.crit ? 10 : big ? 12 : 5, e.crit ? '#FFD45A' : D.FORMS[p.form].glow, e.crit ? 260 : 180, { life: 0.35, size: 2.5 });
         if (e.crit) { burst(e.x, e.y, 6, '#ffffff', 340, { life: 0.25, size: 2 }); ring(e.x, e.y, 6, 40, '#FFD45A', 0.25, 3); }
         if (big) ring(e.x, e.y, 10, 54, '#FF8A4C', 0.3, 4);
         break;
       }
-      case 'swing': if (R.slashes.length < 6) R.slashes.push({ step: e.step, form: e.form, t: 0, dur: 0.2 }); break;
+      case 'swing': if (R.used) R.used.tap = 1; if (R.slashes.length < 6) R.slashes.push({ step: e.step, form: e.form, t: 0, dur: 0.2 }); break;
       case 'enemyStrike': actor(e.id).lunge = 0.22; break;
       case 'enemyShoot': {
         let best = null, bd = 30;
@@ -123,6 +135,7 @@
       }
       case 'telegraph': if (sim.bossRef && !sim.bossRef.dead) actor(sim.bossRef.id).lunge = 0.22; break;
       case 'kill': {
+        if (e.elite && !e.boss) vibe(35);
         const o = sim.enemies.find((q) => q.x === e.x && q.y === e.y && q.dead);
         if (!e.boss && e.foe !== 'ledger' && R.corpses.length < 12) {
           const h = o ? D.spriteH(o) : (D.SPRITE_H.foe[e.foe] || 100);
@@ -137,13 +150,13 @@
         break;
       }
       case 'split': burst(e.x, e.y, 12, PAL.violet, 200, { life: 0.5 }); break;
-      case 'heavy': {
+      case 'heavy': { if (R.used) R.used.heavy = 1;
         const col = D.FORMS[p.form].glow;
         shake(e.lv === 2 ? 14 : 7);
         ring(e.x, e.y, 20, e.lv === 2 ? e.r : 150, col, e.lv === 2 ? 0.45 : 0.3, e.lv === 2 ? 10 : 6);
         if (e.lv === 2) {
           ring(e.x, e.y, 10, e.r * 0.7, '#ffffff', 0.3, 4);
-          flash(col, 0.35);
+          flash(col, 0.3); vibe(25); // flash tier: heavy2 0.3 < ult 0.5 < jackpot 0.8
           if (e.crackW) R.lines.push({ kind: 'crack', x: e.x, y: e.y, w: e.crackW, t: 0, dur: 0.7, col, seed: U.rand() * 1000 });
           if (e.beamW) R.lines.push({ kind: 'beam', x: e.x, y: e.y, w: e.beamW, t: 0, dur: 0.5, col });
           burst(e.x, e.y, 40, col, 420, { life: 0.6, size: 3.5 });
@@ -156,7 +169,8 @@
       case 'chargeLv': ring(e.x, e.y, 40, 14, e.lv === 2 ? '#FFD45A' : D.FORMS[p.form].glow, 0.25, 3); OF.Audio.play('charge', { lv: e.lv }); break;
       case 'dash': for (let i = 0; i < 8; i++) part({ x: e.x, y: e.y + 10, vx: -e.dx * 120 + (U.rand() - 0.5) * 60, vy: -e.dy * 120 + (U.rand() - 0.5) * 60, size: 5, color: 'rgba(242,232,213,0.5)', max: 0.35, drag: 4, kind: 'puff', add: false }); OF.Audio.play('dash'); break;
       case 'playerHit':
-        shake(e.dmg > 20 ? 14 : 7); flash('#C2263B', 0.1); R.hurtEdge = 0.3;
+        if (!R.reduced) shake(e.dmg > 20 ? 8 : 5); // short camera shake (off with the motion setting)
+        flash('#C2263B', 0.08); R.hurtVig = 1; // one-frame red edge vignette
         R.hurtDir = U.rand() < 0.5 ? -1 : 1;
         text(e.x, e.y - 90, '-' + U.fmt(e.dmg), '#FF4A5A', 18, { lane: -44 });
         burst(e.x, e.y, 12, '#C2263B', 220, { life: 0.4, add: false });
@@ -236,7 +250,8 @@
         const S = SYM_NAME[e.sym];
         R.cut = { kind: 'jackpot', sym: e.sym, t: 0, dur: 1.5, clutch: e.clutch };
         banner(e.clutch ? '벼랑 끝 잭팟!' : '大吉 · 잭팟!', S.name + '×3 — ' + S.three + ' · 피버 10초', '#FFD45A', 2.4);
-        flash('#FFD45A', 0.7); shake(12);
+        flash('#FFD45A', 0.8); shake(12); vibe([40, 30, 60]);
+        R.slowFx = 1; // 0.2s slow-motion: effects run at the sim's slowed clock + a contracting gold lens
         { const L = R.slotSheet(false); burst(L.cx, L.cy, 70, '#FFD45A', 520, { kind: 'leaf', life: 1.6, gy: 220, size: 3.5, up: 300 }); }
         OF.Audio.play('jackpot');
         break;
@@ -251,7 +266,7 @@
         flash(f.glow, 0.5); OF.Audio.play('ult');
         break;
       }
-      case 'ultSlash': R.lines.push({ kind: 'ultSlash', t: 0, dur: 0.6, col: '#FFFFFF' }); flash('#FFFFFF', 0.6); shake(18); break;
+      case 'ultSlash': R.lines.push({ kind: 'ultSlash', t: 0, dur: 0.6, col: '#FFFFFF' }); flash('#FFFFFF', 0.5); shake(18); break;
       case 'ultTick':
         if (e.form === 1) ring(e.x, e.y, 30, 300, PAL.jade, 0.25, 5);
         else if (e.form === 2) { R.lines.push({ kind: 'firefall', x: e.x, y: e.y, t: 0, dur: 0.4, col: PAL.ember }); burst(e.x, e.y, 8, PAL.ember, 200, { life: 0.4 }); }
@@ -273,8 +288,11 @@
   };
 
   /* ------------------------------------------------------------ frame */
-  R.update = function (dt, sim) {
-    R.time += dt;
+  R.update = function (dt0, sim) {
+    R.time += dt0;
+    if (R.slowFx > 0) R.slowFx = Math.max(0, R.slowFx - dt0 / 0.45);
+    // during the sim's slow-motion the effects run on the slowed clock too, so the 0.2s jackpot slow-mo reads on screen
+    const dt = sim && sim.slowT > 0 ? dt0 * sim.slowScale : dt0;
     for (const p of R.parts) {
       p.t += dt;
       const k = Math.exp(-p.drag * dt);
@@ -283,7 +301,7 @@
       p.rot += dt * 6;
     }
     R.parts = R.parts.filter((p) => p.t < p.max);
-    R.frameTxt = 0;
+    R.frameTxt = 0; R.frameNo = (R.frameNo || 0) + 1;
     for (const t of R.texts) { t.t += dt; if (t.t < (t.rise || 0.45)) t.y += t.vy * dt; }
     R.texts = R.texts.filter((t) => t.t < t.max);
     for (const r of R.rings) r.t += dt;
@@ -304,13 +322,25 @@
     if (R.flash) { R.flash.a -= dt * 2.2; if (R.flash.a <= 0) R.flash = null; }
     R.shakeM *= Math.exp(-dt * 9);
     if (R.shakeM < 0.3) R.shakeM = 0;
-    const m = R.reduced ? R.shakeM * 0.3 : R.shakeM;
+    const m = R.reduced ? 0 : R.shakeM; // motion setting: camera shake off
     R.shakeX = (U.rand() - 0.5) * 2 * m; R.shakeY = (U.rand() - 0.5) * 2 * m;
     if (R.bgFade > 0) R.bgFade = Math.max(0, R.bgFade - dt * 0.8);
     for (const st of R.stains) st.t += dt;
     if (R.stains.length && R.stains[0].t >= R.stains[0].max) R.stains = R.stains.filter((st) => st.t < st.max);
     if (sim) {
       const p = sim.p;
+      if (R.hints && R.hintA > 0) {
+        if (sim.phase === 'battle') R.hintT = (R.hintT || 0) + dt;
+        const u = R.used || (R.used = {});
+        if (Math.abs(p.vx) > 60 || p.dashT > 0) u.move = 1;
+        const done = R.hintT > 8 || (u.tap && u.heavy && u.move);
+        if (done) R.hintA = Math.max(0, R.hintA - dt / 0.6);
+      }
+      if (R.warmForm !== p.form) { // bake idle + attack pose up front so the first strike never hitches
+        R.warmForm = p.form;
+        const fg = p.form > 0 ? D.FORMS[p.form].glow : null;
+        A.battle('hero', p.form, null, heroH(p.form), fg); A.battle('hero', p.form, 'atk', heroH(p.form), fg);
+      }
       // afterimage trail
       const want = p.dashT > 0 || sim.fever > 0 || sim.comboTier >= 1 || p.ultT > 0;
       const tl = sim.comboTier >= 2 || p.dashT > 0 || sim.fever > 0 || p.ultT > 0 ? 5 : sim.comboTier === 1 ? 4 : 3; // afterimage count by tier
@@ -540,6 +570,29 @@
   }
   R.drawActor = drawActor;
 
+  /** Elite / mutant name tag: name + inline mutation badge, bottom edge at `bot`. Returns its rect (for text avoidance). */
+  function drawNameTag(g, e, F, x, bot) {
+    const name = e.elite && F ? F.name : '';
+    const M = e.mut ? D.MUTATIONS[e.mut] : null;
+    g.font = 'bold 11px ' + FONT_B; g.textBaseline = 'middle';
+    const nw = name ? g.measureText(name).width : 0;
+    const bt = M ? M.name.slice(0, 2) : '', bw = M ? g.measureText(bt).width + 8 : 0;
+    const gap = name && M ? 4 : 0, tw = nw + gap + bw, h = 14, y = bot - h / 2;
+    let x0 = U.clamp(x - tw / 2, 4, W - 4 - tw);
+    if (name) {
+      g.textAlign = 'left'; g.lineWidth = 3; g.strokeStyle = '#0B0A0F'; g.strokeText(name, x0, y + 0.5);
+      g.fillStyle = '#F2E8D5'; g.fillText(name, x0, y + 0.5);
+    }
+    if (M) {
+      const bx = x0 + nw + gap;
+      g.fillStyle = 'rgba(11,10,15,0.85)'; frameBox(g, bx, bot - h, bw, h, 4); g.fill();
+      g.strokeStyle = M.color; g.lineWidth = 1; frameBox(g, bx, bot - h, bw, h, 4); g.stroke();
+      g.textAlign = 'center'; g.fillStyle = M.color; g.fillText(bt, bx + bw / 2, y + 0.5);
+    }
+    g.textBaseline = 'alphabetic';
+    return { x0, x1: x0 + tw, y0: bot - h, y1: bot };
+  }
+
   function drawEnemies(g, sim, alpha) {
     const t = R.time, p = sim.p;
     const list = sim.enemies.filter((e) => !e.dead).sort((a, b) => a.y - b.y);
@@ -597,17 +650,16 @@
       if (e.type === 'lantern') drawFuse(g, pos.x, cy, rr * 0.75, e.fuse, D.FOES.lantern.fuse);
       const top = fy - hpx;
       if (e.stun > 0) drawStun(g, pos.x, top + 2, t);
-      if (e.state === 'windup') warnMark(g, pos.x, top - 12, 1 - U.clamp01(e.windT / 0.6));
+      const barY = top - 4;
+      let labBot = barY - 3; // label row sits above the bar (and above the warning while it shows)
+      if (e.state === 'windup') { const wk = 1 - U.clamp01(e.windT / 0.6), sc = 0.8 + wk * 0.4; warnMark(g, pos.x, barY - 6 - 9 * sc, wk); labBot = barY - 6 - 22 * sc - 3; }
       if (a >= 0.99 && (e.hp < e.maxHp || e.elite)) {
-        const w = Math.max(34, spr.w * 0.6), x = pos.x - w / 2, y = top - 4;
+        const w = Math.max(34, spr.w * 0.6), x = pos.x - w / 2, y = barY;
         g.fillStyle = 'rgba(11,10,15,0.85)'; g.fillRect(x - 1, y - 1, w + 2, 5);
         g.fillStyle = e.elite ? '#E8C25A' : '#C2263B'; g.fillRect(x, y, w * U.clamp01(e.hp / e.maxHp), 3);
       }
-      if (e.mut) {
-        g.font = 'bold 12px ' + FONT_B; g.textAlign = 'center'; g.textBaseline = 'alphabetic';
-        g.lineWidth = 3; g.strokeStyle = '#0B0A0F'; g.strokeText(D.MUTATIONS[e.mut].name.slice(0, 2), pos.x, fy + 16);
-        g.fillStyle = D.MUTATIONS[e.mut].color; g.fillText(D.MUTATIONS[e.mut].name.slice(0, 2), pos.x, fy + 16);
-      }
+      ac.lab = null;
+      if ((e.mut || e.elite) && a >= 0.6) ac.lab = drawNameTag(g, e, F, pos.x, labBot);
     }
   }
 
@@ -734,7 +786,10 @@
     const p = sim.p, f = D.FORMS[p.form];
     const pos = lerpPos(p, alpha);
     const hpx = heroH(p.form);
-    const spr = A.battle('hero', p.form, null, hpx, p.form > 0 ? f.glow : null);
+    const sw0 = p.swing;
+    const atkPose = !!(sw0 && sw0.t < 0.12 && !p.dead); // swap to the attack pose for 0.12s, then back to idle
+    const spr = A.battle('hero', p.form, atkPose ? 'atk' : null, hpx, p.form > 0 ? f.glow : null);
+    R.heroPose = atkPose ? 'atk' : 'idle';
     let sy = 1.01 + 0.01 * Math.sin(p.animT * 2.6), sx = 1 - (sy - 1) * 0.5; // idle breath
     let rot = U.clamp(U.fin(p.lean, 0), -1, 1) * 0.07; // move lean ±4°
     let ox = 0, oy = 0;
@@ -749,6 +804,7 @@
       const lv = p.chargeLv || 0;
       sy *= 0.95 - lv * 0.012; sx *= 1.04; ox += Math.sin(R.time * 50) * 0.6 * (lv + 1);
     }
+    if (p.wallT > 0) { const k = U.clamp01(p.wallT / 0.16); ox += p.wallDir * 1.5 * k; sx *= 1 - 0.035 * k; rot -= p.wallDir * 0.035 * k; } // wall bump: 1–2px press + lean away
     if (p.dashT > 0) { const l = Math.hypot(p.dvx || 0, p.dvy || 0) || 1; sx *= 0.92; sy *= 1.08; rot += U.clamp((p.dvx || 0) / l, -1, 1) * 0.12; }
     let flash = 0;
     // one 60ms white flash per hit, never a persistent overlay; the painted art is always visible
@@ -977,6 +1033,11 @@
       t.x = U.clamp(t.x, 34, W - 34);
       if (t.y < minY + t.size * 0.6) { t.y = minY + t.size * 0.6; t.vy = Math.max(0, t.vy); }
       if (t.y > maxY) t.y = maxY;
+      if (t.owner !== undefined) { // ≥ 8px clear of the owner's name tag / badge
+        const oa = R.act.get(t.owner), lab = oa && oa.lab;
+        if (lab) { g.font = 'bold ' + t.size + 'px ' + FONT_B; const hw = g.measureText(t.s).width / 2 + 2;
+          if (t.x + hw > lab.x0 && t.x - hw < lab.x1 && t.y - t.size * 0.6 < lab.y1 + 8) { t.y = lab.y1 + 8 + t.size * 0.6; t.vy = Math.max(0, t.vy); } }
+      }
       const pop = t.t < 0.08 ? 0.6 + (t.t / 0.08) * 0.7 : t.t < 0.16 ? 1.3 - ((t.t - 0.08) / 0.08) * 0.3 : 1;
       const size = Math.max(12, t.size * pop);
       const rise = t.rise || 0.45;
@@ -1004,10 +1065,19 @@
   }
   function drawScreenFx(g, sim) {
     const t = R.time;
+    if (R.slowFx > 0 && !R.reduced) { // jackpot slow-mo: a gold lens contracting onto the hero
+      const k = R.slowFx, pp = sim.p;
+      g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.55 * k;
+      g.strokeStyle = '#FFD45A'; g.lineWidth = 3 + 6 * k;
+      g.beginPath(); g.arc(pp.x, pp.y - 60, 60 + 360 * k, 0, 7); g.stroke();
+      g.globalAlpha = 0.25 * k; g.lineWidth = 2; g.beginPath(); g.arc(pp.x, pp.y - 60, 40 + 240 * k, 0, 7); g.stroke();
+      g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
+    }
     const zb = sim.berserk();
-    if (zb || R.hurtEdge > 0.01) { // red pulse on the screen edges only (cached strips, not a full-screen layer)
+    const hv1 = R.hurtVig > 0; if (hv1) R.hurtVig = 0; // consumed after exactly one frame
+    if (zb || hv1) { // red pulse on the screen edges only (cached strips, not a full-screen layer)
       const v = berserkVignette();
-      g.globalAlpha = Math.min(0.3, Math.max(zb ? 0.24 + 0.06 * Math.sin(t * 8.4) : 0, R.hurtEdge || 0)); // ≤0.3; centre 55% keeps original colour
+      g.globalAlpha = Math.min(0.3, Math.max(zb ? 0.24 + 0.06 * Math.sin(t * 8.4) : 0, hv1 ? 0.3 : 0)); // ≤0.3; centre 55% keeps original colour
       g.drawImage(v.side, 0, 0, 64, H);
       g.save(); g.translate(W, 0); g.scale(-1, 1); g.drawImage(v.side, 0, 0, 64, H); g.restore();
       g.drawImage(v.top, 0, H - 80, W, 80);
@@ -1106,10 +1176,13 @@
     g.fillText(sim.relics.length ? '유물 ' + sim.relics.length : '', W - 52, 62);
     // progress hooks: text row (y 90) and the stage track on its own row (y 102) — never overlapping
     g.textAlign = 'left'; g.font = 'bold 12px ' + FONT_B; g.textBaseline = 'alphabetic';
-    g.fillStyle = f.glow;
-    g.fillText(prog.nextAw ? '다음 각성까지 ' + prog.awPct + '%' : '최종 각성 완료', 88, 92);
-    g.textAlign = 'right'; g.fillStyle = prog.toBoss === 0 ? '#FF6B5A' : '#F2E8D5';
-    g.fillText(prog.nextBoss ? (prog.toBoss === 0 ? '보스 관문!' : '다음 보스까지 ' + prog.toBoss + '관문') : '', W - 16, 92);
+    // one line: awakening and boss share stages 5/10/15, so they are a single hook (no duplicate right-hand text)
+    let pl;
+    if (prog.nextAw) pl = prog.toBoss === 0 ? '각성 관문 · ' + prog.nextAw + '관 보스 등장!' : '다음 각성 · ' + prog.nextAw + '관 보스까지 ' + (prog.nextAw - sim.stage) + '관';
+    else if (prog.nextBoss) pl = prog.toBoss === 0 ? '최종 각성 완료 · ' + prog.nextBoss + '관 보스 등장!' : '최종 각성 완료 · ' + prog.nextBoss + '관 보스까지 ' + prog.toBoss + '관';
+    else pl = '최종 각성 완료';
+    g.fillStyle = prog.toBoss === 0 && prog.nextBoss ? '#FF6B5A' : f.glow;
+    g.fillText(fitText(g, pl, sim.combo >= 2 ? 206 : 280, 12, 'bold #px ' + FONT_B), 88, 92);
     const tx0 = 22, tx1 = W - 22, ty = 104;
     g.strokeStyle = 'rgba(242,232,213,0.22)'; g.lineWidth = 2; g.beginPath(); g.moveTo(tx0, ty); g.lineTo(tx1, ty); g.stroke();
     const kx = (s) => tx0 + ((s - 1) / (D.FINAL_STAGE - 1)) * (tx1 - tx0);
@@ -1179,17 +1252,19 @@
     if (sim.combo >= 2) {
       const ct = D.comboTier(sim.combo);
       const col = ct >= 0 ? D.COMBO_TIERS[ct].color : '#F2E8D5';
-      const s = 1 + R.comboPop * 0.35;
-      g.save(); g.translate(W - 50, 300); g.scale(s, s);
-      g.textAlign = 'center'; g.textBaseline = 'middle';
-      if (ct >= 1) { g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.6; g.drawImage(A.glow(col, 128), -55, -55, 110, 110); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; }
-      g.font = '42px ' + FONT; g.lineWidth = 6; g.strokeStyle = '#0B0A0F'; g.strokeText(sim.combo, 0, 0);
-      g.fillStyle = col; g.fillText(sim.combo, 0, 0);
-      g.font = '14px ' + FONT; g.fillStyle = '#F2E8D5'; g.strokeText('連擊', 0, 28); g.fillText('連擊', 0, 28);
+      // lives inside the HUD (right column under gold/relics) — never floats over the battlefield
+      const s = 1 + R.comboPop * 0.22;
+      g.save(); g.translate(W - 16, 92); g.scale(s, s);
+      g.textAlign = 'right'; g.textBaseline = 'alphabetic';
+      g.font = '12px ' + FONT; const lw = g.measureText('連擊').width;
+      if (ct >= 1) { g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.45; g.drawImage(A.glow(col, 64), -lw - 70, -30, 80, 40); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; }
+      g.lineWidth = 3; g.strokeStyle = '#0B0A0F'; g.fillStyle = '#F2E8D5'; g.strokeText('連擊', 0, 0); g.fillText('連擊', 0, 0);
+      g.font = '24px ' + FONT; g.lineWidth = 4; g.strokeText(sim.combo, -lw - 2, 1);
+      g.fillStyle = col; g.fillText(sim.combo, -lw - 2, 1);
       g.restore();
       const k = U.clamp01(sim.comboT / D.COMBO_TIMEOUT);
-      g.fillStyle = 'rgba(11,10,15,0.8)'; g.fillRect(W - 80, 336, 60, 4);
-      g.fillStyle = col; g.fillRect(W - 80, 336, 60 * k, 4);
+      g.fillStyle = 'rgba(11,10,15,0.8)'; g.fillRect(W - 76, 96, 60, 3);
+      g.fillStyle = col; g.fillRect(W - 76, 96, 60 * k, 3);
     }
 
     // bottom: ult button + dash pip + hint (lifted by the safe-area inset); the reel sheet covers them while open
@@ -1215,9 +1290,9 @@
     const dy0 = uy + 4;
     g.fillText('회피', 16, dy0 + 4);
     bar(g, 46, dy0 - 4, 64, 8, dk, PAL.jade, '#0e5a40');
-    if (sim.stage === 1 && R.hints) {
-      const a = U.clamp01(1 - (sim.run.hits - 8) / 10);
-      if (a > 0) {
+    if (R.hintA > 0.01) { // control hint: first 8s, or until tap / heavy / move have each been used once — then fades out
+      const a = R.hintA;
+      {
         g.globalAlpha = a;
         g.textAlign = 'center'; g.font = 'bold 13px ' + FONT_B;
         const lines = ['탭: 베기 (연타 = 콤보)', '길게 눌렀다 떼기: 강타 · 결계 파쇄', '드래그: 이동 · 빠르게 쓸기: 회피(무적)'];

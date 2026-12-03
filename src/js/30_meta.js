@@ -31,6 +31,7 @@
     for (const k of ['seenFoes', 'seenMuts', 'seenRelics', 'seenBosses', 'ach', 'unlocks'])
       if (!out[k] || typeof out[k] !== 'object') out[k] = {};
     out.mute = !!out.mute;
+    out.vibe = out.vibe !== false;
     return out;
   };
 
