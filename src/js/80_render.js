@@ -13,7 +13,7 @@
     cv: null, g: null, scale: 1, dpr: 1,
     parts: [], texts: [], rings: [], lines: [], banners: [], cut: null, flash: null,
     shakeM: 0, shakeX: 0, shakeY: 0, trail: [], stains: [], decalG: null,
-    comboPop: 0, comboShown: 0, time: 0, heroCv: null, hintT: 0, hintA: 0, hints: true, vibe: true, bgTheme: 0, bgFrom: null, bgFade: 0,
+    comboPop: 0, comboShown: 0, time: 0, heroCv: null, hintT: 0, hintA: 0, hints: true, vibe: true, bgTheme: 0, bgVar: 0, bgFrom: null, bgFromVar: 0, bgFade: 0, themeBan: null,
     slotAnim: { reelPos: [0, 0, 0], stopped: [true, true, true], shown: [null, null, null], bounce: [0, 0, 0] },
     titleMode: false, bossIntro: null, reduced: false, maxParts: 300,
     act: new Map(), skip: {}, frameTxt: 0, laneFlip: false, corpses: [], slashes: [], hurtDir: 1, bgCache: {}, hudCache: null, safeB: 0, textMinY: 160,
@@ -41,6 +41,7 @@
     if (R.parts.length >= R.maxParts) R.parts.shift();
     o.t = 0;
     o.max = o.max || 0.6;
+    if (o.rot === undefined) o.rot = 0;
     R.parts.push(o);
   }
   function burst(x, y, n, col, sp, o) {
@@ -214,7 +215,9 @@
         banner(C.mark + ' · ' + C.name, C.desc + (e.n > 1 ? ' (누적 ×' + e.n + ')' : ''), col, 1.3, { small: true }); OF.Audio.play('tier', { tier: 0 }); break; }
       case 'stageStart': {
         const th = D.THEMES[e.theme];
-        if (R.bgTheme !== e.theme) { R.bgFrom = R.bgTheme; R.bgFade = 1; R.bgTheme = e.theme; }
+        const v = (e.stage - 1) % 4, newTheme = R.bgTheme !== e.theme;
+        if (newTheme || R.bgVar !== v) { R.bgFrom = R.bgTheme; R.bgFromVar = R.bgVar; R.bgFade = 1; R.bgTheme = e.theme; R.bgVar = v; } // 0.8s crossfade
+        if (newTheme || e.stage === 1) R.themeBan = { name: th.name, col: th.accent, idx: e.theme, t: 0, dur: 1.2 };
         if (e.boss) break;
         banner('제 ' + e.stage + ' 관문', th.name + (e.risky ? ' · 위험한 길' : ''), e.risky ? '#FF3B2C' : PAL.gold, 1.3);
         if (e.rift) { banner('황금 균열!', '잭팟 확률 급상승 · 모든 심볼이 금빛', '#FFD45A', 2.2); flash('#FFD45A', 0.4); }
@@ -331,7 +334,8 @@
     if (R.shakeM < 0.3) R.shakeM = 0;
     const m = R.reduced ? 0 : R.shakeM; // motion setting: camera shake off
     R.shakeX = (U.rand() - 0.5) * 2 * m; R.shakeY = (U.rand() - 0.5) * 2 * m;
-    if (R.bgFade > 0) R.bgFade = Math.max(0, R.bgFade - dt * 0.8);
+    if (R.bgFade > 0) R.bgFade = Math.max(0, R.bgFade - dt / 0.8);
+    if (R.themeBan) { R.themeBan.t += dt; if (R.themeBan.t >= R.themeBan.dur) R.themeBan = null; }
     for (const st of R.stains) st.t += dt;
     if (R.stains.length && R.stains[0].t >= R.stains[0].max) R.stains = R.stains.filter((st) => st.t < st.max);
     if (sim) {
@@ -360,8 +364,7 @@
       for (let i = 0; i < 3; i++) { if (!sa.stopped[i]) sa.reelPos[i] += dt * 22; sa.bounce[i] = Math.max(0, sa.bounce[i] - dt * 4); }
       if (sa.jack > 0) sa.jack -= dt;
       // ambient particles
-      if (U.rand() < dt * 10) part({ x: U.rand() * W, y: H + 5, vx: (U.rand() - 0.5) * 10, vy: -20 - U.rand() * 40, size: 1.5 + U.rand() * 1.5,
-        color: sim.plan && sim.plan.theme === 2 ? PAL.violet : PAL.ember, max: 6, drag: 0, kind: 'ember', add: true });
+      ambient(dt, sim.plan ? sim.plan.theme : 0);
       if (sim.fever > 0 && U.rand() < dt * 30) part({ x: U.rand() * W, y: -5, vx: 0, vy: 420 + U.rand() * 300, size: 1, color: 'rgba(255,212,90,0.6)', max: 1.4, drag: 0, kind: 'streak', add: true });
       for (const e of sim.enemies) if (e.burnT > 0 && U.rand() < dt * 14) part({ x: e.x + (U.rand() - 0.5) * e.r, y: e.y, vx: 0, vy: -50, size: 2.5, color: PAL.ember, max: 0.5, drag: 1, kind: 'spark', add: true });
     }
@@ -393,7 +396,7 @@
     if (!X.screen) drawScreenFx(g, sim);
     if (!X.hud) drawHUD(g, sim);
     if (!X.slot) drawSlot(g, sim);
-    if (!X.banners) { drawPurify(g, sim); drawBanners(g); }
+    if (!X.banners) { drawPurify(g, sim); drawBanners(g); drawThemeBan(g); }
     if (!X.cut) drawCut(g, sim);
     setFlash(R.flash && !X.flash ? R.flash : null);
   };
@@ -441,15 +444,19 @@
 
   /* ------------------------------------------------------------ world layers */
   /** Static battlefield (art + mist + top vignette + ground shade) baked once per theme/scale, then blitted. */
-  function bgLayer(theme) {
+  function bgLayer(theme, v) {
     const k = R.scale * R.dpr;
-    const key = theme + ':' + k.toFixed(3);
+    const key = theme + ':' + (v | 0) + ':' + k.toFixed(3);
     if (R.bgCache[key]) return R.bgCache[key];
+    // keep only the canvases still on screen (current + crossfade source)
+    const live = [R.bgTheme + ':' + R.bgVar, R.bgFrom + ':' + R.bgFromVar];
+    for (const kk of Object.keys(R.bgCache)) if (live.indexOf(kk.split(':').slice(0, 2).join(':')) < 0) delete R.bgCache[kk];
+    A.dropBg(live);
     // exactly the main canvas size, opaque: the per-frame blit is a 1:1 copy (no filtering, no blending)
     const c = A.canvas(R.cv.width, R.cv.height), g = c.getContext('2d', { alpha: false });
     g.fillStyle = PAL.ink; g.fillRect(0, 0, c.width, c.height);
     g.setTransform(c.width / W, 0, 0, c.height / H, 0, 0);
-    g.drawImage(A.bg(theme, 780, 1688), -6, -8, W + 12, H + 16);
+    g.drawImage(A.bg(theme, 780, 1688, v), -6, -8, W + 12, H + 16);
     g.globalAlpha = 0.07;
     for (let i = 0; i < 3; i++) {
       const y = 260 + i * 170;
@@ -477,9 +484,11 @@
     const t = R.time;
     const k = R.scale * R.dpr;
     g.setTransform(1, 0, 0, 1, 0, 0); // static layer: device-pixel copy, unaffected by screen shake
-    g.drawImage(bgLayer(R.bgTheme), 0, 0);
-    if (R.bgFade > 0 && R.bgFrom !== null) { g.globalAlpha = R.bgFade; g.drawImage(bgLayer(R.bgFrom), 0, 0); g.globalAlpha = 1; }
+    g.drawImage(bgLayer(R.bgTheme, R.bgVar), 0, 0);
+    if (R.bgFade > 0 && R.bgFrom !== null) { g.globalAlpha = R.bgFade; g.drawImage(bgLayer(R.bgFrom, R.bgFromVar), 0, 0); g.globalAlpha = 1; }
     g.setTransform(k, 0, 0, k, R.shakeX * k, R.shakeY * k);
+    drawFog(g, R.bgTheme, R.bgFade > 0 ? 1 - R.bgFade : 1);
+    if (R.bgFade > 0 && R.bgFrom !== null && R.bgFrom !== R.bgTheme) drawFog(g, R.bgFrom, R.bgFade);
     if (sim.rift) { g.globalCompositeOperation = 'overlay'; g.fillStyle = 'rgba(255,200,60,0.25)'; g.fillRect(0, 0, W, H); g.globalCompositeOperation = 'source-over'; }
     if (sim.comboTier >= 2) { // edge glow instead of a full-screen additive fill (cheap to raster)
       const T = D.COMBO_TIERS[sim.comboTier];
@@ -487,6 +496,43 @@
       g.strokeStyle = T.color; g.lineWidth = 4; g.strokeRect(2, 120, W - 4, H - 124);
       g.globalAlpha = 1;
     }
+  }
+
+  // three parallax fog strips per theme: far = slow + faint, near = faster + denser
+  const FOG = [[300, 70, 5, 0.16], [470, 96, 11, 0.13], [640, 120, 19, 0.11]];
+  function drawFog(g, theme, a) {
+    if (a <= 0.01) return;
+    const n = theme === 2 ? 2 : 3; // the snow pass already carries snowfall: two strips
+    for (let i = 0; i < n; i++) {
+      const L = FOG[i], img = A.fogStrip(theme, i), tw = 520;
+      const x = -((R.time * L[2] + i * 140) % tw);
+      g.globalAlpha = L[3] * a;
+      g.drawImage(img, x, L[0] - L[1] / 2, tw, L[1]);
+      g.drawImage(img, x + tw, L[0] - L[1] / 2, tw, L[1]);
+    }
+    g.globalAlpha = 1;
+  }
+  /** Small theme-name plate under the HUD (1.2s) when a new theme begins. */
+  function drawThemeBan(g) {
+    const b = R.themeBan; if (!b) return;
+    const k = b.t / b.dur, a = Math.min(1, b.t / 0.15, (b.dur - b.t) / 0.3);
+    g.save(); g.globalAlpha = U.clamp01(a);
+    g.font = '600 13px ' + FONT_B; g.textAlign = 'center'; g.textBaseline = 'middle';
+    const label = '― ' + b.name + ' ―', tw = g.measureText(label).width + 28, y = 132 - (1 - Math.min(1, k * 5)) * 6;
+    g.fillStyle = 'rgba(11,10,15,0.72)'; g.fillRect(W / 2 - tw / 2, y - 11, tw, 22);
+    g.fillStyle = b.col; g.fillRect(W / 2 - tw / 2, y + 10, tw, 1.5);
+    g.fillStyle = '#F2E8D5'; g.fillText(label, W / 2, y + 1);
+    g.restore();
+    R.themeBanRect = { x0: W / 2 - tw / 2, x1: W / 2 + tw / 2, y0: y - 11, y1: y + 12 };
+  }
+
+  /** One ambient particle type per theme: ash / incense smoke / snow / water mist. */
+  function ambient(dt, theme) {
+    const kind = (D.THEMES[theme] || D.THEMES[0]).part, r = U.rand;
+    if (kind === 'ash') { if (r() < dt * 9) part({ x: r() * W, y: 110, vx: 8 + r() * 10, vy: 22 + r() * 22, size: 1.4 + r() * 1.6, color: 'rgba(196,184,172,0.55)', max: 9, drag: 0, kind: 'ash' }); }
+    else if (kind === 'smoke') { if (r() < dt * 6) { const sx = r() < 0.5 ? 30 + r() * 30 : 330 + r() * 30; part({ x: sx, y: 720 + r() * 40, vx: (r() - 0.5) * 8, vy: -18 - r() * 14, size: 3 + r() * 2, color: 'rgba(216,196,154,0.13)', max: 4.5, drag: 0, kind: 'puff' }); } }
+    else if (kind === 'snow') { if (r() < dt * 16) part({ x: r() * (W + 60) - 30, y: 108, vx: -12 + r() * 10, vy: 34 + r() * 34, size: 1 + r() * 1.7, color: 'rgba(240,248,255,0.8)', max: 12, drag: 0, kind: 'ink' }); }
+    else if (r() < dt * 2.5) part({ x: -30, y: 300 + r() * 420, vx: 16 + r() * 12, vy: (r() - 0.5) * 4, size: 22 + r() * 14, color: theme === 4 ? 'rgba(184,164,255,0.05)' : 'rgba(191,232,224,0.06)', max: 6, drag: 0, kind: 'ink' });
   }
 
   function drawZones(g, sim) {

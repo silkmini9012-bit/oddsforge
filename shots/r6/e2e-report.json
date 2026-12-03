@@ -8,16 +8,17 @@
   "debugOverlayInNormalBuild": false,
   "battleState": {
     "alive": 3,
-    "combo": 14,
+    "combo": 16,
     "enemyYs": [
-      283,
-      298,
-      275
+      284,
+      289,
+      305
     ],
-    "heroY": 608
+    "heroY": 585
   },
   "labelShot": {
     "labels": [
+      "warn",
       "warn",
       "name",
       "name",
@@ -29,25 +30,103 @@
     "elites": 4
   },
   "contractOk": true,
-  "clearShot": 255,
+  "clearShot": 225,
   "purify": {
     "stage": 5,
     "souls": 15,
     "skipEarly": false
   },
   "cover": {
-    "frames": 1574,
+    "frames": 1050,
     "framesWithCover": 0,
-    "minRectToCorePx": 26,
-    "labelFrames": 604,
+    "minRectToCorePx": 29,
+    "labelFrames": 368,
     "labelIntersections": 0,
     "labelOverTwo": 0
+  },
+  "themeCheck": {
+    "themes": [
+      {
+        "theme": 0,
+        "name": "먹빛 산",
+        "mean": [
+          49,
+          40,
+          38
+        ],
+        "p95": 16.7,
+        "bgCached": 1,
+        "stage": 1
+      },
+      {
+        "theme": 1,
+        "name": "폐사찰",
+        "mean": [
+          35,
+          34,
+          25
+        ],
+        "p95": 16.8,
+        "bgCached": 2,
+        "stage": 5
+      },
+      {
+        "theme": 2,
+        "name": "눈 고갯길",
+        "mean": [
+          58,
+          63,
+          72
+        ],
+        "p95": 16.8,
+        "bgCached": 2,
+        "stage": 9
+      },
+      {
+        "theme": 3,
+        "name": "나루",
+        "mean": [
+          36,
+          58,
+          57
+        ],
+        "p95": 16.7,
+        "bgCached": 2,
+        "stage": 13
+      },
+      {
+        "theme": 4,
+        "name": "이무기 못",
+        "mean": [
+          39,
+          25,
+          54
+        ],
+        "p95": 16.7,
+        "bgCached": 2,
+        "stage": 17
+      }
+    ],
+    "minMeanColourDist": 20,
+    "distinctThemes": 5,
+    "themeBan": {
+      "name": "눈 고갯길",
+      "t": 0.35,
+      "fade": 0.56
+    },
+    "withinThemeDiffPct": [
+      1.05,
+      1.23,
+      3.53,
+      2.34,
+      1.39
+    ]
   },
   "spinState": {
     "slot": "spinning",
     "sheetTop": 650,
     "alive": 7,
-    "enemyFeetMax": 500,
+    "enemyFeetMax": 472,
     "heroY": 608
   },
   "barrier": {
@@ -58,20 +137,20 @@
   "edge": {
     "left": {
       "x": 79,
-      "y": 608,
+      "y": 585,
       "x0": 6,
       "x1": 153,
-      "top": 493,
-      "feet": 658,
+      "top": 469,
+      "feet": 634,
       "pose": "idle"
     },
     "right": {
       "x": 311,
-      "y": 608,
+      "y": 585,
       "x0": 238,
       "x1": 385,
-      "top": 493,
-      "feet": 658,
+      "top": 469,
+      "feet": 634,
       "pose": "idle"
     },
     "bottom": {
@@ -109,58 +188,58 @@
       "frames": 600,
       "ivP50": 16.7,
       "ivP95": 16.7,
-      "workP50": 0.6,
-      "workP95": 1.9,
-      "workMax": 21.2
+      "workP50": 0.4,
+      "workP95": 0.8,
+      "workMax": 7.9
     },
     "boss1": {
-      "frames": 311,
+      "frames": 312,
       "ivP50": 16.7,
       "ivP95": 16.8,
-      "workP50": 0.6,
-      "workP95": 1.4,
-      "workMax": 4.3
+      "workP50": 0.5,
+      "workP95": 1.6,
+      "workMax": 2.4
     },
     "awakening_cut": {
-      "frames": 131,
-      "ivP50": 16.7,
-      "ivP95": 16.8,
-      "workP50": 0.3,
-      "workP95": 0.6,
-      "workMax": 0.7
-    },
-    "final_boss": {
-      "frames": 449,
+      "frames": 130,
       "ivP50": 16.7,
       "ivP95": 16.7,
-      "workP50": 0.7,
-      "workP95": 1.5,
-      "workMax": 5.1
+      "workP50": 0.2,
+      "workP95": 0.4,
+      "workMax": 0.6
+    },
+    "final_boss": {
+      "frames": 430,
+      "ivP50": 16.7,
+      "ivP95": 16.7,
+      "workP50": 0.6,
+      "workP95": 1.2,
+      "workMax": 4.1
     },
     "autoplay_1x": {
       "frames": 600,
       "ivP50": 16.7,
-      "ivP95": 16.7,
-      "workP50": 0.6,
-      "workP95": 2.3,
-      "workMax": 14.2
+      "ivP95": 16.8,
+      "workP50": 0.5,
+      "workP95": 2,
+      "workMax": 28.1
     },
     "soak_8x_info": {
       "frames": 600,
       "ivP50": 16.7,
       "ivP95": 33.3,
-      "workP50": 1.6,
-      "workP95": 3.9,
-      "workMax": 18.4
+      "workP50": 1.5,
+      "workP95": 3.7,
+      "workMax": 34.4
     }
   },
   "soak": {
     "errors": 0,
-    "phase": "battle",
-    "stage": 7,
+    "phase": "clear",
+    "stage": 2,
     "nan": 0,
-    "gameSec": 82.93333333332991
+    "gameSec": 12.666666666666876
   },
-  "soakWallSec": 20,
+  "soakWallSec": 15,
   "simSpeed": 8
 }

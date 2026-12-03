@@ -555,7 +555,7 @@ body { color: var(--paper-c); font-family: var(--f-body); -webkit-user-select: n
   /** Stage composition. Returns {boss, pool:[[type,weight]], count, elites, theme} */
   D.stagePlan = function (s) {
     const boss = D.BOSS_STAGES[s] || null;
-    const theme = s <= 7 ? 0 : s <= 14 ? 1 : 2;
+    const theme = D.themeOf(s);
     if (boss) return { boss, pool: [], count: 0, elites: [], theme };
     const pool = [['grunt', 5], ['paper', 2.5]];
     if (s >= 2) pool.push(['archer', 2.2]);
@@ -654,11 +654,15 @@ body { color: var(--paper-c); font-family: var(--f-body); -webkit-user-select: n
   };
   D.COMBO_TIMEOUT = 2.6;
 
+  /** Five journey themes, 4 stages each (1–4, 5–8, 9–12, 13–16, 17–20). Drawn procedurally in Art.theme. */
   D.THEMES = [
-    { name: '먹빛 산', sky: ['#120f1a', '#2a2233', '#4a3a3a'] },
-    { name: '폐사찰', sky: ['#0d0c14', '#24182a', '#4a2620'] },
-    { name: '저승 균열', sky: ['#07060c', '#1a1030', '#33134a'] },
+    { id: 'ink', name: '먹빛 산', sky: ['#1a1418', '#3a2c2a', '#7a5a40'], accent: '#FF6B2C', fog: '#cdb9a8', part: 'ash', sil: 'ridge', paint: 'bg_1' },
+    { id: 'temple', name: '폐사찰', sky: ['#0c120c', '#1e3220', '#4a5a28'], accent: '#E8A040', fog: '#d8c49a', part: 'smoke', sil: 'temple', paint: 'bg_2' },
+    { id: 'snow', name: '눈 고갯길', sky: ['#1a2230', '#3e5068', '#9aaabf'], accent: '#BFE6FF', fog: '#e8f2ff', part: 'snow', sil: 'pine', paint: null },
+    { id: 'ferry', name: '나루', sky: ['#0a1e22', '#1c4c4e', '#4e9488'], accent: '#5FE0C8', fog: '#bfe8e0', part: 'mist', sil: 'ferry', paint: null },
+    { id: 'imugi', name: '이무기 못', sky: ['#0a0616', '#26104e', '#4e1a78'], accent: '#7A5CFF', fog: '#b8a4ff', part: 'mist', sil: 'bones', paint: 'bg_3' },
   ];
+  D.themeOf = function (s) { return Math.max(0, Math.min(D.THEMES.length - 1, Math.floor((s - 1) / 4))); };
 })(typeof globalThis !== 'undefined' ? globalThis : window);
 
 /* ---- js/20_slot.js ---- */
@@ -3587,21 +3591,183 @@ body { color: var(--paper-c); font-family: var(--f-body); -webkit-user-select: n
   }
 
   /* ------------------------------------------------------------ backgrounds */
-  A.bg = function (theme, w, h) {
-    const key = 'bg:' + theme + ':' + w + 'x' + h;
+  /** Battlefield backdrop for a journey theme, procedural (sky, celestial, silhouettes, mist).
+   *  variant 0..3 = position inside the theme's 4 stages: small shifts only (≤8% of the picture). */
+  A.bg = function (theme, w, h, variant) {
+    variant = variant | 0;
+    const key = 'bg:' + theme + ':' + variant + ':' + w + 'x' + h;
     if (A.cache[key]) return A.cache[key];
     const c = A.canvas(w, h), g = c.getContext('2d');
-    const file = 'bg_' + (theme + 1);
-    if (A.img[file]) {
-      A.coverDraw(g, A.img[file], w, h, 0.5, 0.5);
-      // battlefield legibility: darken lower play area and add ink vignette
-      const gr = g.createLinearGradient(0, 0, 0, h);
-      gr.addColorStop(0, 'rgba(11,10,15,0.25)'); gr.addColorStop(0.35, 'rgba(11,10,15,0.5)'); gr.addColorStop(1, 'rgba(11,10,15,0.78)');
-      g.fillStyle = gr; g.fillRect(0, 0, w, h);
-    } else drawBgFallback(g, w, h, theme);
+    drawTheme(g, w, h, theme, variant);
     const vg = g.createRadialGradient(w / 2, h * 0.5, h * 0.25, w / 2, h * 0.5, h * 0.75);
-    vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(5,4,8,0.75)');
+    vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(5,4,8,0.7)');
     g.fillStyle = vg; g.fillRect(0, 0, w, h);
+    return (A.cache[key] = c);
+  };
+  // drop older theme canvases so at most the current + previous stay alive
+  A.dropBg = function (keep) {
+    for (const k of Object.keys(A.cache)) if (k.startsWith('bg:') && keep.indexOf(k.split(':').slice(1, 3).join(':')) < 0) delete A.cache[k];
+  };
+
+  function mix(a, b, t) {
+    const pa = parseInt(a.slice(1), 16), pb = parseInt(b.slice(1), 16);
+    const r = Math.round(((pa >> 16) & 255) * (1 - t) + ((pb >> 16) & 255) * t);
+    const gg = Math.round(((pa >> 8) & 255) * (1 - t) + ((pb >> 8) & 255) * t);
+    const bl = Math.round((pa & 255) * (1 - t) + (pb & 255) * t);
+    return '#' + ((1 << 24) | (r << 16) | (gg << 8) | bl).toString(16).slice(1);
+  }
+  A.mix = mix;
+
+  function drawTheme(g, w, h, theme, v) {
+    const th = D.THEMES[theme] || D.THEMES[0];
+    const s = w / 390, sy = h / 844;
+    const X = (x) => x * s, Y = (y) => y * sy;
+    const off = (v - 1.5) * 10 * s; // variant: silhouettes slide a few px
+    // 1) sky: 3-stop gradient
+    const sky = g.createLinearGradient(0, 0, 0, h);
+    sky.addColorStop(0, th.sky[0]); sky.addColorStop(0.5, th.sky[1]); sky.addColorStop(1, th.sky[2]);
+    g.fillStyle = sky; g.fillRect(0, 0, w, h);
+    // painted texture (where one exists) taken for its brush detail only: luminosity over the theme's sky colours
+    if (th.paint && A.img[th.paint]) {
+      g.save(); g.globalCompositeOperation = 'luminosity'; g.globalAlpha = 0.5;
+      A.coverDraw(g, A.img[th.paint], w, h, 0.5, 0.5);
+      g.restore();
+    }
+    const dark = mix(th.sky[0], '#000000', 0.45);
+    const far = mix(th.sky[1], th.sky[2], 0.35), mid = mix(th.sky[0], th.sky[1], 0.55);
+    // 2) celestial
+    const cel = (x, y, r, col, a) => {
+      const gr = g.createRadialGradient(X(x), Y(y), 0, X(x), Y(y), X(r * 3.6));
+      gr.addColorStop(0, A.hexA(col, a * 0.55)); gr.addColorStop(1, A.hexA(col, 0));
+      g.fillStyle = gr; g.fillRect(0, 0, w, h);
+      g.fillStyle = A.hexA(col, a); g.beginPath(); g.arc(X(x), Y(y), X(r), 0, 7); g.fill();
+    };
+    if (th.sil === 'ridge') cel(285, 170, 40, '#F2E8D5', 0.8);
+    else if (th.sil === 'temple') cel(110, 190, 30, '#F0C070', 0.55);
+    else if (th.sil === 'pine') cel(200, 150, 70, '#FFFFFF', 0.28);
+    else if (th.sil === 'ferry') cel(300, 200, 26, '#DFF6F0', 0.55);
+    else {
+      g.save(); g.strokeStyle = A.hexA(th.accent, 0.85); g.lineWidth = X(3); g.shadowColor = th.accent; g.shadowBlur = X(22);
+      const r = U.RNG(9); let x = X(195), y = 0; g.beginPath(); g.moveTo(x, y);
+      while (y < Y(380)) { x += (r() - 0.5) * X(46); y += Y(28); g.lineTo(x, y); }
+      g.stroke(); g.restore();
+    }
+    // 3) far ridges (all themes) with a fog band at their feet
+    const ridge = (base, amp, col, seed, rough) => mountain(g, w, h, Y(base), X(amp), col, seed + theme * 17, X(rough));
+    g.save(); g.translate(off * 0.3, 0);
+    if (th.sil === 'pine') { g.save(); g.translate(0, -Y(5)); ridge(300, 70, 'rgba(240,248,255,0.4)', 1, 14); g.restore(); } // snow rim above the far range
+    ridge(300, 70, A.hexA(far, 0.75), 1, 14);
+    ridge(380, 60, A.hexA(mid, 0.85), 2, 12);
+    g.restore();
+    band(g, w, Y(380), Y(70), th.fog, 0.09);
+    // 4) theme silhouettes
+    g.save(); g.translate(off, 0);
+    const sil = th.sil;
+    if (sil === 'ridge') {
+      ridge(470, 70, A.hexA(mix(th.sky[0], '#000000', 0.2), 0.9), 3, 16);
+      ridge(640, 50, A.hexA(dark, 0.95), 4, 14);
+      // lone ink pine on a crag
+      g.fillStyle = dark; g.beginPath(); g.moveTo(X(-20), Y(844)); g.lineTo(X(-20), Y(600)); g.quadraticCurveTo(X(40), Y(580), X(80), Y(640)); g.lineTo(X(110), Y(844)); g.fill();
+      g.strokeStyle = dark; g.lineWidth = X(4); g.beginPath(); g.moveTo(X(40), Y(600)); g.quadraticCurveTo(X(60), Y(540), X(100), Y(520)); g.stroke();
+      for (let i = 0; i < 3; i++) { g.beginPath(); g.ellipse(X(78 + i * 16), Y(520 - i * 8), X(26 - i * 4), Y(7), -0.15, 0, 7); g.fill(); }
+    } else if (sil === 'temple') {
+      ridge(470, 50, A.hexA(mix(th.sky[0], '#000000', 0.2), 0.85), 3, 12);
+      // stone pagoda (far right)
+      const px = X(318), pb = Y(470);
+      g.fillStyle = A.hexA(mix(th.sky[1], '#000000', 0.5), 0.95);
+      for (let i = 0; i < 5; i++) {
+        const tw = X(44 - i * 6), ty = pb - Y(i * 26);
+        g.fillRect(px - tw * 0.32, ty - Y(18), tw * 0.64, Y(18));
+        g.beginPath(); g.moveTo(px - tw / 2 - X(6), ty - Y(18)); g.quadraticCurveTo(px, ty - Y(26), px + tw / 2 + X(6), ty - Y(18)); g.lineTo(px + tw / 2, ty - Y(14)); g.lineTo(px - tw / 2, ty - Y(14)); g.fill();
+      }
+      g.fillRect(px - X(2), pb - Y(150), X(4), Y(22));
+      // broken pillars framing the edges
+      g.fillStyle = dark;
+      const pillar = (x, top, wd) => { g.fillRect(X(x), Y(top), X(wd), h - Y(top)); g.beginPath(); g.moveTo(X(x), Y(top)); g.lineTo(X(x + wd * 0.4), Y(top - 14)); g.lineTo(X(x + wd), Y(top + 4)); g.fill(); g.fillRect(X(x - 5), Y(top + 22), X(wd + 10), Y(8)); };
+      pillar(4, 300, 26); pillar(358, 360, 28); pillar(54, 540, 18);
+      // fallen roof beam
+      g.save(); g.translate(X(260), Y(700)); g.rotate(-0.12); g.fillRect(-X(140), 0, X(260), Y(14)); g.restore();
+      ridge(700, 26, A.hexA(dark, 0.9), 5, 8);
+    } else if (sil === 'pine') {
+      ridge(480, 60, A.hexA(mix(th.sky[1], '#000000', 0.25), 0.85), 3, 12);
+      const pine = (x, base, ht, col, snow) => {
+        g.fillStyle = col;
+        for (let i = 0; i < 4; i++) {
+          const wy = base - ht * (i / 4), ww = ht * (0.42 - i * 0.08);
+          g.beginPath(); g.moveTo(X(x - ww), Y(wy)); g.lineTo(X(x), Y(wy - ht * 0.42)); g.lineTo(X(x + ww), Y(wy)); g.fill();
+          if (snow) { g.fillStyle = 'rgba(236,244,255,0.75)'; g.beginPath(); g.moveTo(X(x - ww * 0.55), Y(wy - ht * 0.18)); g.lineTo(X(x), Y(wy - ht * 0.42)); g.lineTo(X(x + ww * 0.55), Y(wy - ht * 0.18)); g.fill(); g.fillStyle = col; }
+        }
+        g.fillRect(X(x - 3), Y(base), X(6), Y(ht * 0.18));
+      };
+      const pr = U.RNG(31);
+      for (let i = 0; i < 9; i++) pine(12 + i * 46 + pr() * 14, 470 + pr() * 14, 46 + pr() * 18, A.hexA(mix(th.sky[1], '#000000', 0.45), 0.9), true);
+      pine(22, 820, 230, dark, true); pine(372, 790, 200, dark, true);
+      // snow ground
+      g.fillStyle = 'rgba(220,232,248,0.16)'; g.beginPath(); g.moveTo(0, Y(720)); g.quadraticCurveTo(X(195), Y(690), w, Y(730)); g.lineTo(w, h); g.lineTo(0, h); g.fill();
+    } else if (sil === 'ferry' || sil === 'bones') {
+      // water surface from y 470 down: banded reflection
+      const wg = g.createLinearGradient(0, Y(470), 0, h);
+      wg.addColorStop(0, A.hexA(mix(th.sky[2], th.sky[1], 0.4), 0.55)); wg.addColorStop(1, A.hexA(th.sky[0], 0.9));
+      g.fillStyle = wg; g.fillRect(0, Y(470), w, h - Y(470));
+      g.strokeStyle = A.hexA(th.fog, 0.12); g.lineWidth = Y(1.5);
+      const wr = U.RNG(50 + theme);
+      for (let i = 0; i < 26; i++) { const yy = Y(480 + i * 14 + wr() * 6), xx = wr() * w; g.beginPath(); g.moveTo(xx - X(30 + wr() * 50), yy); g.lineTo(xx + X(30 + wr() * 50), yy); g.stroke(); }
+      if (sil === 'ferry') {
+        // moon path on the water
+        g.fillStyle = 'rgba(223,246,240,0.08)'; g.fillRect(X(286), Y(470), X(28), h - Y(470));
+        // ferry posts + rope
+        g.fillStyle = dark;
+        const posts = [[18, 420, 12], [62, 450, 9], [100, 470, 7], [352, 600, 14]];
+        for (const q of posts) g.fillRect(X(q[0]), Y(q[1]), X(q[2]), h - Y(q[1]));
+        g.strokeStyle = A.hexA(dark, 0.9); g.lineWidth = X(2); g.beginPath(); g.moveTo(X(24), Y(440)); g.quadraticCurveTo(X(45), Y(470), X(66), Y(462)); g.quadraticCurveTo(X(84), Y(484), X(103), Y(480)); g.stroke();
+        // straw-hat boatman
+        const bx = X(240), by = Y(468);
+        g.fillStyle = A.hexA(mix(th.sky[0], '#000000', 0.3), 0.95);
+        g.beginPath(); g.moveTo(bx - X(56), by); g.quadraticCurveTo(bx, by + Y(14), bx + X(60), by - Y(6)); g.lineTo(bx + X(48), by + Y(4)); g.quadraticCurveTo(bx, by + Y(20), bx - X(46), by + Y(6)); g.fill();
+        g.fillRect(bx - X(4), by - Y(30), X(8), Y(30));
+        g.beginPath(); g.moveTo(bx - X(18), by - Y(28)); g.lineTo(bx, by - Y(40)); g.lineTo(bx + X(18), by - Y(28)); g.fill();
+        g.lineWidth = X(2); g.beginPath(); g.moveTo(bx + X(6), by - Y(22)); g.lineTo(bx + X(40), by + Y(24)); g.stroke();
+        ridge(760, 20, A.hexA(dark, 0.95), 6, 6);
+      } else {
+        // imugi spine: ribs breaking the surface + a skull at the right edge
+        g.strokeStyle = A.hexA(mix(th.sky[2], '#d8d0c0', 0.5), 0.55); g.lineCap = 'round';
+        for (let i = 0; i < 8; i++) {
+          const x = 40 + i * 42, ht = 70 - Math.abs(i - 3.5) * 9, base = 520 + Math.sin(i * 0.9) * 8;
+          g.lineWidth = X(6 - Math.abs(i - 3.5) * 0.5);
+          g.beginPath(); g.moveTo(X(x - 14), Y(base)); g.quadraticCurveTo(X(x - 10), Y(base - ht), X(x + 10), Y(base - ht * 0.9)); g.stroke();
+        }
+        g.lineWidth = X(5); g.beginPath(); g.moveTo(X(20), Y(522)); g.quadraticCurveTo(X(190), Y(500), X(360), Y(528)); g.stroke();
+        g.fillStyle = dark;
+        g.beginPath(); g.ellipse(X(380), Y(660), X(70), Y(46), -0.3, 0, 7); g.fill();
+        g.fillStyle = A.hexA(th.accent, 0.5); g.beginPath(); g.arc(X(352), Y(650), X(6), 0, 7); g.fill();
+        g.fillStyle = dark; g.beginPath(); g.moveTo(X(-10), Y(844)); g.lineTo(X(-10), Y(640)); g.quadraticCurveTo(X(30), Y(700), X(70), Y(844)); g.fill();
+      }
+    }
+    g.restore();
+    band(g, w, Y(600), Y(90), th.fog, 0.07);
+    if (v) { g.fillStyle = 'rgba(0,0,0,' + (v * 0.015) + ')'; g.fillRect(0, 0, w, h); } // later stages of a theme dim slightly
+  }
+  function band(g, w, y, hh, col, a) {
+    const gr = g.createLinearGradient(0, y - hh / 2, 0, y + hh / 2);
+    gr.addColorStop(0, A.hexA(col, 0)); gr.addColorStop(0.5, A.hexA(col, a)); gr.addColorStop(1, A.hexA(col, 0));
+    g.fillStyle = gr; g.fillRect(0, y - hh / 2, w, hh);
+  }
+
+  /** Soft fog strip used for the per-frame parallax layers (tiles horizontally). */
+  A.fogStrip = function (theme, i) {
+    const key = 'fog:' + theme + ':' + i;
+    if (A.cache[key]) return A.cache[key];
+    const th = D.THEMES[theme] || D.THEMES[0];
+    const c = A.canvas(256, 48), g = c.getContext('2d');
+    const r = U.RNG(70 + theme * 5 + i);
+    for (let k = 0; k < 14; k++) {
+      const x = r() * 256, y = 16 + r() * 16, rr = 14 + r() * 22;
+      for (const dx of [-256, 0, 256]) {
+        const gr = g.createRadialGradient(x + dx, y, 0, x + dx, y, rr);
+        gr.addColorStop(0, A.hexA(th.fog, 0.55)); gr.addColorStop(1, A.hexA(th.fog, 0));
+        g.fillStyle = gr; g.fillRect(x + dx - rr, y - rr, rr * 2, rr * 2);
+      }
+    }
     return (A.cache[key] = c);
   };
 
@@ -3928,7 +4094,7 @@ body { color: var(--paper-c); font-family: var(--f-body); -webkit-user-select: n
     cv: null, g: null, scale: 1, dpr: 1,
     parts: [], texts: [], rings: [], lines: [], banners: [], cut: null, flash: null,
     shakeM: 0, shakeX: 0, shakeY: 0, trail: [], stains: [], decalG: null,
-    comboPop: 0, comboShown: 0, time: 0, heroCv: null, hintT: 0, hintA: 0, hints: true, vibe: true, bgTheme: 0, bgFrom: null, bgFade: 0,
+    comboPop: 0, comboShown: 0, time: 0, heroCv: null, hintT: 0, hintA: 0, hints: true, vibe: true, bgTheme: 0, bgVar: 0, bgFrom: null, bgFromVar: 0, bgFade: 0, themeBan: null,
     slotAnim: { reelPos: [0, 0, 0], stopped: [true, true, true], shown: [null, null, null], bounce: [0, 0, 0] },
     titleMode: false, bossIntro: null, reduced: false, maxParts: 300,
     act: new Map(), skip: {}, frameTxt: 0, laneFlip: false, corpses: [], slashes: [], hurtDir: 1, bgCache: {}, hudCache: null, safeB: 0, textMinY: 160,
@@ -3956,6 +4122,7 @@ body { color: var(--paper-c); font-family: var(--f-body); -webkit-user-select: n
     if (R.parts.length >= R.maxParts) R.parts.shift();
     o.t = 0;
     o.max = o.max || 0.6;
+    if (o.rot === undefined) o.rot = 0;
     R.parts.push(o);
   }
   function burst(x, y, n, col, sp, o) {
@@ -4129,7 +4296,9 @@ body { color: var(--paper-c); font-family: var(--f-body); -webkit-user-select: n
         banner(C.mark + ' · ' + C.name, C.desc + (e.n > 1 ? ' (누적 ×' + e.n + ')' : ''), col, 1.3, { small: true }); OF.Audio.play('tier', { tier: 0 }); break; }
       case 'stageStart': {
         const th = D.THEMES[e.theme];
-        if (R.bgTheme !== e.theme) { R.bgFrom = R.bgTheme; R.bgFade = 1; R.bgTheme = e.theme; }
+        const v = (e.stage - 1) % 4, newTheme = R.bgTheme !== e.theme;
+        if (newTheme || R.bgVar !== v) { R.bgFrom = R.bgTheme; R.bgFromVar = R.bgVar; R.bgFade = 1; R.bgTheme = e.theme; R.bgVar = v; } // 0.8s crossfade
+        if (newTheme || e.stage === 1) R.themeBan = { name: th.name, col: th.accent, idx: e.theme, t: 0, dur: 1.2 };
         if (e.boss) break;
         banner('제 ' + e.stage + ' 관문', th.name + (e.risky ? ' · 위험한 길' : ''), e.risky ? '#FF3B2C' : PAL.gold, 1.3);
         if (e.rift) { banner('황금 균열!', '잭팟 확률 급상승 · 모든 심볼이 금빛', '#FFD45A', 2.2); flash('#FFD45A', 0.4); }
@@ -4246,7 +4415,8 @@ body { color: var(--paper-c); font-family: var(--f-body); -webkit-user-select: n
     if (R.shakeM < 0.3) R.shakeM = 0;
     const m = R.reduced ? 0 : R.shakeM; // motion setting: camera shake off
     R.shakeX = (U.rand() - 0.5) * 2 * m; R.shakeY = (U.rand() - 0.5) * 2 * m;
-    if (R.bgFade > 0) R.bgFade = Math.max(0, R.bgFade - dt * 0.8);
+    if (R.bgFade > 0) R.bgFade = Math.max(0, R.bgFade - dt / 0.8);
+    if (R.themeBan) { R.themeBan.t += dt; if (R.themeBan.t >= R.themeBan.dur) R.themeBan = null; }
     for (const st of R.stains) st.t += dt;
     if (R.stains.length && R.stains[0].t >= R.stains[0].max) R.stains = R.stains.filter((st) => st.t < st.max);
     if (sim) {
@@ -4275,8 +4445,7 @@ body { color: var(--paper-c); font-family: var(--f-body); -webkit-user-select: n
       for (let i = 0; i < 3; i++) { if (!sa.stopped[i]) sa.reelPos[i] += dt * 22; sa.bounce[i] = Math.max(0, sa.bounce[i] - dt * 4); }
       if (sa.jack > 0) sa.jack -= dt;
       // ambient particles
-      if (U.rand() < dt * 10) part({ x: U.rand() * W, y: H + 5, vx: (U.rand() - 0.5) * 10, vy: -20 - U.rand() * 40, size: 1.5 + U.rand() * 1.5,
-        color: sim.plan && sim.plan.theme === 2 ? PAL.violet : PAL.ember, max: 6, drag: 0, kind: 'ember', add: true });
+      ambient(dt, sim.plan ? sim.plan.theme : 0);
       if (sim.fever > 0 && U.rand() < dt * 30) part({ x: U.rand() * W, y: -5, vx: 0, vy: 420 + U.rand() * 300, size: 1, color: 'rgba(255,212,90,0.6)', max: 1.4, drag: 0, kind: 'streak', add: true });
       for (const e of sim.enemies) if (e.burnT > 0 && U.rand() < dt * 14) part({ x: e.x + (U.rand() - 0.5) * e.r, y: e.y, vx: 0, vy: -50, size: 2.5, color: PAL.ember, max: 0.5, drag: 1, kind: 'spark', add: true });
     }
@@ -4308,7 +4477,7 @@ body { color: var(--paper-c); font-family: var(--f-body); -webkit-user-select: n
     if (!X.screen) drawScreenFx(g, sim);
     if (!X.hud) drawHUD(g, sim);
     if (!X.slot) drawSlot(g, sim);
-    if (!X.banners) { drawPurify(g, sim); drawBanners(g); }
+    if (!X.banners) { drawPurify(g, sim); drawBanners(g); drawThemeBan(g); }
     if (!X.cut) drawCut(g, sim);
     setFlash(R.flash && !X.flash ? R.flash : null);
   };
@@ -4356,15 +4525,19 @@ body { color: var(--paper-c); font-family: var(--f-body); -webkit-user-select: n
 
   /* ------------------------------------------------------------ world layers */
   /** Static battlefield (art + mist + top vignette + ground shade) baked once per theme/scale, then blitted. */
-  function bgLayer(theme) {
+  function bgLayer(theme, v) {
     const k = R.scale * R.dpr;
-    const key = theme + ':' + k.toFixed(3);
+    const key = theme + ':' + (v | 0) + ':' + k.toFixed(3);
     if (R.bgCache[key]) return R.bgCache[key];
+    // keep only the canvases still on screen (current + crossfade source)
+    const live = [R.bgTheme + ':' + R.bgVar, R.bgFrom + ':' + R.bgFromVar];
+    for (const kk of Object.keys(R.bgCache)) if (live.indexOf(kk.split(':').slice(0, 2).join(':')) < 0) delete R.bgCache[kk];
+    A.dropBg(live);
     // exactly the main canvas size, opaque: the per-frame blit is a 1:1 copy (no filtering, no blending)
     const c = A.canvas(R.cv.width, R.cv.height), g = c.getContext('2d', { alpha: false });
     g.fillStyle = PAL.ink; g.fillRect(0, 0, c.width, c.height);
     g.setTransform(c.width / W, 0, 0, c.height / H, 0, 0);
-    g.drawImage(A.bg(theme, 780, 1688), -6, -8, W + 12, H + 16);
+    g.drawImage(A.bg(theme, 780, 1688, v), -6, -8, W + 12, H + 16);
     g.globalAlpha = 0.07;
     for (let i = 0; i < 3; i++) {
       const y = 260 + i * 170;
@@ -4392,9 +4565,11 @@ body { color: var(--paper-c); font-family: var(--f-body); -webkit-user-select: n
     const t = R.time;
     const k = R.scale * R.dpr;
     g.setTransform(1, 0, 0, 1, 0, 0); // static layer: device-pixel copy, unaffected by screen shake
-    g.drawImage(bgLayer(R.bgTheme), 0, 0);
-    if (R.bgFade > 0 && R.bgFrom !== null) { g.globalAlpha = R.bgFade; g.drawImage(bgLayer(R.bgFrom), 0, 0); g.globalAlpha = 1; }
+    g.drawImage(bgLayer(R.bgTheme, R.bgVar), 0, 0);
+    if (R.bgFade > 0 && R.bgFrom !== null) { g.globalAlpha = R.bgFade; g.drawImage(bgLayer(R.bgFrom, R.bgFromVar), 0, 0); g.globalAlpha = 1; }
     g.setTransform(k, 0, 0, k, R.shakeX * k, R.shakeY * k);
+    drawFog(g, R.bgTheme, R.bgFade > 0 ? 1 - R.bgFade : 1);
+    if (R.bgFade > 0 && R.bgFrom !== null && R.bgFrom !== R.bgTheme) drawFog(g, R.bgFrom, R.bgFade);
     if (sim.rift) { g.globalCompositeOperation = 'overlay'; g.fillStyle = 'rgba(255,200,60,0.25)'; g.fillRect(0, 0, W, H); g.globalCompositeOperation = 'source-over'; }
     if (sim.comboTier >= 2) { // edge glow instead of a full-screen additive fill (cheap to raster)
       const T = D.COMBO_TIERS[sim.comboTier];
@@ -4402,6 +4577,43 @@ body { color: var(--paper-c); font-family: var(--f-body); -webkit-user-select: n
       g.strokeStyle = T.color; g.lineWidth = 4; g.strokeRect(2, 120, W - 4, H - 124);
       g.globalAlpha = 1;
     }
+  }
+
+  // three parallax fog strips per theme: far = slow + faint, near = faster + denser
+  const FOG = [[300, 70, 5, 0.16], [470, 96, 11, 0.13], [640, 120, 19, 0.11]];
+  function drawFog(g, theme, a) {
+    if (a <= 0.01) return;
+    const n = theme === 2 ? 2 : 3; // the snow pass already carries snowfall: two strips
+    for (let i = 0; i < n; i++) {
+      const L = FOG[i], img = A.fogStrip(theme, i), tw = 520;
+      const x = -((R.time * L[2] + i * 140) % tw);
+      g.globalAlpha = L[3] * a;
+      g.drawImage(img, x, L[0] - L[1] / 2, tw, L[1]);
+      g.drawImage(img, x + tw, L[0] - L[1] / 2, tw, L[1]);
+    }
+    g.globalAlpha = 1;
+  }
+  /** Small theme-name plate under the HUD (1.2s) when a new theme begins. */
+  function drawThemeBan(g) {
+    const b = R.themeBan; if (!b) return;
+    const k = b.t / b.dur, a = Math.min(1, b.t / 0.15, (b.dur - b.t) / 0.3);
+    g.save(); g.globalAlpha = U.clamp01(a);
+    g.font = '600 13px ' + FONT_B; g.textAlign = 'center'; g.textBaseline = 'middle';
+    const label = '― ' + b.name + ' ―', tw = g.measureText(label).width + 28, y = 132 - (1 - Math.min(1, k * 5)) * 6;
+    g.fillStyle = 'rgba(11,10,15,0.72)'; g.fillRect(W / 2 - tw / 2, y - 11, tw, 22);
+    g.fillStyle = b.col; g.fillRect(W / 2 - tw / 2, y + 10, tw, 1.5);
+    g.fillStyle = '#F2E8D5'; g.fillText(label, W / 2, y + 1);
+    g.restore();
+    R.themeBanRect = { x0: W / 2 - tw / 2, x1: W / 2 + tw / 2, y0: y - 11, y1: y + 12 };
+  }
+
+  /** One ambient particle type per theme: ash / incense smoke / snow / water mist. */
+  function ambient(dt, theme) {
+    const kind = (D.THEMES[theme] || D.THEMES[0]).part, r = U.rand;
+    if (kind === 'ash') { if (r() < dt * 9) part({ x: r() * W, y: 110, vx: 8 + r() * 10, vy: 22 + r() * 22, size: 1.4 + r() * 1.6, color: 'rgba(196,184,172,0.55)', max: 9, drag: 0, kind: 'ash' }); }
+    else if (kind === 'smoke') { if (r() < dt * 6) { const sx = r() < 0.5 ? 30 + r() * 30 : 330 + r() * 30; part({ x: sx, y: 720 + r() * 40, vx: (r() - 0.5) * 8, vy: -18 - r() * 14, size: 3 + r() * 2, color: 'rgba(216,196,154,0.13)', max: 4.5, drag: 0, kind: 'puff' }); } }
+    else if (kind === 'snow') { if (r() < dt * 16) part({ x: r() * (W + 60) - 30, y: 108, vx: -12 + r() * 10, vy: 34 + r() * 34, size: 1 + r() * 1.7, color: 'rgba(240,248,255,0.8)', max: 12, drag: 0, kind: 'ink' }); }
+    else if (r() < dt * 2.5) part({ x: -30, y: 300 + r() * 420, vx: 16 + r() * 12, vy: (r() - 0.5) * 4, size: 22 + r() * 14, color: theme === 4 ? 'rgba(184,164,255,0.05)' : 'rgba(191,232,224,0.06)', max: 6, drag: 0, kind: 'ink' });
   }
 
   function drawZones(g, sim) {

@@ -518,21 +518,183 @@
   }
 
   /* ------------------------------------------------------------ backgrounds */
-  A.bg = function (theme, w, h) {
-    const key = 'bg:' + theme + ':' + w + 'x' + h;
+  /** Battlefield backdrop for a journey theme, procedural (sky, celestial, silhouettes, mist).
+   *  variant 0..3 = position inside the theme's 4 stages: small shifts only (≤8% of the picture). */
+  A.bg = function (theme, w, h, variant) {
+    variant = variant | 0;
+    const key = 'bg:' + theme + ':' + variant + ':' + w + 'x' + h;
     if (A.cache[key]) return A.cache[key];
     const c = A.canvas(w, h), g = c.getContext('2d');
-    const file = 'bg_' + (theme + 1);
-    if (A.img[file]) {
-      A.coverDraw(g, A.img[file], w, h, 0.5, 0.5);
-      // battlefield legibility: darken lower play area and add ink vignette
-      const gr = g.createLinearGradient(0, 0, 0, h);
-      gr.addColorStop(0, 'rgba(11,10,15,0.25)'); gr.addColorStop(0.35, 'rgba(11,10,15,0.5)'); gr.addColorStop(1, 'rgba(11,10,15,0.78)');
-      g.fillStyle = gr; g.fillRect(0, 0, w, h);
-    } else drawBgFallback(g, w, h, theme);
+    drawTheme(g, w, h, theme, variant);
     const vg = g.createRadialGradient(w / 2, h * 0.5, h * 0.25, w / 2, h * 0.5, h * 0.75);
-    vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(5,4,8,0.75)');
+    vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(5,4,8,0.7)');
     g.fillStyle = vg; g.fillRect(0, 0, w, h);
+    return (A.cache[key] = c);
+  };
+  // drop older theme canvases so at most the current + previous stay alive
+  A.dropBg = function (keep) {
+    for (const k of Object.keys(A.cache)) if (k.startsWith('bg:') && keep.indexOf(k.split(':').slice(1, 3).join(':')) < 0) delete A.cache[k];
+  };
+
+  function mix(a, b, t) {
+    const pa = parseInt(a.slice(1), 16), pb = parseInt(b.slice(1), 16);
+    const r = Math.round(((pa >> 16) & 255) * (1 - t) + ((pb >> 16) & 255) * t);
+    const gg = Math.round(((pa >> 8) & 255) * (1 - t) + ((pb >> 8) & 255) * t);
+    const bl = Math.round((pa & 255) * (1 - t) + (pb & 255) * t);
+    return '#' + ((1 << 24) | (r << 16) | (gg << 8) | bl).toString(16).slice(1);
+  }
+  A.mix = mix;
+
+  function drawTheme(g, w, h, theme, v) {
+    const th = D.THEMES[theme] || D.THEMES[0];
+    const s = w / 390, sy = h / 844;
+    const X = (x) => x * s, Y = (y) => y * sy;
+    const off = (v - 1.5) * 10 * s; // variant: silhouettes slide a few px
+    // 1) sky: 3-stop gradient
+    const sky = g.createLinearGradient(0, 0, 0, h);
+    sky.addColorStop(0, th.sky[0]); sky.addColorStop(0.5, th.sky[1]); sky.addColorStop(1, th.sky[2]);
+    g.fillStyle = sky; g.fillRect(0, 0, w, h);
+    // painted texture (where one exists) taken for its brush detail only: luminosity over the theme's sky colours
+    if (th.paint && A.img[th.paint]) {
+      g.save(); g.globalCompositeOperation = 'luminosity'; g.globalAlpha = 0.5;
+      A.coverDraw(g, A.img[th.paint], w, h, 0.5, 0.5);
+      g.restore();
+    }
+    const dark = mix(th.sky[0], '#000000', 0.45);
+    const far = mix(th.sky[1], th.sky[2], 0.35), mid = mix(th.sky[0], th.sky[1], 0.55);
+    // 2) celestial
+    const cel = (x, y, r, col, a) => {
+      const gr = g.createRadialGradient(X(x), Y(y), 0, X(x), Y(y), X(r * 3.6));
+      gr.addColorStop(0, A.hexA(col, a * 0.55)); gr.addColorStop(1, A.hexA(col, 0));
+      g.fillStyle = gr; g.fillRect(0, 0, w, h);
+      g.fillStyle = A.hexA(col, a); g.beginPath(); g.arc(X(x), Y(y), X(r), 0, 7); g.fill();
+    };
+    if (th.sil === 'ridge') cel(285, 170, 40, '#F2E8D5', 0.8);
+    else if (th.sil === 'temple') cel(110, 190, 30, '#F0C070', 0.55);
+    else if (th.sil === 'pine') cel(200, 150, 70, '#FFFFFF', 0.28);
+    else if (th.sil === 'ferry') cel(300, 200, 26, '#DFF6F0', 0.55);
+    else {
+      g.save(); g.strokeStyle = A.hexA(th.accent, 0.85); g.lineWidth = X(3); g.shadowColor = th.accent; g.shadowBlur = X(22);
+      const r = U.RNG(9); let x = X(195), y = 0; g.beginPath(); g.moveTo(x, y);
+      while (y < Y(380)) { x += (r() - 0.5) * X(46); y += Y(28); g.lineTo(x, y); }
+      g.stroke(); g.restore();
+    }
+    // 3) far ridges (all themes) with a fog band at their feet
+    const ridge = (base, amp, col, seed, rough) => mountain(g, w, h, Y(base), X(amp), col, seed + theme * 17, X(rough));
+    g.save(); g.translate(off * 0.3, 0);
+    if (th.sil === 'pine') { g.save(); g.translate(0, -Y(5)); ridge(300, 70, 'rgba(240,248,255,0.4)', 1, 14); g.restore(); } // snow rim above the far range
+    ridge(300, 70, A.hexA(far, 0.75), 1, 14);
+    ridge(380, 60, A.hexA(mid, 0.85), 2, 12);
+    g.restore();
+    band(g, w, Y(380), Y(70), th.fog, 0.09);
+    // 4) theme silhouettes
+    g.save(); g.translate(off, 0);
+    const sil = th.sil;
+    if (sil === 'ridge') {
+      ridge(470, 70, A.hexA(mix(th.sky[0], '#000000', 0.2), 0.9), 3, 16);
+      ridge(640, 50, A.hexA(dark, 0.95), 4, 14);
+      // lone ink pine on a crag
+      g.fillStyle = dark; g.beginPath(); g.moveTo(X(-20), Y(844)); g.lineTo(X(-20), Y(600)); g.quadraticCurveTo(X(40), Y(580), X(80), Y(640)); g.lineTo(X(110), Y(844)); g.fill();
+      g.strokeStyle = dark; g.lineWidth = X(4); g.beginPath(); g.moveTo(X(40), Y(600)); g.quadraticCurveTo(X(60), Y(540), X(100), Y(520)); g.stroke();
+      for (let i = 0; i < 3; i++) { g.beginPath(); g.ellipse(X(78 + i * 16), Y(520 - i * 8), X(26 - i * 4), Y(7), -0.15, 0, 7); g.fill(); }
+    } else if (sil === 'temple') {
+      ridge(470, 50, A.hexA(mix(th.sky[0], '#000000', 0.2), 0.85), 3, 12);
+      // stone pagoda (far right)
+      const px = X(318), pb = Y(470);
+      g.fillStyle = A.hexA(mix(th.sky[1], '#000000', 0.5), 0.95);
+      for (let i = 0; i < 5; i++) {
+        const tw = X(44 - i * 6), ty = pb - Y(i * 26);
+        g.fillRect(px - tw * 0.32, ty - Y(18), tw * 0.64, Y(18));
+        g.beginPath(); g.moveTo(px - tw / 2 - X(6), ty - Y(18)); g.quadraticCurveTo(px, ty - Y(26), px + tw / 2 + X(6), ty - Y(18)); g.lineTo(px + tw / 2, ty - Y(14)); g.lineTo(px - tw / 2, ty - Y(14)); g.fill();
+      }
+      g.fillRect(px - X(2), pb - Y(150), X(4), Y(22));
+      // broken pillars framing the edges
+      g.fillStyle = dark;
+      const pillar = (x, top, wd) => { g.fillRect(X(x), Y(top), X(wd), h - Y(top)); g.beginPath(); g.moveTo(X(x), Y(top)); g.lineTo(X(x + wd * 0.4), Y(top - 14)); g.lineTo(X(x + wd), Y(top + 4)); g.fill(); g.fillRect(X(x - 5), Y(top + 22), X(wd + 10), Y(8)); };
+      pillar(4, 300, 26); pillar(358, 360, 28); pillar(54, 540, 18);
+      // fallen roof beam
+      g.save(); g.translate(X(260), Y(700)); g.rotate(-0.12); g.fillRect(-X(140), 0, X(260), Y(14)); g.restore();
+      ridge(700, 26, A.hexA(dark, 0.9), 5, 8);
+    } else if (sil === 'pine') {
+      ridge(480, 60, A.hexA(mix(th.sky[1], '#000000', 0.25), 0.85), 3, 12);
+      const pine = (x, base, ht, col, snow) => {
+        g.fillStyle = col;
+        for (let i = 0; i < 4; i++) {
+          const wy = base - ht * (i / 4), ww = ht * (0.42 - i * 0.08);
+          g.beginPath(); g.moveTo(X(x - ww), Y(wy)); g.lineTo(X(x), Y(wy - ht * 0.42)); g.lineTo(X(x + ww), Y(wy)); g.fill();
+          if (snow) { g.fillStyle = 'rgba(236,244,255,0.75)'; g.beginPath(); g.moveTo(X(x - ww * 0.55), Y(wy - ht * 0.18)); g.lineTo(X(x), Y(wy - ht * 0.42)); g.lineTo(X(x + ww * 0.55), Y(wy - ht * 0.18)); g.fill(); g.fillStyle = col; }
+        }
+        g.fillRect(X(x - 3), Y(base), X(6), Y(ht * 0.18));
+      };
+      const pr = U.RNG(31);
+      for (let i = 0; i < 9; i++) pine(12 + i * 46 + pr() * 14, 470 + pr() * 14, 46 + pr() * 18, A.hexA(mix(th.sky[1], '#000000', 0.45), 0.9), true);
+      pine(22, 820, 230, dark, true); pine(372, 790, 200, dark, true);
+      // snow ground
+      g.fillStyle = 'rgba(220,232,248,0.16)'; g.beginPath(); g.moveTo(0, Y(720)); g.quadraticCurveTo(X(195), Y(690), w, Y(730)); g.lineTo(w, h); g.lineTo(0, h); g.fill();
+    } else if (sil === 'ferry' || sil === 'bones') {
+      // water surface from y 470 down: banded reflection
+      const wg = g.createLinearGradient(0, Y(470), 0, h);
+      wg.addColorStop(0, A.hexA(mix(th.sky[2], th.sky[1], 0.4), 0.55)); wg.addColorStop(1, A.hexA(th.sky[0], 0.9));
+      g.fillStyle = wg; g.fillRect(0, Y(470), w, h - Y(470));
+      g.strokeStyle = A.hexA(th.fog, 0.12); g.lineWidth = Y(1.5);
+      const wr = U.RNG(50 + theme);
+      for (let i = 0; i < 26; i++) { const yy = Y(480 + i * 14 + wr() * 6), xx = wr() * w; g.beginPath(); g.moveTo(xx - X(30 + wr() * 50), yy); g.lineTo(xx + X(30 + wr() * 50), yy); g.stroke(); }
+      if (sil === 'ferry') {
+        // moon path on the water
+        g.fillStyle = 'rgba(223,246,240,0.08)'; g.fillRect(X(286), Y(470), X(28), h - Y(470));
+        // ferry posts + rope
+        g.fillStyle = dark;
+        const posts = [[18, 420, 12], [62, 450, 9], [100, 470, 7], [352, 600, 14]];
+        for (const q of posts) g.fillRect(X(q[0]), Y(q[1]), X(q[2]), h - Y(q[1]));
+        g.strokeStyle = A.hexA(dark, 0.9); g.lineWidth = X(2); g.beginPath(); g.moveTo(X(24), Y(440)); g.quadraticCurveTo(X(45), Y(470), X(66), Y(462)); g.quadraticCurveTo(X(84), Y(484), X(103), Y(480)); g.stroke();
+        // straw-hat boatman
+        const bx = X(240), by = Y(468);
+        g.fillStyle = A.hexA(mix(th.sky[0], '#000000', 0.3), 0.95);
+        g.beginPath(); g.moveTo(bx - X(56), by); g.quadraticCurveTo(bx, by + Y(14), bx + X(60), by - Y(6)); g.lineTo(bx + X(48), by + Y(4)); g.quadraticCurveTo(bx, by + Y(20), bx - X(46), by + Y(6)); g.fill();
+        g.fillRect(bx - X(4), by - Y(30), X(8), Y(30));
+        g.beginPath(); g.moveTo(bx - X(18), by - Y(28)); g.lineTo(bx, by - Y(40)); g.lineTo(bx + X(18), by - Y(28)); g.fill();
+        g.lineWidth = X(2); g.beginPath(); g.moveTo(bx + X(6), by - Y(22)); g.lineTo(bx + X(40), by + Y(24)); g.stroke();
+        ridge(760, 20, A.hexA(dark, 0.95), 6, 6);
+      } else {
+        // imugi spine: ribs breaking the surface + a skull at the right edge
+        g.strokeStyle = A.hexA(mix(th.sky[2], '#d8d0c0', 0.5), 0.55); g.lineCap = 'round';
+        for (let i = 0; i < 8; i++) {
+          const x = 40 + i * 42, ht = 70 - Math.abs(i - 3.5) * 9, base = 520 + Math.sin(i * 0.9) * 8;
+          g.lineWidth = X(6 - Math.abs(i - 3.5) * 0.5);
+          g.beginPath(); g.moveTo(X(x - 14), Y(base)); g.quadraticCurveTo(X(x - 10), Y(base - ht), X(x + 10), Y(base - ht * 0.9)); g.stroke();
+        }
+        g.lineWidth = X(5); g.beginPath(); g.moveTo(X(20), Y(522)); g.quadraticCurveTo(X(190), Y(500), X(360), Y(528)); g.stroke();
+        g.fillStyle = dark;
+        g.beginPath(); g.ellipse(X(380), Y(660), X(70), Y(46), -0.3, 0, 7); g.fill();
+        g.fillStyle = A.hexA(th.accent, 0.5); g.beginPath(); g.arc(X(352), Y(650), X(6), 0, 7); g.fill();
+        g.fillStyle = dark; g.beginPath(); g.moveTo(X(-10), Y(844)); g.lineTo(X(-10), Y(640)); g.quadraticCurveTo(X(30), Y(700), X(70), Y(844)); g.fill();
+      }
+    }
+    g.restore();
+    band(g, w, Y(600), Y(90), th.fog, 0.07);
+    if (v) { g.fillStyle = 'rgba(0,0,0,' + (v * 0.015) + ')'; g.fillRect(0, 0, w, h); } // later stages of a theme dim slightly
+  }
+  function band(g, w, y, hh, col, a) {
+    const gr = g.createLinearGradient(0, y - hh / 2, 0, y + hh / 2);
+    gr.addColorStop(0, A.hexA(col, 0)); gr.addColorStop(0.5, A.hexA(col, a)); gr.addColorStop(1, A.hexA(col, 0));
+    g.fillStyle = gr; g.fillRect(0, y - hh / 2, w, hh);
+  }
+
+  /** Soft fog strip used for the per-frame parallax layers (tiles horizontally). */
+  A.fogStrip = function (theme, i) {
+    const key = 'fog:' + theme + ':' + i;
+    if (A.cache[key]) return A.cache[key];
+    const th = D.THEMES[theme] || D.THEMES[0];
+    const c = A.canvas(256, 48), g = c.getContext('2d');
+    const r = U.RNG(70 + theme * 5 + i);
+    for (let k = 0; k < 14; k++) {
+      const x = r() * 256, y = 16 + r() * 16, rr = 14 + r() * 22;
+      for (const dx of [-256, 0, 256]) {
+        const gr = g.createRadialGradient(x + dx, y, 0, x + dx, y, rr);
+        gr.addColorStop(0, A.hexA(th.fog, 0.55)); gr.addColorStop(1, A.hexA(th.fog, 0));
+        g.fillStyle = gr; g.fillRect(x + dx - rr, y - rr, rr * 2, rr * 2);
+      }
+    }
     return (A.cache[key] = c);
   };
 

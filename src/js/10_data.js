@@ -197,7 +197,7 @@
   /** Stage composition. Returns {boss, pool:[[type,weight]], count, elites, theme} */
   D.stagePlan = function (s) {
     const boss = D.BOSS_STAGES[s] || null;
-    const theme = s <= 7 ? 0 : s <= 14 ? 1 : 2;
+    const theme = D.themeOf(s);
     if (boss) return { boss, pool: [], count: 0, elites: [], theme };
     const pool = [['grunt', 5], ['paper', 2.5]];
     if (s >= 2) pool.push(['archer', 2.2]);
@@ -296,9 +296,13 @@
   };
   D.COMBO_TIMEOUT = 2.6;
 
+  /** Five journey themes, 4 stages each (1–4, 5–8, 9–12, 13–16, 17–20). Drawn procedurally in Art.theme. */
   D.THEMES = [
-    { name: '먹빛 산', sky: ['#120f1a', '#2a2233', '#4a3a3a'] },
-    { name: '폐사찰', sky: ['#0d0c14', '#24182a', '#4a2620'] },
-    { name: '저승 균열', sky: ['#07060c', '#1a1030', '#33134a'] },
+    { id: 'ink', name: '먹빛 산', sky: ['#1a1418', '#3a2c2a', '#7a5a40'], accent: '#FF6B2C', fog: '#cdb9a8', part: 'ash', sil: 'ridge', paint: 'bg_1' },
+    { id: 'temple', name: '폐사찰', sky: ['#0c120c', '#1e3220', '#4a5a28'], accent: '#E8A040', fog: '#d8c49a', part: 'smoke', sil: 'temple', paint: 'bg_2' },
+    { id: 'snow', name: '눈 고갯길', sky: ['#1a2230', '#3e5068', '#9aaabf'], accent: '#BFE6FF', fog: '#e8f2ff', part: 'snow', sil: 'pine', paint: null },
+    { id: 'ferry', name: '나루', sky: ['#0a1e22', '#1c4c4e', '#4e9488'], accent: '#5FE0C8', fog: '#bfe8e0', part: 'mist', sil: 'ferry', paint: null },
+    { id: 'imugi', name: '이무기 못', sky: ['#0a0616', '#26104e', '#4e1a78'], accent: '#7A5CFF', fog: '#b8a4ff', part: 'mist', sil: 'bones', paint: 'bg_3' },
   ];
+  D.themeOf = function (s) { return Math.max(0, Math.min(D.THEMES.length - 1, Math.floor((s - 1) / 4))); };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

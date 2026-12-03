@@ -4,6 +4,7 @@ const { chromium } = require('playwright');
 const fs = require('fs');
 const path = require('path');
 const ROOT = path.join(__dirname, '..');
+const D_BOSS = [5, 10, 15, 20];
 const OUT = path.join(ROOT, 'shots', process.env.ROUND || 'r6');
 fs.mkdirSync(OUT, { recursive: true });
 
@@ -261,6 +262,44 @@ fs.mkdirSync(OUT, { recursive: true });
   await wait(300);
   await shot('18_codex');
 
+  // R6-2 theme rotation: stages 1/5/9/13/17 each in their own theme; mean colour of the battlefield canvas per theme
+  const page3 = await ctx.newPage();
+  page3.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') problems.push('[themes] ' + m.type() + ': ' + m.text()); });
+  page3.on('pageerror', (e) => problems.push('[themes] pageerror: ' + e.message));
+  await page3.goto(url); await page3.waitForTimeout(1200);
+  await page3.click('[data-act=start]'); await page3.waitForSelector('.scr-contract', { timeout: 4000 }); await page3.click('[data-act=contract][data-arg="0"]');
+  const themes = [];
+  for (const n of [1, 5, 9, 13, 17]) {
+    await page3.evaluate((n) => { const O = window.__OF; O.cheat.god(); O.cheat.stage(n); }, n);
+    await page3.waitForTimeout(D_BOSS.includes(n) ? 3600 : 1400);
+    await page3.evaluate(() => window.__OF.perf(true));
+    await page3.waitForTimeout(1800);
+    const info = await page3.evaluate(() => {
+      const cv = document.querySelector('canvas'), c = document.createElement('canvas'); c.width = 39; c.height = 84;
+      const g = c.getContext('2d'); g.drawImage(cv, 0, 0, 39, 84); const d = g.getImageData(0, 0, 39, 84).data; let r = 0, gg = 0, b = 0;
+      for (let i = 0; i < d.length; i += 4) { r += d[i]; gg += d[i + 1]; b += d[i + 2]; } const n = d.length / 4;
+      const R = window.OF.Render; return { theme: window.__OF.state.sim.plan.theme, name: window.OF.D.THEMES[window.__OF.state.sim.plan.theme].name, mean: [r / n, gg / n, b / n].map(Math.round), p95: window.__OF.perf().ivP95, bgCached: Object.keys(R.bgCache).length };
+    });
+    info.stage = n; themes.push(info);
+    info.png = (await page3.screenshot()).toString('base64');
+  }
+  let minDist = 1e9;
+  for (let i = 0; i < themes.length; i++) for (let j = i + 1; j < themes.length; j++) { const a = themes[i].mean, b = themes[j].mean; minDist = Math.min(minDist, Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2])); }
+  // theme banner shot at a theme change (stage 9 start), then the 5-shot grid
+  await page3.evaluate(() => window.__OF.cheat.stage(9)); await page3.waitForTimeout(350);
+  const themeBan = await page3.evaluate(() => { const b = window.OF.Render.themeBan; return b ? { name: b.name, t: +b.t.toFixed(2), fade: +window.OF.Render.bgFade.toFixed(2) } : null; });
+  const grid = await ctx.newPage(); await grid.setViewportSize({ width: 1000, height: 452 });
+  await grid.setContent('<body style="margin:0;background:#0b0a0f;display:flex;gap:4px;padding:4px;font:12px sans-serif;color:#F2E8D5">' + themes.map((t) =>
+    '<div style="text-align:center"><img src="data:image/png;base64,' + t.png + '" style="width:195px;height:422px;display:block"><div>' + t.stage + '관 · ' + t.name + '</div></div>').join('') + '</body>');
+  await grid.waitForTimeout(300); await grid.screenshot({ path: path.join(OUT, 'b_themes.png') }); await grid.close();
+  for (const t of themes) delete t.png;
+  const withinThemeDiffPct = await page3.evaluate(() => { const A = window.OF.Art, out = [];
+    for (let t = 0; t < 5; t++) { const px = (v) => A.bg(t, 195, 422, v).getContext('2d').getImageData(0, 0, 195, 422).data; const a = px(0); let worst = 0;
+      for (let v = 1; v < 4; v++) { const c = px(v); let d = 0; for (let i = 0; i < a.length; i += 4) d += (Math.abs(a[i] - c[i]) + Math.abs(a[i + 1] - c[i + 1]) + Math.abs(a[i + 2] - c[i + 2])) / 3; worst = Math.max(worst, d / (a.length / 4) / 2.55); }
+      out.push(+worst.toFixed(2)); } return out; });
+  const themeCheck = { themes, minMeanColourDist: Math.round(minDist), distinctThemes: new Set(themes.map((t) => t.theme)).size, themeBan, withinThemeDiffPct };
+  await page3.close();
+
   // autoplay soak: full bot runs at 8x speed, looping
   const page2 = await ctx.newPage();
   page2.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') problems.push('[soak] ' + m.type() + ': ' + m.text()); });
@@ -291,9 +330,9 @@ fs.mkdirSync(OUT, { recursive: true });
   const p95Max = Math.max(...Object.values(perf).map((q) => q.ivP95)); // real-time scenes only
   perf.soak_8x_info = soak8;
   const report = { url, viewport: '390x844@2x', consoleProblems: problems, externalRequests: external, pageErrorCounter: errs, nan: soak.nan,
-    debugOverlayInNormalBuild: dbgPresent, battleState, labelShot, contractOk, clearShot, purify, cover, spinState, barrier, edge, edgeOk, frameIntervalP95MaxMs: p95Max, perf, soak, soakWallSec: soakMs / 1000, simSpeed: 8 };
+    debugOverlayInNormalBuild: dbgPresent, battleState, labelShot, contractOk, clearShot, purify, cover, themeCheck, spinState, barrier, edge, edgeOk, frameIntervalP95MaxMs: p95Max, perf, soak, soakWallSec: soakMs / 1000, simSpeed: 8 };
   fs.writeFileSync(path.join(OUT, 'e2e-report.json'), JSON.stringify(report, null, 2));
   console.log(JSON.stringify(report, null, 2));
   await browser.close();
-  if (problems.length || external.length || errs || soak.nan || dbgPresent || p95Max > 22 || battleState.alive < 3 || !edgeOk || labelShot.intersections > 0 || labelShot.maxPer > 2 || labelShot.elites < 3 || cover.labelIntersections > 0 || cover.labelOverTwo > 0 || !contractOk || cover.framesWithCover > 0 || cover.frames < 600 || clearShot < 24 || purify.skipEarly || !barrier || !(barrier.shield > 0) || !spinState || spinState.alive < 2 || spinState.enemyFeetMax >= spinState.sheetTop) process.exit(1);
+  if (problems.length || external.length || errs || soak.nan || dbgPresent || p95Max > 22 || battleState.alive < 3 || !edgeOk || labelShot.intersections > 0 || labelShot.maxPer > 2 || labelShot.elites < 3 || cover.labelIntersections > 0 || cover.labelOverTwo > 0 || !contractOk || cover.framesWithCover > 0 || cover.frames < 600 || clearShot < 24 || purify.skipEarly || !barrier || !(barrier.shield > 0) || !spinState || spinState.alive < 2 || spinState.enemyFeetMax >= spinState.sheetTop || themeCheck.distinctThemes < 5 || themeCheck.minMeanColourDist < 12 || !themeCheck.themeBan || Math.max(...themeCheck.withinThemeDiffPct) > 8) process.exit(1);
 })().catch((e) => { console.error(e); process.exit(1); });
