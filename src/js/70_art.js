@@ -8,7 +8,10 @@
 
   A.KEYS = ['title', 'hero_1', 'hero_2', 'hero_3', 'boss_1', 'boss_2', 'boss_3', 'boss_4', 'bg_1', 'bg_2', 'bg_3', 'fx_halo',
     'sym_01', 'sym_02', 'sym_03', 'sym_04', 'sym_05', 'sym_06', 'sym_07', 'sym_08',
-    'foe_01', 'foe_02', 'foe_03', 'foe_04', 'foe_05', 'foe_06', 'foe_07', 'foe_08'];
+    'foe_01', 'foe_02', 'foe_03', 'foe_04', 'foe_05', 'foe_06', 'foe_07', 'foe_08',
+    'hb_1', 'hb_2', 'hb_3', 'bb_1', 'bb_2', 'bb_3', 'bb_4',
+    'fb_01', 'fb_02', 'fb_03', 'fb_04', 'fb_05', 'fb_06', 'fb_07', 'fb_08'];
+  A.BATTLE_BOSS = { dokkaebi: 'bb_1', gumiho: 'bb_2', bride: 'bb_3', imugi: 'bb_4' };
   A.SYM_FILE = { sword: 'sym_01', eye: 'sym_02', moon: 'sym_03', charm: 'sym_04', skull: 'sym_05', bell: 'sym_06', fire: 'sym_07', water: 'sym_08' };
   A.BOSS_FILE = { dokkaebi: 'boss_1', gumiho: 'boss_2', bride: 'boss_3', imugi: 'boss_4' };
 
@@ -32,7 +35,7 @@
     };
     for (const k of A.KEYS) {
       let url = src && src[k] ? src[k] : null;
-      if (!url && base && !src) url = base + k + '.webp';
+      if (!url && base && !src) url = base + (/^(hb|bb|fb)_/.test(k) ? 'battle/' : '') + k + '.webp';
       if (!url) continue;
       pending++;
       const im = new Image();
@@ -352,6 +355,100 @@
     }
     g.restore();
   }
+
+  /* ------------------------------------------------------------ battle-field sprites (pack 2) */
+  /**
+   * Baked battle sprite for an actor, sized for `h` CSS px at the current device scale.
+   * kind: 'hero' (id = form), 'foe' (id = foe type), 'boss' (id = boss id).
+   * Returns { img, white, rim, tint, w, h, art } — all canvases share img's size; w/h are CSS px.
+   * Uses the cut-out pack when present; otherwise the card art / procedural fallback.
+   */
+  A.battle = function (kind, id, mut, h, aura) {
+    const k = Math.max(1, Math.min(3, A.dpr || 1));
+    const key = 'bt:' + kind + ':' + id + ':' + (mut || '') + ':' + Math.round(h) + ':' + k.toFixed(2) + ':' + (aura || '');
+    if (A.cache[key]) return A.cache[key];
+    let src = null, aspect = 1, art = false;
+    if (kind === 'hero') {
+      src = A.img['hb_' + Math.max(1, id)] || null;
+    } else if (kind === 'boss') {
+      src = A.img[A.BATTLE_BOSS[id]] || null;
+    } else {
+      const F = D.FOES[id];
+      if (F) src = A.img['fb_0' + F.no] || null;
+      else if (id === 'illusion') src = A.img.bb_2 || null;
+    }
+    let base;
+    if (src) {
+      art = true;
+      aspect = src.width / src.height;
+      const ph = Math.round(h * k), pw = Math.max(1, Math.round(ph * aspect));
+      base = A.canvas(pw, ph);
+      const g = base.getContext('2d');
+      g.imageSmoothingQuality = 'high';
+      g.drawImage(src, 0, 0, pw, ph);
+      if (kind !== 'hero') { // lift the dark paintings a touch so they read on the ink background
+        g.globalCompositeOperation = 'lighter'; g.globalAlpha = kind === 'boss' ? 0.1 : 0.16;
+        g.drawImage(src, 0, 0, pw, ph);
+        g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+      }
+      if (kind === 'hero' && id === 0) { // wandering swordsman: the 1st-awakening body, ink-washed and unlit
+        g.globalCompositeOperation = 'saturation'; g.fillStyle = 'rgba(0,0,0,0.85)'; g.fillRect(0, 0, pw, ph);
+        g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(201,162,39,0.08)'; g.fillRect(0, 0, pw, ph);
+        g.globalCompositeOperation = 'destination-in'; g.drawImage(src, 0, 0, pw, ph);
+        g.globalCompositeOperation = 'source-over';
+      }
+      if (id === 'illusion') { g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(242,232,213,0.25)'; g.fillRect(0, 0, pw, ph); g.globalCompositeOperation = 'source-over'; }
+    } else {
+      // fallback: square card (foe/boss) or a baked procedural hero pose
+      const ph = Math.round(h * k);
+      base = A.canvas(ph, ph);
+      const g = base.getContext('2d');
+      if (kind === 'hero') {
+        const s = ph / 220;
+        g.setTransform(s * 1.28, 0, 0, s * 1.28, 110 * s, 150 * s);
+        A.drawHero(g, { form: id, t: 0, lean: 0, swing: null, charge: 0, chargeLv: 0, hurt: 0, dead: false, deadT: 0, fever: false, dash: false });
+        g.setTransform(1, 0, 0, 1, 0, 0);
+      } else {
+        const card = kind === 'boss' ? A.boss(id).img : A.foe(id, null).img;
+        g.drawImage(card, 0, 0, ph, ph);
+      }
+    }
+    if (mut && D.MUTATIONS[mut]) base = tintOf(base, D.MUTATIONS[mut].color, mut === 'glass' ? 0.38 : 0.3);
+    const tintCol = kind === 'hero' ? D.FORMS[id].glow : PAL.gold;
+    // rim light baked into the body: gold silhouette offset 2px (and a fainter second pass), body on top
+    const pad = 3, pp = Math.round(pad * k);
+    const withPad = (src2) => { const c = A.canvas(base.width + pp * 2, base.height + pp * 2); c.getContext('2d').drawImage(src2, pp, pp); return c; };
+    const plain = withPad(base);
+    const rimSil = tintOf(base, PAL.gold, 1);
+    const img = A.canvas(plain.width, plain.height);
+    { const g = img.getContext('2d');
+      g.globalAlpha = 0.7; g.drawImage(rimSil, pp + 2 * k, pp - 2 * k);
+      g.globalAlpha = 0.3; g.drawImage(rimSil, pp - 2 * k, pp - 1 * k);
+      g.globalAlpha = 1; g.drawImage(base, pp, pp); }
+    const bw = base.width / k, bh = base.height / k;
+    // under-layer: radial dark patch behind the body + ground contact shadow (+ boss back-glow), one blit per frame
+    const uk = k * 0.5, uw = Math.max(bw * 1.8, kind === "boss" ? bh * 1.3 : 0), uh = bh * 1.0 + 14;
+    const under = A.canvas(uw * uk, uh * uk);
+    { const g = under.getContext('2d');
+      g.setTransform(uk, 0, 0, uk, 0, 0);
+      g.globalAlpha = kind === 'boss' ? 0.55 : 0.5;
+      g.drawImage(A.glow('#000000', 128), 0, -bh * 0.02, uw, bh * 1.2);
+      const auraCol = kind === 'boss' && D.BOSSES[id] ? D.BOSSES[id].color : aura;
+      if (auraCol) { // static back-glow (boss colour, elite / mutation / curse colour, awakened-form colour)
+        const as = kind === 'boss' ? bh * 1.3 : Math.min(uw, bh * 1.15);
+        g.globalCompositeOperation = 'lighter'; g.globalAlpha = kind === 'boss' ? 0.45 : 0.36;
+        g.drawImage(A.glow(auraCol, 128), uw / 2 - as / 2, bh * 0.5 - as / 2, as, as);
+        g.globalCompositeOperation = 'source-over';
+      }
+      const sw = Math.max(34, bw * 0.78) * (kind === 'boss' ? 1.1 : 1);
+      g.globalAlpha = 0.75; g.drawImage(A.glow('#000000', 64), uw / 2 - sw / 2, bh - 9, sw, 18);
+    }
+    const out = {
+      img, plain, white: withPad(whiteOf(base)), tint: withPad(tintOf(base, tintCol, 1)), under,
+      w: bw, h: bh, pad, cw: plain.width / k, ch: plain.height / k, uw, uh, art,
+    };
+    return (A.cache[key] = out);
+  };
 
   /* ------------------------------------------------------------ portraits & cut-ins */
   /** Circular HUD portrait. form 0 uses the 1st-awakening art as an ink-sealed silhouette. */

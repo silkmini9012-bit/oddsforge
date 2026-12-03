@@ -20,9 +20,12 @@ const MIME = { '.webp': 'image/webp', '.png': 'image/png', '.jpg': 'image/jpeg',
 const assets = {};
 let bytes = 0;
 if (fs.existsSync(assetsDir)) {
-  const files = fs.readdirSync(assetsDir).filter((f) => MIME[path.extname(f).toLowerCase()]).sort((a, b) => {
+  // top level + one level of sub-folders (assets/battle/*.webp → keys hb_1, bb_1, fb_01 …)
+  const walk = (dir, rel) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((d) =>
+    d.isDirectory() && !rel ? walk(path.join(dir, d.name), d.name) : d.isFile() ? [path.join(rel, d.name)] : []);
+  const files = walk(assetsDir, '').filter((f) => MIME[path.extname(f).toLowerCase()]).sort((a, b) => {
     const rank = (f) => (path.extname(f).toLowerCase() === '.webp' ? 0 : 1);
-    return rank(a) - rank(b);
+    return rank(a) - rank(b) || a.localeCompare(b);
   });
   for (const f of files) {
     const key = path.basename(f, path.extname(f));

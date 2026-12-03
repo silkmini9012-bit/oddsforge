@@ -18,10 +18,34 @@
   D.PLAYER = {
     hp: 100, atk: 10, r: 15, atkInterval: 0.24, crit: 0.08, critMult: 1.8,
     moveSpeed: 900, dashDist: 150, dashTime: 0.14, dashCd: 0.85, dashIframe: 0.32, hurtIframe: 0.55,
-    minY: 360, maxY: 742, minX: 22, maxX: 368, startY: 690,
+    minY: 420, maxY: 680, minX: 26, maxX: 364, startY: 608, standOff: 22,
     chargeLv1: 0.32, chargeLv2: 0.85, ultMax: 100,
     gaugeMax: 100, gaugeHit: 2.4, gaugeKill: 7, gaugeHurt: 10, gaugeHeavy: 6,
     berserkAt: 0.2, berserkMul: 1.4,
+  };
+
+  /* Battle-field layout (logical px, H=844). Enemies live in 0.18H–0.55H, hero at 0.72H. */
+  D.LAYOUT = {
+    enemyTop: Math.round(844 * 0.18), enemyBottom: Math.round(844 * 0.55), heroY: Math.round(844 * 0.72),
+    spawnY0: 244, spawnY1: 292, hoverY0: 250, hoverY1: 336, enemyMinY: 238, bossHoverY: 352, bossBarBottom: 194,
+    maxAlive: 4, maxAliveStage1: 3, emerge: 0.45,
+  };
+  /* Battle sprite heights (CSS px). Hero 165–185, foes 85–120 (elite 130), bosses 230–270. */
+  D.SPRITE_H = {
+    hero: [165, 172, 178, 185],
+    foe: { grunt: 92, paper: 96, lantern: 112, monk: 116, crow: 104, archer: 108, hound: 88, effigy: 106, illusion: 118, ledger: 86 },
+    elite: 130, eliteMax: 150,
+    boss: { dokkaebi: 246, gumiho: 258, bride: 250, imugi: 268 },
+  };
+  D.spriteH = function (e) {
+    const SH = D.SPRITE_H;
+    if (!e) return 100;
+    if (e.boss) return SH.boss[e.bossId] || 250;
+    const base = SH.foe[e.type] || 100;
+    const M = e.mut ? D.MUTATIONS[e.mut] : null;
+    let h = e.elite && D.FOES[e.type] && D.FOES[e.type].elite ? SH.elite : base;
+    if (M) h *= M.size;
+    return Math.min(SH.eliteMax, h);
   };
 
   /* Forms: 0 base, 1/2/3 awakenings. mult is cumulative attack multiplier. */
@@ -104,13 +128,13 @@
   D.FOE_ORDER = ['grunt', 'paper', 'lantern', 'monk', 'crow', 'archer', 'hound', 'effigy'];
 
   D.BOSSES = {
-    dokkaebi: { no: 1, name: '도깨비 대왕', title: '금강방망이의 주인', hp: 1150, dmg: 14, r: 46, gold: 80, soul: 15,
+    dokkaebi: { no: 1, name: '도깨비 대왕', title: '금강방망이의 주인', hp: 1950, dmg: 15, r: 46, gold: 80, soul: 15,
       desc: '내려찍기와 금강 방패. 방패는 강타 2회로만 깨진다.', color: '#FF6B2C' },
-    gumiho: { no: 2, name: '구미호', title: '천년 여우', hp: 4200, dmg: 20, r: 40, gold: 120, soul: 25,
+    gumiho: { no: 2, name: '구미호', title: '천년 여우', hp: 4700, dmg: 20, r: 40, gold: 120, soul: 25,
       desc: '여우불 탄막과 분신. 분신은 광역으로 걷어내라.', color: '#F2E8D5' },
-    bride: { no: 3, name: '원귀 신부', title: '혼례를 못 치른 한', hp: 9800, dmg: 32, r: 42, gold: 170, soul: 35,
+    bride: { no: 3, name: '원귀 신부', title: '혼례를 못 치른 한', hp: 11000, dmg: 32, r: 42, gold: 170, soul: 35,
       desc: '슬롯을 봉인하는 혼서(婚書). 혼서 두 장을 찢으면 봉인이 풀린다.', color: '#C2263B' },
-    imugi: { no: 4, name: '먹 이무기', title: '승천을 꿈꾸는 먹룡', hp: 19500, dmg: 38, r: 52, gold: 260, soul: 60,
+    imugi: { no: 4, name: '먹 이무기', title: '승천을 꿈꾸는 먹룡', hp: 21000, dmg: 38, r: 52, gold: 260, soul: 60,
       desc: '역린 방패와 승천 시한. 시한 안에 쓰러뜨려라.', color: '#35E0A1' },
   };
 

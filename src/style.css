@@ -10,12 +10,15 @@ html, body { margin: 0; height: 100%; background: var(--ink); overflow: hidden; 
 body { color: var(--paper-c); font-family: var(--f-body); -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; touch-action: none; }
 #app {
   position: fixed; inset: 0; height: 100vh; height: 100dvh; display: flex; align-items: center; justify-content: center;
-  padding: env(safe-area-inset-top, 0) env(safe-area-inset-right, 0) env(safe-area-inset-bottom, 0) env(safe-area-inset-left, 0);
+  /* bottom inset is NOT padded: the field runs to the edge and the bottom HUD lifts itself by env(safe-area-inset-bottom) */
+  padding: env(safe-area-inset-top, 0) env(safe-area-inset-right, 0) 0 env(safe-area-inset-left, 0);
   background: radial-gradient(120% 80% at 50% 30%, #1d1626 0%, #0B0A0F 70%);
 }
 #stage { position: relative; overflow: hidden; touch-action: none; box-shadow: 0 0 0 1px rgba(201,162,39,.25), 0 0 60px rgba(0,0,0,.9); }
 #cv { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+#flash { position: absolute; inset: 0; pointer-events: none; opacity: 0; visibility: hidden; will-change: opacity; }
 #ui { position: absolute; left: 0; top: 0; width: 390px; height: 844px; transform-origin: 0 0; pointer-events: none; }
+#safeprobe { position: fixed; left: 0; bottom: 0; width: 1px; height: env(safe-area-inset-bottom, 0px); visibility: hidden; pointer-events: none; }
 #dbg { display: none; position: absolute; left: 6px; bottom: 36px; font: 12px monospace; color: #35E0A1; background: rgba(0,0,0,.6); padding: 2px 5px; pointer-events: none; }
 
 #topbtns { position: absolute; right: 8px; top: 8px; display: none; pointer-events: auto; }
@@ -40,7 +43,7 @@ body { color: var(--paper-c); font-family: var(--f-body); -webkit-user-select: n
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 34 34'%3E%3Cpath d='M2 32 V10 Q2 2 10 2 H32' fill='none' stroke='%23C9A227' stroke-width='2'/%3E%3Cpath d='M7 27 Q7 12 12 9 Q16 6 27 7' fill='none' stroke='%23C9A227' stroke-width='1.2'/%3E%3Ccircle cx='12' cy='12' r='2.4' fill='%23FF6B2C'/%3E%3C/svg%3E") no-repeat; }
 .panel::before { left: 5px; top: 5px; }
 .panel::after { right: 5px; bottom: 5px; transform: rotate(180deg); }
-.panel.full { top: 54px; bottom: 36px; overflow-y: auto; gap: 8px; }
+.panel.full { top: 54px; bottom: calc(36px + var(--sb, 0px)); overflow-y: auto; gap: 8px; }
 .panel.mid { top: 50%; transform: translateY(-50%); }
 .panel h2 { margin: 0; text-align: center; font: 30px/1.1 var(--f-title); letter-spacing: 1px;
   background: linear-gradient(180deg, #FFF1C2, #C9A227 60%, #8a6a18); -webkit-background-clip: text; background-clip: text; color: transparent;
@@ -65,7 +68,7 @@ body { color: var(--paper-c); font-family: var(--f-body); -webkit-user-select: n
 .row2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
 
 /* ---------- title */
-.title-bottom { position: absolute; left: 20px; right: 20px; bottom: 42px; display: flex; flex-direction: column; gap: 10px; }
+.title-bottom { position: absolute; left: 20px; right: 20px; bottom: calc(42px + var(--sb, 0px)); display: flex; flex-direction: column; gap: 10px; }
 .tagline { text-align: center; font: 14px var(--f-body); color: var(--paper-c); text-shadow: 0 2px 4px #000; }
 .best, .unlock { text-align: center; font-size: 12px; color: #cfc4b0; text-shadow: 0 1px 3px #000; }
 .unlock { color: var(--gold2); }

@@ -1,0 +1,21 @@
+{
+  "note": "전투용 컷아웃 스프라이트(알파, 크로마키 제거). 전투 필드에서 실제로 그리는 캐릭터. 파일이 없을 때만 절차적 폴백.",
+  "pixel_height_at_native": {"hero": 520, "boss": 560, "foe": 300},
+  "assets": [
+    {"file": "assets/battle/hb_1.webp", "use": "플레이어 1차 각성(귀검사) 전투 스프라이트"},
+    {"file": "assets/battle/hb_2.webp", "use": "플레이어 2차 각성(도깨비 검귀) 전투 스프라이트"},
+    {"file": "assets/battle/hb_3.webp", "use": "플레이어 3차 각성(만신) 전투 스프라이트"},
+    {"file": "assets/battle/bb_1.webp", "use": "보스1 도깨비 장군 전투 스프라이트"},
+    {"file": "assets/battle/bb_2.webp", "use": "보스2 구미호 무녀 전투 스프라이트"},
+    {"file": "assets/battle/bb_3.webp", "use": "보스3 각시귀 전투 스프라이트"},
+    {"file": "assets/battle/bb_4.webp", "use": "보스4 묵룡 전투 스프라이트"},
+    {"file": "assets/battle/fb_01.webp", "use": "잡몹1 도깨비 새끼 전투 스프라이트"},
+    {"file": "assets/battle/fb_02.webp", "use": "잡몹2 종이신 전투 스프라이트"},
+    {"file": "assets/battle/fb_03.webp", "use": "잡몹3 유등 전투 스프라이트"},
+    {"file": "assets/battle/fb_04.webp", "use": "잡몹4 파계승 전투 스프라이트"},
+    {"file": "assets/battle/fb_05.webp", "use": "잡몹5 까마귀 떼 전투 스프라이트"},
+    {"file": "assets/battle/fb_06.webp", "use": "잡몹6 오니 궁수 전투 스프라이트"},
+    {"file": "assets/battle/fb_07.webp", "use": "잡몹7 혈견 전투 스프라이트"},
+    {"file": "assets/battle/fb_08.webp", "use": "잡몹8 짚인형 전투 스프라이트"}
+  ]
+}

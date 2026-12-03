@@ -522,14 +522,17 @@
 
     /* ------------------------------------------------------------ spawning */
     spawnPoint(r, fromSide) {
-      const p = this.p;
-      for (let k = 0; k < 8; k++) {
+      const p = this.p, L = D.LAYOUT;
+      for (let k = 0; k < 10; k++) {
         let x, y;
-        if (fromSide) { x = this.rng() < 0.5 ? -r - 8 : W + r + 8; y = this.rng.range(140, 300); }
-        else { x = this.rng.range(28, W - 28); y = -r - 12 - this.rng() * 30; }
-        if (U.dist(x, y, p.x, p.y) > 240) return { x, y };
+        if (fromSide) { x = this.rng() < 0.5 ? -r - 8 : W + r + 8; y = this.rng.range(L.spawnY0, L.spawnY1); }
+        else { x = this.rng.range(40, W - 40); y = this.rng.range(L.spawnY0, L.spawnY1); }
+        // keep away from the hero and from other live enemies so sprites don't stack on arrival
+        if (U.dist(x, y, p.x, p.y) < 200) continue;
+        if (!fromSide && this.enemies.some((e) => !e.dead && U.dist(x, y, e.x, e.y) < 64)) continue;
+        return { x, y, side: fromSide };
       }
-      return { x: this.rng.range(28, W - 28), y: -r - 20 };
+      return { x: this.rng.range(40, W - 40), y: L.spawnY0, side: false };
     }
 
     spawnEnemy(type, o) {
@@ -544,16 +547,16 @@
       const M = mut ? D.MUTATIONS[mut] : null;
       const risk = this.risky ? 1.4 : 1;
       const r = (o.r || F.r) * (M ? M.size : 1);
-      const pt = o.x !== undefined ? { x: o.x, y: o.y } : this.spawnPoint(r, type === 'paper' && this.rng() < 0.35);
+      const pt = o.x !== undefined ? { x: U.clamp(o.x, 30, W - 30), y: Math.max(D.LAYOUT.enemyMinY, o.y), side: false } : this.spawnPoint(r, type === 'paper' && this.rng() < 0.35);
       const hp = Math.max(1, (o.hp || F.hp * sc.hp) * (M ? M.hp : 1) * risk);
       const e = {
         id: ++this.uid, type, boss: false, x: pt.x, y: pt.y, px: pt.x, py: pt.y, vx: 0, vy: 0, kbx: 0, kby: 0,
         r, hp, maxHp: hp, dmg: F.dmg * sc.dmg * (M ? M.dmg : 1) * risk, speed: F.speed * (M ? M.speed : 1),
-        ai: F.ai, state: o.child ? 'act' : 'enter', t: 0, atkT: this.rng.range(0.6, 1.6), windT: 0,
+        child: !!o.child, ai: F.ai, state: o.child ? 'act' : 'enter', emerge: pt.side ? 0 : D.LAYOUT.emerge, sideIn: !!pt.side, t: 0, atkT: this.rng.range(0.6, 1.6), windT: 0,
         shield: F.shield || 0, shieldMax: F.shield || 0, reflecting: false, stanceT: this.rng.range(1.5, 3),
         mut, gen: o.gen || 0, elite: !!F.elite, stun: 0, slowT: 0, slowAmt: 0, burnT: 0, burnDps: 0,
         behindT: 0, offT: 0, revive: M && M.revive ? M.revive : 0, hitT: 0, fuse: F.fuse || 0,
-        side: this.rng.range(-1, 1), hoverY: this.rng.range(232, 300), dead: false, curse: !!F.curse,
+        side: this.rng.range(-1, 1), hoverY: this.rng.range(D.LAYOUT.hoverY0, D.LAYOUT.hoverY1), dead: false, curse: !!F.curse,
         gold: F.gold * (M ? M.gold : 1), soulMul: M ? M.soul : 1, animT: this.rng() * 10, dmgTakenMul: 1,
       };
       this.enemies.push(e);
@@ -568,12 +571,12 @@
       const risk = this.risky ? 1.4 : 1;
       const hp = B.hp * risk;
       const e = {
-        id: ++this.uid, type: id, boss: true, bossId: id, x: W / 2, y: -80, px: W / 2, py: -80, vx: 0, vy: 0, kbx: 0, kby: 0,
+        id: ++this.uid, type: id, boss: true, bossId: id, x: W / 2, y: -60, px: W / 2, py: -60, vx: 0, vy: 0, kbx: 0, kby: 0,
         r: B.r, hp, maxHp: hp, dmg: B.dmg * risk, speed: 60, ai: 'boss', state: 'enter', t: 0, patT: 2.0, patT2: 5, patT3: 8,
         shield: 0, shieldMax: 0, reflecting: false, stanceT: 9, mut: null, gen: 0, elite: true, stun: 0, slowT: 0, slowAmt: 0,
         burnT: 0, burnDps: 0, behindT: 0, offT: 0, revive: 0, hitT: 0, dead: false, curse: id === 'bride', gold: B.gold,
         soulMul: 1, animT: 0, dmgTakenMul: 1, hpGates: [0.66, 0.33], ascend: 0, channel: 0, channelDmg: 0, sealOff: 0,
-        trail: [], hoverY: 210,
+        trail: [], hoverY: D.LAYOUT.bossHoverY,
       };
       this.enemies.push(e);
       this.bossRef = e;
@@ -1211,12 +1214,12 @@
       this.spawnT -= dt;
       if (this.spawnT > 0) return;
       const alive = this.enemies.filter((e) => !e.dead).length;
-      const cap = 7 + Math.floor(this.stage / 3);
-      if (alive >= cap) { this.spawnT = 0.4; return; }
-      let n = Math.min(this.queue.length, 1 + Math.floor(this.rng() * Math.min(3, 1 + this.stage / 4)));
-      if (this.firstGroup) { n = Math.min(this.queue.length, 3); this.firstGroup = false; }
+      const cap = this.stage <= 1 ? D.LAYOUT.maxAliveStage1 : D.LAYOUT.maxAlive;
+      if (alive >= cap) { this.spawnT = 0.25; return; }
+      let n = Math.min(this.queue.length, cap - alive, 1 + Math.floor(this.rng() * Math.min(3, 1 + this.stage / 4)));
+      if (this.firstGroup) { n = Math.min(this.queue.length, 3, cap); this.firstGroup = false; }
       for (let i = 0; i < n; i++) this.spawnEnemy(this.queue.shift());
-      this.spawnT = U.clamp(2.1 - this.stage * 0.045, 1.0, 2.1) * this.rng.range(0.8, 1.2);
+      this.spawnT = U.clamp(1.5 - this.stage * 0.04, 0.7, 1.5) * this.rng.range(0.8, 1.2);
     }
 
     checkClear() {
@@ -1256,9 +1259,13 @@
         const sp = e.speed * (1 - e.slowAmt) * haste * (enrage ? 1.8 : 1);
         if (e.boss) { this.bossAI(e, dt, sp); continue; }
         if (e.state === 'enter') {
-          e.y += Math.max(sp, 70) * dt;
-          if (e.x < e.r) e.x += 90 * dt; else if (e.x > W - e.r) e.x -= 90 * dt;
-          if (e.y > 30 && e.x > e.r && e.x < W - e.r) e.state = 'act';
+          if (e.sideIn) { // flies in from the edge at field height
+            e.x += (e.x < W / 2 ? 1 : -1) * Math.max(sp, 110) * dt;
+            if (e.x > e.r + 8 && e.x < W - e.r - 8) e.state = 'act';
+          } else { // rises out of an ink pool inside the field (never half-cut at the top edge)
+            e.emerge -= dt;
+            if (e.emerge <= 0) { e.emerge = 0; e.state = 'act'; }
+          }
           continue;
         }
         switch (e.ai) {
@@ -1293,7 +1300,7 @@
     aiMelee(e, dt, sp) {
       const p = this.p;
       const F = D.FOES[e.type];
-      const reach = e.r + p.r + F.range;
+      const reach = e.r + p.r + F.range + P.standOff;
       const d = U.dist(e.x, e.y, p.x, p.y);
       if (e.state === 'windup') {
         e.windT -= dt;
@@ -1308,7 +1315,7 @@
       if (e.state === 'recover') { e.recT -= dt; if (e.recT <= 0) e.state = 'act'; return; }
       e.atkT -= dt;
       const tx = U.clamp(p.x + e.side * 26, e.r, W - e.r);
-      const ty = p.y - (e.r + p.r + 4);
+      const ty = p.y - (e.r + p.r + 4 + P.standOff);
       this.moveToward(e, tx, ty, sp, dt);
       if (d < reach && e.atkT <= 0) {
         e.state = 'windup';
@@ -1403,7 +1410,7 @@
       const p = this.p;
       const B = D.BOSSES[e.bossId];
       if (e.state === 'enter') {
-        e.y += 160 * dt;
+        e.y += 220 * dt;
         if (e.y >= e.hoverY) { e.state = 'act'; this.emit('bossReady', { id: e.bossId }); }
         return;
       }
@@ -1447,7 +1454,7 @@
           }
           if (e.patT2 <= 0) {
             e.patT2 = 6;
-            e.hoverY = this.rng.range(190, 250);
+            e.hoverY = this.rng.range(D.LAYOUT.bossHoverY - 4, D.LAYOUT.bossHoverY + 22);
             e.x = U.clamp(e.x + this.rng.range(-120, 120), 70, W - 70);
             this.emit('bossAct', { id: e.bossId, act: 'blink' });
           }
@@ -1533,7 +1540,7 @@
           }
           if (e.patT3 <= 0 && frac < 0.66) {
             e.patT3 = 10;
-            for (let i = 0; i < 2; i++) this.spawnEnemy('crow', { x: 60 + i * 270, y: 60, noMut: true });
+            for (let i = 0; i < 2; i++) this.spawnEnemy('crow', { x: 60 + i * 270, y: D.LAYOUT.spawnY0, noMut: true });
           }
           e.trail.unshift({ x: e.x, y: e.y });
           if (e.trail.length > 60) e.trail.length = 60;
@@ -1551,8 +1558,8 @@
         const n = 4;
         for (let i = 0; i < n; i++) {
           const hx = 50 + (i * (W - 100)) / (n - 1);
-          const il = this.spawnEnemy('grunt', { x: hx, y: 150, noMut: true, child: true, hp: e.maxHp * 0.045, r: 30 });
-          if (il) { il.ai = 'illusion'; il.type = 'illusion'; il.homeX = hx; il.hoverY = this.rng.range(170, 260); il.dmg = e.dmg; il.elite = true; il.gold = 4; il.atkT = this.rng.range(1, 2.5); }
+          const il = this.spawnEnemy('grunt', { x: hx, y: D.LAYOUT.spawnY0 + 20, noMut: true, child: true, hp: e.maxHp * 0.045, r: 30 });
+          if (il) { il.ai = 'illusion'; il.type = 'illusion'; il.homeX = hx; il.hoverY = this.rng.range(D.LAYOUT.hoverY0, D.LAYOUT.hoverY1); il.dmg = e.dmg; il.elite = true; il.gold = 4; il.atkT = this.rng.range(1, 2.5); }
         }
         this.emit('bossAct', { id: e.bossId, act: 'illusion' });
       } else if (e.bossId === 'bride') {
@@ -1565,7 +1572,7 @@
     spawnLedgers(e) {
       e.ledgerUp = true;
       for (let i = 0; i < 2; i++) {
-        const l = this.spawnEnemy('grunt', { x: i ? W - 52 : 52, y: 300, noMut: true, child: true, hp: e.maxHp * 0.05, r: 20 });
+        const l = this.spawnEnemy('grunt', { x: i ? W - 52 : 52, y: 320, noMut: true, child: true, hp: e.maxHp * 0.05, r: 20 });
         if (l) { l.ai = 'ledger'; l.type = 'ledger'; l.speed = 0; l.gold = 3; l.elite = true; }
       }
       this.emit('ledger', {});
@@ -1690,7 +1697,7 @@
           const o = list[j];
           if (o.dead) continue;
           const dx = o.x - e.x, dy = o.y - e.y;
-          const min = (e.r + o.r) * 0.85;
+          const min = Math.max((e.r + o.r) * 0.85, e.boss || o.boss ? 0 : 46);
           const d2 = dx * dx + dy * dy;
           if (d2 < min * min) {
             const d = Math.sqrt(d2) || 0.01;
@@ -1705,7 +1712,7 @@
         // enemy-player: never overlap; always resolve to the upper side
         if (!p.dead) {
           const dx = e.x - p.x, dy = e.y - p.y;
-          const min = e.r + p.r + 2;
+          const min = e.r + p.r + 2 + (e.boss ? 0 : P.standOff * 0.75);
           const d = Math.hypot(dx, dy);
           if (d < min) {
             let nx = d > 0.01 ? dx / d : 0, ny = d > 0.01 ? dy / d : -1;
@@ -1723,14 +1730,15 @@
         // bounds: horizontal clamp once inside, floor clamp
         if (e.state !== 'enter') e.x = U.clamp(e.x, e.r * 0.6, W - e.r * 0.6);
         if (e.y > H - 70) e.y = H - 70;
-        if (!e.boss && e.state !== 'enter' && e.y < -e.r) e.y += 60 * U.STEP;
+        if (!e.boss && e.state !== 'enter' && e.y < D.LAYOUT.enemyMinY) e.y = Math.min(D.LAYOUT.enemyMinY, e.y + 240 * U.STEP);
         // behind-player rule: an enemy below the player for >0.9s re-enters from the top
         if (!e.boss && !p.dead && e.y > p.y + p.r + 6) {
           e.behindT += U.STEP;
           e.y -= 140 * U.STEP; // steer upward
           if (e.behindT > 0.9) {
             e.behindT = 0;
-            e.x = U.clamp(e.x, 30, W - 30); e.y = -e.r - 10; e.px = e.x; e.py = e.y; e.state = 'enter';
+            const sp = this.spawnPoint(e.r, false);
+            e.x = sp.x; e.y = sp.y; e.px = e.x; e.py = e.y; e.state = 'enter'; e.emerge = D.LAYOUT.emerge; e.sideIn = false;
             this.run.reentries++;
             this.emit('reenter', { id: e.id });
           }
@@ -1738,7 +1746,7 @@
         // offscreen watchdog
         if (e.x < -60 || e.x > W + 60 || e.y < -120) {
           e.offT += U.STEP;
-          if (e.offT > 3) { e.offT = 0; e.x = U.clamp(e.x, 30, W - 30); e.y = -e.r; e.state = 'enter'; this.run.reentries++; }
+          if (e.offT > 3) { e.offT = 0; const sp = this.spawnPoint(e.r, false); e.x = sp.x; e.y = sp.y; e.px = e.x; e.py = e.y; e.state = 'enter'; e.emerge = D.LAYOUT.emerge; e.sideIn = false; this.run.reentries++; }
         } else e.offT = 0;
       }
     }

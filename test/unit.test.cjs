@@ -155,7 +155,7 @@ test('crow splits into two children (twice)', () => {
 test('lantern explodes for % max HP when fuse ends', () => {
   const s = sim(7); clearField(s);
   const e = s.spawnEnemy('lantern', { x: 200, y: 300, noMut: true });
-  e.fuse = 0.05; s.p.invuln = 0;
+  e.state = 'act'; e.fuse = 0.05; s.p.invuln = 0;
   const hp0 = s.p.hp; stepN(s, 10);
   assert.ok(hp0 - s.p.hp >= s.p.maxHp * 0.3 - 1e-6);
 });
@@ -201,9 +201,14 @@ test('enemies never end up behind the player (resolution pushes upward)', () => 
   stepN(s, 90);
   for (const e of s.enemies) assert.ok(e.y <= s.p.y + s.p.r + 8, 'enemy y ' + e.y + ' player y ' + s.p.y);
 });
-test('spawn points stay off-screen and away from the player', () => {
-  const s = sim(16);
-  for (let i = 0; i < 300; i++) { const p = s.spawnPoint(15, i % 2 === 0); assert.ok(p.y < 0 || p.x < 0 || p.x > U.W); assert.ok(U.dist(p.x, p.y, s.p.x, s.p.y) > 200); }
+test('spawn points sit inside the enemy band (never half-cut at the top) and away from the player', () => {
+  const s = sim(16); const L = OF.D.LAYOUT;
+  for (let i = 0; i < 300; i++) {
+    const p = s.spawnPoint(15, i % 2 === 0);
+    assert.ok(p.y >= L.spawnY0 && p.y <= L.spawnY1, 'y ' + p.y);
+    if (i % 2) assert.ok(p.x >= 30 && p.x <= U.W - 30, 'x ' + p.x);
+    assert.ok(U.dist(p.x, p.y, s.p.x, s.p.y) > 200);
+  }
 });
 test('stage clears when queue empty and field empty → relic draft at stage 1', () => {
   const s = sim(17); clearField(s); stepN(s, 2);
@@ -314,4 +319,89 @@ test('dist build is a single file with no external requests', () => {
   assert.equal((html.match(/\bfetch\s*\(/g) || []).length, 0);
   assert.ok(!/\balert\s*\(|\bconfirm\s*\(|\bprompt\s*\(/.test(html.replace(/OF_ASSETS=\{[^]*?\};/, '').replace(/<style>[^]*?<\/style>/, '')));
   assert.ok(html.includes('OF_ASSETS'));
+});
+
+/* ---------------- Round 2: battle layout, sprite sizes, spawn band, build assets */
+test('layout: hero lane at 0.72H, enemy band 0.18H–0.55H, player starts in the hero lane', () => {
+  const L = D.LAYOUT;
+  assert.equal(L.heroY, Math.round(U.H * 0.72));
+  assert.equal(L.enemyTop, Math.round(U.H * 0.18));
+  assert.equal(L.enemyBottom, Math.round(U.H * 0.55));
+  assert.equal(D.PLAYER.startY, L.heroY);
+  const s = sim(201);
+  assert.equal(s.p.y, L.heroY);
+});
+test('battle sprite heights: hero 165–185, foes 85–120, elites 130, bosses 230–270', () => {
+  const SH = D.SPRITE_H;
+  for (const h of SH.hero) assert.ok(h >= 165 && h <= 185, 'hero ' + h);
+  for (const k of D.FOE_ORDER) {
+    const F = D.FOES[k];
+    const h = D.spriteH({ type: k, elite: !!F.elite });
+    if (F.elite) assert.equal(h, SH.elite, k); else assert.ok(h >= 85 && h <= 120, k + ' ' + h);
+  }
+  for (const id in D.BOSSES) { const h = D.spriteH({ boss: true, bossId: id }); assert.ok(h >= 230 && h <= 270, id + ' ' + h); }
+});
+test('spawned foes rise inside the field: sprite top never above 0.18H, never half-cut at the top edge', () => {
+  const s = sim(202); clearField(s); s.p.x = 195; s.p.y = D.LAYOUT.heroY;
+  for (let i = 0; i < 200; i++) {
+    const type = D.FOE_ORDER[i % D.FOE_ORDER.length];
+    const e = s.spawnEnemy(type, { noMut: true });
+    const h = D.spriteH(e);
+    const top = e.y + h * 0.35 - h;
+    if (!e.sideIn) { assert.ok(top >= D.LAYOUT.enemyTop - 1, type + ' top ' + top); assert.ok(e.x >= 30 && e.x <= U.W - 30); }
+    else assert.ok(e.y >= D.LAYOUT.spawnY0 && e.y <= D.LAYOUT.spawnY1);
+    e.dead = true;
+  }
+});
+test('foes emerge (no action) for the emerge window, then act', () => {
+  const s = sim(203); clearField(s); keepAlive(s);
+  const e = s.spawnEnemy('grunt', { noMut: true });
+  if (e.sideIn) e.sideIn = false;
+  e.emerge = D.LAYOUT.emerge;
+  stepN(s, Math.floor(D.LAYOUT.emerge * 60) - 6);
+  assert.equal(e.state, 'enter');
+  stepN(s, 12);
+  assert.notEqual(e.state, 'enter');
+});
+test('at most 2–4 foes on the field at once (3 on stage 1, 4 after), children excluded', () => {
+  for (const st of [1, 3, 8, 14]) {
+    const s = sim(210 + st); clearField(s); s.p.invuln = 1e9; s.startStage(st);
+    const cap = st <= 1 ? D.LAYOUT.maxAliveStage1 : D.LAYOUT.maxAlive;
+    let peak = 0;
+    for (let i = 0; i < 60 * 40 && s.phase === 'battle'; i++) {
+      s.step(U.STEP); s.drain();
+      const n = s.enemies.filter((e) => !e.dead && !e.child && !e.boss).length;
+      peak = Math.max(peak, n);
+      assert.ok(n <= cap, 'stage ' + st + ' alive ' + n);
+    }
+    assert.ok(peak >= 2, 'stage ' + st + ' peak ' + peak);
+  }
+});
+test('melee foes stand off from the hero but stay inside the base slash range', () => {
+  const P = D.PLAYER;
+  for (const k of D.FOE_ORDER) {
+    const F = D.FOES[k];
+    if (F.ai !== 'melee') continue;
+    const stand = F.r + P.r + 4 + P.standOff;
+    const reach = F.r + P.r + F.range + P.standOff;
+    assert.ok(reach > stand, k);
+    assert.ok(stand < D.FORMS[0].tap.range + F.r, k + ' stands out of slash range');
+  }
+});
+test('boss hover line keeps every boss sprite below the boss bar and above the hero', () => {
+  for (const id in D.BOSSES) {
+    const h = D.spriteH({ boss: true, bossId: id });
+    const top = D.LAYOUT.bossHoverY + h * 0.42 - h, feet = D.LAYOUT.bossHoverY + h * 0.42;
+    assert.ok(top >= D.LAYOUT.bossBarBottom, id + ' top ' + top);
+    const heroTop = D.LAYOUT.heroY + D.SPRITE_H.hero[0] * 0.3 - D.SPRITE_H.hero[0];
+    assert.ok(feet < heroTop, id + ' feet ' + feet + ' hero top ' + heroTop);
+  }
+});
+test('dist inlines all 15 battle sprites (hb/bb/fb) and ships no debug overlay element', () => {
+  const f = path.join(__dirname, '..', 'dist', 'index.html');
+  if (!fs.existsSync(f)) return;
+  const html = fs.readFileSync(f, 'utf8');
+  const keys = ['hb_1', 'hb_2', 'hb_3', 'bb_1', 'bb_2', 'bb_3', 'bb_4', 'fb_01', 'fb_02', 'fb_03', 'fb_04', 'fb_05', 'fb_06', 'fb_07', 'fb_08'];
+  for (const k of keys) assert.ok(html.includes('"' + k + '":"data:image/webp;base64,'), k);
+  assert.ok(!/<div id="dbg"/.test(html));
 });

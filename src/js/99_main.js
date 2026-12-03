@@ -14,7 +14,7 @@
   /* ---------------- error counters (hidden unless ?debug=1) */
   G.addEventListener('error', () => { S.errors++; updDebug(); });
   G.addEventListener('unhandledrejection', () => { S.errors++; updDebug(); });
-  function updDebug() { const el = document.getElementById('dbg'); if (el && DEBUG) el.textContent = 'err ' + S.errors + ' · fps ' + Math.round(S.fps) + (S.sim ? ' · nan ' + S.sim.run.nan : ''); }
+  function updDebug() { const el = DEBUG && document.getElementById('dbg'); if (el) el.textContent = 'err ' + S.errors + ' · fps ' + Math.round(S.fps) + (S.sim ? ' · nan ' + S.sim.run.nan : ''); }
 
   let storage = null;
   try { storage = G.localStorage; storage.getItem('oddsforge.probe'); } catch (e) { storage = null; }
@@ -30,6 +30,12 @@
     const w = Math.floor(U.W * s), h = Math.floor(U.H * s);
     stage.style.width = w + 'px'; stage.style.height = h + 'px';
     ui.style.transform = 'scale(' + s + ')';
+    // bottom safe area (home indicator): the stage reaches the screen edge, so lift the bottom HUD by the inset
+    const probe = document.getElementById('safeprobe');
+    const inset = probe ? probe.getBoundingClientRect().height : 0;
+    const below = Math.max(0, r.bottom - stage.getBoundingClientRect().bottom);
+    R.safeB = U.clamp(U.fin((inset - below) / s, 0), 0, 60);
+    ui.style.setProperty('--sb', R.safeB + 'px');
     R.resize(w, h);
     S.scale = s;
   }
@@ -138,7 +144,7 @@
     try { cv.setPointerCapture(ev.pointerId); } catch (e) { /* noop */ }
     const L = toLogical(ev);
     // ultimate button
-    if (U.dist(L.x, L.y, U.W - 54, 772) < 40) { S.sim.cmd('ult'); return; }
+    if (U.dist(L.x, L.y, U.W - 54, R.ultY()) < 40) { S.sim.cmd('ult'); return; }
     const now = performance.now() / 1000;
     // two-finger tap → ultimate
     for (const p of ptrs.values()) {
@@ -209,7 +215,12 @@
 
   /* ---------------- loop */
   let last = performance.now(), acc = 0, fpsAcc = 0, fpsN = 0;
+  // frame timing ring buffers (interval between frames, and our own CPU work per frame), for perf checks
+  const PERF_N = 600;
+  const perf = { iv: new Float32Array(PERF_N), work: new Float32Array(PERF_N), n: 0 };
   function frame(now) {
+    const w0 = performance.now();
+    if (now - last > 0) { perf.iv[perf.n % PERF_N] = now - last; }
     let dt = (now - last) / 1000;
     last = now;
     if (!Number.isFinite(dt) || dt < 0) dt = 0;
@@ -245,6 +256,8 @@
       S.errors++;
       if (DEBUG) console.warn(err); // eslint-disable-line no-console
     }
+    perf.work[perf.n % PERF_N] = performance.now() - w0;
+    perf.n++;
     requestAnimationFrame(frame);
   }
   function autoUI() {
@@ -258,12 +271,15 @@
     S.meta = OF.Meta.load(storage);
     OF.Audio.muted = S.meta.mute;
     R.init(cv);
+    R.flashEl = document.getElementById('flash');
     UI.init(ui);
     layout();
     G.addEventListener('resize', layout);
     if (G.visualViewport) G.visualViewport.addEventListener('resize', layout);
     document.documentElement.style.setProperty('--paper', 'url(' + OF.Art.paperURL() + ')');
-    if (DEBUG) document.getElementById('dbg').style.display = 'block';
+    if (DEBUG) { // debug overlay exists only with ?debug=1 (never in a normal build session)
+      const d = document.createElement('div'); d.id = 'dbg'; d.style.display = 'block'; ui.appendChild(d);
+    }
     OF.Art.load(() => {
       layout();
       toTitle();
@@ -277,6 +293,12 @@
     state: S, startRun, toTitle,
     setSpeed: (v) => (S.speed = U.clamp(+v || 1, 0.1, 16)),
     errors: () => S.errors,
+    perf: (reset) => {
+      if (reset) { perf.n = 0; return null; }
+      const n = Math.min(perf.n, PERF_N);
+      const q = (arr, k) => { const a = Array.from(arr.slice(0, n)).sort((x, y) => x - y); return a.length ? +a[Math.min(a.length - 1, Math.floor(a.length * k))].toFixed(2) : 0; };
+      return { frames: n, ivP50: q(perf.iv, 0.5), ivP95: q(perf.iv, 0.95), workP50: q(perf.work, 0.5), workP95: q(perf.work, 0.95), workMax: q(perf.work, 1) };
+    },
     // deterministic jumps used by e2e screenshots (not reachable from the UI)
     cheat: {
       gauge: () => { S.sim.gauge = D.PLAYER.gaugeMax; },
