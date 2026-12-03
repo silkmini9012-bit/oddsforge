@@ -28,7 +28,7 @@ body { color: var(--paper-c); font-family: var(--f-body); -webkit-user-select: n
 .ov { position: absolute; inset: 0; display: none; pointer-events: none; }
 .ov.show { display: block; }
 .ov.show > * { pointer-events: auto; }
-.ov.scr-path, .ov.scr-relic, .ov.scr-gamble, .ov.scr-shop, .ov.scr-pause, .ov.scr-confirm, .ov.scr-meta, .ov.scr-codex, .ov.scr-ach, .ov.scr-results {
+.ov.scr-contract, .ov.scr-path, .ov.scr-relic, .ov.scr-gamble, .ov.scr-shop, .ov.scr-pause, .ov.scr-confirm, .ov.scr-meta, .ov.scr-codex, .ov.scr-ach, .ov.scr-results {
   background: radial-gradient(90% 70% at 50% 45%, rgba(11,10,15,.55), rgba(11,10,15,.92)); pointer-events: auto;
 }
 
@@ -199,3 +199,11 @@ body { color: var(--paper-c); font-family: var(--f-body); -webkit-user-select: n
 .ctl { display: flex; flex-direction: column; gap: 6px; }
 .crow { display: flex; justify-content: space-between; gap: 10px; padding: 8px 10px; border: 1px solid rgba(201,162,39,.35); border-radius: 8px; background: rgba(11,10,15,.5); font-size: 13px; color: #e6dccb; }
 .crow b { font: 15px var(--f-title); color: var(--gold2); white-space: nowrap; }
+
+/* ---------- 운명의 계약 */
+.contractp .cards3 { gap: 8px; }
+.card.contract { position: relative; padding-top: 10px; }
+.card.contract .cmark { position: absolute; right: 6px; top: 4px; font: 22px var(--f-title); color: var(--gold2); opacity: .85; }
+.card.contract.c-po .cmark { color: #FF8A4C; } .card.contract.c-su .cmark { color: #35E0A1; } .card.contract.c-un .cmark { color: #FFD45A; }
+.card.contract .auto { position: absolute; left: 6px; top: 4px; font-size: 10px; color: #bfb3a0; }
+.card.contract em { color: var(--jade); font-style: normal; }

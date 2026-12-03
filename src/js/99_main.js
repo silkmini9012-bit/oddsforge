@@ -47,7 +47,7 @@
     UI.title(S.meta);
   }
   function startRun() {
-    S.sim = new OF.Sim({ meta: S.meta });
+    S.sim = new OF.Sim({ meta: S.meta, contract: true });
     S.sim.start();
     S.mode = 'game'; S.paused = false; S.lastPhase = null; S.resultShown = false; S.endT = 0;
     R.parts = []; R.texts = []; R.rings = []; R.lines = []; R.banners = []; R.cut = null; R.trail = [];
@@ -88,8 +88,9 @@
     if (ph === S.lastPhase) return;
     const prev = S.lastPhase;
     S.lastPhase = ph;
-    if (ph === 'battle' && (prev === 'slotPrompt' || prev === 'path' || prev === 'relic' || prev === 'shop' || prev === 'gamble')) UI.hide();
-    if (ph === 'path') UI.path(sim);
+    if (ph === 'battle' && (prev === 'contract' || prev === 'slotPrompt' || prev === 'path' || prev === 'relic' || prev === 'shop' || prev === 'gamble')) UI.hide();
+    if (ph === 'contract') UI.contract(sim);
+    else if (ph === 'path') UI.path(sim);
     else if (ph === 'relic') UI.relic(sim);
     else if (ph === 'gamble') { S.stake = 1; UI.gamble(sim, S.stake); }
     else if (ph === 'shop') UI.shop(sim);
@@ -123,6 +124,7 @@
   UI.on('pause', () => { if (S.mode === 'game' && S.sim && (S.sim.phase === 'battle')) { S.paused = true; cancelPointers(); UI.pause(S.meta); } });
   UI.on('resume', () => { S.paused = false; UI.hide(); });
   UI.on('controls', () => UI.controls());
+  UI.on('contract', (i) => { if (S.sim) S.sim.pickContract(+i); });
   UI.on('pauseBack', () => UI.pause(S.meta));
   UI.on('giveupAsk', () => UI.confirmGiveup());
   UI.on('giveup', () => { S.paused = false; UI.hide(); if (S.sim) { S.sim.run.deathBy = 'giveup'; S.sim.finish(false); } });
@@ -142,6 +144,7 @@
   cv.addEventListener('pointerdown', (ev) => {
     ev.preventDefault();
     OF.Audio.init();
+    if (S.mode === 'game' && S.sim && S.sim.purify && !S.paused) { S.sim.cmd('skip'); return; } // purification: tap to skip (after 2s)
     if (!battleReady()) return;
     try { cv.setPointerCapture(ev.pointerId); } catch (e) { /* noop */ }
     const L = toLogical(ev);

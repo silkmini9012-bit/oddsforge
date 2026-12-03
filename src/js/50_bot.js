@@ -41,6 +41,7 @@
       this.decideT -= dt;
       switch (s.phase) {
         case 'slotPrompt': return this.onPrompt();
+        case 'contract': if (this.decideT <= 0) { s.pickContract(this.profile === 'tapOnly' ? 0 : this.rng.int(0, 2)); this.decideT = 0.2; } return;
         case 'path': if (this.decideT <= 0) { s.choosePath(this.rng() < 0.5 ? 0 : 1); this.decideT = 0.2; } return;
         case 'relic': if (this.decideT <= 0) { s.pickRelic(this.rng.int(0, 2)); this.decideT = 0.2; } return;
         case 'gamble':
@@ -138,7 +139,7 @@
   /** Run one full game headless. Returns summary. */
   Bot.runGame = function (seed, profile, meta, opts) {
     opts = opts || {};
-    const sim = new OF.Sim({ seed, meta });
+    const sim = new OF.Sim({ seed, meta, contract: opts.contract !== false });
     const bot = new Bot(sim, seed * 7 + 3, profile);
     sim.start();
     const maxT = opts.maxT || 1500;

@@ -194,6 +194,19 @@
     }
     return '<div class="dstage' + (r ? ' res' : '') + (r ? ' rolled' : '') + '">' + who + '<div class="dtable">' + dice + '</div>' + res + '</div>';
   }
+  /** 운명의 계약: 3 cards (reused relic seals), 6s timer → first card auto. */
+  UI.contract = function (sim) {
+    const cards = D.CONTRACTS.map((C, i) => {
+      const n = (sim.contracts && sim.contracts[C.id]) || 0;
+      return '<button class="card relic contract c-' + C.id + '" data-act="contract" data-arg="' + i + '">' +
+        '<span class="seal">' + (RELIC_GLYPH[C.icon] || C.mark) + '</span><span class="cmark">' + C.mark + '</span>' +
+        '<span class="cname fit">' + esc(C.name) + '</span><span class="cdesc">' + esc(C.desc) + (n ? '<br><em>누적 ×' + (n + 1) + '</em>' : '') + '</span>' +
+        (i === 0 ? '<span class="auto">자동</span>' : '') + '</button>';
+    }).join('');
+    UI.show('contract', '<div class="panel mid contractp"><h2>운명의 계약</h2><div class="sub">출정 전, 한 장을 골라 운명을 벼려라.</div>' +
+      '<div class="cards3">' + cards + '</div><div class="timer"><i style="animation-duration:' + D.CONTRACT_TIME + 's"></i></div></div>');
+  };
+
   UI.gamble = function (sim, stake) {
     stake = stake || 1;
     const c = sim.choice;

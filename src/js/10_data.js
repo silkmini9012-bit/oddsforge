@@ -49,6 +49,13 @@
     return { minX: Math.ceil(half + 8), maxX: Math.floor(390 - half - 8), minY: Math.max(D.PLAYER.minY, Math.ceil(124 + h * 0.7)), maxY: Math.min(D.PLAYER.maxY, Math.floor(724 - h * 0.3)), half };
   };
   /** Width/height of the foe cut-outs (fb_01..08, by foe `no`); bosses/illusion use ~0.7. */
+  /** 운명의 계약 — offered right after setting out (each run); picking the same card again stacks. icon = reused relic seal. */
+  D.CONTRACTS = [
+    { id: 'po', mark: '破', name: '파쇄의 계약', desc: '피해 +12%', icon: 'vajra', atk: 0.12 },
+    { id: 'su', mark: '守', name: '수호의 계약', desc: '최대 체력 +15%', icon: 'ginseng', hp: 0.15 },
+    { id: 'un', mark: '運', name: '행운의 계약', desc: '시작 운기 +35%', icon: 'chilseong', gauge: 35 },
+  ];
+  D.CONTRACT_TIME = 6;
   /** Extra melee reach for the hero (and tap arc) matching the sprite body guard spacing. */
   D.GUARD_REACH = 36;
   D.FOE_ASPECT = [0.6, 0.603, 0.773, 0.44, 0.643, 0.853, 0.517, 1.34, 0.45];

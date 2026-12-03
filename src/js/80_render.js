@@ -209,6 +209,9 @@
       case 'critKill': text(e.x, e.y - 40, '치명!', '#FFD45A', 20, { max: 0.6 }); break;
       case 'heal': text(e.x, e.y - 40, '+' + U.fmt(e.amount), PAL.jade, 15); burst(e.x, e.y, 10, PAL.jade, 120, { up: 60, life: 0.7 }); break;
       case 'payHp': text(e.x, e.y - 40, '피 -' + U.fmt(e.amount), '#FF4A5A', 15); break;
+      case 'contract': { const C = D.CONTRACTS.find((q) => q.id === e.id); const col = e.id === 'po' ? '#FF8A4C' : e.id === 'su' ? '#35E0A1' : '#FFD45A';
+        flash(col, 0.3); ring(p.x, p.y - 60, 20, 220, col, 0.5, 6); burst(p.x, p.y - 60, 30, col, 300, { life: 0.6 });
+        banner(C.mark + ' · ' + C.name, C.desc + (e.n > 1 ? ' (누적 ×' + e.n + ')' : ''), col, 1.3, { small: true }); OF.Audio.play('tier', { tier: 0 }); break; }
       case 'stageStart': {
         const th = D.THEMES[e.theme];
         if (R.bgTheme !== e.theme) { R.bgFrom = R.bgTheme; R.bgFade = 1; R.bgTheme = e.theme; }
@@ -218,7 +221,8 @@
         OF.Audio.play('gong');
         break;
       }
-      case 'stageClear': banner(e.boss ? '토벌 완료' : '정화 완료', null, PAL.jade, 1.0); burst(W / 2, 400, 30, PAL.gold, 260, { kind: 'leaf', gy: 100, life: 1.2 }); break;
+      case 'stageClear': if (!e.boss) banner('관문 돌파', null, PAL.jade, 1.0); // boss stages show the purification banner instead
+        burst(W / 2, 400, 30, PAL.gold, 260, { kind: 'leaf', gy: 100, life: 1.2 }); break;
       case 'bossIntro': R.cut = { kind: 'boss', id: e.id, name: e.name, title: e.title, t: 0, dur: 2.2 }; OF.Audio.play('boss'); shake(10); break;
       case 'bossShield': banner('금강 결계', '강타 ' + e.n + '회로 부숴라! (결계 중 회복)', PAL.gold, 1.8, { small: true }); break;
       case 'bossAct': if (e.act === 'illusion') banner('여우 분신', '분신을 모두 베어야 본체에 피해', '#F2E8D5', 1.8, { small: true }); break;
@@ -229,7 +233,9 @@
       case 'sealBroken': banner('봉인 해제', '9초간 슬롯이 돈다', PAL.jade, 1.4, { small: true }); break;
       case 'ascendStart': banner('승천 시한', e.t + '초 안에 쓰러뜨려라!', PAL.jade, 2.0); flash(PAL.jade, 0.3); break;
       case 'mirrorOn': if (e.boss) banner('반사의 춤', '강타로만 깨진다', '#FF3B2C', 1.2, { small: true }); break;
-      case 'bossDown': R.cut = null; if (D.BOSSES[e.id]) { const bh = D.SPRITE_H.boss[e.id] || 250; R.corpses.push({ kind: 'boss', id: e.id, mut: null, h: bh, x: e.x, fy: e.y + bh * 0.42, t: 0, dur: 1.1, dir: 1 }); } flash('#FFFFFF', 0.9); shake(24); for (let i = 0; i < 5; i++) ring(e.x, e.y, 10 + i * 10, 300 + i * 60, i % 2 ? PAL.gold : '#ffffff', 0.6 + i * 0.15, 8); burst(e.x, e.y, 90, PAL.gold, 520, { kind: 'leaf', life: 1.6, gy: 80 }); OF.Audio.play('explode'); OF.Audio.play('win'); break;
+      case 'bossDown': R.cut = null; R.purify = { t: 0, stage: e.stage, souls: e.souls || 0 }; R.texts = []; // the banner owns the centre
+        for (let i = 0; i < 3; i++) burst(e.x, e.y - 40 + i * 20, 46, i === 1 ? '#1a1422' : '#0B0A0F', 300 + i * 120, { kind: 'ink', add: false, life: 1.6, size: 6 + i, drag: 1.6, gy: 60 }); // ink burst
+ if (D.BOSSES[e.id]) { const bh = D.SPRITE_H.boss[e.id] || 250; R.corpses.push({ kind: 'boss', id: e.id, mut: null, h: bh, x: e.x, fy: e.y + bh * 0.42, t: 0, dur: 1.1, dir: 1 }); } flash('#FFFFFF', 0.9); shake(24); for (let i = 0; i < 5; i++) ring(e.x, e.y, 10 + i * 10, 300 + i * 60, i % 2 ? PAL.gold : '#ffffff', 0.6 + i * 0.15, 8); burst(e.x, e.y, 90, PAL.gold, 520, { kind: 'leaf', life: 1.6, gy: 80 }); OF.Audio.play('explode'); OF.Audio.play('win'); break;
       case 'slotSpin': {
         const sa = R.slotAnim;
         sa.stopped = [false, false, false]; sa.shown = [null, null, null]; sa.reelPos = [U.rand() * 8, U.rand() * 8, U.rand() * 8];
@@ -291,6 +297,7 @@
   R.update = function (dt0, sim) {
     R.time += dt0;
     if (R.slowFx > 0) R.slowFx = Math.max(0, R.slowFx - dt0 / 0.45);
+    if (R.purify) { R.purify.t += dt0; if (!sim || (!sim.purify && R.purify.t > 0.3)) R.purify = null; }
     // during the sim's slow-motion the effects run on the slowed clock too, so the 0.2s jackpot slow-mo reads on screen
     const dt = sim && sim.slowT > 0 ? dt0 * sim.slowScale : dt0;
     for (const p of R.parts) {
@@ -386,7 +393,7 @@
     if (!X.screen) drawScreenFx(g, sim);
     if (!X.hud) drawHUD(g, sim);
     if (!X.slot) drawSlot(g, sim);
-    if (!X.banners) drawBanners(g);
+    if (!X.banners) { drawPurify(g, sim); drawBanners(g); }
     if (!X.cut) drawCut(g, sim);
     setFlash(R.flash && !X.flash ? R.flash : null);
   };
@@ -1038,6 +1045,7 @@
   }
 
   function drawTexts(g) {
+    if (R.purify) { R.texts.length = 0; return; } // no floating numbers over the purification banner
     g.textAlign = 'center'; g.textBaseline = 'middle';
     const minY = R.textMinY, maxY = H - 150 - R.safeB;
     for (const t of R.texts) {
@@ -1444,6 +1452,29 @@
     return { lines, size: minSize };
   }
   R.wrapText = wrapText;
+
+  /** Boss purification: '정화 · N관' centre banner + soul count-up (drawn over the field, under the HUD). */
+  function drawPurify(g, sim) {
+    const P = R.purify;
+    if (!P) return;
+    const t = P.t, a = U.clamp01(t / 0.25);
+    g.save();
+    g.globalAlpha = 0.55 * a; g.fillStyle = '#0B0A0F'; g.fillRect(0, H / 2 - 92, W, 168);
+    g.globalAlpha = a;
+    const s = 1 + 0.25 * (1 - U.ease.outCubic(U.clamp01(t / 0.4)));
+    g.translate(W / 2, H / 2 - 22); g.scale(s, s);
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.strokeStyle = PAL.gold; g.lineWidth = 1.5; g.beginPath(); g.moveTo(-150, -46); g.lineTo(150, -46); g.moveTo(-150, 70); g.lineTo(150, 70); g.stroke();
+    g.font = '46px ' + FONT; g.lineWidth = 7; g.strokeStyle = '#0B0A0F';
+    const title = '정화 · ' + P.stage + '관';
+    g.strokeText(title, 0, 0); g.fillStyle = '#FFE7A0'; g.fillText(title, 0, 0);
+    const k = U.ease.outCubic(U.clamp01((t - 0.4) / 0.9));
+    const n = Math.round(P.souls * k);
+    g.font = 'bold 20px ' + FONT_B; g.lineWidth = 4;
+    g.strokeText('영혼 +' + n, 0, 44); g.fillStyle = '#B9A8FF'; g.fillText('영혼 +' + n, 0, 44);
+    if (sim && sim.purify && sim.purifyT >= 2 && sim.phase === 'clear') { g.font = '12px ' + FONT_B; g.fillStyle = 'rgba(242,232,213,' + (0.5 + 0.3 * Math.sin(R.time * 5)) + ')'; g.fillText('탭하여 계속', 0, 84); }
+    g.restore();
+  }
 
   function drawBanners(g) {
     let y = 372;

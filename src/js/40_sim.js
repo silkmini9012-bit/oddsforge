@@ -11,6 +11,7 @@
     constructor(o) {
       o = o || {};
       this.seed = U.fin(o.seed, Math.floor(U.rand() * 1e9));
+      this.contractOn = !!o.contract; this.contracts = {};
       this.rng = U.RNG(this.seed);
       this.meta = o.meta || OF.Meta.defaults();
       this.mb = OF.Meta.bonuses(this.meta);
@@ -63,7 +64,24 @@
 
     start() {
       this.startStage(1);
+      if (this.contractOn) { // 운명의 계약: 3 cards before the first fight, first card auto-picked after 6s
+        this.phase = 'contract'; this.phaseT = 0;
+        this.choice = { kind: 'contract', options: D.CONTRACTS.map((c) => c.id) };
+        this.emit('choice', { kind: 'contract' });
+      }
       return this;
+    }
+    pickContract(i) {
+      if (this.phase !== 'contract') return false;
+      const C = D.CONTRACTS[U.clamp(i | 0, 0, D.CONTRACTS.length - 1)];
+      this.contracts[C.id] = (this.contracts[C.id] || 0) + 1;
+      this.recalc();
+      if (C.hp) this.p.hp = this.p.maxHp;
+      if (C.gauge) this.gauge = Math.min(P.gaugeMax - 1, this.gauge + C.gauge);
+      this.run.decisions++;
+      this.phase = 'battle'; this.choice = null; this.phaseT = 0;
+      this.emit('contract', { id: C.id, n: this.contracts[C.id] });
+      return true;
     }
 
     emit(type, data) {
@@ -86,6 +104,7 @@
         if (r.mod) for (const k in r.mod) m[k] = U.fin(m[k], 0) + U.fin(r.mod[k], 0);
         if (r.flag) flags[r.flag] = true;
       }
+      for (const C of D.CONTRACTS) { const n = (this.contracts && this.contracts[C.id]) || 0; if (C.atk) m.atk += C.atk * n; if (C.hp) m.hp += C.hp * n; } // stacking contracts
       this.mods = m; this.flags = flags;
       const f = D.FORMS[this.p.form];
       const ratio = init ? 1 : U.clamp(U.safeDiv(this.p.hp, this.p.maxHp, 1), 0, 1);
@@ -151,6 +170,10 @@
 
     /* ------------------------------------------------------------ input */
     cmd(type, d) {
+      if (type === 'skip') { // purification banner: skippable once 2s have passed since the boss fell
+        if (this.purify && this.phase === 'clear' && this.purifyT >= 2) { this.purify.skipped = true; this.afterClear(); return true; }
+        return false;
+      }
       if (this.run.firstInputT < 0) this.run.firstInputT = this.run.time;
       const p = this.p;
       if (this.phase !== 'battle' || p.dead) {
@@ -444,6 +467,8 @@
     }
 
     afterClear() {
+      if (this.phase !== 'clear') return;
+      this.purify = null;
       const s = this.stage;
       if (s >= D.FINAL_STAGE) return this.finish(true);
       if (this.plan.boss) {
@@ -596,11 +621,12 @@
       if (this.hv && this.hv.t > 0) this.hv.t -= dt;
       if (this.slowT > 0) { this.slowT -= dt; if (this.slowT <= 0) this.slowScale = 1; }
       if (this.slowCd > 0) this.slowCd -= dt;
+      if (this.purify) this.purifyT += dt;
 
       if (ph === 'clear') {
         this.phaseT += dt;
         this.updateFxOnly(dt);
-        if (this.phaseT >= 1.1) this.afterClear();
+        if (this.phaseT >= (this.purify ? 2.6 : 1.1)) this.afterClear(); // boss stages hold the purification banner
         return;
       }
       if (ph === 'awaken') {
@@ -614,6 +640,7 @@
         if (this.phaseT >= 1.6) this.finish(false);
         return;
       }
+      if (ph === 'contract') { this.phaseT += dt; if (this.phaseT >= D.CONTRACT_TIME) this.pickContract(0); return; }
       if (ph === 'path' || ph === 'relic' || ph === 'gamble' || ph === 'shop' || ph === 'dead' || ph === 'victory') return;
 
       // battle or slotPrompt
@@ -1170,9 +1197,10 @@
       const B = D.BOSSES[e.bossId];
       this.run.bossKills++;
       this.run.bossSouls += B.soul;
-      this.slowT = 1.4; this.slowScale = 0.2;
+      this.slowT = 1.2; this.slowScale = 0.2; // purification: 1.2s slow-mo
+      this.purifyT = 0; this.purify = { stage: this.stage, souls: B.soul }; // banner + soul count-up; input ignored 2s, tap to skip after
       this.shake(22);
-      this.emit('bossDown', { id: e.bossId, x: e.x, y: e.y });
+      this.emit('bossDown', { id: e.bossId, x: e.x, y: e.y, stage: this.stage, souls: B.soul });
       for (const o of this.enemies) if (!o.dead && o !== e) { o.noReward = true; o.dead = true; this.emit('kill', { x: o.x, y: o.y, foe: o.type, silent: true }); }
       this.shots = []; this.zones = [];
       this.bossRef = null;
@@ -1324,6 +1352,7 @@
     /** true when the enemy's sprite would cover the hero's body (see heroGuard). */
     coversHero(e) {
       const G = this.heroGuard(e), dx = Math.abs(e.x - this.p.x), ef = e.y + G.feetOff;
+      if (this.rectToHeroCore(e) < 28) return true; // sprite reaches into the hero's core (any direction)
       if (ef > G.hFeet + 40) return false; // behind / below the hero (handled by the behind-player rule)
       if (ef <= G.topFeet) return false;
       return !(dx >= G.gx && ef <= G.sideFeet);

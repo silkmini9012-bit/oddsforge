@@ -11,7 +11,7 @@
 npm run build   # src/ + assets/ → dist/index.html
 npm test        # 68 unit tests (node:test, 의존성 0)
 npm run sim     # 봇 200판 + 탭만 봇 100판 → test/reports/
-npm run e2e     # Playwright 390×844@2x 실플레이 → shots/r4/ (26장) + 프레임 p95·콘솔 에러 0·외부 요청 0·NaN 0 검증
+npm run e2e     # Playwright 390×844@2x 실플레이 → shots/r5/ (30장) + 프레임 p95·콘솔 에러 0·외부 요청 0·NaN 0 검증
 ```
 
 디버그: `dist/index.html?debug=1` (에러/FPS/NaN 카운터), `?bot=1&loop=1&speed=4` (자동 플레이).

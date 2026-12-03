@@ -4,7 +4,7 @@ const { chromium } = require('playwright');
 const fs = require('fs');
 const path = require('path');
 const ROOT = path.join(__dirname, '..');
-const OUT = path.join(ROOT, 'shots', process.env.ROUND || 'r4');
+const OUT = path.join(ROOT, 'shots', process.env.ROUND || 'r5');
 fs.mkdirSync(OUT, { recursive: true });
 
 (async () => {
@@ -26,6 +26,12 @@ fs.mkdirSync(OUT, { recursive: true });
   const dbgPresent = await ev(() => !!document.getElementById('dbg'));
   await shot('01_title');
   await click('[data-act=start]');
+  // (d) 운명의 계약: 3 cards before the first fight
+  await page.waitForSelector('.scr-contract', { timeout: 4000 });
+  await wait(500);
+  await shot('d_fate_contract');
+  await click('[data-act=contract][data-arg="0"]');
+  const contractOk = await ev(() => { const s = window.__OF.state.sim; return s.phase === 'battle' && s.contracts.po === 1; });
   await wait(400);
   await ev(() => { const s = window.__OF.state.sim; for (let i = 0; i < 16; i++) s.queue.push('grunt'); }); // stage 1 must not clear during the scripted shots
   await ev(() => window.__OF.perf(true));
@@ -76,6 +82,12 @@ fs.mkdirSync(OUT, { recursive: true });
   let spinState = null;
   const battleState = await ev(() => { const s = window.__OF.state.sim; return { alive: s.enemies.filter((q) => !q.dead).length, combo: s.combo, enemyYs: s.enemies.filter((q) => !q.dead).map((q) => Math.round(q.y)), heroY: Math.round(s.p.y) }; });
   await shot('02_battle_3foes_combo');
+  const clearShot = await ev(() => { const s = window.__OF.state.sim; return Math.min(999, ...s.enemies.filter((q) => !q.dead && !q.boss).map((q) => Math.round(s.rectToHeroCore(q)))); });
+  fs.copyFileSync(path.join(OUT, '02_battle_3foes_combo.png'), path.join(OUT, 'a_battle_hero_unobstructed.png'));
+  // (b) bead barrier on a monk (파계승)
+  await ev(() => { const s = window.__OF.state.sim; const e = s.spawnEnemy('monk', { noMut: true, x: 195, y: 330 }); if (e) { e.emerge = 0.02; e.shield = Math.max(e.shield, 2); e.shieldMax = Math.max(e.shieldMax, 2); } });
+  await wait(700);
+  await shot('b_bead_barrier');
 
   // (a) drag the hero all the way to the left / right wall (and past it): the WHOLE sprite (idle and attack pose) must stay on screen
   const heroBox = () => ev(() => { const s = window.__OF.state.sim, p = s.p, A = window.OF.Art, D = window.OF.D;
@@ -178,6 +190,10 @@ fs.mkdirSync(OUT, { recursive: true });
 
   await grabPerf('boss1');
   await ev(() => { window.__OF.cheat.bot(false); window.__OF.cheat.clear(); });
+  // (c) purification: slow-mo + ink burst + '정화 · 5관' banner with the soul count-up
+  await page.waitForFunction(() => OF.Render.purify && OF.Render.purify.t > 1.3, null, { timeout: 6000 });
+  const purify = await ev(() => ({ stage: OF.Render.purify.stage, souls: OF.Render.purify.souls, skipEarly: window.__OF.state.sim.cmd('skip') }));
+  await shot('c_purify_banner');
   await page.waitForFunction(() => window.__OF.state.sim.phase === 'awaken', null, { timeout: 8000 });
   await ev(() => window.__OF.perf(true));
   await wait(1250);
@@ -244,8 +260,13 @@ fs.mkdirSync(OUT, { recursive: true });
   await page2.goto(url + '?bot=1&loop=1&speed=1');
   await page2.waitForTimeout(2500);
   await page2.evaluate(() => window.__OF.perf(true));
-  await page2.waitForTimeout(+(process.env.RT_MS || 20000));
+  // every rendered frame: no (non-boss) enemy sprite within 24px of the hero's body centre
+  await page2.evaluate(() => { window.__cov = { frames: 0, bad: 0, worst: 999 }; const loop = () => { const s = window.__OF.state.sim;
+    if (s && s.phase === 'battle' && !s.p.dead) { window.__cov.frames++; for (const e of s.enemies) { if (e.dead || e.boss) continue; const d = s.rectToHeroCore(e); if (d < window.__cov.worst) window.__cov.worst = d; if (d < 24) { window.__cov.bad++; break; } } }
+    requestAnimationFrame(loop); }; requestAnimationFrame(loop); });
+  await page2.waitForTimeout(+(process.env.RT_MS || 30000));
   perf.autoplay_1x = await page2.evaluate(() => window.__OF.perf());
+  const cover = await page2.evaluate(() => ({ frames: window.__cov.frames, framesWithCover: window.__cov.bad, minRectToCorePx: Math.round(window.__cov.worst) }));
   // 2) 8x soak: many full runs for errors / NaN (8 sim steps per frame, reported but not a real-time scene)
   await page2.evaluate(() => window.__OF.setSpeed(8));
   const soakMs = +(process.env.SOAK_MS || 60000);
@@ -259,9 +280,9 @@ fs.mkdirSync(OUT, { recursive: true });
   const p95Max = Math.max(...Object.values(perf).map((q) => q.ivP95)); // real-time scenes only
   perf.soak_8x_info = soak8;
   const report = { url, viewport: '390x844@2x', consoleProblems: problems, externalRequests: external, pageErrorCounter: errs, nan: soak.nan,
-    debugOverlayInNormalBuild: dbgPresent, battleState, spinState, barrier, edge, edgeOk, frameIntervalP95MaxMs: p95Max, perf, soak, soakWallSec: soakMs / 1000, simSpeed: 8 };
+    debugOverlayInNormalBuild: dbgPresent, battleState, contractOk, clearShot, purify, cover, spinState, barrier, edge, edgeOk, frameIntervalP95MaxMs: p95Max, perf, soak, soakWallSec: soakMs / 1000, simSpeed: 8 };
   fs.writeFileSync(path.join(OUT, 'e2e-report.json'), JSON.stringify(report, null, 2));
   console.log(JSON.stringify(report, null, 2));
   await browser.close();
-  if (problems.length || external.length || errs || soak.nan || dbgPresent || p95Max > 22 || battleState.alive < 3 || !edgeOk || !barrier || !(barrier.shield > 0) || !spinState || spinState.alive < 2 || spinState.enemyFeetMax >= spinState.sheetTop) process.exit(1);
+  if (problems.length || external.length || errs || soak.nan || dbgPresent || p95Max > 22 || battleState.alive < 3 || !edgeOk || !contractOk || cover.framesWithCover > 0 || cover.frames < 600 || clearShot < 24 || purify.skipEarly || !barrier || !(barrier.shield > 0) || !spinState || spinState.alive < 2 || spinState.enemyFeetMax >= spinState.sheetTop) process.exit(1);
 })().catch((e) => { console.error(e); process.exit(1); });
