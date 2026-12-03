@@ -1,0 +1,86 @@
+{
+  "url": "file:///home/user/oddsforge/dist/index.html",
+  "viewport": "390x844@2x",
+  "consoleProblems": [],
+  "externalRequests": [],
+  "pageErrorCounter": 0,
+  "nan": 0,
+  "debugOverlayInNormalBuild": false,
+  "battleState": {
+    "alive": 3,
+    "combo": 12,
+    "enemyYs": [
+      355,
+      337,
+      298
+    ],
+    "heroY": 608
+  },
+  "spinState": {
+    "slot": "spinning",
+    "sheetTop": 650,
+    "alive": 3,
+    "enemyFeetMax": 407,
+    "heroY": 608
+  },
+  "frameIntervalP95MaxMs": 16.8,
+  "perf": {
+    "stage1_slot_jackpot": {
+      "frames": 600,
+      "ivP50": 16.7,
+      "ivP95": 16.7,
+      "workP50": 0.6,
+      "workP95": 1.2,
+      "workMax": 14
+    },
+    "boss1": {
+      "frames": 314,
+      "ivP50": 16.7,
+      "ivP95": 16.7,
+      "workP50": 0.7,
+      "workP95": 1.8,
+      "workMax": 3
+    },
+    "awakening_cut": {
+      "frames": 129,
+      "ivP50": 16.7,
+      "ivP95": 16.8,
+      "workP50": 0.3,
+      "workP95": 0.7,
+      "workMax": 1.8
+    },
+    "final_boss": {
+      "frames": 391,
+      "ivP50": 16.7,
+      "ivP95": 16.8,
+      "workP50": 0.7,
+      "workP95": 1.5,
+      "workMax": 3.5
+    },
+    "autoplay_1x": {
+      "frames": 600,
+      "ivP50": 16.7,
+      "ivP95": 16.7,
+      "workP50": 0.5,
+      "workP95": 1.9,
+      "workMax": 17.2
+    },
+    "soak_8x_info": {
+      "frames": 600,
+      "ivP50": 16.7,
+      "ivP95": 33.4,
+      "workP50": 1.6,
+      "workP95": 4.3,
+      "workMax": 58.9
+    }
+  },
+  "soak": {
+    "errors": 0,
+    "phase": "battle",
+    "stage": 10,
+    "nan": 0,
+    "gameSec": 127.7166666666607
+  },
+  "soakWallSec": 30,
+  "simSpeed": 8
+}

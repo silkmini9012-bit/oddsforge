@@ -9,7 +9,7 @@
   A.KEYS = ['title', 'hero_1', 'hero_2', 'hero_3', 'boss_1', 'boss_2', 'boss_3', 'boss_4', 'bg_1', 'bg_2', 'bg_3', 'fx_halo',
     'sym_01', 'sym_02', 'sym_03', 'sym_04', 'sym_05', 'sym_06', 'sym_07', 'sym_08',
     'foe_01', 'foe_02', 'foe_03', 'foe_04', 'foe_05', 'foe_06', 'foe_07', 'foe_08',
-    'hb_1', 'hb_2', 'hb_3', 'bb_1', 'bb_2', 'bb_3', 'bb_4',
+    'hb_1', 'hb_2', 'hb_3', 'bb_1', 'bb_2', 'bb_3', 'bb_4', 'npc_dealer',
     'fb_01', 'fb_02', 'fb_03', 'fb_04', 'fb_05', 'fb_06', 'fb_07', 'fb_08'];
   A.BATTLE_BOSS = { dokkaebi: 'bb_1', gumiho: 'bb_2', bride: 'bb_3', imugi: 'bb_4' };
   A.SYM_FILE = { sword: 'sym_01', eye: 'sym_02', moon: 'sym_03', charm: 'sym_04', skull: 'sym_05', bell: 'sym_06', fire: 'sym_07', water: 'sym_08' };
@@ -35,7 +35,7 @@
     };
     for (const k of A.KEYS) {
       let url = src && src[k] ? src[k] : null;
-      if (!url && base && !src) url = base + (/^(hb|bb|fb)_/.test(k) ? 'battle/' : '') + k + '.webp';
+      if (!url && base && !src) url = base + (/^(hb|bb|fb|npc)_/.test(k) ? 'battle/' : '') + k + '.webp';
       if (!url) continue;
       pending++;
       const im = new Image();

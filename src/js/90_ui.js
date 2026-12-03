@@ -100,7 +100,7 @@
       rows += '<div class="upg"><div class="ul"><b class="fit">' + esc(u.name) + '</b><span>레벨당 ' + esc(u.unit) + '</span><div class="pips">' + pips + '</div></div>' +
         '<button class="btn sm ' + (max ? 'off' : meta.souls >= cost ? 'gold' : 'off') + '" data-act="buy" data-arg="' + u.id + '">' + (max ? '최대' : cost + ' 영혼') + '</button></div>';
     }
-    UI.show('meta', '<div class="panel full"><h2>영혼 제단</h2><div class="souls">보유 영혼 <b>' + meta.souls + '</b></div>' + rows +
+    UI.show('meta', '<div class="panel sized"><h2>영혼 제단</h2><div class="souls">보유 영혼 <b>' + meta.souls + '</b></div>' + rows +
       '<p class="hint">영혼은 판이 끝날 때 도달 관문·처치·보스·변이 처치로 얻는다.</p>' +
       '<button class="btn" data-act="back">돌아가기</button></div>');
   };
@@ -171,20 +171,41 @@
       '<button class="btn sm" data-act="relic" data-arg="-1">지나친다 (+15 골드)</button></div>');
   };
 
+  /* ---- gamble den: the dealer dokkaebi sits behind a table with five dice; the result is pinned beside him */
+  const PIPS = { 1: [[16, 16]], 2: [[9, 9], [23, 23]], 3: [[9, 9], [16, 16], [23, 23]], 4: [[9, 9], [23, 9], [9, 23], [23, 23]],
+    5: [[9, 9], [23, 9], [16, 16], [9, 23], [23, 23]], 6: [[9, 8], [23, 8], [9, 16], [23, 16], [9, 24], [23, 24]] };
+  function die(v, i, red) {
+    let c = '';
+    for (const [x, y] of PIPS[v]) c += '<circle cx="' + x + '" cy="' + y + '" r="3.1" fill="' + (red && v === 1 ? '#C2263B' : '#1a1206') + '"/>';
+    return '<svg class="die d' + i + '" viewBox="0 0 32 32"><rect x="1.5" y="1.5" width="29" height="29" rx="7" fill="#F2E8D5" stroke="#8a6a18" stroke-width="2"/>' + c + '</svg>';
+  }
+  function dealerStage(sim, r) {
+    const url = UI.img('npc_dealer');
+    // dice faces: idle → a fixed spread; result → five of a kind on a win, a bust spread on a loss
+    const faces = !r ? [3, 5, 1, 6, 2] : r.win ? (r.mult >= 3 ? [6, 6, 6, 6, 6] : [5, 5, 5, 5, 2]) : [1, 2, 1, 3, 1];
+    const dice = faces.map((v, i) => die(v, i, !!r && !r.win)).join('');
+    const who = url ? '<img class="dealer" src="' + url + '" alt="딜러 도깨비">' : '<div class="dealer seal">賭</div>';
+    let res = '';
+    if (r) {
+      res = '<div class="gbubble ' + (r.win ? 'win' : 'lose') + '"><div class="coin3d ' + (r.win ? 'win' : 'lose') + '"><span>' + (r.win ? '吉' : '凶') + '</span></div>' +
+        '<div class="gres ' + (r.win ? 'win' : 'lose') + '">' + (r.win ? r.mult + '배 적중!' : '전멸…') + '</div>' +
+        '<div class="gamt">' + (r.win ? '+' + (r.payout - r.stake) : '-' + r.stake) + ' 골드</div>' +
+        '<div class="gsay">' + (r.win ? '"흥, 운이 좋군."' : '"판돈은 내 것이다!"') + '</div></div>';
+    }
+    return '<div class="dstage' + (r ? ' res' : '') + (r ? ' rolled' : '') + '">' + who + '<div class="dtable">' + dice + '</div>' + res + '</div>';
+  }
   UI.gamble = function (sim, stake) {
     stake = stake || 1;
     const c = sim.choice;
     const amt = Math.floor(sim.gold * stake);
     if (c.result) {
-      const r = c.result;
-      UI.show('gamble', '<div class="panel mid gamble"><h2>도박장</h2>' +
-        '<div class="coin3d ' + (r.win ? 'win' : 'lose') + '"><span>' + (r.win ? '吉' : '凶') + '</span></div>' +
-        '<div class="gres ' + (r.win ? 'win' : 'lose') + '">' + (r.win ? r.mult + '배 적중! +' + (r.payout - r.stake) + ' 골드' : '전멸… -' + r.stake + ' 골드') + '</div>' +
+      UI.show('gamble', '<div class="panel mid gamble"><h2>도박장</h2>' + dealerStage(sim, c.result) +
         '<div class="sub">보유 골드 ' + sim.gold + '</div>' +
         '<button class="btn gold" data-act="gambleLeave">유물 상점으로</button></div>');
       return;
     }
-    UI.show('gamble', '<div class="panel mid gamble"><h2>도박장</h2><div class="sub">보스의 전리품을 걸어라. 지면 건 골드는 사라진다.</div>' +
+    UI.show('gamble', '<div class="panel mid gamble"><h2>도박장</h2>' + dealerStage(sim, null) +
+      '<div class="sub">보스의 전리품을 걸어라. 지면 건 골드는 사라진다.</div>' +
       '<div class="goldbig">보유 <b>' + sim.gold + '</b> 골드</div>' +
       '<div class="tabs"><button class="tab ' + (stake < 1 ? 'on' : '') + '" data-act="stake" data-arg="0.5">절반 걸기</button><button class="tab ' + (stake >= 1 ? 'on' : '') + '" data-act="stake" data-arg="1">전부 걸기</button></div>' +
       '<div class="cards2">' +

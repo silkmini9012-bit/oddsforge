@@ -45,6 +45,8 @@ body { color: var(--paper-c); font-family: var(--f-body); -webkit-user-select: n
 .panel::after { right: 5px; bottom: 5px; transform: rotate(180deg); }
 .panel.full { top: 54px; bottom: calc(36px + var(--sb, 0px)); overflow-y: auto; gap: 8px; }
 .panel.mid { top: 50%; transform: translateY(-50%); }
+/* content-height panel, centred, never taller than 78vh (soul altar) */
+.panel.sized { top: 50%; transform: translateY(-50%); max-height: min(78vh, calc(100% - 80px - var(--sb, 0px))); overflow-y: auto; gap: 8px; }
 .panel h2 { margin: 0; text-align: center; font: 30px/1.1 var(--f-title); letter-spacing: 1px;
   background: linear-gradient(180deg, #FFF1C2, #C9A227 60%, #8a6a18); -webkit-background-clip: text; background-clip: text; color: transparent;
   filter: drop-shadow(0 2px 0 #0B0A0F); }
@@ -131,6 +133,32 @@ body { color: var(--paper-c); font-family: var(--f-body); -webkit-user-select: n
 @keyframes flip { 0% { transform: rotateY(0) scale(.5); } 70% { transform: rotateY(1440deg) scale(1.15); } 100% { transform: rotateY(1800deg) scale(1); } }
 .gres { text-align: center; font: 24px var(--f-title); }
 .gres.win { color: var(--gold2); } .gres.lose { color: #FF7A7A; }
+
+/* dealer stage: 280px dokkaebi gambler swaying behind a lacquer table with five dice */
+.panel.gamble { gap: 8px; padding-top: 14px; }
+.dstage { position: relative; height: 292px; margin: -4px -6px 0; overflow: visible; }
+.dealer { position: absolute; left: 50%; bottom: 26px; height: 280px; width: auto; margin-left: -119px; transform-origin: 50% 100%;
+  animation: dsway 2.8s ease-in-out infinite alternate; filter: drop-shadow(0 6px 10px rgba(0,0,0,.7)); }
+.dealer.seal { width: 200px; margin-left: -100px; display: flex; align-items: center; justify-content: center; font: 120px serif; color: var(--gold); }
+@keyframes dsway { 0% { transform: translateX(-6px) rotate(-2.2deg); } 100% { transform: translateX(6px) rotate(2.2deg); } }
+.dstage.res .dealer { left: 0; margin-left: -18px; }
+.dtable { position: absolute; left: 8px; right: 8px; bottom: 0; height: 52px; border-radius: 10px 10px 14px 14px; display: flex; justify-content: center; align-items: center; gap: 8px;
+  background: linear-gradient(180deg, #6a2a1a 0%, #3a140e 60%, #1c0a08 100%); box-shadow: inset 0 2px 0 rgba(255,200,120,.35), 0 0 0 1.5px var(--gold), 0 8px 18px rgba(0,0,0,.7); }
+.die { width: 32px; height: 32px; filter: drop-shadow(0 3px 2px rgba(0,0,0,.6)); }
+.die.d0 { transform: rotate(-12deg); } .die.d1 { transform: rotate(8deg) translateY(-3px); } .die.d2 { transform: rotate(-4deg); } .die.d3 { transform: rotate(14deg) translateY(-2px); } .die.d4 { transform: rotate(-9deg); }
+.dstage.rolled .die { animation: droll .7s cubic-bezier(.2,.9,.3,1.2) both; }
+.dstage.rolled .die.d1 { animation-delay: .06s; } .dstage.rolled .die.d2 { animation-delay: .12s; } .dstage.rolled .die.d3 { animation-delay: .18s; } .dstage.rolled .die.d4 { animation-delay: .24s; }
+@keyframes droll { 0% { transform: translateY(-70px) rotate(-260deg); opacity: 0; } 60% { opacity: 1; } 100% { transform: translateY(0) rotate(0); } }
+.gbubble { position: absolute; right: 0; top: 18px; width: 136px; padding: 10px 8px 10px; border-radius: 12px; text-align: center;
+  background: linear-gradient(180deg, rgba(31,24,34,.96), rgba(17,13,20,.96)); border: 1.5px solid var(--gold); box-shadow: 0 6px 20px rgba(0,0,0,.7); animation: bubble .45s ease-out both .35s; }
+.gbubble::before { content: ""; position: absolute; left: -9px; top: 54px; border: 8px solid transparent; border-right-color: var(--gold); border-left: 0; }
+.gbubble.lose { border-color: #C2263B; } .gbubble.lose::before { border-right-color: #C2263B; }
+.gbubble .coin3d { width: 64px; height: 64px; margin: 0 auto 6px; }
+.gbubble .coin3d span { font-size: 32px; }
+.gbubble .gres { font-size: 20px; }
+.gamt { font: 18px var(--f-title); color: #F2E8D5; margin-top: 2px; }
+.gsay { font-size: 11px; color: #bfb3a0; margin-top: 6px; }
+@keyframes bubble { 0% { opacity: 0; transform: scale(.7) translateX(-12px); } 100% { opacity: 1; transform: none; } }
 
 /* ---------- meta / codex / ach */
 .souls { text-align: center; font-size: 14px; } .souls b { font: 26px var(--f-title); color: #B9A8FF; }

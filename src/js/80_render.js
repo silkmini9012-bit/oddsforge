@@ -1248,8 +1248,8 @@
   /** Bottom-sheet geometry for the reels (≤ 186px tall, above the screen bottom / safe area). */
   R.slotSheet = function (prompt) {
     const h = 186, top = H - R.safeB - 8 - h;
-    const rs = prompt ? 52 : 64, gap = 12;
-    return { x: 10, y: top, w: W - 20, h, rs, gap, ry: top + (prompt ? 26 : 30), cx: W / 2, cy: top + (prompt ? 52 : 62) };
+    const rs = prompt ? 48 : 64, gap = 14;
+    return { x: 10, y: top, w: W - 20, h, rs, gap, ry: top + (prompt ? 24 : 30), cx: W / 2, cy: top + (prompt ? 48 : 62) };
   };
 
   /* ------------------------------------------------------------ slot bottom sheet */

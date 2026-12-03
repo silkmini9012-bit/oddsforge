@@ -4,7 +4,7 @@ const { chromium } = require('playwright');
 const fs = require('fs');
 const path = require('path');
 const ROOT = path.join(__dirname, '..');
-const OUT = path.join(ROOT, 'shots', process.env.ROUND || 'r2');
+const OUT = path.join(ROOT, 'shots', process.env.ROUND || 'r3');
 fs.mkdirSync(OUT, { recursive: true });
 
 (async () => {
@@ -67,23 +67,34 @@ fs.mkdirSync(OUT, { recursive: true });
   await wait(260);
   await tapAt(195, 760);
   await wait(120);
+  let spinState = null;
   const battleState = await ev(() => { const s = window.__OF.state.sim; return { alive: s.enemies.filter((q) => !q.dead).length, combo: s.combo, enemyYs: s.enemies.filter((q) => !q.dead).map((q) => Math.round(q.y)), heroY: Math.round(s.p.y) }; });
   await shot('02_battle_3foes_combo');
   await ev(() => { const s = window.__OF.state.sim; for (let i = 0; i < 6; i++) s.queue.push('grunt'); }); // keep stage 1 going for the slot shots
 
-  await acceptPrompt();
-  await page.waitForFunction(() => { const s = window.__OF.state.sim; return s.slot.state === 'idle' && s.phase === 'battle'; }, null, { timeout: 8000 });
+  for (let i = 0; i < 40; i++) { // drain the natural spin (accepting a late prompt) until the reels are idle
+    await acceptPrompt();
+    if (await ev(() => { const s = window.__OF.state.sim; return s.slot.state === 'idle' && s.phase === 'battle'; })) break;
+    await wait(200);
+  }
   await ev(() => { window.__OF.cheat.god(); window.__OF.cheat.gold(80); window.__OF.cheat.nextSlot({ reels: ['fire', 'fire', 'moon'], kind: 'pair', sym: 'fire', odd: 2 }); window.__OF.cheat.gauge(); });
-  await page.waitForSelector('.scr-prompt', { timeout: 4000 });
+  // mid-battle spin: the reel sheet sits at the bottom, the enemy band + hero stay visible
+  await ev(() => { const s = window.__OF.state.sim; for (const e of s.enemies) e.curse = false; const alive = s.enemies.filter((q) => !q.dead); for (let i = alive.length; i < 3; i++) { const e = s.spawnEnemy('grunt', { noMut: true }); if (e) e.emerge = 0.02; } });
+  await page.waitForFunction(() => { const S = window.__OF.state.sim, s = S.slot; for (const e of S.enemies) e.curse = false; if (s.state === 'idle' && S.phase === 'battle' && S.gauge < 100) window.__OF.cheat.gauge(); return s.state === 'spinning' && s.t > 0.3; }, null, { timeout: 8000 }).catch(async (e) => { console.error('no spin', await ev(() => { const s = window.__OF.state.sim; return JSON.stringify({ ph: s.phase, st: s.slot.state, g: s.gauge, sealed: s.sealed(), q: s.queue.length, alive: s.enemies.filter((q) => !q.dead).length, ui: window.OF.UI.cur, stage: s.stage }); })); throw e; });
+  spinState = await ev(() => { const s = window.__OF.state.sim; const L = window.OF.Render.slotSheet(false); const al = s.enemies.filter((q) => !q.dead);
+    return { slot: s.slot.state, sheetTop: Math.round(L.y), alive: al.length, enemyFeetMax: Math.round(Math.max(0, ...al.map((q) => q.y + 0.35 * window.OF.D.spriteH(q)))), heroY: Math.round(s.p.y) }; });
+  await shot('03_slot_spinning_enemies_visible');
+  try { await page.waitForSelector('.scr-prompt', { timeout: 5000 }); } catch (e) {
+    console.error('no prompt', await ev(() => { const s = window.__OF.state.sim; return JSON.stringify({ ph: s.phase, st: s.slot.state, res: s.slot.res, ui: window.OF.UI.cur }); })); throw e; }
   await wait(200);
-  await shot('03_slot_pair_reroll');
+  await shot('04_slot_pair_reroll');
   await click('[data-act=slot][data-arg=gold]');
   await page.waitForFunction(() => { const s = window.__OF.state.sim; return s.slot.state === 'idle' || s.phase === 'slotPrompt'; }, null, { timeout: 6000 });
   if (await ev(() => window.__OF.state.sim.phase === 'slotPrompt')) await click('[data-act=slot][data-arg=accept]');
   await page.waitForFunction(() => window.__OF.state.sim.slot.state === 'idle', null, { timeout: 6000 });
   await ev(() => { window.__OF.cheat.nextSlot({ reels: ['sword', 'sword', 'sword'], kind: 'jackpot', sym: 'sword', odd: -1 }); window.__OF.cheat.gauge(); });
   await wait(1550);
-  await shot('04_jackpot_fever');
+  await shot('05_jackpot_fever');
   await wait(1200);
   await grabPerf('stage1_slot_jackpot');
 
@@ -91,10 +102,10 @@ fs.mkdirSync(OUT, { recursive: true });
   await ev(() => window.__OF.cheat.clear());
   await page.waitForSelector('.scr-relic', { timeout: 8000 });
   await wait(300);
-  await shot('05_relic_draft');
+  await shot('06_relic_draft');
   await click('[data-act=relic][data-arg="0"]');
   await page.waitForSelector('.scr-path', { timeout: 4000 });
-  await shot('06_path_choice');
+  await shot('06b_path_choice');
   await click('[data-act=path][data-arg="1"]');
   await wait(800);
 
@@ -195,9 +206,9 @@ fs.mkdirSync(OUT, { recursive: true });
   const p95Max = Math.max(...Object.values(perf).map((q) => q.ivP95)); // real-time scenes only
   perf.soak_8x_info = soak8;
   const report = { url, viewport: '390x844@2x', consoleProblems: problems, externalRequests: external, pageErrorCounter: errs, nan: soak.nan,
-    debugOverlayInNormalBuild: dbgPresent, battleState, frameIntervalP95MaxMs: p95Max, perf, soak, soakWallSec: soakMs / 1000, simSpeed: 8 };
+    debugOverlayInNormalBuild: dbgPresent, battleState, spinState, frameIntervalP95MaxMs: p95Max, perf, soak, soakWallSec: soakMs / 1000, simSpeed: 8 };
   fs.writeFileSync(path.join(OUT, 'e2e-report.json'), JSON.stringify(report, null, 2));
   console.log(JSON.stringify(report, null, 2));
   await browser.close();
-  if (problems.length || external.length || errs || soak.nan || dbgPresent || p95Max > 22 || battleState.alive < 3) process.exit(1);
+  if (problems.length || external.length || errs || soak.nan || dbgPresent || p95Max > 22 || battleState.alive < 3 || !spinState || spinState.alive < 2 || spinState.enemyFeetMax >= spinState.sheetTop) process.exit(1);
 })().catch((e) => { console.error(e); process.exit(1); });
