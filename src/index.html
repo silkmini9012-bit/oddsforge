@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#0B0A0F">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>오즈포지 — 運命을 벼리는 자</title>
+<!--BUILD:STYLE--><link rel="stylesheet" href="style.css"><!--/BUILD:STYLE-->
+</head>
+<body>
+<div id="app">
+  <div id="stage">
+    <canvas id="cv" aria-label="오즈포지 게임 화면"></canvas>
+    <div id="ui">
+      <div id="topbtns"><button class="ibtn" data-act="pause" aria-label="일시정지"><i></i><i></i></button></div>
+      <div id="ov" class="ov"></div>
+      <div id="dbg"></div>
+    </div>
+  </div>
+</div>
+<!--BUILD:SCRIPTS-->
+<script>window.OF_ASSET_BASE = '../assets/';</script>
+<script src="js/00_util.js"></script>
+<script src="js/10_data.js"></script>
+<script src="js/20_slot.js"></script>
+<script src="js/30_meta.js"></script>
+<script src="js/40_sim.js"></script>
+<script src="js/50_bot.js"></script>
+<script src="js/60_audio.js"></script>
+<script src="js/70_art.js"></script>
+<script src="js/80_render.js"></script>
+<script src="js/90_ui.js"></script>
+<script src="js/99_main.js"></script>
+<!--/BUILD:SCRIPTS-->
+</body>
+</html>

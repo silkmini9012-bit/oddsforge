@@ -1,0 +1,13 @@
+{
+  "name": "oddsforge",
+  "version": "1.0.0",
+  "private": true,
+  "description": "오즈포지 — 모바일 세로형 로그라이트 RPG. 운기 슬롯이 전투를 뒤집는다. 단일 HTML, 외부 요청 0.",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node --test test/unit.test.cjs",
+    "sim": "node test/botsim.cjs 200 random && node test/botsim.cjs 100 tapOnly",
+    "e2e": "node build.mjs && node e2e/play.cjs"
+  },
+  "license": "UNLICENSED"
+}

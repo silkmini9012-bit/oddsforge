@@ -1,0 +1,15 @@
+{
+  "url": "file:///home/user/oddsforge/dist/index.html",
+  "consoleProblems": [],
+  "externalRequests": [],
+  "pageErrorCounter": 0,
+  "soak": {
+    "errors": 0,
+    "phase": "battle",
+    "stage": 7,
+    "nan": 0,
+    "gameSec": 120.11666666666113
+  },
+  "soakWallSec": 15,
+  "simSpeed": 8
+}

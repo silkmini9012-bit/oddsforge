@@ -1,0 +1,35 @@
+{
+  "profile": "tapOnly",
+  "preset": "fresh",
+  "runs": 60,
+  "clearRate": "0.0%",
+  "awaken1": "0.0%",
+  "awaken2": "0.0%",
+  "awaken3": "0.0%",
+  "avgRunMin_est": "2.34",
+  "avgBattleMin": "1.95",
+  "jackpotPerSpin": "0.155",
+  "avgSpinsPerRun": "9.2",
+  "avgJackpotsPerRun": "1.42",
+  "firstSpinSec": "36.9",
+  "meaningfulChoicesIn30s": "2.88",
+  "totalSimulatedMin": "123.8",
+  "nanEvents": 0,
+  "enemyBehindPlayerFrames": 0,
+  "reentries": 112,
+  "timeouts": 0,
+  "stageHist": {
+    "2": 6,
+    "3": 9,
+    "4": 9,
+    "5": 36
+  },
+  "deathBy": {
+    "effigy": 6,
+    "sweep": 5,
+    "archer": 16,
+    "slam": 31,
+    "monk": 2
+  },
+  "wallSec": "1.0"
+}
