@@ -94,6 +94,7 @@
     const best = meta.best.stage ? '최고 ' + meta.best.stage + '관문 · 최고 콤보 ' + meta.best.combo + (meta.clears ? ' · 토벌 ' + meta.clears + '회' : '') : '첫 출정을 기다린다';
     UI.show('title', '<div class="title-bottom">' +
       '<div class="tagline fit">운기를 모아 운명의 릴을 돌려라. 잭팟이 전투를 뒤집는다.</div>' +
+      dailyCard(meta) +
       '<button class="btn big gold" data-act="start">출정하기</button>' +
       '<div class="row3"><button class="btn" data-act="meta">영혼 제단<small>' + meta.souls + ' 영혼</small></button>' +
       '<button class="btn" data-act="codex">도감</button><button class="btn" data-act="ach">업적</button></div>' +
@@ -102,6 +103,19 @@
       '<div class="tiny"><button class="link" data-act="mute">' + (meta.mute ? '소리 켜기' : '소리 끄기') + '</button></div>' +
       '</div>');
   };
+
+  /** Title: today's fate (contract + first-altar grade), done state after today's bonus clear. */
+  function dailyCard(meta) {
+    const key = OF.Meta.dailyKey(), d = OF.Meta.daily(key), st = OF.Meta.dailyState(meta, key);
+    const C = D.CONTRACTS[d.contract], G = D.GRADES[d.grade], lv = Math.min(D.CONTRACT_MAX, ((meta.contractRank || {})[C.id] | 0) + 1);
+    const md = (+key.slice(5, 7)) + '월 ' + (+key.slice(8, 10)) + '일';
+    return '<button class="daily ' + (st.done ? 'done' : '') + '" data-act="daily">' +
+      '<span class="dh"><b>오늘의 운명</b><i>' + md + '</i></span>' +
+      '<span class="dl"><span class="dc c-' + C.id + '">' + C.mark + '</span><span class="dtx">' + esc(C.name) + ' Lv' + lv + ' · ' + esc(D.contractDesc(C, lv)) + '</span></span>' +
+      '<span class="dl"><span class="dg g-' + G.id + '">' + G.han + '</span><span class="dtx">오늘의 유물: 첫 제단 ' + G.name + '(' + G.han + ') 등급</span></span>' +
+      '<span class="dr">' + (st.done ? '완료 ✓ · 재도전 가능 (보상 없음)' : '클리어 시 영혼 ×1.3 (하루 1회)') + '</span></button>';
+  }
+  UI.dailyCard = dailyCard;
 
   UI.meta = function (meta) {
     let rows = '';
@@ -211,7 +225,8 @@
   /** 운명의 계약: 3 cards (reused relic seals), 6s timer → first card auto. */
   UI.contract = function (sim) {
     const ch = sim.choice || {}, auto = ch.auto | 0;
-    const cards = D.CONTRACTS.map((C, i) => {
+    const opts = (ch.options || D.CONTRACTS.map((q) => q.id)).map((id) => D.CONTRACTS.find((q) => q.id === id));
+    const cards = opts.map((C, i) => {
       const n = (sim.contracts && sim.contracts[C.id]) || 0;
       const r = sim.contractRank(C.id), lv = Math.min(D.CONTRACT_MAX, r + 1);
       const tag = r >= D.CONTRACT_MAX ? '<i class="rk max">최대</i>' : r > 0 ? '<i class="rk up">승급 Lv' + r + '→' + lv + '</i>' : '<i class="rk new">첫 계약</i>';
@@ -221,7 +236,7 @@
         '<span class="pips">' + [1, 2, 3].map((k) => '<i class="' + (k <= lv ? 'on' : '') + (k === lv && r < lv ? ' nx' : '') + '"></i>').join('') + '</span>' +
         (i === auto ? '<span class="auto">자동</span>' : '') + '</button>';
     }).join('');
-    UI.show('contract', '<div class="panel mid contractp"><h2>운명의 계약</h2><div class="sub">출정 전, 한 장을 골라 운명을 벼려라.</div>' +
+    UI.show('contract', '<div class="panel mid contractp"><h2>' + (sim.daily ? '오늘의 운명' : '운명의 계약') + '</h2><div class="sub">' + (sim.daily ? '오늘의 계약은 정해져 있다 — 같은 날엔 모두 같은 운명.' : '출정 전, 한 장을 골라 운명을 벼려라.') + '</div>' +
       '<div class="cards3">' + cards + '</div><div class="timer"><i style="animation-duration:' + D.CONTRACT_TIME + 's"></i></div></div>');
   };
 
@@ -292,10 +307,11 @@
       '</div>' +
       '<div class="soulgain">영혼 <b data-count="' + res.souls + '">0</b> 획득 <small>(보유 ' + meta.souls + ')</small></div>' +
       (r.contract ? '<div class="cline">이번 판 계약: <b>' + esc(r.contract.mark) + (r.contract.up ? ' → Lv' + r.contract.lv + '</b> <em>승급</em>' : ' Lv' + r.contract.lv + '</b>' + (r.contract.from >= D.CONTRACT_MAX ? ' <em>최대</em>' : '')) + '</div>' : '') +
+      (res.daily ? '<div class="dline ' + (res.daily.bonus ? 'win' : '') + '">' + (res.daily.bonus ? '오늘의 운명 클리어! 영혼 ×1.3 <b>(+' + res.daily.bonus + ')</b>' : res.daily.already ? '오늘의 운명 · 이미 완료 (보상 없음)' : '오늘의 운명 · 클리어 시 영혼 ×1.3') + '</div>' : '') +
       '<ul class="news">' + rec + unl + ach + '</ul>' +
       (nu ? '<div class="unlock fit">다음 판에 해금 · ' + esc(D.unlockNeedText(nu)) + ': ' + esc(nu.text) + '</div>' : '<div class="unlock">모든 해금 완료 — 이제 최단 토벌에 도전하라</div>') +
       primaryBtn(meta) +
-      '<div class="row2"><button class="btn" data-act="meta">영혼 제단</button><button class="btn" data-act="start">한 판 더</button></div>' +
+      '<div class="row2"><button class="btn" data-act="meta">영혼 제단</button><button class="btn" data-act="start" data-arg="again">' + (r.daily ? '운명 재도전' : '한 판 더') + '</button></div>' +
       '<button class="lnk" data-act="toTitle">타이틀로</button></div>');
     const el = UI.ov.querySelector('[data-count]');
     if (el) {

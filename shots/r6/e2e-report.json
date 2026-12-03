@@ -7,11 +7,12 @@
   "nan": 0,
   "debugOverlayInNormalBuild": false,
   "battleState": {
-    "alive": 2,
-    "combo": 10,
+    "alive": 3,
+    "combo": 12,
     "enemyYs": [
-      320,
-      296
+      305,
+      319,
+      305
     ],
     "heroY": 608
   },
@@ -35,10 +36,10 @@
     "skipEarly": false
   },
   "cover": {
-    "frames": 640,
+    "frames": 688,
     "framesWithCover": 0,
     "minRectToCorePx": 27,
-    "labelFrames": 138,
+    "labelFrames": 309,
     "labelIntersections": 0,
     "labelOverTwo": 0
   },
@@ -64,7 +65,7 @@
           34,
           25
         ],
-        "p95": 16.8,
+        "p95": 16.7,
         "bgCached": 2,
         "stage": 5
       },
@@ -72,9 +73,9 @@
         "theme": 2,
         "name": "눈 고갯길",
         "mean": [
-          57,
-          62,
-          71
+          58,
+          63,
+          72
         ],
         "p95": 16.8,
         "bgCached": 2,
@@ -84,11 +85,11 @@
         "theme": 3,
         "name": "나루",
         "mean": [
-          36,
+          37,
           56,
           55
         ],
-        "p95": 16.7,
+        "p95": 16.8,
         "bgCached": 2,
         "stage": 13
       },
@@ -126,7 +127,7 @@
     "slowT": 0.25,
     "stamp": {
       "grade": 2,
-      "t": 0.29
+      "t": 0.31
     },
     "setBefore": false,
     "setAfter": true,
@@ -217,7 +218,7 @@
         "reroll": 0,
         "gauge": 0
       },
-      "startMs": 36,
+      "startMs": 38,
       "after": {
         "lv": 1,
         "souls": 94,
@@ -227,11 +228,50 @@
     },
     "ok": true
   },
+  "dailyCheck": {
+    "card": "오늘의 운명12월 3일運행운의 계약 Lv1 · 시작 운기 +35%銀오늘의 유물: 첫 제단 은(銀) 등급클리어 시 영혼 ×1.3 (하루 1회)",
+    "doneText": "오늘의 운명12월 3일運행운의 계약 Lv3 · 시작 운기 +59%銀오늘의 유물: 첫 제단 은(銀) 등급완료 ✓ · 재도전 가능 (보상 없음)",
+    "runs": [
+      {
+        "contract": "un",
+        "cards": 1,
+        "cleared": true,
+        "gained": 70,
+        "base": 54,
+        "bonus": 16,
+        "line": "오늘의 운명 클리어! 영혼 ×1.3 (+16)"
+      },
+      {
+        "contract": "un",
+        "cards": 1,
+        "cleared": true,
+        "gained": 54,
+        "base": 54,
+        "bonus": 0,
+        "line": "오늘의 운명 · 이미 완료 (보상 없음)"
+      },
+      {
+        "contract": "un",
+        "cards": 1,
+        "cleared": false,
+        "gained": 4,
+        "base": 4,
+        "bonus": 0,
+        "line": "오늘의 운명 · 이미 완료 (보상 없음)"
+      }
+    ],
+    "firstDrafts": "hellcoin,brazier,chilseong|021 ; stone,fan,samjok|002 ; bellcharm,brokencharm,vajra|001",
+    "mutCount": 3,
+    "sameContract": true,
+    "sameDrafts": true,
+    "sameMuts": true,
+    "ok": true
+  },
   "spinState": {
     "slot": "spinning",
     "sheetTop": 650,
-    "alive": 6,
-    "enemyFeetMax": 439,
+    "alive": 7,
+    "enemyFeetMax": 465,
     "heroY": 608
   },
   "barrier": {
@@ -292,50 +332,50 @@
     "stage1_slot_jackpot": {
       "frames": 600,
       "ivP50": 16.7,
-      "ivP95": 16.7,
-      "workP50": 0.5,
-      "workP95": 1.3,
-      "workMax": 16.3
+      "ivP95": 16.8,
+      "workP50": 0.4,
+      "workP95": 0.7,
+      "workMax": 8.9
     },
     "boss1": {
-      "frames": 310,
+      "frames": 308,
       "ivP50": 16.7,
-      "ivP95": 16.7,
-      "workP50": 0.5,
+      "ivP95": 16.8,
+      "workP50": 0.4,
       "workP95": 1.3,
-      "workMax": 2.2
+      "workMax": 3.4
     },
     "awakening_cut": {
       "frames": 130,
       "ivP50": 16.7,
-      "ivP95": 16.8,
+      "ivP95": 16.7,
       "workP50": 0.1,
       "workP95": 0.4,
       "workMax": 0.6
     },
     "final_boss": {
-      "frames": 466,
+      "frames": 509,
       "ivP50": 16.7,
       "ivP95": 16.8,
       "workP50": 0.6,
-      "workP95": 1.2,
-      "workMax": 3.5
+      "workP95": 1.3,
+      "workMax": 6.4
     },
     "autoplay_1x": {
       "frames": 600,
       "ivP50": 16.7,
-      "ivP95": 16.8,
-      "workP50": 0.4,
-      "workP95": 2.7,
-      "workMax": 27.5
+      "ivP95": 16.7,
+      "workP50": 0.7,
+      "workP95": 4.5,
+      "workMax": 42.1
     },
     "soak_8x_info": {
-      "frames": 422,
+      "frames": 375,
       "ivP50": 16.7,
-      "ivP95": 33.3,
-      "workP50": 1.4,
-      "workP95": 5.3,
-      "workMax": 51
+      "ivP95": 33.4,
+      "workP50": 1.8,
+      "workP95": 7.5,
+      "workMax": 60.4
     }
   },
   "soak": {
@@ -343,7 +383,7 @@
     "phase": "battle",
     "stage": 7,
     "nan": 0,
-    "gameSec": 78.66666666666349
+    "gameSec": 80.73333333333004
   },
   "soakWallSec": 8,
   "simSpeed": 8

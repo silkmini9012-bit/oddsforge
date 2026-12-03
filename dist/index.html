@@ -249,6 +249,23 @@ body { color: var(--paper-c); font-family: var(--f-body); -webkit-user-select: n
 .btn.up2.dim { filter: grayscale(1) brightness(.62); color: #2a2418; }
 .results .lnk { background: none; border: 0; color: #bfb3a0; font: 13px var(--f-body); text-decoration: underline; margin: 2px auto 0; display: block; cursor: pointer; padding: 6px; }
 
+.daily { display: flex; flex-direction: column; gap: 3px; text-align: left; width: 100%; padding: 8px 12px; border-radius: 12px; cursor: pointer; color: var(--paper-c); font: inherit;
+  background: linear-gradient(180deg, rgba(36,24,40,.92), rgba(18,12,22,.92)); border: 1.5px solid #7A5CFF; box-shadow: 0 0 14px rgba(122,92,255,.35); }
+.daily .dh { display: flex; justify-content: space-between; align-items: baseline; }
+.daily .dh b { font: 17px var(--f-title); color: #CBB8FF; }
+.daily .dh i { font: 12px var(--f-body); font-style: normal; color: #bfb3a0; }
+.daily .dl { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.daily .dc, .daily .dg { flex: none; width: 22px; height: 22px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font: 14px serif; background: #0b0a0f; border: 1px solid currentColor; }
+.daily .dc.c-po { color: #FF8A4C; } .daily .dc.c-su { color: #35E0A1; } .daily .dc.c-un { color: #FFD45A; }
+.daily .dg.g-silver { color: #C9D1DA; } .daily .dg.g-gold { color: #FFD45A; } .daily .dg.g-hong { color: #FF3B4A; }
+.daily .dtx { font: 13px var(--f-body); color: #e6dccb; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 1; }
+.daily .dr { font: 12px var(--f-body); color: #FFD45A; }
+.daily.done { border-color: #35E0A1; box-shadow: none; }
+.daily.done .dr { color: #35E0A1; }
+.results .dline { text-align: center; font: 13px var(--f-body); color: #bfb3a0; }
+.results .dline.win { color: #CBB8FF; font-size: 14px; }
+.results .dline b { color: #FFD45A; }
+
 </style>
 </head>
 <body>
@@ -818,6 +835,7 @@ body { color: var(--paper-c); font-family: var(--f-body); -webkit-user-select: n
       seenFoes: {}, seenMuts: {}, seenRelics: {}, seenBosses: {},
       ach: {}, unlocks: {}, mute: false, vibe: true,
       contractRank: { po: 0, su: 0, un: 0 },
+      daily: { key: '', done: false, tries: 0 },
     };
   };
 
@@ -841,6 +859,9 @@ body { color: var(--paper-c); font-family: var(--f-body); -webkit-user-select: n
     const cr = m.contractRank && typeof m.contractRank === 'object' ? m.contractRank : {};
     out.contractRank = {};
     for (const C of D.CONTRACTS) out.contractRank[C.id] = U.clamp(Math.floor(U.fin(cr[C.id], 0)), 0, D.CONTRACT_MAX);
+    // R6 migration: daily state
+    const dl = m.daily && typeof m.daily === 'object' ? m.daily : {};
+    out.daily = { key: typeof dl.key === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(dl.key) ? dl.key : '', done: !!dl.done, tries: Math.max(0, Math.floor(U.fin(dl.tries, 0))) };
     return out;
   };
 
@@ -880,6 +901,23 @@ body { color: var(--paper-c); font-family: var(--f-body); -webkit-user-select: n
     if (best) { best.affordable = meta.souls >= best.cost; best.short = Math.max(0, best.cost - meta.souls); }
     return best;
   };
+  /** 오늘의 운명: the local calendar date is the seed. */
+  M.dailyKey = function (d) {
+    d = d || new Date();
+    const p = (n) => (n < 10 ? '0' : '') + n;
+    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+  };
+  M.daily = function (key) {
+    let h = 2166136261;
+    for (let i = 0; i < key.length; i++) { h ^= key.charCodeAt(i); h = Math.imul(h, 16777619); }
+    const seed = h >>> 0, r = U.RNG(seed ^ 0x2545f491);
+    const contract = Math.floor(r() * D.CONTRACTS.length);
+    const g = r() * 100, grade = g < 55 ? 1 : g < 85 ? 0 : 2; // today's first altar: all three cards share this grade
+    return { key, seed, contract, grade };
+  };
+  M.dailyState = function (meta, key) { const d = meta.daily || {}; return d.key === key ? d : { key, done: false, tries: 0 }; };
+  M.DAILY_MULT = 1.3;
+
   /** Run-derived bonuses used by Sim. */
   M.bonuses = function (meta) {
     const u = (meta && meta.upg) || {};
@@ -923,7 +961,14 @@ body { color: var(--paper-c); font-family: var(--f-body); -webkit-user-select: n
 
   /** Apply a finished run. Returns {souls, newUnlocks:[], newAch:[], records:[]} */
   M.applyRun = function (meta, run) {
-    const souls = M.soulsFor(run);
+    let souls = M.soulsFor(run);
+    let daily = null;
+    if (run.daily) { // ×1.3 once per local day, on a cleared daily run; later clears that day: no bonus
+      const st = M.dailyState(meta, run.daily);
+      meta.daily = { key: run.daily, done: st.done, tries: st.tries + 1 };
+      if (run.cleared && !st.done) { const bonus = Math.round(souls * (M.DAILY_MULT - 1)); souls += bonus; meta.daily.done = true; daily = { key: run.daily, bonus, first: true }; }
+      else daily = { key: run.daily, bonus: 0, first: false, already: st.done, cleared: !!run.cleared };
+    }
     meta.souls += souls;
     meta.totalSouls += souls;
     meta.runs += 1;
@@ -944,7 +989,7 @@ body { color: var(--paper-c); font-family: var(--f-body); -webkit-user-select: n
     for (const k in run.ach || {}) if (!meta.ach[k]) { meta.ach[k] = 1; newAch.push(k); }
     const newUnlocks = [];
     for (const u of D.UNLOCKS) if (!meta.unlocks[u.id] && M.isMet(meta, u, run)) { meta.unlocks[u.id] = 1; newUnlocks.push(u); }
-    return { souls, newUnlocks, newAch, records };
+    return { souls, newUnlocks, newAch, records, daily };
   };
 })(typeof globalThis !== 'undefined' ? globalThis : window);
 
@@ -964,6 +1009,11 @@ body { color: var(--paper-c); font-family: var(--f-body); -webkit-user-select: n
       this.seed = U.fin(o.seed, Math.floor(U.rand() * 1e9));
       this.contractOn = !!o.contract; this.contracts = {}; this.contractLv = {};
       this.rng = U.RNG(this.seed);
+      // 오늘의 운명: relic drafts and mutations draw from their own date-seeded streams, so they repeat for every run that day
+      this.daily = o.daily || null;
+      this.rngMut = this.daily ? U.RNG(this.daily.seed ^ 0xa3c59ac3) : this.rng;
+      this.rngRelic = this.daily ? U.RNG(this.daily.seed ^ 0x51ed270b) : this.rng;
+      this.dailyPtr = 0; this.dailyGrades = []; this.dailyDrafts = 0;
       this.meta = o.meta || OF.Meta.defaults();
       this.mb = OF.Meta.bonuses(this.meta);
       this.events = [];
@@ -1004,7 +1054,7 @@ body { color: var(--paper-c); font-family: var(--f-body); -webkit-user-select: n
       this.run = {
         kills: 0, maxCombo: 0, jackpots: 0, spins: 0, pairs: 0, rerolls: 0, time: 0, battleTime: 0, stage: 0,
         bossKills: 0, bossSouls: 0, mutKills: 0, goldEarned: 0, decisions: 0, hits: 0, dmgTaken: 0,
-        seenFoes: {}, seenMuts: {}, seenRelics: {}, seenBosses: {}, ach: {}, reentries: 0, nan: 0,
+        seenFoes: {}, seenMuts: {}, seenRelics: {}, seenBosses: {}, ach: {}, reentries: 0, nan: 0, daily: this.daily ? this.daily.key : null,
         heavies: 0, ults: 0, dashes: 0, awaken: 0, rifts: 0, cleared: false, deathBy: '',
         firstInputT: -1, choiceTimes: [],
       };
@@ -1017,7 +1067,9 @@ body { color: var(--paper-c); font-family: var(--f-body); -webkit-user-select: n
       this.startStage(1);
       if (this.contractOn) { // 운명의 계약: 3 cards before the first fight, first card auto-picked after 6s
         this.phase = 'contract'; this.phaseT = 0;
-        this.choice = { kind: 'contract', options: D.CONTRACTS.map((c) => c.id), ranks: D.CONTRACTS.map((c) => this.contractRank(c.id)), auto: this.contractAuto() };
+        const ids = this.daily ? [D.CONTRACTS[this.daily.contract].id] : D.CONTRACTS.map((c) => c.id);
+        this.choice = { kind: 'contract', options: ids, ranks: ids.map((id) => this.contractRank(id)), auto: 0 };
+        this.choice.auto = this.contractAuto();
         this.emit('choice', { kind: 'contract' });
       }
       return this;
@@ -1025,13 +1077,15 @@ body { color: var(--paper-c); font-family: var(--f-body); -webkit-user-select: n
     contractRank(id) { const r = this.meta.contractRank; return U.clamp(Math.floor(U.fin(r && r[id], 0)), 0, D.CONTRACT_MAX); }
     /** Auto-pick (6s): the lowest-ranked card, first on ties. */
     contractAuto() {
+      const ids = (this.choice && this.choice.kind === 'contract' && this.choice.options) || D.CONTRACTS.map((c) => c.id);
       let best = 0;
-      D.CONTRACTS.forEach((C, i) => { if (this.contractRank(C.id) < this.contractRank(D.CONTRACTS[best].id)) best = i; });
+      ids.forEach((id, i) => { if (this.contractRank(id) < this.contractRank(ids[best])) best = i; });
       return best;
     }
     pickContract(i) {
       if (this.phase !== 'contract') return false;
-      const C = D.CONTRACTS[U.clamp(i | 0, 0, D.CONTRACTS.length - 1)];
+      const ids = (this.choice && this.choice.options) || D.CONTRACTS.map((c) => c.id);
+      const C = D.CONTRACTS.find((q) => q.id === ids[U.clamp(i | 0, 0, ids.length - 1)]);
       const from = this.contractRank(C.id), lv = Math.min(D.CONTRACT_MAX, from + 1);
       if (!this.meta.contractRank || typeof this.meta.contractRank !== 'object') this.meta.contractRank = {};
       this.meta.contractRank[C.id] = lv; // persists through meta (saved by the app)
@@ -1103,9 +1157,10 @@ body { color: var(--paper-c); font-family: var(--f-body); -webkit-user-select: n
     }
 
     gradeMult(id) { const G = D.GRADES[this.relicGrade[id] | 0]; return G ? G.mult : 1; }
-    rollGrade(src) {
+    rollGrade(src) { return this.daily ? this.dailyGrade(src) : this.rollGradeWith(this.rng, src); }
+    rollGradeWith(rng, src) {
       const w = D.GRADE_W[src] || D.GRADE_W.base;
-      let x = this.rng() * (w[0] + w[1] + w[2]);
+      let x = rng() * (w[0] + w[1] + w[2]);
       for (let i = 0; i < 3; i++) { if (x < w[i]) return i; x -= w[i]; }
       return 0;
     }
@@ -1368,6 +1423,7 @@ body { color: var(--paper-c); font-family: var(--f-body); -webkit-user-select: n
       return D.RELICS.filter((r) => r.tier <= tier && this.relics.indexOf(r.id) < 0);
     }
     rollRelics(n) {
+      if (this.daily) return this.dailyRelics(n);
       const pool = this.rng.shuffle(this.relicPool());
       const normal = pool.filter((r) => !r.cursed), cursed = pool.filter((r) => r.cursed);
       const out = [];
@@ -1375,6 +1431,21 @@ body { color: var(--paper-c); font-family: var(--f-body); -webkit-user-select: n
       for (const r of normal) { if (out.length >= n) break; out.push(r.id); }
       for (const r of cursed) { if (out.length >= n) break; if (out.indexOf(r.id) < 0) out.push(r.id); }
       return this.rng.shuffle(out);
+    }
+    /** Daily: one fixed shuffled order of every relic; each offer takes the next ones not owned (picks never reshuffle it). */
+    dailyRelics(n) {
+      if (!this.dailyOrder) this.dailyOrder = this.rngRelic.shuffle(D.RELICS.map((r) => r.id));
+      const out = [];
+      while (out.length < n && this.dailyPtr < this.dailyOrder.length) {
+        const id = this.dailyOrder[this.dailyPtr++];
+        if (this.relics.indexOf(id) < 0) out.push(id);
+      }
+      return out;
+    }
+    dailyGrade(src) { // fixed grade stream: k-th relic offered today always gets the same grade
+      const g = this.rollGradeWith(this.rngRelic, src);
+      this.dailyGrades.push(g);
+      return g;
     }
     addRelic(id, grade) {
       if (!D.RELIC_BY_ID[id] || this.relics.indexOf(id) >= 0) return;
@@ -1490,7 +1561,8 @@ body { color: var(--paper-c); font-family: var(--f-body); -webkit-user-select: n
       if (!opts.length) return this.afterRelic();
       this.phase = 'relic';
       const src = this.risky ? 'risky' : 'base';
-      this.choice = { kind: 'relic', options: opts, grades: opts.map(() => this.rollGrade(src)) };
+      const first = this.daily && this.dailyDrafts++ === 0;
+      this.choice = { kind: 'relic', options: opts, grades: opts.map(() => (first ? (this.rollGrade(src), this.daily.grade) : this.rollGrade(src))) };
       this.emit('choice', { kind: 'relic' });
     }
     afterRelic() {
@@ -1565,8 +1637,8 @@ body { color: var(--paper-c); font-family: var(--f-body); -webkit-user-select: n
       if (!F) return null;
       const sc = D.scale(this.stage);
       let mut = null;
-      if (!o.noMut && !o.child && this.rng() < this.mb.mutChance) {
-        mut = this.rng.pick(Object.keys(D.MUTATIONS));
+      if (!o.noMut && !o.child && this.rngMut() < this.mb.mutChance) {
+        mut = this.rngMut.pick(Object.keys(D.MUTATIONS));
       }
       const M = mut ? D.MUTATIONS[mut] : null;
       const risk = this.risky ? 1.4 : 1;
@@ -6083,6 +6155,7 @@ body { color: var(--paper-c); font-family: var(--f-body); -webkit-user-select: n
     const best = meta.best.stage ? '최고 ' + meta.best.stage + '관문 · 최고 콤보 ' + meta.best.combo + (meta.clears ? ' · 토벌 ' + meta.clears + '회' : '') : '첫 출정을 기다린다';
     UI.show('title', '<div class="title-bottom">' +
       '<div class="tagline fit">운기를 모아 운명의 릴을 돌려라. 잭팟이 전투를 뒤집는다.</div>' +
+      dailyCard(meta) +
       '<button class="btn big gold" data-act="start">출정하기</button>' +
       '<div class="row3"><button class="btn" data-act="meta">영혼 제단<small>' + meta.souls + ' 영혼</small></button>' +
       '<button class="btn" data-act="codex">도감</button><button class="btn" data-act="ach">업적</button></div>' +
@@ -6091,6 +6164,19 @@ body { color: var(--paper-c); font-family: var(--f-body); -webkit-user-select: n
       '<div class="tiny"><button class="link" data-act="mute">' + (meta.mute ? '소리 켜기' : '소리 끄기') + '</button></div>' +
       '</div>');
   };
+
+  /** Title: today's fate (contract + first-altar grade), done state after today's bonus clear. */
+  function dailyCard(meta) {
+    const key = OF.Meta.dailyKey(), d = OF.Meta.daily(key), st = OF.Meta.dailyState(meta, key);
+    const C = D.CONTRACTS[d.contract], G = D.GRADES[d.grade], lv = Math.min(D.CONTRACT_MAX, ((meta.contractRank || {})[C.id] | 0) + 1);
+    const md = (+key.slice(5, 7)) + '월 ' + (+key.slice(8, 10)) + '일';
+    return '<button class="daily ' + (st.done ? 'done' : '') + '" data-act="daily">' +
+      '<span class="dh"><b>오늘의 운명</b><i>' + md + '</i></span>' +
+      '<span class="dl"><span class="dc c-' + C.id + '">' + C.mark + '</span><span class="dtx">' + esc(C.name) + ' Lv' + lv + ' · ' + esc(D.contractDesc(C, lv)) + '</span></span>' +
+      '<span class="dl"><span class="dg g-' + G.id + '">' + G.han + '</span><span class="dtx">오늘의 유물: 첫 제단 ' + G.name + '(' + G.han + ') 등급</span></span>' +
+      '<span class="dr">' + (st.done ? '완료 ✓ · 재도전 가능 (보상 없음)' : '클리어 시 영혼 ×1.3 (하루 1회)') + '</span></button>';
+  }
+  UI.dailyCard = dailyCard;
 
   UI.meta = function (meta) {
     let rows = '';
@@ -6200,7 +6286,8 @@ body { color: var(--paper-c); font-family: var(--f-body); -webkit-user-select: n
   /** 운명의 계약: 3 cards (reused relic seals), 6s timer → first card auto. */
   UI.contract = function (sim) {
     const ch = sim.choice || {}, auto = ch.auto | 0;
-    const cards = D.CONTRACTS.map((C, i) => {
+    const opts = (ch.options || D.CONTRACTS.map((q) => q.id)).map((id) => D.CONTRACTS.find((q) => q.id === id));
+    const cards = opts.map((C, i) => {
       const n = (sim.contracts && sim.contracts[C.id]) || 0;
       const r = sim.contractRank(C.id), lv = Math.min(D.CONTRACT_MAX, r + 1);
       const tag = r >= D.CONTRACT_MAX ? '<i class="rk max">최대</i>' : r > 0 ? '<i class="rk up">승급 Lv' + r + '→' + lv + '</i>' : '<i class="rk new">첫 계약</i>';
@@ -6210,7 +6297,7 @@ body { color: var(--paper-c); font-family: var(--f-body); -webkit-user-select: n
         '<span class="pips">' + [1, 2, 3].map((k) => '<i class="' + (k <= lv ? 'on' : '') + (k === lv && r < lv ? ' nx' : '') + '"></i>').join('') + '</span>' +
         (i === auto ? '<span class="auto">자동</span>' : '') + '</button>';
     }).join('');
-    UI.show('contract', '<div class="panel mid contractp"><h2>운명의 계약</h2><div class="sub">출정 전, 한 장을 골라 운명을 벼려라.</div>' +
+    UI.show('contract', '<div class="panel mid contractp"><h2>' + (sim.daily ? '오늘의 운명' : '운명의 계약') + '</h2><div class="sub">' + (sim.daily ? '오늘의 계약은 정해져 있다 — 같은 날엔 모두 같은 운명.' : '출정 전, 한 장을 골라 운명을 벼려라.') + '</div>' +
       '<div class="cards3">' + cards + '</div><div class="timer"><i style="animation-duration:' + D.CONTRACT_TIME + 's"></i></div></div>');
   };
 
@@ -6281,10 +6368,11 @@ body { color: var(--paper-c); font-family: var(--f-body); -webkit-user-select: n
       '</div>' +
       '<div class="soulgain">영혼 <b data-count="' + res.souls + '">0</b> 획득 <small>(보유 ' + meta.souls + ')</small></div>' +
       (r.contract ? '<div class="cline">이번 판 계약: <b>' + esc(r.contract.mark) + (r.contract.up ? ' → Lv' + r.contract.lv + '</b> <em>승급</em>' : ' Lv' + r.contract.lv + '</b>' + (r.contract.from >= D.CONTRACT_MAX ? ' <em>최대</em>' : '')) + '</div>' : '') +
+      (res.daily ? '<div class="dline ' + (res.daily.bonus ? 'win' : '') + '">' + (res.daily.bonus ? '오늘의 운명 클리어! 영혼 ×1.3 <b>(+' + res.daily.bonus + ')</b>' : res.daily.already ? '오늘의 운명 · 이미 완료 (보상 없음)' : '오늘의 운명 · 클리어 시 영혼 ×1.3') + '</div>' : '') +
       '<ul class="news">' + rec + unl + ach + '</ul>' +
       (nu ? '<div class="unlock fit">다음 판에 해금 · ' + esc(D.unlockNeedText(nu)) + ': ' + esc(nu.text) + '</div>' : '<div class="unlock">모든 해금 완료 — 이제 최단 토벌에 도전하라</div>') +
       primaryBtn(meta) +
-      '<div class="row2"><button class="btn" data-act="meta">영혼 제단</button><button class="btn" data-act="start">한 판 더</button></div>' +
+      '<div class="row2"><button class="btn" data-act="meta">영혼 제단</button><button class="btn" data-act="start" data-arg="again">' + (r.daily ? '운명 재도전' : '한 판 더') + '</button></div>' +
       '<button class="lnk" data-act="toTitle">타이틀로</button></div>');
     const el = UI.ov.querySelector('[data-count]');
     if (el) {
@@ -6353,8 +6441,10 @@ body { color: var(--paper-c); font-family: var(--f-body); -webkit-user-select: n
     UI.setTop(false);
     UI.title(S.meta);
   }
-  function startRun() {
-    S.sim = new OF.Sim({ meta: S.meta, contract: true });
+  function startRun(daily) {
+    // 오늘의 운명: today's local date seeds the run (contract card, relic order, mutation order)
+    S.daily = daily ? OF.Meta.daily(OF.Meta.dailyKey()) : null;
+    S.sim = new OF.Sim(S.daily ? { meta: S.meta, contract: true, daily: S.daily, seed: S.daily.seed } : { meta: S.meta, contract: true });
     S.sim.start();
     S.mode = 'game'; S.paused = false; S.lastPhase = null; S.resultShown = false; S.endT = 0;
     R.parts = []; R.texts = []; R.rings = []; R.lines = []; R.banners = []; R.cut = null; R.trail = [];
@@ -6407,7 +6497,8 @@ body { color: var(--paper-c); font-family: var(--f-body); -webkit-user-select: n
   }
 
   /* ---------------- UI handlers */
-  UI.on('start', () => { OF.Audio.init(); startRun(); });
+  UI.on('start', (arg) => { OF.Audio.init(); startRun(arg === 'daily' || (arg === 'again' && !!S.daily)); });
+  UI.on('daily', () => { OF.Audio.init(); startRun(true); });
   UI.on('meta', () => UI.meta(S.meta));
   UI.on('upgradeGo', (id) => { // one tap: buy the cheapest upgrade, save, start the next run
     const c = OF.Meta.cheapest(S.meta);
@@ -6632,6 +6723,7 @@ body { color: var(--paper-c); font-family: var(--f-body); -webkit-user-select: n
       die: () => { const s = S.sim; s.p.invuln = 0; s.hurtPlayer(1e6, { unblockable: true, src: 'test' }); },
       bot: (on) => { S.bot = on ? new OF.Bot(S.sim, 5, 'random') : null; },
       relic: (id, grade) => { S.sim.addRelic(id, grade | 0); },
+      win: () => { S.sim.finish(true); S.endT = 0.05; },
     },
   };
 

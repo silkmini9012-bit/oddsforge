@@ -46,8 +46,10 @@
     UI.setTop(false);
     UI.title(S.meta);
   }
-  function startRun() {
-    S.sim = new OF.Sim({ meta: S.meta, contract: true });
+  function startRun(daily) {
+    // 오늘의 운명: today's local date seeds the run (contract card, relic order, mutation order)
+    S.daily = daily ? OF.Meta.daily(OF.Meta.dailyKey()) : null;
+    S.sim = new OF.Sim(S.daily ? { meta: S.meta, contract: true, daily: S.daily, seed: S.daily.seed } : { meta: S.meta, contract: true });
     S.sim.start();
     S.mode = 'game'; S.paused = false; S.lastPhase = null; S.resultShown = false; S.endT = 0;
     R.parts = []; R.texts = []; R.rings = []; R.lines = []; R.banners = []; R.cut = null; R.trail = [];
@@ -100,7 +102,8 @@
   }
 
   /* ---------------- UI handlers */
-  UI.on('start', () => { OF.Audio.init(); startRun(); });
+  UI.on('start', (arg) => { OF.Audio.init(); startRun(arg === 'daily' || (arg === 'again' && !!S.daily)); });
+  UI.on('daily', () => { OF.Audio.init(); startRun(true); });
   UI.on('meta', () => UI.meta(S.meta));
   UI.on('upgradeGo', (id) => { // one tap: buy the cheapest upgrade, save, start the next run
     const c = OF.Meta.cheapest(S.meta);
@@ -325,6 +328,7 @@
       die: () => { const s = S.sim; s.p.invuln = 0; s.hurtPlayer(1e6, { unblockable: true, src: 'test' }); },
       bot: (on) => { S.bot = on ? new OF.Bot(S.sim, 5, 'random') : null; },
       relic: (id, grade) => { S.sim.addRelic(id, grade | 0); },
+      win: () => { S.sim.finish(true); S.endT = 0.05; },
     },
   };
 

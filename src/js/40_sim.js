@@ -13,6 +13,11 @@
       this.seed = U.fin(o.seed, Math.floor(U.rand() * 1e9));
       this.contractOn = !!o.contract; this.contracts = {}; this.contractLv = {};
       this.rng = U.RNG(this.seed);
+      // 오늘의 운명: relic drafts and mutations draw from their own date-seeded streams, so they repeat for every run that day
+      this.daily = o.daily || null;
+      this.rngMut = this.daily ? U.RNG(this.daily.seed ^ 0xa3c59ac3) : this.rng;
+      this.rngRelic = this.daily ? U.RNG(this.daily.seed ^ 0x51ed270b) : this.rng;
+      this.dailyPtr = 0; this.dailyGrades = []; this.dailyDrafts = 0;
       this.meta = o.meta || OF.Meta.defaults();
       this.mb = OF.Meta.bonuses(this.meta);
       this.events = [];
@@ -53,7 +58,7 @@
       this.run = {
         kills: 0, maxCombo: 0, jackpots: 0, spins: 0, pairs: 0, rerolls: 0, time: 0, battleTime: 0, stage: 0,
         bossKills: 0, bossSouls: 0, mutKills: 0, goldEarned: 0, decisions: 0, hits: 0, dmgTaken: 0,
-        seenFoes: {}, seenMuts: {}, seenRelics: {}, seenBosses: {}, ach: {}, reentries: 0, nan: 0,
+        seenFoes: {}, seenMuts: {}, seenRelics: {}, seenBosses: {}, ach: {}, reentries: 0, nan: 0, daily: this.daily ? this.daily.key : null,
         heavies: 0, ults: 0, dashes: 0, awaken: 0, rifts: 0, cleared: false, deathBy: '',
         firstInputT: -1, choiceTimes: [],
       };
@@ -66,7 +71,9 @@
       this.startStage(1);
       if (this.contractOn) { // 운명의 계약: 3 cards before the first fight, first card auto-picked after 6s
         this.phase = 'contract'; this.phaseT = 0;
-        this.choice = { kind: 'contract', options: D.CONTRACTS.map((c) => c.id), ranks: D.CONTRACTS.map((c) => this.contractRank(c.id)), auto: this.contractAuto() };
+        const ids = this.daily ? [D.CONTRACTS[this.daily.contract].id] : D.CONTRACTS.map((c) => c.id);
+        this.choice = { kind: 'contract', options: ids, ranks: ids.map((id) => this.contractRank(id)), auto: 0 };
+        this.choice.auto = this.contractAuto();
         this.emit('choice', { kind: 'contract' });
       }
       return this;
@@ -74,13 +81,15 @@
     contractRank(id) { const r = this.meta.contractRank; return U.clamp(Math.floor(U.fin(r && r[id], 0)), 0, D.CONTRACT_MAX); }
     /** Auto-pick (6s): the lowest-ranked card, first on ties. */
     contractAuto() {
+      const ids = (this.choice && this.choice.kind === 'contract' && this.choice.options) || D.CONTRACTS.map((c) => c.id);
       let best = 0;
-      D.CONTRACTS.forEach((C, i) => { if (this.contractRank(C.id) < this.contractRank(D.CONTRACTS[best].id)) best = i; });
+      ids.forEach((id, i) => { if (this.contractRank(id) < this.contractRank(ids[best])) best = i; });
       return best;
     }
     pickContract(i) {
       if (this.phase !== 'contract') return false;
-      const C = D.CONTRACTS[U.clamp(i | 0, 0, D.CONTRACTS.length - 1)];
+      const ids = (this.choice && this.choice.options) || D.CONTRACTS.map((c) => c.id);
+      const C = D.CONTRACTS.find((q) => q.id === ids[U.clamp(i | 0, 0, ids.length - 1)]);
       const from = this.contractRank(C.id), lv = Math.min(D.CONTRACT_MAX, from + 1);
       if (!this.meta.contractRank || typeof this.meta.contractRank !== 'object') this.meta.contractRank = {};
       this.meta.contractRank[C.id] = lv; // persists through meta (saved by the app)
@@ -152,9 +161,10 @@
     }
 
     gradeMult(id) { const G = D.GRADES[this.relicGrade[id] | 0]; return G ? G.mult : 1; }
-    rollGrade(src) {
+    rollGrade(src) { return this.daily ? this.dailyGrade(src) : this.rollGradeWith(this.rng, src); }
+    rollGradeWith(rng, src) {
       const w = D.GRADE_W[src] || D.GRADE_W.base;
-      let x = this.rng() * (w[0] + w[1] + w[2]);
+      let x = rng() * (w[0] + w[1] + w[2]);
       for (let i = 0; i < 3; i++) { if (x < w[i]) return i; x -= w[i]; }
       return 0;
     }
@@ -417,6 +427,7 @@
       return D.RELICS.filter((r) => r.tier <= tier && this.relics.indexOf(r.id) < 0);
     }
     rollRelics(n) {
+      if (this.daily) return this.dailyRelics(n);
       const pool = this.rng.shuffle(this.relicPool());
       const normal = pool.filter((r) => !r.cursed), cursed = pool.filter((r) => r.cursed);
       const out = [];
@@ -424,6 +435,21 @@
       for (const r of normal) { if (out.length >= n) break; out.push(r.id); }
       for (const r of cursed) { if (out.length >= n) break; if (out.indexOf(r.id) < 0) out.push(r.id); }
       return this.rng.shuffle(out);
+    }
+    /** Daily: one fixed shuffled order of every relic; each offer takes the next ones not owned (picks never reshuffle it). */
+    dailyRelics(n) {
+      if (!this.dailyOrder) this.dailyOrder = this.rngRelic.shuffle(D.RELICS.map((r) => r.id));
+      const out = [];
+      while (out.length < n && this.dailyPtr < this.dailyOrder.length) {
+        const id = this.dailyOrder[this.dailyPtr++];
+        if (this.relics.indexOf(id) < 0) out.push(id);
+      }
+      return out;
+    }
+    dailyGrade(src) { // fixed grade stream: k-th relic offered today always gets the same grade
+      const g = this.rollGradeWith(this.rngRelic, src);
+      this.dailyGrades.push(g);
+      return g;
     }
     addRelic(id, grade) {
       if (!D.RELIC_BY_ID[id] || this.relics.indexOf(id) >= 0) return;
@@ -539,7 +565,8 @@
       if (!opts.length) return this.afterRelic();
       this.phase = 'relic';
       const src = this.risky ? 'risky' : 'base';
-      this.choice = { kind: 'relic', options: opts, grades: opts.map(() => this.rollGrade(src)) };
+      const first = this.daily && this.dailyDrafts++ === 0;
+      this.choice = { kind: 'relic', options: opts, grades: opts.map(() => (first ? (this.rollGrade(src), this.daily.grade) : this.rollGrade(src))) };
       this.emit('choice', { kind: 'relic' });
     }
     afterRelic() {
@@ -614,8 +641,8 @@
       if (!F) return null;
       const sc = D.scale(this.stage);
       let mut = null;
-      if (!o.noMut && !o.child && this.rng() < this.mb.mutChance) {
-        mut = this.rng.pick(Object.keys(D.MUTATIONS));
+      if (!o.noMut && !o.child && this.rngMut() < this.mb.mutChance) {
+        mut = this.rngMut.pick(Object.keys(D.MUTATIONS));
       }
       const M = mut ? D.MUTATIONS[mut] : null;
       const risk = this.risky ? 1.4 : 1;

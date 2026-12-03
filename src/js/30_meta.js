@@ -14,6 +14,7 @@
       seenFoes: {}, seenMuts: {}, seenRelics: {}, seenBosses: {},
       ach: {}, unlocks: {}, mute: false, vibe: true,
       contractRank: { po: 0, su: 0, un: 0 },
+      daily: { key: '', done: false, tries: 0 },
     };
   };
 
@@ -37,6 +38,9 @@
     const cr = m.contractRank && typeof m.contractRank === 'object' ? m.contractRank : {};
     out.contractRank = {};
     for (const C of D.CONTRACTS) out.contractRank[C.id] = U.clamp(Math.floor(U.fin(cr[C.id], 0)), 0, D.CONTRACT_MAX);
+    // R6 migration: daily state
+    const dl = m.daily && typeof m.daily === 'object' ? m.daily : {};
+    out.daily = { key: typeof dl.key === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(dl.key) ? dl.key : '', done: !!dl.done, tries: Math.max(0, Math.floor(U.fin(dl.tries, 0))) };
     return out;
   };
 
@@ -76,6 +80,23 @@
     if (best) { best.affordable = meta.souls >= best.cost; best.short = Math.max(0, best.cost - meta.souls); }
     return best;
   };
+  /** 오늘의 운명: the local calendar date is the seed. */
+  M.dailyKey = function (d) {
+    d = d || new Date();
+    const p = (n) => (n < 10 ? '0' : '') + n;
+    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+  };
+  M.daily = function (key) {
+    let h = 2166136261;
+    for (let i = 0; i < key.length; i++) { h ^= key.charCodeAt(i); h = Math.imul(h, 16777619); }
+    const seed = h >>> 0, r = U.RNG(seed ^ 0x2545f491);
+    const contract = Math.floor(r() * D.CONTRACTS.length);
+    const g = r() * 100, grade = g < 55 ? 1 : g < 85 ? 0 : 2; // today's first altar: all three cards share this grade
+    return { key, seed, contract, grade };
+  };
+  M.dailyState = function (meta, key) { const d = meta.daily || {}; return d.key === key ? d : { key, done: false, tries: 0 }; };
+  M.DAILY_MULT = 1.3;
+
   /** Run-derived bonuses used by Sim. */
   M.bonuses = function (meta) {
     const u = (meta && meta.upg) || {};
@@ -119,7 +140,14 @@
 
   /** Apply a finished run. Returns {souls, newUnlocks:[], newAch:[], records:[]} */
   M.applyRun = function (meta, run) {
-    const souls = M.soulsFor(run);
+    let souls = M.soulsFor(run);
+    let daily = null;
+    if (run.daily) { // ×1.3 once per local day, on a cleared daily run; later clears that day: no bonus
+      const st = M.dailyState(meta, run.daily);
+      meta.daily = { key: run.daily, done: st.done, tries: st.tries + 1 };
+      if (run.cleared && !st.done) { const bonus = Math.round(souls * (M.DAILY_MULT - 1)); souls += bonus; meta.daily.done = true; daily = { key: run.daily, bonus, first: true }; }
+      else daily = { key: run.daily, bonus: 0, first: false, already: st.done, cleared: !!run.cleared };
+    }
     meta.souls += souls;
     meta.totalSouls += souls;
     meta.runs += 1;
@@ -140,6 +168,6 @@
     for (const k in run.ach || {}) if (!meta.ach[k]) { meta.ach[k] = 1; newAch.push(k); }
     const newUnlocks = [];
     for (const u of D.UNLOCKS) if (!meta.unlocks[u.id] && M.isMet(meta, u, run)) { meta.unlocks[u.id] = 1; newUnlocks.push(u); }
-    return { souls, newUnlocks, newAch, records };
+    return { souls, newUnlocks, newAch, records, daily };
   };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

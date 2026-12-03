@@ -365,6 +365,45 @@ fs.mkdirSync(OUT, { recursive: true });
     await gp.waitForTimeout(300); await gp.screenshot({ path: path.join(OUT, 'f_result_button.png') }); await gp.close();
   }
 
+  // R6-6 오늘의 운명: 3 daily runs the same day → identical contract / relic order / grades / mutation order; clear ×1.3 once, second clear 0
+  const ctx5 = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
+  const page5 = await ctx5.newPage();
+  page5.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') problems.push('[daily] ' + m.type() + ': ' + m.text()); });
+  page5.on('pageerror', (e) => problems.push('[daily] pageerror: ' + e.message));
+  await page5.goto(url); await page5.waitForTimeout(1300);
+  const titlePng = (await page5.screenshot()).toString('base64');
+  const dailyCardText = await page5.evaluate(() => document.querySelector('.daily').textContent);
+  const dailyRuns = []; let resPng = null;
+  for (let run = 0; run < 3; run++) {
+    await page5.click(run === 0 ? '.daily' : '.scr-results [data-act=start][data-arg=again]'); await page5.waitForSelector('.scr-contract', { timeout: 5000 }); await page5.waitForTimeout(300);
+    const seq = await page5.evaluate(() => { const s = window.__OF.state.sim; return { key: s.daily && s.daily.key, contract: s.choice.options.join(), cards: document.querySelectorAll('.card.contract').length }; });
+    await page5.click('[data-act=contract][data-arg="0"]'); await page5.waitForTimeout(200);
+    Object.assign(seq, await page5.evaluate(() => { const s = window.__OF.state.sim; // drafts and mutations come from the date streams; draw them as the game would
+      const drafts = []; for (let k = 0; k < 3; k++) { const o = s.rollRelics(3); drafts.push(o.join(',') + '|' + o.map(() => s.rollGrade('base')).join('')); }
+      const muts = []; for (let i = 0; i < 80; i++) { const e = s.spawnEnemy('grunt', {}); muts.push(e && e.mut ? e.mut : '-'); } s.enemies = [];
+      return { drafts: drafts.join(' ; '), muts: muts.join(','), mutCount: muts.filter((m) => m !== '-').length }; }));
+    const before = await page5.evaluate(() => window.__OF.state.meta.souls);
+    if (run < 2) await page5.evaluate(() => window.__OF.cheat.win()); else await page5.evaluate(() => window.__OF.cheat.die());
+    await page5.waitForSelector('.scr-results', { timeout: 8000 }); await page5.waitForTimeout(900);
+    Object.assign(seq, await page5.evaluate((b) => { const S = window.__OF.state; const base = window.OF.Meta.soulsFor(S.sim.result); return { cleared: !!S.sim.result.cleared, gained: S.meta.souls - b, base, bonus: S.lastRes.daily ? S.lastRes.daily.bonus : null, line: (document.querySelector('.results .dline') || {}).textContent || '', done: S.meta.daily.done }; }, before));
+    if (run === 0) resPng = (await page5.screenshot()).toString('base64');
+    dailyRuns.push(seq);
+  }
+  await page5.click('.scr-results [data-act=toTitle]'); await page5.waitForTimeout(500);
+  const doneText = await page5.evaluate(() => (document.querySelector('.daily.done') || {}).textContent || '');
+  const donePng = (await page5.screenshot()).toString('base64');
+  const same = (k) => dailyRuns.every((r) => r[k] === dailyRuns[0][k]);
+  const dailyCheck = { card: dailyCardText, doneText, runs: dailyRuns.map((r) => ({ contract: r.contract, cards: r.cards, cleared: r.cleared, gained: r.gained, base: r.base, bonus: r.bonus, line: r.line })), firstDrafts: dailyRuns[0].drafts, mutCount: dailyRuns[0].mutCount,
+    sameContract: same('contract'), sameDrafts: same('drafts'), sameMuts: same('muts') };
+  dailyCheck.ok = dailyCheck.sameContract && dailyCheck.sameDrafts && dailyCheck.sameMuts && dailyRuns[0].cards === 1 && dailyRuns[0].gained === dailyRuns[0].base + Math.round(dailyRuns[0].base * 0.3) && dailyRuns[0].bonus > 0 &&
+    dailyRuns[1].bonus === 0 && dailyRuns[1].gained === dailyRuns[1].base && /완료/.test(doneText);
+  {
+    const gp = await ctx5.newPage(); await gp.setViewportSize({ width: 1180, height: 470 });
+    await gp.setContent('<body style="margin:0;background:#0b0a0f;display:flex;gap:8px;padding:6px;font:13px sans-serif;color:#F2E8D5">' + [[titlePng, '타이틀 · 오늘의 운명 카드', '50% 100%'], [resPng, '첫 클리어 · 영혼 ×1.3', '50% 45%'], [donePng, '완료 표시 (재도전 가능 · 보상 없음)', '50% 100%']].map((q) =>
+      '<div style="text-align:center"><img src="data:image/png;base64,' + q[0] + '" style="width:384px;height:422px;object-fit:cover;object-position:' + q[2] + ';display:block"><div>' + q[1] + '</div></div>').join('') + '</body>');
+    await gp.waitForTimeout(300); await gp.screenshot({ path: path.join(OUT, 'g_daily.png') }); await gp.close();
+  }
+
   // autoplay soak: full bot runs at 8x speed, looping
   const page2 = await ctx.newPage();
   page2.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') problems.push('[soak] ' + m.type() + ': ' + m.text()); });
@@ -395,9 +434,9 @@ fs.mkdirSync(OUT, { recursive: true });
   const p95Max = Math.max(...Object.values(perf).map((q) => q.ivP95)); // real-time scenes only
   perf.soak_8x_info = soak8;
   const report = { url, viewport: '390x844@2x', consoleProblems: problems, externalRequests: external, pageErrorCounter: errs, nan: soak.nan,
-    debugOverlayInNormalBuild: dbgPresent, battleState, labelShot, contractOk, clearShot, purify, cover, themeCheck, relicCheck, rankCheck, resultBtn, spinState, barrier, edge, edgeOk, frameIntervalP95MaxMs: p95Max, perf, soak, soakWallSec: soakMs / 1000, simSpeed: 8 };
+    debugOverlayInNormalBuild: dbgPresent, battleState, labelShot, contractOk, clearShot, purify, cover, themeCheck, relicCheck, rankCheck, resultBtn, dailyCheck, spinState, barrier, edge, edgeOk, frameIntervalP95MaxMs: p95Max, perf, soak, soakWallSec: soakMs / 1000, simSpeed: 8 };
   fs.writeFileSync(path.join(OUT, 'e2e-report.json'), JSON.stringify(report, null, 2));
   console.log(JSON.stringify(report, null, 2));
   await browser.close();
-  if (problems.length || external.length || errs || soak.nan || dbgPresent || p95Max > 22 || battleState.alive < 3 || !edgeOk || labelShot.intersections > 0 || labelShot.maxPer > 2 || labelShot.elites < 3 || cover.labelIntersections > 0 || cover.labelOverTwo > 0 || !contractOk || cover.framesWithCover > 0 || cover.frames < 600 || clearShot < 24 || purify.skipEarly || !barrier || !(barrier.shield > 0) || !spinState || spinState.alive < 2 || spinState.enemyFeetMax >= spinState.sheetTop || themeCheck.distinctThemes < 5 || themeCheck.minMeanColourDist < 12 || !themeCheck.themeBan || Math.max(...themeCheck.withinThemeDiffPct) > 8 || !relicCheck.stamp || relicCheck.stamp.grade !== 2 || relicCheck.setBefore || !relicCheck.setAfter || Math.abs(relicCheck.atkModDelta - 0.25) > 0.001 || !relicCheck.frenzy || !rankCheck.ok || !resultBtn.ok) process.exit(1);
+  if (problems.length || external.length || errs || soak.nan || dbgPresent || p95Max > 22 || battleState.alive < 3 || !edgeOk || labelShot.intersections > 0 || labelShot.maxPer > 2 || labelShot.elites < 3 || cover.labelIntersections > 0 || cover.labelOverTwo > 0 || !contractOk || cover.framesWithCover > 0 || cover.frames < 600 || clearShot < 24 || purify.skipEarly || !barrier || !(barrier.shield > 0) || !spinState || spinState.alive < 2 || spinState.enemyFeetMax >= spinState.sheetTop || themeCheck.distinctThemes < 5 || themeCheck.minMeanColourDist < 12 || !themeCheck.themeBan || Math.max(...themeCheck.withinThemeDiffPct) > 8 || !relicCheck.stamp || relicCheck.stamp.grade !== 2 || relicCheck.setBefore || !relicCheck.setAfter || Math.abs(relicCheck.atkModDelta - 0.25) > 0.001 || !relicCheck.frenzy || !rankCheck.ok || !resultBtn.ok || !dailyCheck.ok) process.exit(1);
 })().catch((e) => { console.error(e); process.exit(1); });

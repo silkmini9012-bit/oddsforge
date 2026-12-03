@@ -448,3 +448,28 @@ test('meta migration: old saves gain contractRank defaults; junk is clamped', ()
   const m = OF.Meta.sanitize({ souls: 50, upg: { atk: 2 } }); assert.deepEqual(m.contractRank, { po: 0, su: 0, un: 0 }); assert.equal(m.souls, 50);
   const j = OF.Meta.sanitize({ contractRank: { po: 9, su: -2, un: 'x' } }); assert.deepEqual(j.contractRank, { po: 3, su: 0, un: 0 });
 });
+test('daily: same date → same contract, relic order, grades, mutation sequence; different date differs', () => {
+  const run = (key, pickIdx) => {
+    const d = OF.Meta.daily(key), meta = OF.Meta.defaults();
+    const s = new OF.Sim({ seed: d.seed, meta, contract: true, daily: d }).start();
+    const contract = s.choice.options.slice(); s.pickContract(0);
+    const drafts = [];
+    for (let k = 0; k < 4; k++) { const o = s.rollRelics(3); const g = o.map(() => s.rollGrade('base')); drafts.push(o.join(',') + '|' + g.join('')); if (o[pickIdx]) s.addRelic(o[pickIdx], g[pickIdx]); }
+    const muts = []; for (let i = 0; i < 200; i++) { const e = s.spawnEnemy('grunt', {}); muts.push(e && e.mut ? e.mut : '-'); if (e) e.dead = true; s.enemies = []; }
+    return { contract: contract.join(), drafts: drafts.join(';'), muts: muts.join(',') };
+  };
+  const a = run('2026-12-03', 0), b = run('2026-12-03', 2), c = run('2026-12-03', 1), x = run('2026-12-04', 0);
+  assert.deepEqual(a, b); assert.deepEqual(a, c);
+  assert.equal(a.contract.split(',').length, 1);
+  assert.ok(a.drafts !== x.drafts || a.muts !== x.muts);
+  assert.ok(a.muts.split(',').some((m) => m !== '-'));
+});
+test('daily reward: clear ×1.3 once per day, second clear 0, new day resets', () => {
+  const meta = OF.Meta.defaults(); const run = { stage: 20, kills: 160, bossSouls: 60, mutKills: 4, maxCombo: 120, cleared: true, daily: '2026-12-03' };
+  const base = OF.Meta.soulsFor(run);
+  const r1 = OF.Meta.applyRun(meta, Object.assign({}, run)); assert.equal(r1.souls, base + Math.round(base * 0.3)); assert.ok(r1.daily.bonus > 0 && meta.daily.done);
+  const r2 = OF.Meta.applyRun(meta, Object.assign({}, run)); assert.equal(r2.souls, base); assert.equal(r2.daily.bonus, 0); assert.equal(meta.daily.tries, 2);
+  const r3 = OF.Meta.applyRun(meta, Object.assign({}, run, { daily: '2026-12-04' })); assert.ok(r3.daily.bonus > 0);
+  const lost = OF.Meta.defaults(); const r4 = OF.Meta.applyRun(lost, Object.assign({}, run, { cleared: false })); assert.equal(r4.daily.bonus, 0); assert.ok(!lost.daily.done);
+  assert.deepEqual(OF.Meta.sanitize({ souls: 3 }).daily, { key: '', done: false, tries: 0 });
+});
