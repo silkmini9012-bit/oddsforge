@@ -6,30 +6,31 @@
   "awaken1": "0.0%",
   "awaken2": "0.0%",
   "awaken3": "0.0%",
-  "avgRunMin_est": "0.95",
-  "avgBattleMin": "0.72",
-  "jackpotPerSpin": "0.136",
-  "avgSpinsPerRun": "5.1",
-  "avgJackpotsPerRun": "0.69",
+  "avgRunMin_est": "0.86",
+  "avgBattleMin": "0.65",
+  "jackpotPerSpin": "0.148",
+  "avgSpinsPerRun": "4.9",
+  "avgJackpotsPerRun": "0.73",
   "firstSpinSec": "5.7",
-  "meaningfulChoicesIn30s": "7.71",
-  "totalSimulatedMin": "79.4",
+  "meaningfulChoicesIn30s": "7.55",
+  "totalSimulatedMin": "71.8",
   "nanEvents": 0,
   "transientBehindFrames": 0,
   "stuckBehind": 0,
   "reentries": 0,
   "timeouts": 0,
   "stageHist": {
-    "2": 54,
-    "3": 28,
-    "4": 12,
+    "2": 60,
+    "3": 21,
+    "4": 13,
     "5": 6
   },
   "deathBy": {
-    "archer": 66,
-    "slam": 6,
-    "effigy": 8,
-    "monk": 20
+    "archer": 64,
+    "slam": 4,
+    "effigy": 7,
+    "monk": 23,
+    "sweep": 2
   },
-  "wallSec": "0.9"
+  "wallSec": "0.6"
 }

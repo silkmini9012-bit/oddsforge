@@ -156,7 +156,7 @@
         ring(e.x, e.y, 20, e.lv === 2 ? e.r : 150, col, e.lv === 2 ? 0.45 : 0.3, e.lv === 2 ? 10 : 6);
         if (e.lv === 2) {
           ring(e.x, e.y, 10, e.r * 0.7, '#ffffff', 0.3, 4);
-          flash(col, 0.3); vibe(25); // flash tier: heavy2 0.3 < ult 0.5 < jackpot 0.8
+          flash(col, 0.3); vibe(25); // flash tier: heavy2 0.3 < ult 0.5 < jackpot 0.6 (+ slow-mo lens)
           if (e.crackW) R.lines.push({ kind: 'crack', x: e.x, y: e.y, w: e.crackW, t: 0, dur: 0.7, col, seed: U.rand() * 1000 });
           if (e.beamW) R.lines.push({ kind: 'beam', x: e.x, y: e.y, w: e.beamW, t: 0, dur: 0.5, col });
           burst(e.x, e.y, 40, col, 420, { life: 0.6, size: 3.5 });
@@ -250,7 +250,7 @@
         const S = SYM_NAME[e.sym];
         R.cut = { kind: 'jackpot', sym: e.sym, t: 0, dur: 1.5, clutch: e.clutch };
         banner(e.clutch ? '벼랑 끝 잭팟!' : '大吉 · 잭팟!', S.name + '×3 — ' + S.three + ' · 피버 10초', '#FFD45A', 2.4);
-        flash('#FFD45A', 0.8); shake(12); vibe([40, 30, 60]);
+        flash('#FFD45A', 0.6); shake(12); vibe([40, 30, 60]);
         R.slowFx = 1; // 0.2s slow-motion: effects run at the sim's slowed clock + a contracting gold lens
         { const L = R.slotSheet(false); burst(L.cx, L.cy, 70, '#FFD45A', 520, { kind: 'leaf', life: 1.6, gy: 220, size: 3.5, up: 300 }); }
         OF.Audio.play('jackpot');

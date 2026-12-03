@@ -37,8 +37,8 @@
     elite: 130, eliteMax: 150,
     boss: { dokkaebi: 246, gumiho: 258, bride: 250, imugi: 268 },
   };
-  /** Width/height of each hero form's battle sprite (form 0 wears the 1st-awakening body). */
-  D.HERO_ASPECT = [347 / 520, 347 / 520, 335 / 520, 351 / 520];
+  /** Width/height of each hero form's battle sprite, idle or attack pose (form 0 wears the 1st-awakening body). */
+  D.HERO_ASPECT = [445 / 520, 445 / 520, 335 / 520, 371 / 520]; // the wider of idle / attack pose (hb_N, hb_N_atk)
   /**
    * Movement box for the hero so the WHOLE sprite stays on the 390×844 screen:
    * x ∈ [halfW+8, W−halfW−8]; head below the HUD (y 124), feet above the bottom controls (y 724).

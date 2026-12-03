@@ -4,7 +4,7 @@ const { chromium } = require('playwright');
 const fs = require('fs');
 const path = require('path');
 const ROOT = path.join(__dirname, '..');
-const OUT = path.join(ROOT, 'shots', process.env.ROUND || 'r3');
+const OUT = path.join(ROOT, 'shots', process.env.ROUND || 'r4');
 fs.mkdirSync(OUT, { recursive: true });
 
 (async () => {
@@ -27,6 +27,7 @@ fs.mkdirSync(OUT, { recursive: true });
   await shot('01_title');
   await click('[data-act=start]');
   await wait(400);
+  await ev(() => { const s = window.__OF.state.sim; for (let i = 0; i < 16; i++) s.queue.push('grunt'); }); // stage 1 must not clear during the scripted shots
   await ev(() => window.__OF.perf(true));
   const perf = {};
   const grabPerf = async (k) => { perf[k] = await ev(() => window.__OF.perf()); await ev(() => window.__OF.perf(true)); };
@@ -40,6 +41,10 @@ fs.mkdirSync(OUT, { recursive: true });
     if (Math.abs(dy) + Math.abs(dx) < 8) return;
     await page.mouse.move(200, 700); await page.mouse.down();
     await page.mouse.move(200 + dx / 1.15, 700 + dy / 1.15, { steps: 8 }); await wait(30); await page.mouse.up();
+  };
+  const drainSlot = async () => { // accept any (late) reroll prompt until the reels are idle
+    for (let i = 0; i < 60; i++) { await acceptPrompt(); if (await ev(() => window.__OF.state.sim.slot.state === 'idle')) return; await wait(150); }
+    throw new Error('slot never idle');
   };
   const acceptPrompt = async () => { if (await ev(() => window.__OF.state.sim.phase === 'slotPrompt')) { await click('[data-act=slot][data-arg=accept]'); await wait(500); } };
   for (let i = 0; i < 14; i++) {
@@ -67,10 +72,50 @@ fs.mkdirSync(OUT, { recursive: true });
   await wait(260);
   await tapAt(195, 760);
   await wait(120);
+  await ev(() => { const s = window.__OF.state.sim; for (let i = 0; i < 24; i++) s.queue.push('grunt'); }); // keep stage 1 going through the edge test + slot shots
   let spinState = null;
   const battleState = await ev(() => { const s = window.__OF.state.sim; return { alive: s.enemies.filter((q) => !q.dead).length, combo: s.combo, enemyYs: s.enemies.filter((q) => !q.dead).map((q) => Math.round(q.y)), heroY: Math.round(s.p.y) }; });
   await shot('02_battle_3foes_combo');
-  await ev(() => { const s = window.__OF.state.sim; for (let i = 0; i < 6; i++) s.queue.push('grunt'); }); // keep stage 1 going for the slot shots
+
+  // (a) drag the hero all the way to the left / right wall (and past it): the WHOLE sprite (idle and attack pose) must stay on screen
+  const heroBox = () => ev(() => { const s = window.__OF.state.sim, p = s.p, A = window.OF.Art, D = window.OF.D;
+    const h = D.SPRITE_H.hero[p.form], g = p.form > 0 ? D.FORMS[p.form].glow : null;
+    const cw = Math.max(A.battle('hero', p.form, null, h, g).cw, A.battle('hero', p.form, 'atk', h, g).cw);
+    const fy = p.y + h * 0.3, top = fy - A.battle('hero', p.form, null, h, g).h;
+    return { x: Math.round(p.x), y: Math.round(p.y), x0: Math.round(p.x - cw / 2), x1: Math.round(p.x + cw / 2), top: Math.round(top), feet: Math.round(fy), pose: window.OF.Render.heroPose }; });
+  const dragTo = async (dx, dy) => {
+    const p = await ev(() => ({ x: window.__OF.state.sim.p.x }));
+    const sx = U_clamp(p.x, 60, 330);
+    await page.mouse.move(sx, 720); await page.mouse.down();
+    await page.mouse.move(sx + dx, 720 + dy, { steps: 30 }); await wait(500); await page.mouse.up(); await wait(250);
+  };
+  const U_clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const edge = {};
+  await dragTo(-420, 0); await dragTo(-200, 0); // keep pushing into the wall
+  edge.left = await heroBox();
+  await shot('a1_edge_left_hero_whole');
+  await dragTo(420, 0); await dragTo(420, 0); await dragTo(200, 0);
+  edge.right = await heroBox();
+  await shot('a2_edge_right_hero_whole');
+  await dragTo(0, 300); edge.bottom = await heroBox();
+  await dragTo(0, -400); edge.top = await heroBox();
+  // (b) attack pose: tap at the wall and freeze the frame while the 0.12s attack pose is up
+  await dragTo(-420, 300);
+  let gotPose = false;
+  for (let i = 0; i < 10 && !gotPose; i++) {
+    await acceptPrompt();
+    await ev(() => { window.__OF.state.sim.p.swing = null; });
+    await page.mouse.move(195, 760); await page.mouse.down(); await page.mouse.up();
+    gotPose = await page.waitForFunction(() => { if (window.OF.Render.heroPose === 'atk') { window.__OF.state.paused = true; return true; } return false; }, null, { timeout: 700, polling: 'raf' }).then(() => true, () => false);
+  }
+  if (!gotPose) console.error('no attack pose', await ev(() => { const s = window.__OF.state.sim; return JSON.stringify({ ph: s.phase, slot: s.slot.state, swing: s.p.swing, pose: window.OF.Render.heroPose, alive: s.enemies.filter((q) => !q.dead).length }); }));
+  edge.atk = await heroBox();
+  await wait(60);
+  await shot('b_attack_pose');
+  await ev(() => { window.__OF.state.paused = false; });
+  const inside = (b) => b.x0 >= 0 && b.x1 <= 390 && b.top >= 112 && b.feet <= 730;
+  const edgeOk = ['left', 'right', 'bottom', 'top', 'atk'].every((k) => edge[k] && inside(edge[k])) && edge.atk.pose === 'atk' && edge.left.x < 100 && edge.right.x > 290;
+  await heroHome(); await heroHome();
 
   for (let i = 0; i < 40; i++) { // drain the natural spin (accepting a late prompt) until the reels are idle
     await acceptPrompt();
@@ -94,7 +139,7 @@ fs.mkdirSync(OUT, { recursive: true });
   await page.waitForFunction(() => window.__OF.state.sim.slot.state === 'idle', null, { timeout: 6000 });
   await ev(() => { window.__OF.cheat.nextSlot({ reels: ['sword', 'sword', 'sword'], kind: 'jackpot', sym: 'sword', odd: -1 }); window.__OF.cheat.gauge(); });
   await wait(1550);
-  await shot('05_jackpot_fever');
+  await shot('05_jackpot_fever'); fs.copyFileSync(path.join(OUT, '05_jackpot_fever.png'), path.join(OUT, 'd_jackpot.png'));
   await wait(1200);
   await grabPerf('stage1_slot_jackpot');
 
@@ -113,6 +158,15 @@ fs.mkdirSync(OUT, { recursive: true });
   await ev(() => { window.__OF.cheat.stage(5); window.__OF.cheat.god(); });
   await page.waitForFunction(() => OF.Render.cut && OF.Render.cut.kind === 'boss' && OF.Render.cut.t > 0.7, null, { timeout: 8000 });
   await shot('07_boss_intro');
+  // (c) stage-5 boss with its barrier (bead shield) up, after the intro cut
+  await page.waitForFunction(() => !OF.Render.cut && window.__OF.state.sim.enemies.some((q) => q.boss && !q.dead && q.state !== 'enter'), null, { timeout: 8000 });
+  await heroHome();
+  // bring the boss to its first HP gate the same way the sim does (2/3 HP → bead barrier ×2)
+  await ev(() => { const s = window.__OF.state.sim, b = s.enemies.find((q) => q.boss && !q.dead); if (b && !(b.shield > 0)) { b.hp = Math.min(b.hp, b.maxHp * 0.66); } });
+  await page.waitForFunction(() => { const b = window.__OF.state.sim.enemies.find((q) => q.boss && !q.dead); return b && b.shield > 0; }, null, { timeout: 4000 }).catch(() => {});
+  await wait(500);
+  const barrier = await ev(() => { const b = window.__OF.state.sim.enemies.find((q) => q.boss && !q.dead); return b ? { id: b.bossId, shield: b.shield, stage: window.__OF.state.sim.stage } : null; });
+  await shot('c_boss5_barrier');
   await ev(() => window.__OF.perf(true));
   await ev(() => { window.__OF.cheat.bot(true); window.__OF.cheat.ult(); });
   await wait(4200);
@@ -121,6 +175,7 @@ fs.mkdirSync(OUT, { recursive: true });
   await heroHome();
   for (let i = 0; i < 6; i++) { await tapAt(195, 760); await wait(50); }
   await shot('08_boss_fight');
+
   await grabPerf('boss1');
   await ev(() => { window.__OF.cheat.bot(false); window.__OF.cheat.clear(); });
   await page.waitForFunction(() => window.__OF.state.sim.phase === 'awaken', null, { timeout: 8000 });
@@ -151,8 +206,7 @@ fs.mkdirSync(OUT, { recursive: true });
   await ev(() => { const s = window.__OF.state.sim; s.p.form = 2; s.recalc(); window.__OF.cheat.stage(12); window.__OF.cheat.god(); });
   await wait(2500);
   for (let i = 0; i < 12; i++) await tapAt(195, 760);
-  await acceptPrompt();
-  await page.waitForFunction(() => window.__OF.state.sim.slot.state === 'idle', null, { timeout: 6000 });
+  await drainSlot();
   await ev(() => { window.__OF.state.sim.gauge = 5; });
   await heroHome();
   for (let i = 0; i < 4; i++) await tapAt(195, 760);
@@ -162,8 +216,7 @@ fs.mkdirSync(OUT, { recursive: true });
   await ev(() => { window.__OF.perf(true); window.__OF.cheat.bot(true); });
   await wait(5000);
   await ev(() => window.__OF.cheat.bot(false));
-  await acceptPrompt();
-  await page.waitForFunction(() => window.__OF.state.sim.slot.state === 'idle', null, { timeout: 6000 });
+  await drainSlot();
   await ev(() => { window.__OF.state.sim.gauge = 5; });
   await heroHome();
   for (let i = 0; i < 10; i++) await tapAt(195, 760);
@@ -206,9 +259,9 @@ fs.mkdirSync(OUT, { recursive: true });
   const p95Max = Math.max(...Object.values(perf).map((q) => q.ivP95)); // real-time scenes only
   perf.soak_8x_info = soak8;
   const report = { url, viewport: '390x844@2x', consoleProblems: problems, externalRequests: external, pageErrorCounter: errs, nan: soak.nan,
-    debugOverlayInNormalBuild: dbgPresent, battleState, spinState, frameIntervalP95MaxMs: p95Max, perf, soak, soakWallSec: soakMs / 1000, simSpeed: 8 };
+    debugOverlayInNormalBuild: dbgPresent, battleState, spinState, barrier, edge, edgeOk, frameIntervalP95MaxMs: p95Max, perf, soak, soakWallSec: soakMs / 1000, simSpeed: 8 };
   fs.writeFileSync(path.join(OUT, 'e2e-report.json'), JSON.stringify(report, null, 2));
   console.log(JSON.stringify(report, null, 2));
   await browser.close();
-  if (problems.length || external.length || errs || soak.nan || dbgPresent || p95Max > 22 || battleState.alive < 3 || !spinState || spinState.alive < 2 || spinState.enemyFeetMax >= spinState.sheetTop) process.exit(1);
+  if (problems.length || external.length || errs || soak.nan || dbgPresent || p95Max > 22 || battleState.alive < 3 || !edgeOk || !barrier || !(barrier.shield > 0) || !spinState || spinState.alive < 2 || spinState.enemyFeetMax >= spinState.sheetTop) process.exit(1);
 })().catch((e) => { console.error(e); process.exit(1); });
