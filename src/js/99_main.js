@@ -54,7 +54,7 @@
     S.mode = 'game'; S.paused = false; S.lastPhase = null; S.resultShown = false; S.endT = 0;
     R.parts = []; R.texts = []; R.rings = []; R.lines = []; R.banners = []; R.cut = null; R.trail = [];
     R.decalG.clearRect(0, 0, U.W, U.H);
-    R.bgTheme = 0; R.bgFrom = null;
+    R.bgTheme = 0; R.bgFrom = null; R.eliteSeen = {}; R.eliteBan = null; R.themeBan = null;
     R.hints = !(S.meta.runs >= 2); R.hintT = 0; R.hintA = R.hints ? 1 : 0; R.used = {};
     if (BOT) S.bot = new OF.Bot(S.sim, 99, 'random');
     UI.hide();

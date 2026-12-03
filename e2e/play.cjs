@@ -5,7 +5,7 @@ const fs = require('fs');
 const path = require('path');
 const ROOT = path.join(__dirname, '..');
 const D_BOSS = [5, 10, 15, 20];
-const OUT = path.join(ROOT, 'shots', process.env.ROUND || 'r6');
+const OUT = path.join(ROOT, 'shots', process.env.ROUND || 'r7');
 fs.mkdirSync(OUT, { recursive: true });
 
 (async () => {
@@ -282,7 +282,8 @@ fs.mkdirSync(OUT, { recursive: true });
       const cv = document.querySelector('canvas'), c = document.createElement('canvas'); c.width = 39; c.height = 84;
       const g = c.getContext('2d'); g.drawImage(cv, 0, 0, 39, 84); const d = g.getImageData(0, 0, 39, 84).data; let r = 0, gg = 0, b = 0;
       for (let i = 0; i < d.length; i += 4) { r += d[i]; gg += d[i + 1]; b += d[i + 2]; } const n = d.length / 4;
-      const R = window.OF.Render; return { theme: window.__OF.state.sim.plan.theme, name: window.OF.D.THEMES[window.__OF.state.sim.plan.theme].name, mean: [r / n, gg / n, b / n].map(Math.round), p95: window.__OF.perf().ivP95, bgCached: Object.keys(R.bgCache).length };
+      const bb = (() => { const c2 = document.createElement('canvas'); c2.width = 39; c2.height = 36; const g2 = c2.getContext('2d'); g2.drawImage(cv, 0, cv.height * 200 / 844, cv.width, cv.height * 360 / 844, 0, 0, 39, 36); const q = g2.getImageData(0, 0, 39, 36).data; const m = [0, 0, 0]; for (let i = 0; i < q.length; i += 4) { m[0] += q[i]; m[1] += q[i + 1]; m[2] += q[i + 2]; } return m.map((v) => Math.round(v / (q.length / 4))); })();
+      const R = window.OF.Render; return { battleBand: bb, theme: window.__OF.state.sim.plan.theme, name: window.OF.D.THEMES[window.__OF.state.sim.plan.theme].name, mean: [r / n, gg / n, b / n].map(Math.round), p95: window.__OF.perf().ivP95, bgCached: Object.keys(R.bgCache).length };
     });
     info.stage = n; themes.push(info);
     info.png = (await page3.screenshot()).toString('base64');
@@ -291,17 +292,28 @@ fs.mkdirSync(OUT, { recursive: true });
   for (let i = 0; i < themes.length; i++) for (let j = i + 1; j < themes.length; j++) { const a = themes[i].mean, b = themes[j].mean; minDist = Math.min(minDist, Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2])); }
   // theme banner shot at a theme change (stage 9 start), then the 5-shot grid
   await page3.evaluate(() => window.__OF.cheat.stage(9)); await page3.waitForTimeout(350);
-  const themeBan = await page3.evaluate(() => { const b = window.OF.Render.themeBan; return b ? { name: b.name, t: +b.t.toFixed(2), fade: +window.OF.Render.bgFade.toFixed(2) } : null; });
+  await page3.waitForTimeout(250);
+  const themeBan = await page3.evaluate(() => { const R = window.OF.Render, b = R.themeBan; return b ? { name: b.name, t: +b.t.toFixed(2), fade: +R.bgFade.toFixed(2), rect: R.themeBanRect } : null; });
+  // elite intro: plate under the track (not the middle third), once per run per foe
+  const eliteBan = await page3.evaluate(() => { const s = window.__OF.state.sim, R = window.OF.Render; R.eliteSeen = {}; R.eliteBan = null;
+    s.spawnEnemy('lantern', { x: 120, y: 320 }); const first = !!R.eliteBan; return { first }; });
+  await page3.waitForTimeout(120);
+  Object.assign(eliteBan, await page3.evaluate(() => { const R = window.OF.Render; return { rect: R.eliteBanRect, foe: R.eliteBan && R.eliteBan.foe }; }));
+  await page3.screenshot({ path: path.join(OUT, 'e_elite_plate.png') });
+  await page3.waitForTimeout(2200);
+  Object.assign(eliteBan, await page3.evaluate(() => { const s = window.__OF.state.sim, R = window.OF.Render; s.spawnEnemy('lantern', { x: 260, y: 320 }); return { second: !!R.eliteBan }; }));
+  await page3.waitForTimeout(100);
+  eliteBan.secondShown = await page3.evaluate(() => !!window.OF.Render.eliteBan);
   const grid = await ctx.newPage(); await grid.setViewportSize({ width: 1000, height: 452 });
   await grid.setContent('<body style="margin:0;background:#0b0a0f;display:flex;gap:4px;padding:4px;font:12px sans-serif;color:#F2E8D5">' + themes.map((t) =>
     '<div style="text-align:center"><img src="data:image/png;base64,' + t.png + '" style="width:195px;height:422px;display:block"><div>' + t.stage + '관 · ' + t.name + '</div></div>').join('') + '</body>');
-  await grid.waitForTimeout(300); await grid.screenshot({ path: path.join(OUT, 'b_themes.png') }); await grid.close();
+  await grid.waitForTimeout(300); await grid.screenshot({ path: path.join(OUT, 'b_themes2.png') }); await grid.close();
   for (const t of themes) delete t.png;
   const withinThemeDiffPct = await page3.evaluate(() => { const A = window.OF.Art, out = [];
     for (let t = 0; t < 5; t++) { const px = (v) => A.bg(t, 195, 422, v).getContext('2d').getImageData(0, 0, 195, 422).data; const a = px(0); let worst = 0;
       for (let v = 1; v < 4; v++) { const c = px(v); let d = 0; for (let i = 0; i < a.length; i += 4) d += (Math.abs(a[i] - c[i]) + Math.abs(a[i + 1] - c[i + 1]) + Math.abs(a[i + 2] - c[i + 2])) / 3; worst = Math.max(worst, d / (a.length / 4) / 2.55); }
       out.push(+worst.toFixed(2)); } return out; });
-  const themeCheck = { themes, minMeanColourDist: Math.round(minDist), distinctThemes: new Set(themes.map((t) => t.theme)).size, themeBan, withinThemeDiffPct };
+  const themeCheck = { themes, minMeanColourDist: Math.round(minDist), distinctThemes: new Set(themes.map((t) => t.theme)).size, themeBan, withinThemeDiffPct, eliteBan, battleBandMax: Math.max(...themes.map((t) => Math.max(...t.battleBand))) };
   // R6-3 relic grades / family sets: a 紅 vajra (flip → halo → 紅 stamp), then claw + twin completes the 殺 set
   await page3.evaluate(() => { const s = window.__OF.state.sim; s.relics = []; s.relicGrade = {}; s.recalc(); for (let i = 0; i < 10; i++) s.queue.push('grunt'); });
   await page3.waitForTimeout(1300);
@@ -438,5 +450,5 @@ fs.mkdirSync(OUT, { recursive: true });
   fs.writeFileSync(path.join(OUT, 'e2e-report.json'), JSON.stringify(report, null, 2));
   console.log(JSON.stringify(report, null, 2));
   await browser.close();
-  if (problems.length || external.length || errs || soak.nan || dbgPresent || p95Max > 22 || battleState.alive < 3 || !edgeOk || labelShot.intersections > 0 || labelShot.maxPer > 2 || labelShot.elites < 3 || cover.labelIntersections > 0 || cover.labelOverTwo > 0 || !contractOk || cover.framesWithCover > 0 || cover.frames < 600 || clearShot < 24 || purify.skipEarly || !barrier || !(barrier.shield > 0) || !spinState || spinState.alive < 2 || spinState.enemyFeetMax >= spinState.sheetTop || themeCheck.distinctThemes < 5 || themeCheck.minMeanColourDist < 12 || !themeCheck.themeBan || Math.max(...themeCheck.withinThemeDiffPct) > 8 || !relicCheck.stamp || relicCheck.stamp.grade !== 2 || relicCheck.setBefore || !relicCheck.setAfter || Math.abs(relicCheck.atkModDelta - 0.25) > 0.001 || !relicCheck.frenzy || !rankCheck.ok || !resultBtn.ok || !dailyCheck.ok) process.exit(1);
+  if (problems.length || external.length || errs || soak.nan || dbgPresent || p95Max > 22 || battleState.alive < 3 || !edgeOk || labelShot.intersections > 0 || labelShot.maxPer > 2 || labelShot.elites < 3 || cover.labelIntersections > 0 || cover.labelOverTwo > 0 || !contractOk || cover.framesWithCover > 0 || cover.frames < 600 || clearShot < 24 || purify.skipEarly || !barrier || !(barrier.shield > 0) || !spinState || spinState.alive < 2 || spinState.enemyFeetMax >= spinState.sheetTop || themeCheck.distinctThemes < 5 || themeCheck.minMeanColourDist < 12 || !themeCheck.themeBan || Math.max(...themeCheck.withinThemeDiffPct) > 8 || themeCheck.battleBandMax > 60 || !themeCheck.themeBan.rect || themeCheck.themeBan.rect.y0 < 124 || !themeCheck.eliteBan.rect || themeCheck.eliteBan.rect.y0 < themeCheck.themeBan.rect.y1 || themeCheck.eliteBan.rect.y1 > 281 || themeCheck.eliteBan.secondShown || !relicCheck.stamp || relicCheck.stamp.grade !== 2 || relicCheck.setBefore || !relicCheck.setAfter || Math.abs(relicCheck.atkModDelta - 0.25) > 0.001 || !relicCheck.frenzy || !rankCheck.ok || !resultBtn.ok || !dailyCheck.ok) process.exit(1);
 })().catch((e) => { console.error(e); process.exit(1); });

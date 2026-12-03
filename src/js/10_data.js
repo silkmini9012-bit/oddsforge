@@ -318,10 +318,10 @@
   /** Five journey themes, 4 stages each (1–4, 5–8, 9–12, 13–16, 17–20). Drawn procedurally in Art.theme. */
   D.THEMES = [
     { id: 'ink', name: '먹빛 산', sky: ['#1a1418', '#3a2c2a', '#7a5a40'], accent: '#FF6B2C', fog: '#cdb9a8', part: 'ash', sil: 'ridge', paint: 'bg_1' },
-    { id: 'temple', name: '폐사찰', sky: ['#0c120c', '#1e3220', '#4a5a28'], accent: '#E8A040', fog: '#d8c49a', part: 'smoke', sil: 'temple', paint: 'bg_2' },
-    { id: 'snow', name: '눈 고갯길', sky: ['#1a2230', '#3e5068', '#9aaabf'], accent: '#BFE6FF', fog: '#e8f2ff', part: 'snow', sil: 'pine', paint: null },
-    { id: 'ferry', name: '나루', sky: ['#0a1e22', '#1c4c4e', '#4e9488'], accent: '#5FE0C8', fog: '#bfe8e0', part: 'mist', sil: 'ferry', paint: null },
-    { id: 'imugi', name: '이무기 못', sky: ['#0a0616', '#26104e', '#4e1a78'], accent: '#7A5CFF', fog: '#b8a4ff', part: 'mist', sil: 'bones', paint: 'bg_3' },
+    { id: 'temple', name: '폐사찰', sky: ['#0a140a', '#1a3a1c', '#3a6a28'], accent: '#E8A040', fog: '#d8c49a', part: 'smoke', sil: 'temple', paint: 'bg_2' },
+    { id: 'snow', name: '눈 고갯길', sky: ['#1a2436', '#3e5478', '#94acd2'], accent: '#BFE6FF', fog: '#e8f2ff', part: 'snow', sil: 'pine', paint: 'bg_1' },
+    { id: 'ferry', name: '나루', sky: ['#08201a', '#16543e', '#3a9a72'], accent: '#5FE0C8', fog: '#bfe8e0', part: 'mist', sil: 'ferry', paint: 'bg_1' },
+    { id: 'imugi', name: '이무기 못', sky: ['#0b0814', '#291945', '#4d286a'], accent: '#8974e7', fog: '#c0b2f1', part: 'mist', sil: 'bones', paint: 'bg_3' },
   ];
   D.themeOf = function (s) { return Math.max(0, Math.min(D.THEMES.length - 1, Math.floor((s - 1) / 4))); };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

@@ -13,7 +13,7 @@
     cv: null, g: null, scale: 1, dpr: 1,
     parts: [], texts: [], rings: [], lines: [], banners: [], cut: null, flash: null,
     shakeM: 0, shakeX: 0, shakeY: 0, trail: [], stains: [], decalG: null,
-    comboPop: 0, comboShown: 0, time: 0, heroCv: null, hintT: 0, hintA: 0, hints: true, vibe: true, bgTheme: 0, bgVar: 0, bgFrom: null, bgFromVar: 0, bgFade: 0, themeBan: null,
+    comboPop: 0, comboShown: 0, time: 0, heroCv: null, hintT: 0, hintA: 0, hints: true, vibe: true, eliteSeen: {}, eliteBan: null, bgTheme: 0, bgVar: 0, bgFrom: null, bgFromVar: 0, bgFade: 0, themeBan: null,
     slotAnim: { reelPos: [0, 0, 0], stopped: [true, true, true], shown: [null, null, null], bounce: [0, 0, 0] },
     titleMode: false, bossIntro: null, reduced: false, maxParts: 300,
     act: new Map(), skip: {}, frameTxt: 0, laneFlip: false, corpses: [], slashes: [], hurtDir: 1, bgCache: {}, hudCache: null, safeB: 0, textMinY: 160,
@@ -192,7 +192,7 @@
         OF.Audio.play('heavy1');
         break;
       case 'mutant': text(e.x, Math.max(e.y, 140), D.MUTATIONS[e.mut].name + '!', D.MUTATIONS[e.mut].color, 15, { max: 1.4, vy: -20 }); break;
-      case 'elite': banner(D.FOES[e.foe].name + ' 출현', D.FOES[e.foe].desc, D.FOES[e.foe].color, 2.0, { small: true, foe: e.foe }); break;
+      case 'elite': if (!R.eliteSeen[e.foe]) { R.eliteSeen[e.foe] = 1; R.eliteBan = { foe: e.foe, t: 0, dur: 2.0 }; } break; // top plate, once per run per foe
       case 'revive': burst(e.x, e.y, 20, '#B8F4FF', 260, { kind: 'shard', life: 0.6 }); text(e.x, e.y - 30, '유리 변이 부활', '#B8F4FF', 14); break;
       case 'comboTier': {
         const T = D.COMBO_TIERS[e.tier];
@@ -352,6 +352,7 @@
     R.shakeX = (U.rand() - 0.5) * 2 * m; R.shakeY = (U.rand() - 0.5) * 2 * m;
     if (R.bgFade > 0) R.bgFade = Math.max(0, R.bgFade - dt / 0.8);
     if (R.themeBan) { R.themeBan.t += dt; if (R.themeBan.t >= R.themeBan.dur) R.themeBan = null; }
+    if (R.eliteBan) { R.eliteBan.t += dt; if (R.eliteBan.t >= R.eliteBan.dur) R.eliteBan = null; }
     if (R.relicGet) { R.relicGet.t += (sim && sim.slowT > 0 ? dt * sim.slowScale : dt); if (R.relicGet.t >= R.relicGet.dur) R.relicGet = null; }
     if (R.setFx) { R.setFx.t += dt; if (R.setFx.t >= R.setFx.dur) R.setFx = null; }
     for (const st of R.stains) st.t += dt;
@@ -414,7 +415,7 @@
     if (!X.screen) drawScreenFx(g, sim);
     if (!X.hud) drawHUD(g, sim);
     if (!X.slot) drawSlot(g, sim);
-    if (!X.banners) { drawPurify(g, sim); drawBanners(g); drawThemeBan(g); drawRelicGet(g); drawSetFx(g); }
+    if (!X.banners) { drawPurify(g, sim); drawBanners(g); drawThemeBan(g); drawEliteBan(g); drawRelicGet(g); drawSetFx(g); }
     if (!X.cut) drawCut(g, sim);
     setFlash(R.flash && !X.flash ? R.flash : null);
   };
@@ -505,6 +506,10 @@
     g.drawImage(bgLayer(R.bgTheme, R.bgVar), 0, 0);
     if (R.bgFade > 0 && R.bgFrom !== null) { g.globalAlpha = R.bgFade; g.drawImage(bgLayer(R.bgFrom, R.bgFromVar), 0, 0); g.globalAlpha = 1; }
     g.setTransform(k, 0, 0, k, R.shakeX * k, R.shakeY * k);
+    if (R.bgTheme === 4 || (R.bgFrom === 4 && R.bgFade > 0)) { // the imugi's body passes slowly under the pond (45s per crossing)
+      const a = R.bgTheme === 4 ? 1 - R.bgFade : R.bgFade, ph = (R.time / 45) % 1;
+      g.globalAlpha = 0.55 * a; g.drawImage(A.serpentShadow(), -380 + ph * (W + 400), 690 + Math.sin(R.time * 0.3) * 10, 360, 90); g.globalAlpha = 1;
+    }
     drawFog(g, R.bgTheme, R.bgFade > 0 ? 1 - R.bgFade : 1);
     if (R.bgFade > 0 && R.bgFrom !== null && R.bgFrom !== R.bgTheme) drawFog(g, R.bgFrom, R.bgFade);
     if (sim.rift) { g.globalCompositeOperation = 'overlay'; g.fillStyle = 'rgba(255,200,60,0.25)'; g.fillRect(0, 0, W, H); g.globalCompositeOperation = 'source-over'; }
@@ -590,13 +595,34 @@
     R.pipRect = { x0: 277, x1: 339, y0: 54, y1: 73 };
   }
 
+  /** Elite intro: compact plate under the track (below the theme plate), not over the middle of the field. */
+  function drawEliteBan(g) {
+    const b = R.eliteBan; if (!b) return;
+    const F = D.FOES[b.foe], a = Math.min(1, b.t / 0.15, (b.dur - b.t) / 0.3);
+    const y0 = R.ELITE_BAN_Y, hh = 40;
+    g.save(); g.globalAlpha = U.clamp01(a);
+    const gr = g.createLinearGradient(0, 0, W, 0);
+    gr.addColorStop(0, 'rgba(11,10,15,0)'); gr.addColorStop(0.12, 'rgba(11,10,15,0.85)'); gr.addColorStop(0.88, 'rgba(11,10,15,0.85)'); gr.addColorStop(1, 'rgba(11,10,15,0)');
+    g.fillStyle = gr; g.fillRect(0, y0, W, hh);
+    g.fillStyle = hexA(F.color, 0.8); g.fillRect(40, y0, W - 80, 1); g.fillRect(40, y0 + hh - 1, W - 80, 1);
+    const spr = A.battle('foe', b.foe, null, 46), ph = 44, pw = ph * (spr.cw / spr.ch);
+    g.drawImage(spr.img, 52 - pw / 2, y0 + hh - ph + 2, pw, ph);
+    g.textAlign = 'left'; g.textBaseline = 'middle';
+    g.font = '15px ' + FONT; g.lineWidth = 4; g.strokeStyle = '#0B0A0F'; const t1 = F.name + ' 출현';
+    g.strokeText(t1, 82, y0 + 12); g.fillStyle = F.color; g.fillText(t1, 82, y0 + 12);
+    g.fillStyle = '#F2E8D5'; g.fillText(fitText(g, F.desc, W - 82 - 36, 12, 'bold #px ' + FONT_B), 82, y0 + 29);
+    g.restore();
+    R.eliteBanRect = { x0: 0, x1: W, y0, y1: y0 + hh };
+  }
+  R.THEME_BAN_Y = 140; R.ELITE_BAN_Y = 158;
+
   /** Small theme-name plate under the HUD (1.2s) when a new theme begins. */
   function drawThemeBan(g) {
     const b = R.themeBan; if (!b) return;
     const k = b.t / b.dur, a = Math.min(1, b.t / 0.15, (b.dur - b.t) / 0.3);
     g.save(); g.globalAlpha = U.clamp01(a);
     g.font = '600 13px ' + FONT_B; g.textAlign = 'center'; g.textBaseline = 'middle';
-    const label = '― ' + b.name + ' ―', tw = g.measureText(label).width + 28, y = 132 - (1 - Math.min(1, k * 5)) * 6;
+    const label = '― ' + b.name + ' ―', tw = g.measureText(label).width + 28, y = R.THEME_BAN_Y + (1 - Math.min(1, k * 5)) * 6; // slides up into place, never above the track
     g.fillStyle = 'rgba(11,10,15,0.72)'; g.fillRect(W / 2 - tw / 2, y - 11, tw, 22);
     g.fillStyle = b.col; g.fillRect(W / 2 - tw / 2, y + 10, tw, 1.5);
     g.fillStyle = '#F2E8D5'; g.fillText(label, W / 2, y + 1);
@@ -609,7 +635,7 @@
     const kind = (D.THEMES[theme] || D.THEMES[0]).part, r = U.rand;
     if (kind === 'ash') { if (r() < dt * 9) part({ x: r() * W, y: 110, vx: 8 + r() * 10, vy: 22 + r() * 22, size: 1.4 + r() * 1.6, color: 'rgba(196,184,172,0.55)', max: 9, drag: 0, kind: 'ash' }); }
     else if (kind === 'smoke') { if (r() < dt * 6) { const sx = r() < 0.5 ? 30 + r() * 30 : 330 + r() * 30; part({ x: sx, y: 720 + r() * 40, vx: (r() - 0.5) * 8, vy: -18 - r() * 14, size: 3 + r() * 2, color: 'rgba(216,196,154,0.13)', max: 4.5, drag: 0, kind: 'puff' }); } }
-    else if (kind === 'snow') { if (r() < dt * 16) part({ x: r() * (W + 60) - 30, y: 108, vx: -12 + r() * 10, vy: 34 + r() * 34, size: 1 + r() * 1.7, color: 'rgba(240,248,255,0.8)', max: 12, drag: 0, kind: 'ink' }); }
+    else if (kind === 'snow') { if (r() < dt * 8) part({ x: r() * (W + 60) - 30, y: 108 + r() * 600, vx: (-12 + r() * 10) * 0.4, vy: (34 + r() * 34) * 0.4, size: 1 + r() * 1.7, color: 'rgba(240,248,255,0.8)', max: 12, drag: 0, kind: 'snow' }); } // half the flakes at 40% speed
     else if (r() < dt * 2.5) part({ x: -30, y: 300 + r() * 420, vx: 16 + r() * 12, vy: (r() - 0.5) * 4, size: 22 + r() * 14, color: theme === 4 ? 'rgba(184,164,255,0.05)' : 'rgba(191,232,224,0.06)', max: 6, drag: 0, kind: 'ink' });
   }
 
@@ -1206,7 +1232,7 @@
     const a = 1 - p.t / p.max;
     if (a <= 0) return;
     if (p.add) g.globalCompositeOperation = 'lighter';
-    g.globalAlpha = U.clamp01(a * (p.kind === 'ember' ? 0.8 : 1));
+    g.globalAlpha = U.clamp01(a * (p.kind === 'ember' ? 0.8 : p.kind === 'snow' ? Math.min(1, p.t / 0.8) : 1));
     g.fillStyle = p.color;
     if (p.kind === 'leaf' || p.kind === 'shard') {
       g.save(); g.translate(p.x, p.y); g.rotate(p.rot);
@@ -1214,7 +1240,7 @@
       g.restore();
     } else if (p.kind === 'streak') {
       g.fillRect(p.x - 0.75, p.y - 10, 1.5, 20);
-    } else if (p.kind === 'ink' || p.kind === 'puff') {
+    } else if (p.kind === 'ink' || p.kind === 'puff' || p.kind === 'snow') {
       g.beginPath(); g.arc(p.x, p.y, p.size * (p.kind === 'puff' ? 1 + p.t * 3 : 1), 0, 7); g.fill();
     } else {
       g.fillRect(p.x - p.size / 2, p.y - p.size / 2, p.size, p.size);

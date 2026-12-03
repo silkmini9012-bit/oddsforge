@@ -1,0 +1,434 @@
+{
+  "url": "file:///home/user/oddsforge/dist/index.html",
+  "viewport": "390x844@2x",
+  "consoleProblems": [],
+  "externalRequests": [],
+  "pageErrorCounter": 0,
+  "nan": 0,
+  "debugOverlayInNormalBuild": false,
+  "battleState": {
+    "alive": 3,
+    "combo": 14,
+    "enemyYs": [
+      324,
+      337,
+      322
+    ],
+    "heroY": 608
+  },
+  "labelShot": {
+    "labels": [
+      "warn",
+      "name",
+      "name",
+      "hint",
+      "hint"
+    ],
+    "maxPer": 2,
+    "intersections": 0,
+    "elites": 4
+  },
+  "contractOk": true,
+  "clearShot": 199,
+  "purify": {
+    "stage": 5,
+    "souls": 15,
+    "skipEarly": false
+  },
+  "cover": {
+    "frames": 1552,
+    "framesWithCover": 0,
+    "minRectToCorePx": 27,
+    "labelFrames": 692,
+    "labelIntersections": 0,
+    "labelOverTwo": 0
+  },
+  "themeCheck": {
+    "themes": [
+      {
+        "battleBand": [
+          53,
+          43,
+          41
+        ],
+        "theme": 0,
+        "name": "먹빛 산",
+        "mean": [
+          43,
+          36,
+          35
+        ],
+        "p95": 16.7,
+        "bgCached": 1,
+        "stage": 1
+      },
+      {
+        "battleBand": [
+          38,
+          46,
+          26
+        ],
+        "theme": 1,
+        "name": "폐사찰",
+        "mean": [
+          33,
+          35,
+          23
+        ],
+        "p95": 16.7,
+        "bgCached": 2,
+        "stage": 5
+      },
+      {
+        "battleBand": [
+          42,
+          44,
+          52
+        ],
+        "theme": 2,
+        "name": "눈 고갯길",
+        "mean": [
+          45,
+          47,
+          54
+        ],
+        "p95": 16.8,
+        "bgCached": 2,
+        "stage": 9
+      },
+      {
+        "battleBand": [
+          32,
+          52,
+          44
+        ],
+        "theme": 3,
+        "name": "나루",
+        "mean": [
+          34,
+          51,
+          44
+        ],
+        "p95": 16.7,
+        "bgCached": 2,
+        "stage": 13
+      },
+      {
+        "battleBand": [
+          44,
+          32,
+          53
+        ],
+        "theme": 4,
+        "name": "이무기 못",
+        "mean": [
+          41,
+          32,
+          48
+        ],
+        "p95": 16.8,
+        "bgCached": 2,
+        "stage": 17
+      }
+    ],
+    "minMeanColourDist": 14,
+    "distinctThemes": 5,
+    "themeBan": {
+      "name": "눈 고갯길",
+      "t": 0.6,
+      "fade": 0.25,
+      "rect": {
+        "x0": 137.0869140625,
+        "x1": 252.9130859375,
+        "y0": 129,
+        "y1": 152
+      }
+    },
+    "withinThemeDiffPct": [
+      0.58,
+      1.22,
+      1.4,
+      1.11,
+      0.8
+    ],
+    "eliteBan": {
+      "first": false,
+      "rect": {
+        "x0": 0,
+        "x1": 390,
+        "y0": 158,
+        "y1": 198
+      },
+      "foe": "lantern",
+      "second": false,
+      "secondShown": false
+    },
+    "battleBandMax": 53
+  },
+  "relicCheck": {
+    "a0": 11.6,
+    "heavyMulHong": 1.672,
+    "slowT": 0.25,
+    "stamp": {
+      "grade": 2,
+      "t": 0.29
+    },
+    "setBefore": false,
+    "setAfter": true,
+    "atkModDelta": 0.25,
+    "frenzy": true,
+    "famN": {
+      "sal": 3,
+      "su": 0,
+      "un": 0
+    }
+  },
+  "rankCheck": {
+    "runs": [
+      {
+        "rank": 1,
+        "saved": 1,
+        "atkDelta": 0.12,
+        "lv": "Lv1",
+        "tag": "첫 계약",
+        "auto": 0,
+        "resultLine": "이번 판 계약: 破 Lv1"
+      },
+      {
+        "rank": 2,
+        "saved": 2,
+        "atkDelta": 0.16,
+        "lv": "Lv2",
+        "tag": "승급 Lv1→2",
+        "auto": 1,
+        "resultLine": "이번 판 계약: 破 → Lv2 승급"
+      },
+      {
+        "rank": 3,
+        "saved": 3,
+        "atkDelta": 0.2,
+        "lv": "Lv3",
+        "tag": "승급 Lv2→3",
+        "auto": 1,
+        "resultLine": "이번 판 계약: 破 → Lv3 승급"
+      },
+      {
+        "rank": 3,
+        "saved": 3,
+        "atkDelta": 0.2,
+        "lv": "Lv3",
+        "tag": "최대",
+        "auto": 1,
+        "resultLine": "이번 판 계약: 破 Lv3 최대"
+      }
+    ],
+    "ranks": [
+      1,
+      2,
+      3,
+      3
+    ],
+    "ok": true
+  },
+  "resultBtn": {
+    "off": {
+      "text": "강화하고 한 판 더 (10영혼)6영혼 더 필요 · 누르면 영혼 제단",
+      "dim": true,
+      "act": "meta",
+      "souls": 4,
+      "w": 324,
+      "sw": 322,
+      "after": "meta"
+    },
+    "on": {
+      "text": "강화하고 한 판 더 (10영혼)체력 Lv0→1 · +8%",
+      "dim": false,
+      "act": "upgradeGo",
+      "arg": "hp",
+      "souls": 104,
+      "cheapest": {
+        "id": "hp",
+        "name": "체력",
+        "unit": "+8%",
+        "cost": 10,
+        "lv": 0,
+        "affordable": true,
+        "short": 0
+      },
+      "upg": {
+        "atk": 0,
+        "hp": 0,
+        "luck": 0,
+        "reroll": 0,
+        "gauge": 0
+      },
+      "startMs": 31,
+      "after": {
+        "lv": 1,
+        "souls": 94,
+        "saved": 1,
+        "phase": "contract"
+      }
+    },
+    "ok": true
+  },
+  "dailyCheck": {
+    "card": "오늘의 운명12월 3일運행운의 계약 Lv1 · 시작 운기 +35%銀오늘의 유물: 첫 제단 은(銀) 등급클리어 시 영혼 ×1.3 (하루 1회)",
+    "doneText": "오늘의 운명12월 3일運행운의 계약 Lv3 · 시작 운기 +59%銀오늘의 유물: 첫 제단 은(銀) 등급완료 ✓ · 재도전 가능 (보상 없음)",
+    "runs": [
+      {
+        "contract": "un",
+        "cards": 1,
+        "cleared": true,
+        "gained": 70,
+        "base": 54,
+        "bonus": 16,
+        "line": "오늘의 운명 클리어! 영혼 ×1.3 (+16)"
+      },
+      {
+        "contract": "un",
+        "cards": 1,
+        "cleared": true,
+        "gained": 54,
+        "base": 54,
+        "bonus": 0,
+        "line": "오늘의 운명 · 이미 완료 (보상 없음)"
+      },
+      {
+        "contract": "un",
+        "cards": 1,
+        "cleared": false,
+        "gained": 4,
+        "base": 4,
+        "bonus": 0,
+        "line": "오늘의 운명 · 이미 완료 (보상 없음)"
+      }
+    ],
+    "firstDrafts": "hellcoin,brazier,chilseong|021 ; stone,fan,samjok|002 ; bellcharm,brokencharm,vajra|001",
+    "mutCount": 3,
+    "sameContract": true,
+    "sameDrafts": true,
+    "sameMuts": true,
+    "ok": true
+  },
+  "spinState": {
+    "slot": "spinning",
+    "sheetTop": 650,
+    "alive": 7,
+    "enemyFeetMax": 483,
+    "heroY": 608
+  },
+  "barrier": {
+    "id": "dokkaebi",
+    "shield": 2,
+    "stage": 5
+  },
+  "edge": {
+    "left": {
+      "x": 79,
+      "y": 608,
+      "x0": 6,
+      "x1": 153,
+      "top": 493,
+      "feet": 658,
+      "pose": "idle"
+    },
+    "right": {
+      "x": 311,
+      "y": 608,
+      "x0": 238,
+      "x1": 385,
+      "top": 493,
+      "feet": 658,
+      "pose": "idle"
+    },
+    "bottom": {
+      "x": 311,
+      "y": 674,
+      "x0": 238,
+      "x1": 385,
+      "top": 559,
+      "feet": 724,
+      "pose": "idle"
+    },
+    "top": {
+      "x": 311,
+      "y": 420,
+      "x0": 238,
+      "x1": 385,
+      "top": 305,
+      "feet": 470,
+      "pose": "idle"
+    },
+    "atk": {
+      "x": 79,
+      "y": 674,
+      "x0": 6,
+      "x1": 153,
+      "top": 559,
+      "feet": 724,
+      "pose": "atk"
+    }
+  },
+  "edgeOk": true,
+  "frameIntervalP95MaxMs": 16.8,
+  "perf": {
+    "stage1_slot_jackpot": {
+      "frames": 600,
+      "ivP50": 16.7,
+      "ivP95": 16.7,
+      "workP50": 0.5,
+      "workP95": 1.7,
+      "workMax": 22.9
+    },
+    "boss1": {
+      "frames": 313,
+      "ivP50": 16.7,
+      "ivP95": 16.8,
+      "workP50": 0.6,
+      "workP95": 1.7,
+      "workMax": 2.8
+    },
+    "awakening_cut": {
+      "frames": 131,
+      "ivP50": 16.7,
+      "ivP95": 16.7,
+      "workP50": 0.2,
+      "workP95": 0.4,
+      "workMax": 0.5
+    },
+    "final_boss": {
+      "frames": 383,
+      "ivP50": 16.7,
+      "ivP95": 16.8,
+      "workP50": 0.7,
+      "workP95": 1.4,
+      "workMax": 5.2
+    },
+    "autoplay_1x": {
+      "frames": 600,
+      "ivP50": 16.7,
+      "ivP95": 16.8,
+      "workP50": 0.6,
+      "workP95": 3.6,
+      "workMax": 32.8
+    },
+    "soak_8x_info": {
+      "frames": 600,
+      "ivP50": 16.8,
+      "ivP95": 33.4,
+      "workP50": 2,
+      "workP95": 7.1,
+      "workMax": 88.1
+    }
+  },
+  "soak": {
+    "errors": 0,
+    "phase": "battle",
+    "stage": 20,
+    "nan": 0,
+    "gameSec": 260.4500000000918
+  },
+  "soakWallSec": 60,
+  "simSpeed": 8
+}
