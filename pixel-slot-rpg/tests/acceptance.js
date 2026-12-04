@@ -78,12 +78,15 @@ const nanCheck = () => {
     await page.waitForTimeout(1300);
     await page.screenshot({ path: out + '/1_gameover.png' });
     const go = await page.evaluate(() => ({ st: window.__ff.G.state, best: localStorage.getItem('fatefoundry.best') }));
-    await page.mouse.click(box.x + 195, box.y + 600);
+    await page.mouse.click(box.x + 195, box.y + 600);   // -> forge (R4)
+    await page.waitForTimeout(400);
+    const forgeSt = await page.evaluate(() => window.__ff.G.state);
+    await page.mouse.click(box.x + box.width * 97 / 195, box.y + box.height * 400 / 422); // START RUN
     await page.waitForTimeout(500);
     const re = await page.evaluate(() => ({ st: window.__ff.G.state, wave: window.__ff.G.wave, hp: window.__ff.H.hp, kills: window.__ff.G.kills }));
     ok('1a 60s play reached', st0 === 1 && playT >= 55, 'simulated ' + playT.toFixed(1) + 's, restarts ' + restarts + ', ' + JSON.stringify(mid));
     ok('1b death -> GAMEOVER, best saved', go.st === 3 && !!go.best, JSON.stringify(go).slice(0, 120));
-    ok('1c restart works', re.st === 1 && re.wave === 1 && re.kills === 0 && re.hp > 0, JSON.stringify(re));
+    ok('1c gameover -> forge -> restart works', forgeSt === 5 && re.st === 1 && re.wave === 1 && re.kills === 0 && re.hp > 0, JSON.stringify(re));
     ok('1d no NaN', maxNaN === 0, 'nan count ' + maxNaN);
     ok('1e 0 console errors/NaN warnings', page._errs.length === 0, page._errs.slice(0, 5).join(' | '));
     await page.context().close();
@@ -260,6 +263,35 @@ const nanCheck = () => {
     for (const k in r) if (r[k].topDiff || r[k].conDiff || r[k].blocks || r[k].alpha !== 1 || r[k].comp !== 'source-over') pass = false;
     ok('8 HUD crisp DPR' + dpr + ' (RUN/WAVE_CLEAR/EVOLVE/GAMEOVER)', pass, Object.entries(r).map(([k, x]) => k + ':top' + x.topDiff + '/con' + x.conDiff + '/blk' + x.blocks).join(' ') + ' scale ' + r.RUN.scale);
     ok('8 no console errors DPR' + dpr, page._errs.length === 0, page._errs.slice(0, 3).join(' | '));
+    await page.context().close();
+  }
+
+  // ---- Test 9 (R4): meta save survives reload; forge purchases; offline payout; v0 migration ----
+  {
+    const page = await newPage(browser, 390, 844);
+    const a = await page.evaluate(() => {
+      const F = window.__ff; const m = F.meta(); m.souls = 1000; m.ore = 100; m.stats.runs = 1;
+      F.forge.blade(); F.forge.sel(1, 3); F.forge.up(); F.forge.engrave && F.forge.sel(2, 5); F.forge.engrave(3); F.forge.relic(4);
+      const mm = F.meta(); return { souls: mm.souls, ore: mm.ore, blade: mm.blade, c13: mm.reels[1][3].l, c25: mm.reels[2][5].s, fate: mm.relics.fate };
+    });
+    await page.reload(); await page.waitForFunction(() => window.__ff && window.__ff.G); await page.waitForTimeout(300);
+    const b = await page.evaluate(() => { const m = window.__ff.meta(); return { souls: m.souls, ore: m.ore, blade: m.blade, c13: m.reels[1][3].l, c25: m.reels[2][5].s, fate: m.relics.fate }; });
+    ok('9a forge purchases persist across reload', JSON.stringify(a) === JSON.stringify(b) && b.blade === 2 && b.c13 === 2 && b.c25 === 3 && b.fate === 1 && b.souls === 1000 - 150 - 50 - 60, JSON.stringify(a) + ' / ' + JSON.stringify(b));
+    // offline: pretend we left 3 hours ago
+    // (closing the page stores lastSeen = now; then the clock moves 3 h forward before the next visit)
+    await page.context().addInitScript(() => { const o = Date.now; Date.now = function () { return o() + 3 * 3600 * 1000 + 5000; }; });
+    await page.reload(); await page.waitForFunction(() => window.__ff && window.__ff.G); await page.waitForTimeout(400);
+    const off = await page.evaluate(() => ({ o: window.__ff.G.offline, ore: window.__ff.meta().ore }));
+    await page.screenshot({ path: out + '/9_offline.png' });
+    await page.mouse.click(195, 500); await page.waitForTimeout(300);
+    const off2 = await page.evaluate(() => ({ o: window.__ff.G.offline, ore: window.__ff.meta().ore, st: window.__ff.G.state }));
+    ok('9b offline refinery payout (3h -> 30 ore) claim once', off.o && off.o.ore === 30 && off2.o === null && off2.ore === off.ore + 30 && off2.st === 0, JSON.stringify([off, off2]));
+    // v0 -> v1 migration and corrupt save
+    await page.context().addInitScript(() => { if (!sessionStorage.getItem('bad')) { sessionStorage.setItem('bad', '1'); localStorage.setItem('fatefoundry.meta', '{bad json'); } });
+    await page.reload(); await page.waitForFunction(() => window.__ff && window.__ff.G); await page.waitForTimeout(300);
+    const mg = await page.evaluate(() => { const m = window.__ff.meta(); return { v: m.v, reels: m.reels.length, bak: localStorage.getItem('fatefoundry.meta.bak') }; });
+    ok('9c corrupt save -> defaults v1, original kept as .bak', mg.v === 1 && mg.reels === 3 && mg.bak === '{bad json', JSON.stringify(mg));
+    ok('9d no console errors', page._errs.length === 0, page._errs.slice(0, 3).join(' | '));
     await page.context().close();
   }
 

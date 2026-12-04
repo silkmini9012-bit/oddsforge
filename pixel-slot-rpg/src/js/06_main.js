@@ -9,8 +9,12 @@ function onDown(e) {
   const p = toView(e), x = p[0], y = p[1];
   if (hitBtn(BTN_MUTE, x, y)) { setMute(!Snd.muted); return; }
   if (!spritesReady) return;
-  if (G.state === ST_TITLE) { resetRun(); return; }
-  if (G.state === ST_GAMEOVER) { if (G.goT > 1) resetRun(); return; }
+  if (G.state === ST_TITLE) { if (G.offline) { claimOffline(); return; } if (MS.stats.runs > 0) enterForge(); else resetRun(); return; }
+  if (G.state === ST_GAMEOVER) { if (G.goT > 1) enterForge(); return; }
+  if (G.state === ST_FORGE) { forgeTap(x, y); return; }
+  if (G.state === ST_CODEX) { codexTap(x, y); return; }
+  if (G.state === ST_DECIDE) { decideTap(x, y); return; }
+  if (G.state === ST_DUMMY) { dummyTap(x, y); return; }
   if (G.state === ST_WAVE_CLEAR && G.wc === 1) {
     for (let i = 0; i < 3; i++) { const cx = 6 + i * 62; if (x >= cx && x < cx + 58 && y >= 118 && y < 214) { pickCard(i); return; } }
     return;
@@ -58,8 +62,9 @@ function onKey(e) {
   sndInit();
   if (e.code === 'KeyM') { setMute(!Snd.muted); return; }
   if (!spritesReady) return;
-  if (G.state === ST_TITLE && (e.code === 'Enter' || e.code === 'Space')) { resetRun(); return; }
-  if (G.state === ST_GAMEOVER && G.goT > 1 && (e.code === 'Enter' || e.code === 'Space')) { resetRun(); return; }
+  if (G.state === ST_TITLE && (e.code === 'Enter' || e.code === 'Space')) { if (G.offline) claimOffline(); else if (MS.stats.runs > 0) enterForge(); else resetRun(); return; }
+  if (G.state === ST_FORGE && (e.code === 'Enter' || e.code === 'Space')) { startRunFromForge(); return; }
+  if (G.state === ST_GAMEOVER && G.goT > 1 && (e.code === 'Enter' || e.code === 'Space')) { enterForge(); return; }
   if (G.state === ST_WAVE_CLEAR && G.wc === 1 && (e.code === 'Digit1' || e.code === 'Digit2' || e.code === 'Digit3')) { pickCard(+e.code.slice(5) - 1); return; }
   if (e.code === 'Space') { input.spinPressed = 0.12; trySpin(); e.preventDefault(); }
   if (e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'KeyJ') { input.dashPressed = 0.12; tryDash(); }
@@ -125,6 +130,9 @@ window.__ff = {
     return c;
   },
   fps: function () { return fpsEMA; },
+  meta: function () { return MS; }, setMeta: function (m) { MS = migrateMeta(m); saveMeta(); }, reloadMeta: function () { MS = loadMeta(); },
+  update: update, STEP: STEP_MS / 1000, enterForge: enterForge, enterDummy: enterDummy, doExtract: doExtract, doDescend: doDescend, openDecide: openDecide, codexPct: codexPct, oddsTable: oddsTable, claimOffline: claimOffline,
+  forge: { blade: forgeBlade, up: forgeUpgradeCell, engrave: forgeEngrave, relic: forgeRelic, sel: function (k, i) { FG.sel = [k, i]; }, addCell: forgeAddCell },
   gfx: { view: view, render: render, scale: function () { return SCALE; }, VW: VW, VH: VH, ARENA_TOP: ARENA_TOP, ARENA_BOT: ARENA_BOT },
   sound: function () { return { started: Snd.started, state: Snd.ctx ? Snd.ctx.state : 'none', muted: Snd.muted }; },
   god: function (on) { H.mhp = on ? 1e6 : H.def.hp; H.hp = H.mhp; },

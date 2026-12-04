@@ -2,7 +2,7 @@
    Simulation: pools, hero, enemies, slot, waves, cards, evolution
    ================================================================ */
 const ST_TITLE = 0, ST_RUN = 1, ST_WAVE_CLEAR = 2, ST_GAMEOVER = 3, ST_EVOLVE = 4;
-const STATE_NAMES = ['TITLE', 'RUN', 'WAVE_CLEAR', 'GAMEOVER', 'EVOLVE'];
+const STATE_NAMES = ['TITLE', 'RUN', 'WAVE_CLEAR', 'GAMEOVER', 'EVOLVE', 'FORGE', 'CODEX', 'DECIDE', 'DUMMY'];
 // enemy states
 const E_SPAWN = 0, E_MOVE = 1, E_ATK = 2, E_HURT = 3, E_DIE = 4, E_CAST = 5, E_WIND = 6, E_CHARGE = 7;
 // hero anim states
@@ -50,7 +50,7 @@ const H = {
   cores: new Int8Array(8), mvx: 0, mvy: 0, counts: new Int16Array(8)
 };
 const SLOT = {
-  spinning: false, t: 0, mom: 3, killC: 0, pity: 0, combo: 0, res: new Int8Array(3),
+  spinning: false, t: 0, mom: 3, killC: 0, pity: 0, combo: 0, res: new Int8Array(3), cl: new Int8Array(3),
   strips: [new Int8Array(16), new Int8Array(16), new Int8Array(16)],
   pos: new Float32Array(3), from: new Float32Array(3), to: new Float32Array(3), dur: new Float32Array([0.45, 0.6, 0.75]),
   stopped: new Uint8Array(3), lastCell: new Int16Array(3), resolveT: 0, glow: 0, lastLabel: ''
@@ -124,7 +124,7 @@ function flash(col, a) { G.flash = Math.max(G.flash, a || 0.25); G.flashCol = co
 
 /* ---------------- hero stats ---------------- */
 function heroDmgMult() {
-  return (1 + 0.025 * (G.wave - 1)) * (1 + 0.08 * H.cores[CO_ATK]) * (H.buffDmgT > 0 ? 1.2 : 1) * (H.rushT > 0 ? 2 : 1);
+  return metaDmgMult() * (1 + 0.025 * (G.wave - 1)) * (1 + 0.08 * H.cores[CO_ATK]) * (H.buffDmgT > 0 ? 1.2 : 1) * (H.rushT > 0 ? 2 : 1);
 }
 function critChance() { return 0.05 + 0.1 * H.cores[CO_CRIT] + (H.buffCritT > 0 ? 0.25 : 0); }
 function heroSpeed() { return H.def.spd * (1 + 0.15 * H.cores[CO_SWIFT]); }
@@ -133,7 +133,8 @@ function enemyTimeScale() { return H.rushT > 0 ? 0.6 : 1; }
 function setClass(cls) {
   const ratio = H.hp / H.mhp;
   H.cls = cls; H.def = CLASSES[cls];
-  H.mhp = H.def.hp; H.hp = Math.max(1, Math.round(H.mhp * Math.max(ratio, 0.6)));
+  H.mhp = heroMaxHpBase(cls); H.hp = Math.max(1, Math.round(H.mhp * Math.max(ratio, 0.6)));
+  codexAdd('cls_' + cls, H.def.title);
 }
 
 /* ---------------- run lifecycle ---------------- */
@@ -149,9 +150,12 @@ function resetRun() {
   H.auras.length = 0; H.auraLv.fill(0); H.auraT.fill(0); H.cores.fill(0); H.counts.fill(0); H.swings = 0; H.starT = 0; H.skullT = 0;
   SLOT.spinning = false; SLOT.mom = 3; SLOT.killC = 0; SLOT.pity = 0; SLOT.combo = 0; SLOT.resolveT = 0; SLOT.glow = 0; SLOT.lastLabel = '';
   for (let r = 0; r < 3; r++) {
-    for (let i = 0; i < 16; i++) SLOT.strips[r][i] = rollSym();
+    const rc = MS.reels[r];
+    for (let i = 0; i < 16; i++) SLOT.strips[r][i] = rc[i % rc.length].s;
     SLOT.pos[r] = rndi(0, 15); SLOT.stopped[r] = 1;
   }
+  metaResetRun();
+  codexAdd('cls_wanderer', 'WANDERER');
   startWave(1);
   G.state = ST_RUN;
   musicSet(true, false);
@@ -193,7 +197,8 @@ function startWave(w) {
     for (let k = 0; k < 5; k++) { r -= W.w[k]; if (r < 0) { t = k; break; } }
     q.t = t; edgePoint(q);
     const vr = Math.random();
-    q.vr = vr < 0.025 ? 1 : vr < 0.05 ? 2 : 0; // 5% variant (2.5% gold / 2.5% void)
+    const vc = (G.depth || 1) >= 3 ? 0.075 : 0.025;
+    q.vr = vr < vc ? 1 : vr < vc * 2 ? 2 : 0; // 5% variant (2.5% gold / 2.5% void); 15% from depth 3
   }
   G.maxAlive = Math.min(40, 12 + (w - 1) * 4); // 12 on wave 1 -> 40 by wave 8
   G.spawnT = 0.3; G.burst = Math.min(10, G.maxAlive - 2);
@@ -205,11 +210,13 @@ function spawnEnemy(t, x, y, vr) {
   const d = ET[t], w = G.wave;
   e.id = G.eid++; e.t = t; e.def = d; e.vr = vr; e.m = EM[t][vr];
   e.x = x; e.y = y; e.kx = 0; e.ky = 0;
-  let hp = d.boss ? d.hp : d.hp * waveHpM(w);
+  const di = depthIdx(G.depth || 1);
+  let hp = (d.boss ? d.hp : d.hp * waveHpM(w)) * DEPTH_HP[di];
   if (vr === 1) hp *= 3;
   e.hp = e.mhp = Math.round(hp);
-  e.dmg = d.boss ? d.dmg : d.dmg * waveDmgM(w);
-  e.spd = d.spd * waveSpdM(w) * (vr === 2 ? 0.85 : 1);
+  e.dmg = (d.boss ? d.dmg : d.dmg * waveDmgM(w)) * DEPTH_DMG[di];
+  e.spd = d.spd * waveSpdM(w) * (vr === 2 ? 0.85 : 1) * (di >= 2 ? 1.15 : 1);
+  e.fateA = false; e.dummy = -1;
   e.st = E_SPAWN; e.at = 0; e.cd = rnd(0.3, 1); e.struck = false; e.flash = 0; e.face = x < H.x ? 1 : -1;
   e.slowT = 0; e.auraCd.fill(0); e.dashHit = -1; e.wob = Math.random() * 6.28; e.pulse = 2.2; e.ph = 1;
   e.tA = d.boss ? 5 : 0; e.tB = 0; e.hitHero = false; e.spark = 0;
@@ -219,7 +226,7 @@ function spawnEnemy(t, x, y, vr) {
     toast(vr === 1 ? 'GOLD VARIANT!' : 'VOID VARIANT!', vr === 1 ? 'y' : 'p');
     sfx('variant');
   }
-  if (d.boss) { G.bossRef = e; banner('FORGE TYRANT', 'r', 'FINAL WAVE', 'w', 2); sfx('boss'); shake(0.5); }
+  if (d.boss) { G.bossRef = e; banner(G.depth > 1 ? 'DEEP TYRANT' : 'FORGE TYRANT', 'r', G.depth > 1 ? 'DEPTH ' + G.depth : 'FINAL WAVE', 'w', 2); sfx('boss'); shake(0.5); }
   else if (d.elite) toast('ELITE: ' + AB[e.ab].name, 'o');
   return e;
 }
@@ -228,6 +235,7 @@ function spawnEnemy(t, x, y, vr) {
 function damageEnemy(e, dmg, crit, kx, ky, melee) {
   if (!e.on || e.st === E_DIE || e.st === E_SPAWN) return false;
   dmg = fin(dmg, 0);
+  if (G.state === ST_DUMMY) G.dum.dmg += Math.min(dmg, Math.max(0, e.hp));
   e.hp -= dmg; e.flash = 0.05;
   const kb = e.def.boss ? 0.05 : e.def.elite ? 0.3 : 1;
   e.kx += kx * kb; e.ky += ky * kb;
@@ -236,7 +244,8 @@ function damageEnemy(e, dmg, crit, kx, ky, melee) {
   else { num(e.x, hy, dmg, 'w', 1); fx('fx_spark', e.x + rnd(-2, 2), hy + rnd(-2, 2)); }
   if (melee && H.cls === 'reaper') healHero(dmg * 0.15, false);
   if (e.hp <= 0) killEnemy(e);
-  else if (!e.def.elite && !e.def.boss && e.st !== E_ATK) { e.st = E_HURT; e.at = 0; }
+  else if (e.def.boss) metaOnBossHit(e);
+  if (e.hp <= 0) { /* dead */ } else if (!e.def.elite && !e.def.boss && e.st !== E_ATK) { e.st = E_HURT; e.at = 0; }
   return true;
 }
 
@@ -247,6 +256,8 @@ function killEnemy(e) {
   for (let s = 0; s < ns; s++) { const a = Math.random() * 6.283, sp = rnd(30, 80); particle(e.x, hy, Math.cos(a) * sp, Math.sin(a) * sp - 40, 220, rnd(0.35, 0.6), d.deb[s % 3], 2); }
   particle(e.x, hy - 2, rnd(-4, 4), -22, -6, 0.9, e.vr === 2 ? C.PK : C.B3, 2); // soul wisp
   if (d.boss) { G.bossDie = 0.0001; }
+  metaOnKill(e);
+  if (G.state === ST_DUMMY) { G.dum.swing++; sfx('kill'); return; }
   sfx('kill');
   G.kills++;
   G.score += d.boss ? 1000 : d.elite ? 100 : 10;
@@ -259,7 +270,7 @@ function killEnemy(e) {
   if (e.vr === 1) orb(2, e.x, e.y - 2, 0, 0);
   if (e.vr === 2) orb(3, e.x, e.y - 2, 0, 0);
   if (d.elite || d.boss) { const o = orb(4, e.x, e.y - 4, 0, e.ab); if (o) { o.vx *= 0.3; o.vy *= 0.3; } }
-  if (d.boss) { G.victoryT = 2.6; banner('TYRANT FALLS', 'y', 'THE FORGE IS YOURS', 'w', 2.4); }
+  if (d.boss) { G.victoryT = 2.6; banner('TYRANT FALLS', 'y', 'EXTRACT OR DESCEND', 'w', 2.4); }
   // momentum refill: 1 per 8 kills
   SLOT.killC++;
   if (SLOT.killC >= 8) { SLOT.killC = 0; if (SLOT.mom < maxMom()) { SLOT.mom++; numS(H.x, H.y - 26, '+1 SPIN', 'p'); } }
@@ -282,6 +293,8 @@ function hurtHero(dmg, src, fx_, fy_) {
     const ab = Math.min(H.shield, dmg); H.shield -= ab; dmg -= ab;
     if (ab > 0) numS(H.x, H.y - 28, '-' + Math.round(ab), 'w');
   }
+  G.lastHit = src && src.def ? (src.def.boss ? 'boss' : src.def.elite ? 'elite' : src.def.ranged ? 'ranged' : 'swarm') : (fx_ !== undefined ? 'ranged' : G.lastHit);
+  if (dmg > 0) G.noHitT = 0;
   H.hp -= dmg; H.iT = 0.6; H.flash = 0.08;
   { // 3px recoil away from the source
     const sx = src ? src.x : fx_, sy = src ? src.y : fy_;
@@ -297,6 +310,7 @@ function hurtHero(dmg, src, fx_, fy_) {
     const dx = src.x - H.x, dy = src.y - H.y, l = Math.sqrt(dx * dx + dy * dy) || 1;
     damageEnemy(src, orig * 0.6 * heroDmgMult(), false, dx / l * 80, dy / l * 80, false);
   }
+  if (H.hp <= 0 && tryFateIntervention()) return;
   if (H.hp <= 0) {
     H.hp = 0; H.st = H_DEAD; H.at = 0; G.deadT = 0;
     banner('FALLEN', 'r', 'WAVE ' + G.wave, 'w', 2);
@@ -317,11 +331,20 @@ function nearestEnemy(x, y, maxD, exclude) {
 }
 
 function heroStrike() {
-  const d = H.def, mult = heroDmgMult();
-  const cx = H.x, cy = H.y - 7;
-  const half = d.arc * Math.PI / 360;
-  let any = false, anyCrit = false;
-  fx(d.fx, cx, cy, H.atkAng, d.range / 16, false, true);
+  const d = H.def, mult = heroDmgMult(), T = bladeT(), B = BLADE[T];
+  const cx = H.x, cy = H.y - 7, range = heroRange(), arc = heroArc();
+  const half = arc * Math.PI / 360;
+  let any = false, anyCrit = false, kills0 = G.kills, dum0 = G.dum ? G.dum.swing : 0;
+  // visible tier: one smear per hit fanned across the arc, gold (T3) / violet (T5) outer layer
+  const sc = range / 16, n = Math.min(B.hits, 5);
+  for (let k = 0; k < n; k++) {
+    const off = n > 1 ? (k / (n - 1) - 0.5) * Math.min(half * 1.2, 1.6) : 0;
+    fx(d.fx, cx, cy, H.atkAng + off, sc * (1 - k * 0.04), k & 1, true);
+  }
+  if (T >= 3) fx(T >= 5 ? 'fx_smear_p' : 'fx_smear_y', cx, cy, H.atkAng, sc * 1.15, false, true);
+  if (T >= 4) fx('fx_smear_y', cx, cy, H.atkAng + Math.PI, sc, true, true);
+  if (T >= 3) { ring(cx, H.y - 3, 4, 20 + (T - 3) * 8, 0.25, B.col, 0); const gh = grab(GHOSTS); if (gh) { const m = heroMeta(); gh.x = H.x - Math.cos(H.atkAng) * 4; gh.y = H.y; gh.m = m; gh.fi = animFrame(m, H.at); gh.flip = H.face < 0; gh.t = 0; } }
+  if (T >= 3) for (let k = 0; k < 4; k++) particle(H.x + rnd(-5, 5), H.y, rnd(-30, 30), rnd(-20, -5), 60, 0.3, C.P2, 1); // ground scuff
   sfx('swing');
   H.swings++;
   for (let i = 0; i < ENEMIES.length; i++) {
@@ -329,25 +352,35 @@ function heroStrike() {
     if (!e.on || e.st === E_DIE || e.st === E_SPAWN) continue;
     const dx = e.x - cx, dy = (e.y - e.def.h * 0.4) - cy;
     const dist = Math.sqrt(dx * dx + dy * dy);
-    if (dist > d.range + e.def.r) continue;
+    if (dist > range + e.def.r) continue;
     let da = Math.atan2(dy, dx) - H.atkAng;
     while (da > Math.PI) da -= 6.2832; while (da < -Math.PI) da += 6.2832;
     if (Math.abs(da) > half && dist > e.def.r + 4) continue;
     const crit = Math.random() < critChance();
-    const dmg = d.dmg * mult * (crit ? 2 : 1) * rnd(0.9, 1.1);
+    const dmg = d.dmg * B.hits * mult * (crit ? 2 : 1) * rnd(0.9, 1.1);
     const l = dist || 1;
-    damageEnemy(e, dmg, crit, dx / l * 18, dy / l * 18, true);
-    for (let s = 0, n = 3 + (crit ? 2 : 0); s < n; s++) particle(e.x - dx / l * 3, e.y - e.def.h * 0.45, rnd(-50, 50), rnd(-60, 10), 120, 0.25, s & 1 ? C.CR : C.YL, 1);
+    damageEnemy(e, dmg, crit, dx / l * B.kb, dy / l * B.kb, true);
+    const np = (T >= 2 ? 6 : 3) + (crit ? 2 : 0);
+    for (let s = 0; s < np; s++) particle(e.x - dx / l * 3, e.y - e.def.h * 0.45, rnd(-50, 50), rnd(-60, 10), 120, 0.25, s & 1 ? C.CR : (T >= 3 ? C.YL : C.L2), 1);
     any = true; if (crit) anyCrit = true;
+  }
+  // blade waves (T3: 1, T4: 3, T5: 5)
+  for (let k = 0; k < B.proj; k++) {
+    const pr = grab(PROJ); if (!pr) break;
+    const ang = H.atkAng + (B.proj > 1 ? (k / (B.proj - 1) - 0.5) * 0.9 : 0);
+    pr.k = 1; pr.x = cx; pr.y = cy; pr.vx = Math.cos(ang) * 150; pr.vy = Math.sin(ang) * 150; pr.t = 0; pr.life = 0.45;
+    pr.dmg = d.dmg * 1.2 * mult; pr.m = M.fx_slash; pr.hn = 0; pr.tgt = null;
   }
   if (H.cls === 'warden' && H.swings % 3 === 0) {
     ring(H.x, H.y - 4, 4, 32, 0.3, C.B3, 0);
     sfx('nova');
     areaDamage(H.x, H.y - 4, 32, d.dmg * mult * 0.6, 120, false);
   }
+  if (G.state === ST_DUMMY) { const k = G.dum.swing - dum0; if (k > G.dum.best) G.dum.best = k; }
   if (any) {
-    G.hitstop = Math.max(G.hitstop, anyCrit ? 0.16 : 0.07);
-    shake(anyCrit ? 0.35 : 0.15);
+    G.hitstop = Math.max(G.hitstop, anyCrit ? B.hs + 0.09 : B.hs);
+    shake((anyCrit ? 0.35 : 0.15) + 0.04 * (T - 1));
+    if (T >= 4) { G.lineT = 0.08; }
     sfx(anyCrit ? 'crit' : 'hit');
   }
 }
@@ -447,7 +480,7 @@ function updateHero(dt) {
     const want = H.moving ? H_RUN : H_IDLE;
     if (H.st !== want) { H.st = want; H.at = 0; }
     if (H.atkCd <= 0 && H.dashT <= 0) {
-      const t = nearestEnemy(H.x, H.y - 7, H.def.range + 10, null);
+      const t = nearestEnemy(H.x, H.y - 7, heroRange() + 10, null);
       if (t) {
         H.st = H_ATK; H.at = 0; H.struck = false; H.dir = 0;
         H.atkAng = Math.atan2((t.y - t.def.h * 0.4) - (H.y - 7), t.x - H.x);
@@ -579,6 +612,7 @@ function addAura(k) {
   } else {
     if (H.auras.length >= 3) { const old = H.auras.shift(); H.auraLv[old] = 0; }
     H.auras.push(k); H.auraLv[k] = 1; H.auraT[k] = 0.5;
+    codexAdd('aura_' + k, AB[k].name);
     banner(AB[k].name, AB[k].col, 'AURA ABSORBED', 'w', 1.4);
   }
 }
@@ -882,15 +916,9 @@ function trySpin() {
   G.stats.spins++;
   // decide result (luck-first: reels lean toward matching; pity guarantees a triple every 5 dry spins)
   const r = SLOT.res;
-  if (SLOT.pity >= 4) {
-    let s = rollSym(); while (s > 4) s = rollSym();
-    r[0] = r[1] = r[2] = s;
-  } else {
-    r[0] = rollSym();
-    r[1] = Math.random() < 0.34 ? r[0] : rollSym();
-    if (r[0] === r[1]) r[2] = Math.random() < 0.3 ? r[0] : rollSym();
-    else r[2] = Math.random() < 0.2 ? (Math.random() < 0.5 ? r[0] : r[1]) : rollSym();
-  }
+  const force = G.fateAlign > 0 || SLOT.pity >= 4;
+  if (G.fateAlign > 0) G.fateAlign = 0;
+  metaRoll(force);
   for (let k = 0; k < 3; k++) {
     SLOT.from[k] = SLOT.pos[k];
     const target = Math.floor(SLOT.pos[k]) + 12 + k * 4;
@@ -936,11 +964,11 @@ function resolveSlot() {
 // returns true when any match happened
 function applySlot(r, powerMul, isEcho) {
   const a = r[0], b = r[1], c = r[2];
-  const p = (1 + 0.1 * Math.min(SLOT.combo, 5)) * powerMul;
+  const p = (1 + 0.1 * Math.min(SLOT.combo, 5)) * powerMul * slotLevelMul(r);
   const mult = heroDmgMult();
   SLOT.glow = 0.6;
   if (a === b && b === c) {
-    if (!isEcho) { SLOT.pity = 0; G.stats.triples++; H.counts[a]++; }
+    if (!isEcho) { SLOT.pity = 0; G.stats.triples++; H.counts[a]++; if (a === S_COIN) G.coinTriples++; }
     let label = '';
     if (a === S_SWORD) {
       label = 'BLADE STORM';
@@ -1071,7 +1099,7 @@ function pickCard(i) {
   if (i < 0 || i > 2) return false;
   if (G.wave >= WAVE_COUNT) return false;
   const c = G.cards[i];
-  if (c.kind === 0) { addCore(c.id); banner(CORES[c.id].name, 'c', 'CORE x' + H.cores[c.id], 'w', 1.2); }
+  if (c.kind === 0) { addCore(c.id); codexAdd('core_' + c.id, CORES[c.id].name); banner(CORES[c.id].name, 'c', 'CORE x' + H.cores[c.id], 'w', 1.2); }
   else if (c.kind === 1) addAura(c.id);
   else if (c.id === 1) { G.gold += 60; G.score += 60; banner('TREASURE', 'y', '+60 GOLD', 'w', 1.2); }
   else { healHero(H.mhp * 0.35, true); G.gold += 25; G.score += 25; banner('MENDED', 'g', '+35% HP +25 GOLD', 'y', 1.2); }
@@ -1092,15 +1120,16 @@ function updateWaves(dt) {
     if (G.spawnT <= 0 && G.alive < G.maxAlive) {
       const q = G.queue[G.qIdx++];
       spawnEnemy(q.t, q.x, q.y, q.vr);
-      G.spawnT = G.burst > 0 ? 0.14 : Math.max(0.2, 0.7 - 0.04 * G.wave) * rnd(0.6, 1.2);
+      G.spawnT = (G.burst > 0 ? 0.14 : Math.max(0.2, 0.7 - 0.04 * G.wave) * rnd(0.6, 1.2)) * (G.ease ? 1.15 : 1);
       if (G.burst > 0) G.burst--;
       if (ET[q.t].elite || ET[q.t].boss) G.spawnT = 1.2;
     }
   } else if (G.alive === 0 && G.victoryT <= 0 && H.st !== H_DEAD) {
-    if (G.wave >= WAVE_COUNT) { if (!G.bossRef && G.victoryT <= 0 && G.state === ST_RUN) endRun(true); return; }
+    if (G.wave >= WAVE_COUNT) { if (!G.bossRef && G.victoryT <= 0 && G.state === ST_RUN) openDecide(); return; }
     // wave clear
     G.state = ST_WAVE_CLEAR; G.wc = 0; G.wcT = 0;
     G.score += 250;
+    addSouls(4 * G.wave * soulMul());
     if (SLOT.mom < maxMom()) SLOT.mom++;
     banner('WAVE ' + G.wave + ' CLEAR', 'y', '+1 SPIN', 'p', 1.2);
     sfx('wave');
@@ -1118,6 +1147,9 @@ function updateWaveClear(dt) {
 
 /* ---------------- top-level step ---------------- */
 function endRun(victory) {
+  if (G.state === ST_GAMEOVER || G.state === ST_DECIDE) return;
+  if (victory) { openDecide(); return; }
+  bankRun(false);
   G.state = ST_GAMEOVER; G.goT = 0; G.victory = victory;
   musicSet(true, false);
   const b = G.best;
@@ -1130,7 +1162,13 @@ function endRun(victory) {
 function update(dt) {
   G.time += dt;
   updateSlotTitleFx(dt);
-  if (G.state === ST_TITLE) { updateMisc(dt); return; }
+  if (G.slowT > 0) { G.slowT -= dt; dt *= 0.3; }
+  if (G.claimT > 0) G.claimT -= dt;
+  if (FG.msgT > 0) FG.msgT -= dt;
+  if (G.lineT > 0) G.lineT -= dt;
+  if (G.state === ST_TITLE || G.state === ST_FORGE || G.state === ST_CODEX) { updateMisc(dt); return; }
+  if (G.state === ST_DECIDE) { G.decT += dt; updateMisc(dt); updateOrbs(dt); return; }
+  if (G.state === ST_DUMMY) { updateDummy(dt); return; }
   if (G.state === ST_GAMEOVER) { G.goT += dt; updateMisc(dt); updateOrbs(dt); return; }
   if (G.state === ST_EVOLVE) { updateEvolve(dt); updateMisc(dt); return; }
   if (G.hitstop > 0) { G.hitstop -= dt; return; }
@@ -1148,7 +1186,8 @@ function update(dt) {
   updateSlot(dt);
   updateMisc(dt);
   updateWaves(dt);
+  metaUpdateRun(dt);
   if (H.st === H_DEAD) { G.deadT += dt; if (G.deadT > 1.8) endRun(false); }
-  if (G.victoryT > 0) { G.victoryT -= dt; if (G.victoryT <= 0) endRun(true); }
+  if (G.victoryT > 0) { G.victoryT -= dt; if (G.victoryT <= 0) openDecide(); }
 }
 function updateSlotTitleFx(dt) { /* reserved for title idle animation timing */ }

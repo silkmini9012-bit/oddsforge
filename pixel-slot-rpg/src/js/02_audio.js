@@ -106,6 +106,9 @@ const SFX = {
   variant() { const t = Snd.ctx.currentTime; tone('square', 1568, 0, t, 0.08, 0.1); tone('square', 2093, 0, t + 0.08, 0.15, 0.1); },
   buff() { const t = Snd.ctx.currentTime; tone('triangle', 440, 880, t, 0.15, 0.16); },
   nova() { const t = Snd.ctx.currentTime; noiseHit(t, 0.35, 0.3, 'lowpass', 4000, 150); tone('sine', 160, 40, t, 0.35, 0.25); },
+  heart() { const t = Snd.ctx.currentTime; tone('sine', 70, 45, t, 0.12, 0.3); tone('sine', 65, 40, t + 0.16, 0.14, 0.24); },
+  fate() { const t = Snd.ctx.currentTime; noiseHit(t, 0.5, 0.35, 'highpass', 2000, 9000); tone('triangle', 1760, 220, t, 0.8, 0.2); },
+  buy() { const t = Snd.ctx.currentTime; tone('square', 784, 0, t, 0.06, 0.1); tone('square', 1175, 0, t + 0.06, 0.06, 0.1); tone('square', 1568, 0, t + 0.12, 0.12, 0.1); },
   miss() { const t = Snd.ctx.currentTime; tone('square', 220, 160, t, 0.15, 0.1); },
   boss() { const t = Snd.ctx.currentTime; tone('sawtooth', 55, 40, t, 0.9, 0.25); noiseHit(t, 0.9, 0.2, 'lowpass', 600, 80); },
 };

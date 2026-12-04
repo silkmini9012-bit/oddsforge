@@ -1293,6 +1293,8 @@ def build_fx():
     add('fx_smear_b', smear((CR, B3, B2)), 20, (20, 20), loop=False, do_outline=False)
     add('fx_smear_g', smear((CR, G3, G2)), 20, (20, 20), loop=False, do_outline=False)
     add('fx_smear_v', smear((CR, YL, V2)), 20, (20, 20), loop=False, do_outline=False)
+    add('fx_smear_y', smear((CR, YL, BR3)), 20, (20, 20), loop=False, do_outline=False)
+    add('fx_smear_p', smear((CR, PK, V2)), 20, (20, 20), loop=False, do_outline=False)
     cvs = Cv(12, 4)
     cvs.ell(5.5, 1.5, 5.5, 1.6, D1)
     cvs.rect(3, 1, 8, 2, K)

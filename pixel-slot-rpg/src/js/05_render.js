@@ -133,6 +133,7 @@ function drawHero() {
     spr(g.m, g.fi, g.x, g.y, g.flip, true, true);
   }
   v.globalAlpha = 1;
+  drawTierAura();
   const m = heroMeta();
   const flip = H.face < 0 && (H.dir === 0 || H.st === H_ATK || H.st === H_HURT || H.st === H_DEAD || H.st === H_IDLE);
   const blink = H.iT > 0 && H.dashT <= 0 && H.st !== H_DEAD && (((G.time * 16) | 0) & 1);
@@ -251,6 +252,7 @@ function drawWorld() {
     v.fillStyle = PAL[C.V1]; v.fillRect(0, ARENA_TOP, VW, ARENA_BOT - ARENA_TOP);
     v.globalAlpha = 1;
   }
+  if (G.lineT > 0) { rectP(0, Math.round(H.y - 8 + camY), VW, 1, C.CR); rectP(0, Math.round(H.y - 6 + camY), VW, 1, C.YL); }
   if (H.hp > 0 && H.hp < H.mhp * 0.25 && (((G.time * 3) | 0) & 1)) { v.globalAlpha = 0.12; v.fillStyle = PAL[C.R1]; v.fillRect(0, ARENA_TOP, VW, ARENA_BOT - ARENA_TOP); v.globalAlpha = 1; }
 }
 
@@ -269,8 +271,8 @@ function drawHUD() {
   spr(M[Snd.muted ? 'icon_sound_off' : 'icon_sound_on'], 0, 187, 7);
   spr(M.icon_gold, 0, 6, 18);
   text('' + G.gold, 12, 14, 'y', 0);
-  spr(M.icon_kills, 0, 46, 18);
-  text('' + G.kills, 52, 14, 'w', 0);
+  spr(M.icon_gem, 0, 46, 18);
+  text(fmtN(G.souls || 0), 52, 14, 'p', 0);
   // cores row
   let x = 84;
   for (let i = 0; i < 8; i++) {
@@ -293,6 +295,7 @@ function drawHUD() {
     rectP(24, ARENA_TOP + 6, bw, 4, C.R2); rectP(24, ARENA_TOP + 6, bw, 1, C.OR);
     text('TYRANT', 97, ARENA_TOP + 13, 'r', 1);
   }
+  if (G.state !== ST_DUMMY) drawHudMeta();
 }
 
 /* ---------------- console (slot, buttons) ---------------- */
@@ -525,13 +528,15 @@ function drawTitle() {
   text('ELITES DROP AURAS', 97, 240, 'p', 1);
   // clean dark band for the call to action: nothing is drawn behind these lines
   rectP(0, 252, VW, 46, C.K); rectP(0, 252, VW, 1, C.D3);
-  if (((G.time * 2) | 0) & 1) text('TAP TO START', 97, 257, 'w', 1, 2);
+  if (((G.time * 2) | 0) & 1) text(MS.stats.runs > 0 ? 'ENTER FORGE' : 'TAP TO START', 97, 257, 'w', 1, 2);
   text(sndOk() ? (Snd.muted ? 'SOUND OFF' : 'SOUND ON') : 'TAP TO SOUND ON', 97, 276, 'c', 1);
   const b = G.best;
   text(b ? 'BEST W' + b.wave + '  ' + b.score : 'NO BEST YET', 97, 287, 'y', 1);
   // controls footer + rules
   rectP(0, 298, VW, VH - 298, C.D1);
   rectP(0, 298, VW, 1, C.P1);
+  if (MS.stats.runs > 0) { drawTitleMeta(); }
+  else {
   text('HOW TO PLAY', 97, 305, 'o', 1);
   const rows = [['icon_heart', 'DRAG LEFT SIDE TO MOVE'], ['icon_atk', 'AUTO ATTACK + DASH'], ['icon_gem', 'SPIN THE FATE SLOT'],
     ['icon_star', '3 OF A KIND = JACKPOT'], ['icon_mom', '3 TRIPLES = EVOLVE'], ['icon_kills', '12 WAVES + TYRANT']];
@@ -540,7 +545,10 @@ function drawTitle() {
     spr(M[rows[i][0]], 0, 26, yy + 4);
     text(rows[i][1], 34, yy, i >= 2 ? 'w' : 'd', 0);
   }
+  }
   text('F3 DEBUG  M MUTE', 97, 410, 'd', 1);
+  if (G.offline) drawOfflineModal();
+  if (G.claimT > 0) drawClaim();
   spr(M[Snd.muted ? 'icon_sound_off' : 'icon_sound_on'], 0, 187, 7);
 }
 
@@ -587,8 +595,11 @@ function render() {
   if (!spritesReady) { present(); return; }
   if (G.state === ST_TITLE) {
     drawTitle();
-    setKo('title', '<b>운명의 주조장</b> · 슬롯으로 운명을 주조하라', 73);
-  } else {
+    if (G.offline) setKo('', '', 0); else setKo('title', '<b>운명의 주조장</b> · 슬롯으로 운명을 주조하라', 73);
+  } else if (G.state === ST_FORGE) { resetV(); drawForge(); }
+  else if (G.state === ST_CODEX) { resetV(); drawCodex(); }
+  else if (G.state === ST_DUMMY) { drawWorld(); resetV(); camX = 0; camY = 0; drawDummyUI(); }
+  else {
     drawWorld();
     // banners/toasts are small text: never draw them under the overlay dither
     if (G.state === ST_RUN || (G.state === ST_WAVE_CLEAR && G.wc !== 1)) drawBanner();
@@ -596,7 +607,8 @@ function render() {
     if (G.state === ST_WAVE_CLEAR && G.wc === 1) drawCards();
     if (G.state === ST_WAVE_CLEAR && G.wc === 2) text('NEXT WAVE IN ' + Math.ceil(3 - G.wcT), 97, 150, 'r', 1);
     if (G.state === ST_EVOLVE) drawEvolve();
-    if (G.state === ST_GAMEOVER) { drawGameOver(); setKo('go', G.victory ? '<b>주조 완료!</b> 폭군을 쓰러뜨렸다' : '운명이 다했다… 탭하여 재도전', 306); }
+    if (G.state === ST_DECIDE) drawDecide();
+    if (G.state === ST_GAMEOVER) { drawRunSummary(); setKo('go', G.victory ? '<b>주조 완료!</b> 폭군을 쓰러뜨렸다' : '운명이 다했다… 탭하여 재도전', 306); }
     else setKo('', '', 0);
     // HUD + console last: clean state, no dim/dither/transform over the small text
     resetV(); camX = 0; camY = 0;
