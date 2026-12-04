@@ -43,7 +43,7 @@ const BOT = () => {
     await page.waitForTimeout(1000);
     const s = await page.evaluate(() => { const G = window.__ff.G, H = window.__ff.H; let e = 0; for (const x of window.__ff.ENEMIES) if (x.on && x.st !== 4) e++; return { fps: Math.round(window.__ff.fps()), st: G.state, wave: G.wave, e, hp: Math.round(H.hp), kills: G.kills, cls: H.cls }; });
     fps.push(s.fps); minFps = Math.min(minFps, s.fps);
-    if (s.st === 3) { await page.touchscreen.tap(195, 560); await page.waitForTimeout(1200); await page.touchscreen.tap(195, 560); }
+    if (s.st === 3 || s.st === 7) { await page.waitForTimeout(1200); await page.evaluate(() => { const F = window.__ff; if (F.G.state === 7) F.doExtract(); }); await page.waitForTimeout(1200); await page.touchscreen.tap(195, 560); await page.waitForTimeout(400); await page.touchscreen.tap(195, 800); }
     if (!shotW3 && s.st === 1 && s.wave === 3 && s.e >= 9) { await page.screenshot({ path: out + '/r2_2_wave3.png' }); shotW3 = true; console.log('wave3 shot', JSON.stringify(s)); }
   }
   const ft = await page.evaluate(() => { const a = window.__ft.slice(5); a.sort((x, y) => x - y); const avg = a.reduce((p, c) => p + c, 0) / a.length; return { n: a.length, avg: +avg.toFixed(2), p95: +a[Math.floor(a.length * 0.95)].toFixed(2), p99: +a[Math.floor(a.length * 0.99)].toFixed(2), over20: a.filter(x => x > 20).length }; });

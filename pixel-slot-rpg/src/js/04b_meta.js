@@ -119,7 +119,7 @@ function unlockHidden(id) {
 function metaResetRun() {
   G.depth = 1; G.souls = 0; G.oreRun = 0; G.fateUsed = false; G.fateAlign = 0; G.slowT = 0;
   G.noHitT = 0; G.lowT = 0; G.ease = false; G.pressWave = 0; G.lastHit = 'swarm'; G.coinTriples = 0; G.heartT = 0;
-  G.descended = false; G.summary = null; G.extracted = false;
+  G.descended = false; G.summary = null; G.extracted = false; G.dec = null; G.clearHp = -1;
   H.mhp = H.def.hp + 10 * MS.relics.heart; H.hp = H.mhp;
   SLOT.mom = 3 + MS.relics.coil;
   if (MS.relics.socket && MS.equip >= 0 && codexHas('aura_' + MS.equip)) { addAura(MS.equip); }
@@ -144,6 +144,7 @@ function metaOnKill(e) {
   if (d.elite) G.oreRun += 2;
   if (d.boss) G.oreRun += 15 * G.depth;
   if (d.boss) {
+    G.clearHp = H.hp / H.mhp;
     codexAdd('boss', 'TYRANT');
     if (G.depth >= 2) { codexAdd('boss_deep', 'DEEP TYRANT'); unlockHidden('breaker'); }
   } else if (d.elite) codexAdd('elite_' + e.t, e.t === T_ELITE_A ? 'RED ELITE' : 'BLUE ELITE');
@@ -275,7 +276,7 @@ function deathAdvice() {
     if (MS.relics.heart < 5) return { l1: l1, l2: 'NEED IRON HEART ' + (MS.relics.heart + 1), cost: RELICS[1].cost[MS.relics.heart], cur: 'O' };
     return { l1: l1, l2: 'ENGRAVE SHIELD CELLS', cost: ENGRAVE_COST, cur: 'S' };
   }
-  if (G.lastHit === 'ranged') return { l1: l1, l2: 'UPGRADE STAR CELLS', cost: CELL_UP[1], cur: 'S' };
+  if (G.lastHit === 'ranged') return { l1: l1, l2: 'DASH THE SKULLS: SHIELD CELLS', cost: ENGRAVE_COST, cur: 'S' };
   if (t < 5) return { l1: l1, l2: 'NEED WIDER ARC: BLADE T' + (t + 1), cost: BLADE_COST[t + 1], cur: 'S' };
   return { l1: l1, l2: 'UPGRADE SWORD CELLS', cost: CELL_UP[1], cur: 'S' };
 }
@@ -294,7 +295,7 @@ function bankRun(extracted) {
   saveMeta();
 }
 function openDecide() {
-  G.state = ST_DECIDE; G.decT = 0;
+  G.state = ST_DECIDE; G.decT = 0; if (!(G.clearHp >= 0)) G.clearHp = H.hp / H.mhp;
   clearPool(PROJ);
   const bank = Math.round(G.souls * (1 + 0.1 * G.depth));
   const keep = Math.round(G.souls * Math.min(0.55, 0.25 + 0.1 * MS.relics.sieve));
@@ -444,4 +445,11 @@ function updateDummy(dt) {
     else if (e.st === E_HURT && e.at > 0.15) { e.st = E_MOVE; e.at = 0; }
   }
   updateMisc(dt);
+}
+
+// states entered without their data (forced from the console / a stale save) fall back to the forge
+function metaStateGuard() {
+  if ((G.state === ST_DECIDE && !G.dec) || (G.state === ST_DUMMY && (!G.dum || !G.dum.before))) enterForge();
+  else if (G.state === ST_EVOLVE && (!G.evo || !CLASSES[G.evo.cls])) G.state = ST_RUN;
+  else if (G.state === ST_WAVE_CLEAR && G.wc === 1 && (!G.rack || !SHOP.offers)) { if (!G.rack) G.rack = []; }
 }

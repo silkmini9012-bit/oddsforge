@@ -134,6 +134,7 @@ function drawHero() {
   }
   v.globalAlpha = 1;
   drawTierAura();
+  drawMythicFx();
   const m = heroMeta();
   const flip = H.face < 0 && (H.dir === 0 || H.st === H_ATK || H.st === H_HURT || H.st === H_DEAD || H.st === H_IDLE);
   const blink = H.iT > 0 && H.dashT <= 0 && H.st !== H_DEAD && (((G.time * 16) | 0) & 1);
@@ -295,7 +296,7 @@ function drawHUD() {
     rectP(24, ARENA_TOP + 6, bw, 4, C.R2); rectP(24, ARENA_TOP + 6, bw, 1, C.OR);
     text('TYRANT', 97, ARENA_TOP + 13, 'r', 1);
   }
-  if (G.state !== ST_DUMMY) drawHudMeta();
+  if (G.state !== ST_DUMMY) { drawHudMeta(); drawPowerHud(); }
 }
 
 /* ---------------- console (slot, buttons) ---------------- */
@@ -469,7 +470,7 @@ function drawCards() {
     if (c.kind === 1 && !H.auraLv[c.id] && H.auras.length >= 3) { stat = 'REPLACE'; sc = 'r'; }
     if (stat) text(fitCard(stat), cx, y + CARD_Y.stat, sc, 1);
   }
-  text('TAP A CARD', 97, 222, ((G.time * 2) | 0) & 1 ? 'w' : 'd', 1);
+  drawShop();
 }
 
 function drawEvolve() {
@@ -591,14 +592,15 @@ function resetV() {
 }
 function render() {
   resetV();
+  metaStateGuard();
   rectP(0, 0, VW, VH, C.K);
   if (!spritesReady) { present(); return; }
   if (G.state === ST_TITLE) {
     drawTitle();
     if (G.offline) setKo('', '', 0); else setKo('title', '<b>운명의 주조장</b> · 슬롯으로 운명을 주조하라', 73);
-  } else if (G.state === ST_FORGE) { resetV(); drawForge(); }
-  else if (G.state === ST_CODEX) { resetV(); drawCodex(); }
-  else if (G.state === ST_DUMMY) { drawWorld(); resetV(); camX = 0; camY = 0; drawDummyUI(); }
+  } else if (G.state === ST_FORGE) { setKo('', '', 0); resetV(); drawForge(); }
+  else if (G.state === ST_CODEX) { setKo('', '', 0); resetV(); drawCodex(); }
+  else if (G.state === ST_DUMMY) { setKo('', '', 0); drawWorld(); resetV(); camX = 0; camY = 0; drawDummyUI(); }
   else {
     drawWorld();
     // banners/toasts are small text: never draw them under the overlay dither

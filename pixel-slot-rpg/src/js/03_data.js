@@ -29,10 +29,10 @@ const ET = [
   { id: 'bat', hp: 9, spd: 54, dmg: 5, r: 5, atkR: 10, atkCd: 1.0, gold: 1, fly: 1, sh: 'shadow_s', h: 10, deb: [C.P1, C.P2, C.R3] },
   { id: 'skeleton', hp: 28, spd: 28, dmg: 10, r: 5, atkR: 12, atkCd: 1.3, gold: 2, sh: 'shadow_s', h: 14, deb: [C.L1, C.L2, C.CR] },
   { id: 'slime', hp: 24, spd: 23, dmg: 7, r: 6, atkR: 11, atkCd: 1.2, gold: 1, sh: 'shadow_m', h: 8, deb: [C.B1, C.B2, C.B3] },
-  { id: 'wraith', hp: 20, spd: 32, dmg: 9, r: 5, atkR: 74, atkCd: 2.6, gold: 2, ranged: 1, sh: 'shadow_s', h: 14, deb: [C.P2, C.P3, C.B3] },
+  { id: 'wraith', hp: 20, spd: 32, dmg: 6, r: 5, atkR: 74, atkCd: 3.0, gold: 2, ranged: 1, sh: 'shadow_s', h: 14, deb: [C.P2, C.P3, C.B3] },
   { id: 'elite_a', hp: 300, spd: 30, dmg: 17, r: 9, atkR: 20, atkCd: 2.3, gold: 12, elite: 1, sh: 'shadow_m', h: 20, deb: [C.R1, C.R2, C.SV] },
   { id: 'elite_b', hp: 300, spd: 30, dmg: 17, r: 9, atkR: 20, atkCd: 2.3, gold: 12, elite: 1, sh: 'shadow_m', h: 20, deb: [C.B0, C.B1, C.SV] },
-  { id: 'boss', hp: 1600, spd: 22, dmg: 22, r: 14, atkR: 28, atkCd: 2.0, gold: 40, boss: 1, sh: 'shadow_xl', h: 34, deb: [C.D3, C.P1, C.OR] },
+  { id: 'boss', hp: 6500, spd: 24, dmg: 32, r: 14, atkR: 28, atkCd: 2.0, gold: 40, boss: 1, sh: 'shadow_xl', h: 34, deb: [C.D3, C.P1, C.OR] },
 ];
 const T_ELITE_A = 5, T_ELITE_B = 6, T_BOSS = 7;
 
@@ -75,9 +75,9 @@ const WAVES = [
   { n: 40, w: [2, 3, 3, 3, 3], el: [T_ELITE_A] },
   { n: 50, w: [2, 3, 3, 3, 4] },
   { n: 46, w: [2, 3, 3, 3, 4], el: [T_ELITE_A, T_ELITE_B] },
-  { n: 12, w: [3, 3, 1, 0, 0], boss: 1 },
+  { n: 30, w: [3, 3, 2, 2, 2], el: [T_ELITE_A, T_ELITE_B], boss: 1 },
 ];
 const WAVE_COUNT = WAVES.length;
-function waveHpM(w) { return 1 + 0.30 * (w - 1); }
-function waveDmgM(w) { return 1 + 0.17 * (w - 1); }
+function waveHpM(w) { return 1 + 0.36 * (w - 1); }
+function waveDmgM(w) { return 1 + 0.20 * (w - 1); }
 function waveSpdM(w) { return 1 + 0.02 * (w - 1); }

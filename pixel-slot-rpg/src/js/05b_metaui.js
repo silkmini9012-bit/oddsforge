@@ -313,3 +313,72 @@ function drawTierAura() {
   ringP(H.x, H.y, 7 + T * 2, B.ring, T >= 4 ? 1 : 2, G.time * (10 + T * 6), true);
   if (T >= 5 && (((G.time * 4) | 0) & 1)) ringP(H.x, H.y, 7 + T * 2 + 3, C.PK, 3, -G.time * 20, true);
 }
+
+/* ---------------- R5: sigil rack + soul shop (card screen) ---------------- */
+function sigilOp(s, live) {
+  const S = SIGILS[s];
+  if (S.k === 'c') return 'COPY';
+  const v = live ? S.v() : (S.id === 'fury' ? 2 : S.id === 'starlit' ? 1.8 : S.id === 'patience' ? 1 : S.v());
+  return S.k === 'a' ? '+' + (Math.round(v * 10) / 10) : 'X' + (Math.round(v * 10) / 10);
+}
+function drawShop() {
+  const rv = rackValue(G.rack);
+  text('SIGIL RACK', 4, 216, 'o', 0);
+  text('X' + rv.toFixed(2), 70, 216, rv > 1 ? 'y' : 'd', 0);
+  spr(M.icon_gold, 0, 150, 220); text('' + G.gold, 156, 216, 'y', 0);
+  for (let i = 0; i < RACK_N; i++) {
+    const x = 4 + i * 28, y = 226, s = G.rack[i];
+    box(x, y, 26, 22, s !== undefined ? C.D2 : C.K, SHOP.rsel === i ? C.YL : C.P1);
+    if (s !== undefined) { spr(M[SIGILS[s].icon], 0, x + 13, y + 7); text(sigilOp(s, true), x + 13, y + 13, SIGILS[s].k === 'm' ? 'r' : SIGILS[s].k === 'c' ? 'c' : 'g', 1); }
+    else text('' + (i + 1), x + 13, y + 8, 'd', 1);
+    if (i < RACK_N - 1) text('>', x + 26, y + 8, 'd', 0);
+  }
+  const on = SHOP.rsel >= 0;
+  btn(146, 226, 21, 11, '<', on ? 'w' : 'd', false); btn(170, 226, 21, 11, '>', on ? 'w' : 'd', false);
+  btn(146, 238, 21, 11, 'SEL', on ? 'y' : 'd', false); btn(170, 238, 21, 11, 'BRK', on ? 'r' : 'd', false);
+  text('SOUL SHOP', 4, 254, 'p', 0);
+  btn(118, 252, 73, 12, 'REROLL ' + rerollCost() + 'G', G.gold >= rerollCost() ? 'y' : 'd', false);
+  for (let i = 0; i < 3; i++) {
+    const x = 4 + i * 63, y = 267, s = SHOP.offers[i];
+    box(x, y, 59, 33, s >= 0 ? C.D1 : C.K, SHOP.sel === i ? C.YL : C.P1);
+    if (s < 0) { text('SOLD', x + 29, y + 13, 'd', 1); continue; }
+    const S = SIGILS[s];
+    text(S.n, x + 29, y + 2, 'w', 1);
+    spr(M[S.icon], 0, x + 9, y + 16);
+    text(sigilOp(s, false), x + 17, y + 12, S.k === 'm' ? 'r' : S.k === 'c' ? 'c' : 'g', 0);
+    text(S.cost + 'G', x + 56, y + 23, G.gold >= S.cost ? 'y' : 'd', 2);
+  }
+  let info = '';
+  if (SHOP.sel >= 0 && SHOP.offers[SHOP.sel] >= 0) info = SIGILS[SHOP.offers[SHOP.sel]].d + '  TAP AGAIN: BUY';
+  else if (SHOP.rsel >= 0 && G.rack[SHOP.rsel] !== undefined) info = SIGILS[G.rack[SHOP.rsel]].d + '  ORDER MATTERS';
+  else info = 'MULTIPLIES SLOT POWER. + THEN X';
+  text(info, 97, 304, 'd', 1);
+  if (SHOP.msgT > 0) text(SHOP.msg, 97, 314, 'y', 1);
+  else text('TAP A CARD TO CONTINUE', 97, 314, ((G.time * 2) | 0) & 1 ? 'w' : 'd', 1);
+}
+function shopTap(x, y) {
+  for (let i = 0; i < RACK_N; i++) if (inR(x, y, 4 + i * 28, 226, 26, 22)) { SHOP.rsel = (SHOP.rsel === i || G.rack[i] === undefined) ? -1 : i; SHOP.sel = -1; sfx('tick'); return true; }
+  if (inR(x, y, 146, 226, 21, 11)) { rackMove(-1); return true; }
+  if (inR(x, y, 170, 226, 21, 11)) { rackMove(1); return true; }
+  if (inR(x, y, 146, 238, 21, 11)) { rackSell(); return true; }
+  if (inR(x, y, 170, 238, 21, 11)) { rackBreak(); return true; }
+  if (inR(x, y, 118, 252, 73, 12)) { shopReroll(); return true; }
+  for (let i = 0; i < 3; i++) if (inR(x, y, 4 + i * 63, 267, 59, 33)) { if (SHOP.sel === i) shopBuy(i); else { SHOP.sel = i; SHOP.rsel = -1; sfx('tick'); } return true; }
+  return false;
+}
+function drawMythicFx() {
+  if (G.mythic < 0 || H.st === H_DEAD) return;
+  const m = MYTHICS[G.mythic];
+  ringP(H.x, H.y, 22, m.col, 3, G.time * 40, true);
+  if (m.id === 'aegis') for (let k = 0; k < 3; k++) { const a = G.time * 3 + k * 2.094; spr(M.icon_shield, 0, H.x + Math.cos(a) * 20, H.y - 6 + Math.sin(a) * 16, false, false, true); }
+}
+function drawPowerHud() {
+  const p = powerValue();
+  if (!G.powerShown) G.powerShown = p;
+  if (p !== G.powerShown) powerBump();
+  const up = G.powerUpT > 0;
+  text('PWR ' + (up ? Math.round(G.powerFrom + (p - G.powerFrom) * Math.min(1, (1.5 - G.powerUpT) * 2)) : p), 4, 37, up ? 'g' : 'w', 0);
+  if (up && (((G.time * 6) | 0) & 1)) text('^', 4 + textW('PWR ' + p) + 3, 37, 'g', 0);
+  if (G.mythic >= 0) text(MYTHICS[G.mythic].n, 4, 46, 'p', 0);
+  if (G.rack && G.rack.length) text('SLOT X' + rackMult().toFixed(1), 190, 46, 'y', 2);
+}

@@ -16,7 +16,8 @@ function onDown(e) {
   if (G.state === ST_DECIDE) { decideTap(x, y); return; }
   if (G.state === ST_DUMMY) { dummyTap(x, y); return; }
   if (G.state === ST_WAVE_CLEAR && G.wc === 1) {
-    for (let i = 0; i < 3; i++) { const cx = 6 + i * 62; if (x >= cx && x < cx + 58 && y >= 118 && y < 214) { pickCard(i); return; } }
+    if (shopTap(x, y)) return;
+    for (let i = 0; i < 3; i++) { const cx = 6 + i * 62; if (x >= cx && x < cx + 58 && y >= 118 && y < 212) { pickCard(i); return; } }
     return;
   }
   if (G.state !== ST_RUN && G.state !== ST_WAVE_CLEAR) return;
@@ -132,6 +133,7 @@ window.__ff = {
   fps: function () { return fpsEMA; },
   meta: function () { return MS; }, setMeta: function (m) { MS = migrateMeta(m); saveMeta(); }, reloadMeta: function () { MS = loadMeta(); },
   update: update, STEP: STEP_MS / 1000, enterForge: enterForge, enterDummy: enterDummy, doExtract: doExtract, doDescend: doDescend, openDecide: openDecide, codexPct: codexPct, oddsTable: oddsTable, claimOffline: claimOffline,
+  shop: { buy: shopBuy, reroll: shopReroll, move: rackMove, sell: rackSell, sel: function (i) { SHOP.rsel = i; }, offers: function () { return SHOP.offers; } }, rackValue: function (r) { return rackValue(r); }, SIGILS: SIGILS, fuse: fuse, power: powerValue,
   forge: { blade: forgeBlade, up: forgeUpgradeCell, engrave: forgeEngrave, relic: forgeRelic, sel: function (k, i) { FG.sel = [k, i]; }, addCell: forgeAddCell },
   gfx: { view: view, render: render, scale: function () { return SCALE; }, VW: VW, VH: VH, ARENA_TOP: ARENA_TOP, ARENA_BOT: ARENA_BOT },
   sound: function () { return { started: Snd.started, state: Snd.ctx ? Snd.ctx.state : 'none', muted: Snd.muted }; },

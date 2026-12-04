@@ -135,6 +135,7 @@ function setClass(cls) {
   H.cls = cls; H.def = CLASSES[cls];
   H.mhp = heroMaxHpBase(cls); H.hp = Math.max(1, Math.round(H.mhp * Math.max(ratio, 0.6)));
   codexAdd('cls_' + cls, H.def.title);
+  G.glassM = 1; glassApply();
 }
 
 /* ---------------- run lifecycle ---------------- */
@@ -154,11 +155,13 @@ function resetRun() {
     for (let i = 0; i < 16; i++) SLOT.strips[r][i] = rc[i % rc.length].s;
     SLOT.pos[r] = rndi(0, 15); SLOT.stopped[r] = 1;
   }
+  sigilResetRun();
   metaResetRun();
   codexAdd('cls_wanderer', 'WANDERER');
   startWave(1);
   G.state = ST_RUN;
   musicSet(true, false);
+  powerBump();
 }
 
 function rollSym() {
@@ -263,7 +266,8 @@ function killEnemy(e) {
   G.score += d.boss ? 1000 : d.elite ? 100 : 10;
   shake(d.boss ? 0.8 : d.elite ? 0.4 : 0.06);
   // drops
-  let g = d.gold * (e.vr === 1 ? 2 : 1);
+  mythicOnKill(e);
+  let g = d.gold * (e.vr === 1 ? 2 : 1) * mythicGoldMul();
   const coins = Math.min(g, 8);
   for (let i = 0; i < coins; i++) orb(0, e.x, e.y - 2, Math.ceil(g / coins), 0);
   if (Math.random() < 0.03) orb(1, e.x, e.y - 2, 8, 0);
@@ -293,6 +297,7 @@ function hurtHero(dmg, src, fx_, fy_) {
     const ab = Math.min(H.shield, dmg); H.shield -= ab; dmg -= ab;
     if (ab > 0) numS(H.x, H.y - 28, '-' + Math.round(ab), 'w');
   }
+  dmg *= mythicDmgTaken();
   G.lastHit = src && src.def ? (src.def.boss ? 'boss' : src.def.elite ? 'elite' : src.def.ranged ? 'ranged' : 'swarm') : (fx_ !== undefined ? 'ranged' : G.lastHit);
   if (dmg > 0) G.noHitT = 0;
   H.hp -= dmg; H.iT = 0.6; H.flash = 0.08;
@@ -722,7 +727,7 @@ function updateBoss(e, dt, dx, dy, dist, sp) {
   if (e.ph === 1 && e.hp < e.mhp * 0.5) {
     e.ph = 2; e.tA = 1.2; e.m = EMB2; banner('PHASE 2', 'r', 'THE FORGE BURNS', 'o', 0.9, 'icon_kills'); sfx('boss'); shake(0.6); flash(C.R3, 0.35);
     summon(e, 4);
-    const ho = orb(1, e.x, e.y - 6, Math.round(H.mhp * 0.15), 0); if (ho) ho.life = 30;
+    // (R5) no free heal at phase 2: the comeback comes from LAST STAND / FATE ALIGNS / FATE HAND
   }
   e.tA -= dt;
   if (e.st === E_MOVE) {
@@ -753,18 +758,19 @@ function updateBoss(e, dt, dx, dy, dist, sp) {
       e.struck = true;
       if (e.tB === 1) { summon(e, 4); }
       else { // ring slam: radial bolts
-        const n = e.ph === 2 ? 16 : 12, off = Math.random();
-        for (let k = 0; k < n; k++) shootEnemy(e.x, e.y - 14, (k + off) / n * 6.2832, 55, e.dmg * 0.55, M.fx_bolt_e);
+        const n = e.ph === 2 ? 20 : 16, off = Math.random();
+        for (let k = 0; k < n; k++) shootEnemy(e.x, e.y - 14, (k + off) / n * 6.2832, 64, e.dmg * 0.5, M.fx_bolt_e);
+        if (e.ph === 2) for (let k = 0; k < n; k++) shootEnemy(e.x, e.y - 14, (k + off + 0.5) / n * 6.2832, 40, e.dmg * 0.4, M.fx_bolt_e);
         ring(e.x, e.y - 4, 6, 40, 0.4, C.R3, 0); shake(0.4); sfx('nova');
       }
     }
-    if (e.at >= (e.ph === 2 ? 0.9 : 1.2)) { e.st = E_MOVE; e.at = 0; e.tA = e.ph === 2 ? rnd(2, 3) : rnd(4.5, 6); }
+    if (e.at >= (e.ph === 2 ? 0.9 : 1.2)) { e.st = E_MOVE; e.at = 0; e.tA = e.ph === 2 ? rnd(1.8, 2.6) : rnd(3, 4); }
   } else if (e.st === E_WIND) {
     if (e.at >= 0.7) { e.st = E_CHARGE; e.at = 0; e.hitHero = false; sfx('dash'); }
   } else if (e.st === E_CHARGE) {
     e.x += e.chx * 150 * dt; e.y += e.chy * 150 * dt;
     if (Math.random() < 0.5) particle(e.x, e.y - 2, rnd(-20, 20), rnd(-30, -5), 60, 0.4, C.OR, 2);
-    if (!e.hitHero && dist < d.r + 8) { e.hitHero = true; hurtHero(20 * 1.0, null); }
+    if (!e.hitHero && dist < d.r + 8) { e.hitHero = true; hurtHero(e.dmg, null); }
     if (e.at >= 0.55 || e.x <= AR.x0 || e.x >= AR.x1 || e.y <= AR.y0 || e.y >= AR.y1) {
       e.st = E_MOVE; e.at = 0; e.tA = rnd(2.5, 4); shake(0.4);
     }
@@ -964,11 +970,11 @@ function resolveSlot() {
 // returns true when any match happened
 function applySlot(r, powerMul, isEcho) {
   const a = r[0], b = r[1], c = r[2];
-  const p = (1 + 0.1 * Math.min(SLOT.combo, 5)) * powerMul * slotLevelMul(r);
+  const p = (1 + 0.1 * Math.min(SLOT.combo, 5)) * powerMul * slotLevelMul(r) * rackMult(); // the rack multiplies slot effects (the 'hand')
   const mult = heroDmgMult();
   SLOT.glow = 0.6;
   if (a === b && b === c) {
-    if (!isEcho) { SLOT.pity = 0; G.stats.triples++; H.counts[a]++; if (a === S_COIN) G.coinTriples++; }
+    if (!isEcho) { SLOT.pity = 0; G.stats.triples++; H.counts[a]++; if (a === S_COIN) G.coinTriples++; G.triT = 8; tryFusion(a); }
     let label = '';
     if (a === S_SWORD) {
       label = 'BLADE STORM';
@@ -1092,6 +1098,7 @@ function makeCards() {
   for (let t = 0; t < 6 && H.auraLv[k] > 0 && H.auras.length < 3; t++) k = (k + 1) % 6;
   c1.id = k;
   c2.kind = 2; c2.id = 0;
+  shopOpen();
 }
 function pickCard(i) {
   if (G.state !== ST_WAVE_CLEAR || G.wc !== 1) return false; // only once, only while cards are shown
@@ -1162,9 +1169,12 @@ function endRun(victory) {
 function update(dt) {
   G.time += dt;
   updateSlotTitleFx(dt);
+  metaStateGuard();
   if (G.slowT > 0) { G.slowT -= dt; dt *= 0.3; }
   if (G.claimT > 0) G.claimT -= dt;
   if (FG.msgT > 0) FG.msgT -= dt;
+  if (SHOP.msgT > 0) SHOP.msgT -= dt;
+  if (G.powerUpT > 0) G.powerUpT -= dt;
   if (G.lineT > 0) G.lineT -= dt;
   if (G.state === ST_TITLE || G.state === ST_FORGE || G.state === ST_CODEX) { updateMisc(dt); return; }
   if (G.state === ST_DECIDE) { G.decT += dt; updateMisc(dt); updateOrbs(dt); return; }
@@ -1187,6 +1197,8 @@ function update(dt) {
   updateMisc(dt);
   updateWaves(dt);
   metaUpdateRun(dt);
+  updateMythic(dt);
+  if (G.triT > 0) G.triT -= dt;
   if (H.st === H_DEAD) { G.deadT += dt; if (G.deadT > 1.8) endRun(false); }
   if (G.victoryT > 0) { G.victoryT -= dt; if (G.victoryT <= 0) openDecide(); }
 }
