@@ -81,7 +81,7 @@ function aiRead() {
     v: 1, t: +G.time.toFixed(2), state: SN[G.state] || String(G.state), paused: !!G.paused,
     hero: { hp: Math.round(H.hp), mhp: Math.round(H.mhp), hpPct: +(H.hp / H.mhp).toFixed(3), x: Math.round(hx), y: Math.round(hy), cls: H.cls, title: CLASSES[H.cls].title, invuln: H.iT > 0 || H.dashT > 0, dashReady: H.dashCd <= 0 },
     wave: G.wave, waves: WAVE_COUNT, depth: G.depth || 1,
-    camera: { x: BVIEW.bx, y: BVIEW.by, w: BVIEW.bw, h: BVIEW.bh },
+    camera: { x: Math.round(CAM.x), y: Math.round(CAM.y), w: BVIEW.bw, h: BVIEW.bh },  // world coords, same space as hero.x/y
     build: { class: H.cls, blade: bladeT(), wake: wakeLv(), mythic: G.mythic >= 0 ? MYTHICS[G.mythic].id : null, cores: Array.from(H.cores), auras: Array.from(H.auraLv), reels: MS.reels.map(function (r) { return { sym: r.s, lv: r.l }; }), relics: Object.assign({}, MS.relics) },
     enemies: en.slice(0, 8), enemyCount: cnt,
     boss: b ? { hpPct: +(b.hp / (b.mhp || 1)).toFixed(3), x: Math.round(b.x), y: Math.round(b.y), dist: Math.round(Math.hypot(b.x - hx, b.y - hy)) } : null,

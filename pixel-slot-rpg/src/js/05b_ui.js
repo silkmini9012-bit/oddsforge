@@ -340,6 +340,13 @@ function syncFx() {
   const hon = !!HINT.cur && G.state !== ST_FORGE && G.state !== ST_TITLE && !G.paused;
   if (hon && UI.hintId !== HINT.id) { UI.hintId = HINT.id; $('hint').children[0].innerHTML = '<b>안내</b>' + HINT.cur; }
   show('hint', hon);
+  // hint + toast together: push the toast 56px below the hint's top (and always clear of its bottom edge)
+  const both = hon && ton, he = $('hint');
+  if (both) {
+    const hr = he.children[0].getBoundingClientRect(), fr = $('fx').getBoundingClientRect();
+    const top = Math.round(Math.max(hr.top - fr.top + 56, hr.bottom - fr.top + 6)) + 'px';
+    if (te.style.top !== top) te.style.top = top;
+  } else if (te.style.top) te.style.top = '';
 }
 
 /* ---------------- R7 slot panel ---------------- */
