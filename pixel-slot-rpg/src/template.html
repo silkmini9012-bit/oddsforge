@@ -120,7 +120,31 @@ background:radial-gradient(ellipse 55% 38% at 50% 64%,rgba(122,92,255,.22),trans
 .cxInfo{flex:none;padding:12px 14px;min-height:64px;box-sizing:border-box}
 .cxInfo .ef{margin-top:4px}
 /* ---------- battle HUD ---------- */
-#hud .hp{position:absolute;left:12px;top:calc(10px + var(--sat))}
+#hud .hp{position:absolute;left:54px;top:calc(10px + var(--sat))}
+/* R8: pause (top-left), tutorial line + skip, one-line situational hints */
+#pauseb{pointer-events:auto;position:absolute;left:8px;top:calc(6px + var(--sat));width:38px;height:38px;border-radius:12px;border:1.5px solid var(--ln);background:rgba(11,10,15,.78);display:flex;align-items:center;justify-content:center;gap:5px;box-shadow:0 2px 0 #000}
+#pauseb i{width:4px;height:14px;border-radius:2px;background:#e9e3f2}
+#dim{position:absolute;inset:0;background:rgba(5,4,8,.38);pointer-events:none;display:none}
+#dim.on{display:block}
+#tut{pointer-events:auto;position:absolute;left:8px;right:8px;top:calc(60px + var(--sat));min-height:38px;box-sizing:border-box;display:none;align-items:center;gap:8px;padding:5px 6px 5px 10px;border-radius:12px;background:rgba(16,14,22,.95);border:1.5px solid var(--au);box-shadow:0 3px 0 #000}
+#tut.on{display:flex;animation:ban .2s ease-out}
+#tut .st{flex:none;font-size:11px;font-weight:900;color:#2a1a08;background:var(--au);border-radius:7px;padding:2px 6px}
+#tut .q{flex:1;min-width:0;font-size:13px;font-weight:800;color:#fff;line-height:1.3}
+#tut.ok{border-color:var(--mi)}#tut.ok .q{color:var(--mi);font-size:16px;font-weight:900}#tut.ok .st{background:var(--mi)}
+#tutskip{flex:none;height:28px;padding:0 10px;border-radius:9px;border:1px solid var(--ln);background:#0b0a0f;font-size:12px;font-weight:800;color:var(--dm)}
+#hint{position:absolute;left:10px;right:10px;top:calc(60px + var(--sat));display:none;justify-content:center;pointer-events:none}
+#hint.on{display:flex;animation:ban .2s ease-out}
+#hint div{max-width:100%;box-sizing:border-box;padding:8px 12px;border-radius:12px;background:rgba(16,14,22,.95);border:1.5px solid #8ee6ff;font-size:13px;font-weight:800;color:#fff;line-height:1.35;text-align:center;box-shadow:0 3px 0 #000}
+#hint div b{color:#8ee6ff;margin-right:6px}
+.pmenu{width:100%;max-width:320px;display:flex;flex-direction:column;gap:10px;padding:18px 16px;box-sizing:border-box;background:rgba(22,19,28,.97)}
+.pmenu .h1{font-size:24px;color:var(--au)}
+.pmenu .btn{height:52px}
+.guide{text-align:left;display:flex;flex-direction:column;gap:6px;max-height:62vh;overflow:auto}
+.guide .cap{color:var(--au);font-weight:900;margin-top:4px}
+.guide div{font-size:13px;font-weight:700;line-height:1.4;color:#e9e3f2;padding:6px 9px;border-radius:9px;background:#0b0a0f;border:1px solid var(--ln)}
+.guide div b{color:var(--au);margin-right:6px}
+.guide .cap{background:none;border:none;padding:6px 2px 0;font-size:13px}
+#pause{z-index:30;background:rgba(11,10,15,.55)}
 .hpbar{position:relative;width:150px;height:14px;border-radius:7px;background:rgba(11,10,15,.85);border:2px solid var(--ln);box-sizing:content-box;overflow:hidden}
 .hpbar i{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(#ff6b6b,var(--bl));transition:width .12s}
 .hpbar u{position:absolute;left:0;top:0;height:3px;background:#8ee6ff;text-decoration:none}
@@ -139,11 +163,6 @@ background:radial-gradient(ellipse 55% 38% at 50% 64%,rgba(122,92,255,.22),trans
 .boss .t em.on{display:inline-block;animation:pulse .6s infinite}
 .boss .bar{margin-top:4px;height:7px;background:rgba(11,10,15,.85)}
 .boss .bar i{background:linear-gradient(90deg,var(--bl),#ff8a5b)}
-#dash{pointer-events:auto;position:absolute;right:12px;bottom:calc(var(--pb) + 16px);width:68px;height:68px;border-radius:50%;border:3px solid #8ee6ff;background:rgba(13,42,74,.78);display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:900;color:#8ee6ff;box-sizing:border-box;touch-action:none;overflow:hidden;box-shadow:0 3px 0 #000;transition:bottom .18s}
-#hud.big #dash{bottom:calc(var(--pb) + 86px)}
-#dash .cd{position:absolute;inset:0;border-radius:50%}
-#dash span{position:relative}
-#dash.off{border-color:var(--ln);color:var(--dm)}
 /* ---------- R8 slim slot bar (bottom 15%, min 104px); grows for a triple then returns ---------- */
 #hud{--pb:max(15dvh,104px)}
 #slotp{pointer-events:auto;position:absolute;left:0;right:0;bottom:0;height:var(--pb);box-sizing:border-box;padding:4px 8px calc(6px + var(--sab));background:linear-gradient(#211b2b,#120f17 60%);border-top:2px solid #4a3d66;display:flex;flex-direction:column;justify-content:flex-end;gap:5px;touch-action:none;transition:height .18s ease-out,border-color .2s}
@@ -197,7 +216,7 @@ background:radial-gradient(ellipse 55% 38% at 50% 64%,rgba(122,92,255,.22),trans
 #gl{position:absolute;inset:0;pointer-events:none;overflow:hidden}
 #gl div{position:absolute;left:0;top:0;display:none;align-items:center;gap:3px;padding:1px 6px 1px 3px;border-radius:7px;border:1.5px solid;background:rgba(11,10,15,.86);font-size:11px;font-weight:900;color:#fff;white-space:nowrap;will-change:transform}
 #gl div b{font-weight:900}
-#lcards{position:absolute;left:8px;right:92px;bottom:calc(var(--pb) + 18px);display:flex;gap:6px;pointer-events:none;transition:bottom .18s}
+#lcards{position:absolute;left:8px;right:8px;bottom:calc(var(--pb) + 18px);display:flex;gap:6px;pointer-events:none;transition:bottom .18s}
 #hud.big #lcards{bottom:calc(var(--pb) + 88px)}
 .lcd{flex:0 1 auto;max-width:100%;min-width:0;display:flex;align-items:center;gap:5px;padding:4px 7px 4px 4px;border-radius:10px;border:2px solid;background:rgba(11,10,15,.92);box-shadow:0 3px 0 #000;animation:lcdi .2s ease-out}
 .lcd .ic{flex:none;width:26px;height:26px;overflow:hidden;border-radius:6px;background:#0b0a0f;display:flex;align-items:center;justify-content:center}
@@ -281,10 +300,11 @@ background:radial-gradient(ellipse 55% 38% at 50% 64%,rgba(122,92,255,.22),trans
     <nav class="tb" id="tb"></nav>
   </div>
   <div id="hud" class="ly">
+    <div id="dim"></div>
+    <button id="pauseb" data-a="pause"><i></i><i></i></button>
     <div class="hp"><div class="hpbar" id="hpb"><i id="hpf"></i><u id="hps"></u><b id="hpt" class="num"></b></div><div class="wv num" id="wv"></div></div>
     <div class="tr"><div class="sl num" id="hsl"></div><div class="pw num" id="hpw"></div></div>
     <div class="boss" id="boss"><div class="t"><span>심연의 폭군</span><em id="enr"></em></div><div class="bar"><i id="bossf"></i></div></div>
-    <button id="dash"><div class="cd" id="dcd"></div><span>회피</span></button>
     <div id="gl"></div>
     <div id="slotp">
       <div id="mult" class="num"></div>
@@ -300,12 +320,14 @@ background:radial-gradient(ellipse 55% 38% at 50% 64%,rgba(122,92,255,.22),trans
       </div>
     </div>
     <div id="lcards"></div>
+    <div id="tut"><span class="st" id="tutn"></span><div class="q" id="tutq"></div><button id="tutskip" data-a="tutskip">건너뛰기</button></div>
     <div id="evt"></div>
   </div>
+  <div id="pause" class="ly ov"></div>
   <div id="unl" class="ly ov" data-a="unlclose"></div>
   <div id="decide" class="ly ov"></div>
   <div id="result" class="ly ov"></div>
-  <div id="fx" class="ly on"><div class="fly"></div><div class="fly"></div><div class="fly"></div><div class="fly"></div><div class="fly"></div><div class="fly"></div><div id="ban"><div class="b1"></div><div class="b2"></div></div><div id="toast"></div></div>
+  <div id="fx" class="ly on"><div class="fly"></div><div class="fly"></div><div class="fly"></div><div class="fly"></div><div class="fly"></div><div class="fly"></div><div id="ban"><div class="b1"></div><div class="b2"></div></div><div id="toast"></div><div id="hint"><div></div></div></div>
 </div>
 <script>
 const SHEET_SRC = "__SPRITES_PNG__";

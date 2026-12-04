@@ -11,6 +11,7 @@ function onDown(e) {
   const p = toView(e), x = p[0], y = p[1];
   if (input.stickId < 0) {
     input.stickId = e.pointerId; input.sx = x; input.sy = y; input.kx = 0; input.ky = 0;
+    SW.cx = e.clientX; SW.cy = e.clientY; SW.pts.length = 0; SW.pts.push([performance.now(), e.clientX, e.clientY]);
     try { canvas.setPointerCapture && canvas.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
   }
 }
@@ -22,6 +23,22 @@ function onMove(e) {
   const l = Math.sqrt(dx * dx + dy * dy), R = 16;
   if (l > R) { dx = dx / l * R; dy = dy / l * R; }
   input.kx = dx; input.ky = dy;
+  swipeCheck(e.clientX, e.clientY);
+}
+// R8 swipe dash: while the stick is held, a flick that leaves the 34 px core and covers >= 40 css px
+// within 90 ms (>= 450 px/s) dashes that way at once; the stick keeps steering afterwards
+const SW = { pts: [], cx: 0, cy: 0, R0: 34, D: 40, WIN: 90, V: 450, n: 0 };
+function swipeCheck(x, y) {
+  const t = performance.now(), P = SW.pts;
+  // after a rest no move events arrive: the flick starts one frame before its first event
+  if (P.length && t - P[P.length - 1][0] > 50) { const q = P[P.length - 1]; P.length = 0; P.push([t - 16, q[1], q[2]]); }
+  P.push([t, x, y]);
+  while (P.length > 2 && t - P[1][0] >= SW.WIN) P.shift();
+  if (t - P[0][0] > SW.WIN) P.shift();
+  const ox = x - SW.cx, oy = y - SW.cy;
+  if (ox * ox + oy * oy < SW.R0 * SW.R0 || !P.length) return;
+  const a = P[0], dx = x - a[1], dy = y - a[2], dt = (t - a[0]) / 1000, d = Math.sqrt(dx * dx + dy * dy);
+  if (d >= SW.D && dt > 0 && d / dt >= SW.V && tryDash(dx, dy)) { SW.n++; G.swipeDash = (G.swipeDash | 0) + 1; P.length = 0; P.push([t, x, y]); }
 }
 function onUp(e) {
   if (e.pointerId === input.stickId) { input.stickId = -1; input.kx = 0; input.ky = 0; }
@@ -49,6 +66,8 @@ function onKey(e) {
   sndInit();
   if (e.code === 'KeyM') { setMute(!Snd.muted); return; }
   if (!spritesReady) return;
+  if (e.code === 'Escape' || e.code === 'KeyP') { if (G.paused) pauseClose(); else pauseOpen(); return; }
+  if (G.paused) return;
   if (G.state === ST_TITLE && (e.code === 'Enter' || e.code === 'Space')) { titleTap(); return; }
   if (G.state === ST_FORGE && (e.code === 'Enter' || e.code === 'Space')) { startRunFromForge(); return; }
   if (G.state === ST_GAMEOVER && G.goT > 1 && (e.code === 'Enter' || e.code === 'Space')) { enterForge(); return; }
@@ -57,7 +76,7 @@ function onKey(e) {
   if (G.state === ST_EVENT && /^Digit[1-3]$/.test(e.code)) { eventChoose(+e.code.slice(5) - 1, false); return; }
   if (e.code === 'KeyA' && G.state === ST_RUN) { setAutoSpin(!autoSpinOn()); return; }
   if (e.code === 'Space') { e.preventDefault(); if (!autoSpinOn()) { input.spinPressed = 0.12; trySpin(); } }
-  if (e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'KeyJ') { input.dashPressed = 0.12; tryDash(); }
+  if (e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'KeyJ') { input.dashPressed = 0.12; if (tryDash()) G.swipeDash = (G.swipeDash | 0) + 1; }
 }
 
 // listeners are registered exactly once for the lifetime of the page (restart never re-adds)
@@ -73,7 +92,7 @@ document.addEventListener('touchmove', function (e) { if (e.cancelable && !(e.ta
 document.addEventListener('gesturestart', function (e) { e.preventDefault(); });
 document.addEventListener('contextmenu', function (e) { e.preventDefault(); });
 document.addEventListener('visibilitychange', function () { if (!document.hidden) sndResume(); });
-window.addEventListener('blur', function () { input.keys = Object.create(null); input.stickId = -1; input.kx = input.ky = 0; });
+window.addEventListener('blur', function () { input.keys = Object.create(null); input.stickId = -1; input.kx = input.ky = 0; SW.pts.length = 0; });
 
 let acc = 0, lastTs = 0;
 function frame(ts) {
@@ -88,7 +107,7 @@ function frame(ts) {
     stickVector();
     if (input.spinPressed > 0) input.spinPressed -= STEP_MS / 1000;
     if (input.dashPressed > 0) input.dashPressed -= STEP_MS / 1000;
-    if (spritesReady) update(STEP_MS / 1000);
+    if (spritesReady && !G.paused) update(STEP_MS / 1000);
     acc -= STEP_MS; steps++;
   }
   if (steps >= 3 * tb && acc > STEP_MS) acc = STEP_MS; // drop backlog (max 3 catch-up steps)
@@ -113,7 +132,8 @@ requestAnimationFrame(frame);
 window.__ff = {
   G: G, H: H, SLOT: SLOT, ENEMIES: ENEMIES, PARTS: PARTS, ORBS: ORBS, input: input, META: META,
   trySpin: trySpin, tryDash: tryDash, startWave: startWave, heroMeta: function () { const m = heroMeta(); return { name: Object.keys(META).find(function (k) { return META[k] === m; }), frame: animFrame(m, H.at) }; },
-  start: function () { resetRun(); },
+  start: function (tut) { if (!tut) MS.tutDone = true; resetRun(); },   // tests skip the first-run tutorial unless asked
+  TUT: TUT, HINT: HINT, SW: SW, pauseOpen: pauseOpen, tutEnd: tutEnd, hint: hint,
   spawnMany: function (n) {
     let c = 0;
     for (let i = 0; i < n; i++) { const e = spawnEnemy(i % 5, rnd(AR.x0, AR.x1), rnd(AR.y0, AR.y1 - 140), 0); if (e) { e.st = E_MOVE; c++; } }

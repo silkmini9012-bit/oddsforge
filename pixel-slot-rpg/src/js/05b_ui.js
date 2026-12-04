@@ -211,6 +211,20 @@ function renderDecide() {
     '<button class="btn gold big" data-a="extract">귀환하기<small>영혼 ' + fmt(D.bank) + ' 확보하고 주조장으로</small></button>' +
     '<button class="btn line big" data-a="descend">심연 ' + (G.depth + 1) + '층으로 돌파<small>영혼 2배 · 쓰러지면 ' + fmt(D.keep) + '만 남음</small></button></div>';
 }
+// R8 pause menu + the guide (3 tutorial steps and the 4 situational hints)
+function renderPause() {
+  let h;
+  if (UI.pauseView === 1) {
+    h = '<div class="pmenu panel"><div class="h1">조작 · 가이드</div><div class="guide"><div class="cap">조작</div>';
+    for (let i = 0; i < 3; i++) h += '<div><b>' + (i + 1) + '</b>' + TUT_STEPS[i] + '</div>';
+    h += '<div class="cap">알아 두면 좋은 것</div>';
+    for (const x of HINTS) h += '<div><b>' + x.c + '</b>' + x.s + '</div>';
+    h += '</div><button class="btn gold" data-a="pback">닫기</button></div>';
+  } else {
+    h = '<div class="pmenu panel"><div class="h1">일시정지</div><button class="btn gold" data-a="pcont">계속</button><button class="btn line" data-a="pguide">조작 · 가이드 다시 보기</button><button class="btn line" data-a="pforge">주조장으로</button><div class="cap">주조장으로 가면 이번 출정은 쓰러진 것으로 정산됩니다</div></div>';
+  }
+  $('pause').innerHTML = h;
+}
 function renderResult() {
   const S = G.summary || { kept: 0, newRec: false, adv: null };
   const win = G.victory;
@@ -260,6 +274,10 @@ function uiSync() {
   show('evt', st === ST_EVENT);
   if (st === ST_EVENT) syncEvent();
   show('decide', st === ST_DECIDE);
+  const pz = !!G.paused && (st === ST_RUN || st === ST_EVENT);
+  if (pz && UI.pzKey !== UI.pauseView) { UI.pzKey = UI.pauseView; renderPause(); }
+  if (!pz) UI.pzKey = -1;
+  show('pause', pz);
   show('result', st === ST_GAMEOVER);
   const pu = st === ST_GAMEOVER && G.goT > 2.5 ? pendingUnlock() : null;
   if (pu && UI.unlId !== pu.id) { UI.unlId = pu.id; renderUnlock(pu); }
@@ -296,9 +314,14 @@ function syncHud() {
     if (h.enr !== en) { h.enr = en; const e = $('enr'); e.textContent = en; e.classList.toggle('on', !!en); }
   }
   syncPanel();
-  // dash cooldown sweep
-  const cd = H.dashCd > 0 ? Math.round(clamp(H.dashCd / 1.4, 0, 1) * 100) : 0;
-  if (h.cd !== cd) { h.cd = cd; $('dcd').style.background = cd ? 'conic-gradient(rgba(0,0,0,.65) ' + cd + '%, transparent 0)' : 'none'; $('dash').classList.toggle('off', cd > 0); }
+  // tutorial line (the dash cooldown is drawn under the hero's feet now)
+  const tu = TUT.on && G.state === ST_RUN;
+  show('dim', tu);
+  show('tut', tu);
+  if (tu) {
+    const ok = TUT.ok > 0, k = TUT.step + (ok ? 'k' : '');
+    if (h.tutk !== k) { h.tutk = k; $('tutn').textContent = (TUT.step + 1) + ' / 3'; $('tutq').textContent = ok ? '좋아요!' : TUT_STEPS[TUT.step]; $('tut').classList.toggle('ok', ok); }
+  }
 }
 function syncFx() {
   const b = G.banner, bon = b.t < b.dur && !!b.s && G.state !== ST_FORGE && G.state !== ST_TITLE;
@@ -311,6 +334,10 @@ function syncFx() {
   const t = G.toast, ton = t.t < 1.6 && !!t.s, te = $('toast');
   if (ton) { const key = t.s + '|' + t.id; if (UI.toastKey !== key) { UI.toastKey = key; te.textContent = t.s; te.className = 'c-' + (t.col || 'w'); te._on = false; void te.offsetWidth; } }
   if (te._on !== ton) { te._on = ton; te.classList.toggle('on', ton); }
+  // one-line hint (3 s), above everything but never during the tutorial
+  const hon = !!HINT.cur && G.state !== ST_FORGE && G.state !== ST_TITLE && !G.paused;
+  if (hon && UI.hintId !== HINT.id) { UI.hintId = HINT.id; $('hint').children[0].innerHTML = '<b>안내</b>' + HINT.cur; }
+  show('hint', hon);
 }
 
 /* ---------------- R7 slot panel ---------------- */
@@ -463,6 +490,12 @@ function uiAction(a, v, el) {
     if (g) { for (const c of g.children) c.classList.toggle('sel', c === el); $('cxi').innerHTML = codexInfo(); }
     return;
   }
+  if (a === 'pause') { pauseOpen(); return; }
+  if (a === 'pcont') { pauseClose(); return; }
+  if (a === 'pguide') { UI.pauseView = 1; sfx('tick'); return; }
+  if (a === 'pback') { UI.pauseView = 0; sfx('tick'); return; }
+  if (a === 'pforge') { pauseToForge(); return; }
+  if (a === 'tutskip') { tutEnd(true); return; }
   if (a === 'ev') { eventChoose(+v, false); return; }
   if (a === 'fate') { fatePick(+v, false); return; }
   if (a === 'chest') { chestPull(); return; }
@@ -487,4 +520,4 @@ $('reels').addEventListener('pointerdown', function (e) {
 });
 $('auto').addEventListener('pointerdown', function (e) { e.preventDefault(); e.stopPropagation(); sndInit(); setAutoSpin(!autoSpinOn()); sfx('tick'); toast(autoSpinOn() ? '자동 회전 · 게이지가 차면 저절로 돌아갑니다' : '수동 회전 · 돌리기 버튼으로 직접 돌립니다', 'c'); });
 $('slotp').addEventListener('pointerdown', function (e) { e.stopPropagation(); });
-$('dash').addEventListener('pointerdown', function (e) { e.preventDefault(); e.stopPropagation(); sndInit(); input.dashPressed = 0.12; tryDash(); });
+

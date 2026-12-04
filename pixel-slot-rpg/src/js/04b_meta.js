@@ -379,6 +379,7 @@ function openDecide() {
   const keep = Math.round(G.souls * 0.35);
   G.dec = { bank: bank, keep: keep };
   musicSet(true, false);
+  hint('decide');
 }
 function doExtract() {
   if (G.state !== ST_DECIDE) return false;
@@ -509,7 +510,7 @@ function reelUp(k) {
 
 function enterForge() {
   restoreRandom();
-  G.state = ST_FORGE;
+  G.state = ST_FORGE; G.paused = false; TUT.on = false;
   clearPool(ENEMIES); clearPool(PROJ); clearPool(PARTS); clearPool(NUMS); clearPool(ORBS); clearPool(FX); clearPool(RINGS);
   musicSet(false, false);
   uiDirty();

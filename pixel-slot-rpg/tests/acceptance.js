@@ -45,8 +45,11 @@ const nanCheck = () => {
     await page.click('#snd'); await page.waitForTimeout(100);
     const m2 = await page.evaluate(() => ({ muted: window.__ff.sound().muted, ls: localStorage.getItem('fatefoundry.mute'), label: document.getElementById('snd').textContent }));
     ok('4b mute toggles + persists', m1.muted === true && m1.ls === 'true' && m2.muted === false && m2.ls === 'false' && m2.label === '소리 켜짐', JSON.stringify([m1, m2]));
-    await page.mouse.click(195, 600); // tap the title: first run starts
+    await page.mouse.click(195, 600); // tap the title: first run starts (R8: with the tutorial)
     await page.waitForTimeout(400);
+    const tutOn = await page.evaluate(() => window.__ff.TUT.on);
+    await page.click('#tutskip'); await page.waitForTimeout(200);   // real skip button
+    ok('1t first sortie opens the tutorial, 건너뛰기 closes it', tutOn && !(await page.evaluate(() => window.__ff.TUT.on)), String(tutOn));
     const box = await page.locator('#c').boundingBox();
     // play 60s with a simple input pattern (real touch drags + spins + dash)
     const st0 = await page.evaluate(() => window.__ff.G.state);
@@ -60,7 +63,7 @@ const nanCheck = () => {
       await tick();
       await page.mouse.up();
       await page.click('#spin', { timeout: 1500 }).catch(() => { }); // spin (DOM slot panel)
-      await page.click('#dash', { timeout: 1500 }).catch(() => { }); // dash (DOM, inside the arena)
+      { const fx = box.x + 195, fy = box.y + 420; await page.mouse.move(fx, fy); await page.mouse.down(); await page.waitForTimeout(120); await page.mouse.move(fx + 8, fy); await page.waitForTimeout(16); await page.mouse.move(fx + 50, fy); await page.mouse.move(fx + 80, fy); await page.mouse.up(); } // R8: swipe dash (no button)
       // R7: no card pick any more; a stop event (state 9) is answered with its first button, or left to the 5 s auto
       const st = await page.evaluate(() => window.__ff.G.state);
       states.add(st);
@@ -99,7 +102,7 @@ const nanCheck = () => {
   {
     const page = await newPage(browser, 390, 844);
     await page.mouse.click(195, 600);
-    await page.waitForTimeout(300);
+    await page.waitForTimeout(300); await page.click('#tutskip').catch(() => { });
     await page.evaluate(() => { const F = window.__ff; F.god(true); for (const e of F.ENEMIES) e.on = false; F.G.qIdx = F.G.qLen; F.H.x = 40; F.H.y = 200; F.input.bot = true; F.input.bx = 1; F.input.by = 0; });
     await page.waitForTimeout(250);
     const box = await page.locator('#c').boundingBox();
@@ -167,7 +170,7 @@ const nanCheck = () => {
   {
     const page = await newPage(browser, 390, 844);
     await page.mouse.click(195, 600);
-    await page.waitForTimeout(300);
+    await page.waitForTimeout(300); await page.click('#tutskip').catch(() => { });
     await page.keyboard.press('F3');
     await page.evaluate(() => { const F = window.__ff; F.god(true); F.G.qIdx = F.G.qLen; for (const e of F.ENEMIES) e.on = false; F.spawnMany(40); });
     const samples = [];
@@ -408,17 +411,17 @@ const nanCheck = () => {
     await page.evaluate(() => { const F = window.__ff; F.start(); F.god(true); F.spawnMany(10); });
     await page.waitForTimeout(500);
     const r = await page.evaluate(() => {
-      const F = window.__ff, A = F.AR, p = document.getElementById('slotp').getBoundingClientRect(), d = document.getElementById('dash').getBoundingClientRect();
+      const F = window.__ff, A = F.AR, p = document.getElementById('slotp').getBoundingClientRect();
       const reels = [...document.querySelectorAll('.reel')].map(e => { const b = e.getBoundingClientRect(); return [Math.round(b.width), Math.round(b.height)]; });
       const lo = F.worldToScreen(A.x0, A.y1), hi = F.worldToScreen(A.x1, A.y0), hero = F.worldToScreen(F.H.x, F.H.y);
       const sp = document.getElementById('spin').getBoundingClientRect();
-      return { panelTop: Math.round(p.top), panelH: Math.round(p.height), arenaBot: Math.round(lo[1]), arenaTop: Math.round(hi[1]), arenaL: Math.round(lo[0]), arenaR: Math.round(hi[0]), dash: [Math.round(d.left), Math.round(d.bottom)], reels, spinH: Math.round(sp.height), sw: document.documentElement.scrollWidth, iw: innerWidth };
+      return { panelTop: Math.round(p.top), panelH: Math.round(p.height), arenaBot: Math.round(lo[1]), arenaTop: Math.round(hi[1]), arenaL: Math.round(lo[0]), arenaR: Math.round(hi[0]), reels, spinH: Math.round(sp.height), sw: document.documentElement.scrollWidth, iw: innerWidth };
     });
     if (dpr === 1 || w === 390) await page.screenshot({ path: out + '/12_panel_' + w + 'x' + h + '_dpr' + dpr + '.png' });
     // R8 slim bar: 15% (min 104 px), reels 64-72 px tall, battle area >= 75% of the screen
     const reelOk = r.reels.every(([a, b]) => a >= 80 && b >= 64 && b <= 72);
     r.battle = +(r.panelTop / h).toFixed(3);
-    const pass = r.arenaBot <= r.panelTop && r.dash[1] <= r.panelTop && r.dash[0] >= 0 && reelOk && r.spinH >= 44 && r.arenaL >= 0 && r.arenaR <= r.iw && r.sw <= r.iw && Math.abs(r.panelH - Math.max(h * 0.15, 104)) < 2 && r.battle >= 0.75;
+    const pass = r.arenaBot <= r.panelTop && reelOk && r.spinH >= 44 && r.arenaL >= 0 && r.arenaR <= r.iw && r.sw <= r.iw && Math.abs(r.panelH - Math.max(h * 0.15, 104)) < 2 && r.battle >= 0.75;
     ok('12 slim bar/arena no overlap, reels 64-72 tall, battle >= 75% ' + w + 'x' + h + ' DPR' + dpr, pass, JSON.stringify(r));
     ok('12b no console errors ' + w + 'x' + h + ' DPR' + dpr, page._errs.length === 0, page._errs.slice(0, 3).join(' | '));
     await page.context().close();

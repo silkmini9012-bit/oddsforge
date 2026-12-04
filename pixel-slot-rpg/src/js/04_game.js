@@ -178,9 +178,10 @@ function resetRun() {
   H.x = arenaCX(); H.y = arenaCY() + 20;
   codexAdd('cls_wanderer', '떠돌이');
   startWave(1);
-  G.state = ST_RUN;
+  G.state = ST_RUN; G.paused = false; G.swipeDash = 0; G.dashReadyT = 0;
   musicSet(true, false);
   powerBump();
+  tutStart();
 }
 
 function rollSym() {
@@ -310,7 +311,7 @@ function healHero(a, show) {
 }
 
 function hurtHero(dmg, src, fx_, fy_) {
-  if (H.st === H_DEAD || H.iT > 0 || H.dashT > 0 || H.guardT > 0 || G.state !== ST_RUN) return;
+  if (H.st === H_DEAD || H.iT > 0 || H.dashT > 0 || H.guardT > 0 || G.state !== ST_RUN || tutHold()) return;
   dmg = fin(dmg, 0);
   const orig = dmg;
   if (H.shield > 0) {
@@ -424,9 +425,10 @@ function areaDamage(x, y, r, dmg, knock, melee) {
   }
 }
 
-function tryDash() {
-  if (G.state !== ST_RUN || H.st === H_DEAD || H.dashCd > 0 || H.dashT > 0) return;
+function tryDash(sx, sy) {
+  if (G.state !== ST_RUN || H.st === H_DEAD || H.dashCd > 0 || H.dashT > 0) return false;
   let dx = H.mvx, dy = H.mvy;
+  if (sx || sy) { dx = sx; dy = sy; }            // swipe direction
   if (!dx && !dy) { dx = H.face; dy = 0; }
   const l = Math.sqrt(dx * dx + dy * dy) || 1;
   H.dx = dx / l; H.dy = dy / l;
@@ -435,12 +437,14 @@ function tryDash() {
   sfx('dash');
   fx(H.def.fx, H.x + H.dx * 4, H.y - 7 + H.dy * 4, Math.atan2(H.dy, H.dx), 0.8, false, true);
   burst(H.x, H.y - 2, 6, [C.L1, C.P3], 40, 0.3);
+  return true;
 }
 
 function updateHero(dt) {
   if (H.iT > 0) H.iT -= dt;
   if (H.flash > 0) H.flash -= dt;
-  if (H.dashCd > 0) H.dashCd -= dt;
+  if (H.dashCd > 0) { H.dashCd -= dt; if (H.dashCd <= 0) G.dashReadyT = 0.3; }
+  if (G.dashReadyT > 0) G.dashReadyT -= dt;
   if (H.buffDmgT > 0) H.buffDmgT -= dt;
   if (H.buffCritT > 0) H.buffCritT -= dt;
   if (H.rushT > 0) H.rushT -= dt;
@@ -1016,7 +1020,7 @@ function addCore(i) {
 }
 /* ---------------- waves (R7: continuous, 20 s each, no pause) ---------------- */
 function updateWaves(dt) {
-  if (G.state !== ST_RUN) return;
+  if (G.state !== ST_RUN || tutHold()) return;
   const W = WAVES[G.wave - 1];
   // elites / boss of this wave
   if (G.qIdx < G.qLen) {
@@ -1052,6 +1056,7 @@ function waveEnd() {
   G.score += 250;
   addSouls(5 * w * soulMul());
   absorbAll();
+  hint('absorb');
   sfx('wave');
   startWave(w + 1);
   banner(G.wave + ' 웨이브', G.wave === WAVE_COUNT ? 'r' : 'y', G.wave === WAVE_COUNT ? '폭군이 깨어난다' : '', 'w', 1.0);
@@ -1076,6 +1081,7 @@ function endRun(victory) {
 function update(dt) {
   G.time += dt;
   const rdt = dt;
+  hintUpdate(rdt);
   updateSlotTitleFx(dt);
   metaStateGuard();
   if (G.slowT > 0) { G.slowT -= dt; dt *= 0.3; }
@@ -1093,6 +1099,7 @@ function update(dt) {
   if (G.hitstop > 0) { G.hitstop -= dt; return; }
   // RUN (G.ct = combat clock: the 30 s triple promise and boom gaps are measured in fighting time)
   G.ct += dt;
+  tutUpdate(dt);
   gaugeAdd(GAUGE_TIME * dt);
   updateHero(dt);
   updateEnemies(dt);

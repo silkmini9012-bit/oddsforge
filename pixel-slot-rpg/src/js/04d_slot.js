@@ -90,6 +90,7 @@ function trySpin(free) {
   G.stats.spins++;
   if (G.lastSpinT >= 0) G.stats.spinGap += G.ct - G.lastSpinT;
   G.lastSpinT = G.ct;
+  if (!free && autoSpinOn() && (G.stats.gSpins | 0) >= 5) hint('auto');
   if (!free) { G.stats.gSpins = (G.stats.gSpins | 0) + 1; if (G.lastGSpin >= 0) G.stats.gGap = (G.stats.gGap || 0) + G.ct - G.lastGSpin; G.lastGSpin = G.ct; }
   const r = SLOT.res;
   const force = SLOT.forceSym >= 0 || G.fateAlign > 0 || SLOT.pity >= PITY_N || (G.ct - G.lastTriT) >= BOOM_WATCH;
@@ -442,6 +443,7 @@ function dropLoot(x, y, floor, kind) {
   const g = rollGrade(floor);
   const o = orb(kind === 'chest' ? 7 : 6, x, y, g, 0);
   if (o) { o.life = 60; o.vz = rnd(60, 90); }
+  if (g >= 1 && G.state === ST_RUN) hint('loot');
   return o;
 }
 // what a graded spoil gives (applied on pickup)
