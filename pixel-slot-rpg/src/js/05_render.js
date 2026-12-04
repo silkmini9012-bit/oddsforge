@@ -4,11 +4,11 @@
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
 let floorCv = null, vignCv = null, glowCv = [null, null], dimCv = null;
 const PROPS = [
-  { k: 'prop_pillar', x: 18, y: 54 }, { k: 'prop_pillar', x: 177, y: 54 },
-  { k: 'prop_pillar', x: 18, y: 322 }, { k: 'prop_pillar', x: 177, y: 322 },
-  { k: 'prop_brazier', x: 97, y: 50 }, { k: 'prop_brazier', x: 14, y: 190 }, { k: 'prop_brazier', x: 181, y: 190 },
+  { k: 'prop_pillar', x: 9, y: 50 }, { k: 'prop_pillar', x: 186, y: 50 },
+  { k: 'prop_pillar', x: 9, y: 328 }, { k: 'prop_pillar', x: 186, y: 328 },
+  { k: 'prop_brazier', x: 97, y: 44 }, { k: 'prop_brazier', x: 7, y: 190 }, { k: 'prop_brazier', x: 188, y: 190 },
 ];
-const BRAZ = [[97, 44], [14, 184], [181, 184]];
+const BRAZ = [[97, 38], [7, 184], [188, 184]];
 
 function buildStatic() {
   const W = VW + 8, Hh = ARENA_BOT - ARENA_TOP + 8;
@@ -46,10 +46,10 @@ function buildStatic() {
     const cv = document.createElement('canvas'); cv.width = 48; cv.height = 48;
     const c = cv.getContext('2d');
     for (let y = 0; y < 48; y++) for (let x = 0; x < 48; x++) {
-      const d = Math.sqrt((x - 24) * (x - 24) + (y - 24) * (y - 24) * 1.4) / (22 + g * 2);
+      const d = Math.sqrt((x - 24) * (x - 24) + (y - 24) * (y - 24) * 1.4) / (11 + g);
       if (d >= 1) continue;
       const th = BAYER[(y & 3) * 4 + (x & 3)] / 16;
-      const dens = (1 - d) * 0.75;
+      const dens = (1 - d) * 0.3;
       if (th < dens * 0.35) { c.fillStyle = PAL[C.OR]; c.fillRect(x, y, 1, 1); }
       else if (th < dens) { c.fillStyle = PAL[d < 0.55 ? C.R2 : C.R1]; c.fillRect(x, y, 1, 1); }
     }
@@ -60,11 +60,11 @@ function buildStatic() {
   const vc = vignCv.getContext('2d'); vc.fillStyle = PAL[C.K];
   const vh = vignCv.height;
   for (let y = 0; y < vh; y++) for (let x = 0; x < VW; x++) {
-    const ex = Math.min(x, VW - 1 - x) / 26, ey = Math.min(y, vh - 1 - y) / 26;
+    const ex = Math.min(x, VW - 1 - x) / 12, ey = Math.min(y, vh - 1 - y) / 12;
     const e = Math.min(ex, ey);
     if (e >= 1) continue;
     const th = BAYER[(y & 3) * 4 + (x & 3)] / 16;
-    if (th > e * 1.35 + 0.15) vc.fillRect(x, y, 1, 1);
+    if (th > e * 1.6 + 0.45) vc.fillRect(x, y, 1, 1);
   }
   // full-screen dither dim
   dimCv = document.createElement('canvas'); dimCv.width = VW; dimCv.height = VH;
@@ -136,7 +136,8 @@ function drawHero() {
   const m = heroMeta();
   const flip = H.face < 0 && (H.dir === 0 || H.st === H_ATK || H.st === H_HURT || H.st === H_DEAD || H.st === H_IDLE);
   const blink = H.iT > 0 && H.dashT <= 0 && H.st !== H_DEAD && (((G.time * 16) | 0) & 1);
-  if (!blink) sprA(m, H.at, H.x, H.y, flip, H.flash > 0 || (H.absorbT > 0 && (((G.time * 20) | 0) & 1)), true);
+  const bobX = (H.st === H_RUN && H.dir === 0) ? Math.round(Math.sin(H.at * 12 * Math.PI / 3) * 1.5) * H.face : 0;
+  if (!blink) sprA(m, H.at, H.x + bobX, H.y, flip, H.flash > 0 || (H.absorbT > 0 && (((G.time * 20) | 0) & 1)), true);
   if (H.shield > 0 && H.st !== H_DEAD) ringP(H.x, H.y - 8, 12, C.B3, 2, G.time * 30, true);
   if (H.rushT > 0 && Math.random() < 0.5) particle(H.x + rnd(-8, 8), H.y - rnd(0, 20), 0, -20, 0, 0.4, Math.random() < 0.5 ? C.YL : C.V2, 1);
   if (H.absorbT > 0) ringP(H.x, H.y - 8, 4 + H.absorbT * 30, C.V2, 1, G.time * 50, true);
@@ -185,7 +186,7 @@ function drawWorld() {
     if (!e.on || e.st === E_SPAWN || (e.st === E_DIE && e.at > 0.3)) continue;
     spr(M[e.def.sh], 0, e.x, e.y + 1, false, false, true);
   }
-  if (H.st !== H_DEAD || H.at < 0.5) spr(M.shadow_s, 0, H.x, H.y + 1, false, false, true);
+  if (H.st !== H_DEAD || H.at < 0.5) spr(M.shadow_hero, 0, H.x, H.y + 1, false, false, true);
   // orbs
   for (let i = 0; i < ORBS.length; i++) {
     const o = ORBS[i]; if (!o.on) continue;
@@ -238,9 +239,10 @@ function drawWorld() {
   // damage numbers
   for (let i = 0; i < NUMS.length; i++) {
     const n = NUMS[i]; if (!n.on) continue;
-    if (n.t > 0.6 && (((n.t * 20) | 0) & 1)) continue;
-    const pop = n.t < 0.08 ? -2 : 0;
-    text(n.s, n.x + camX, n.y + camY + pop, n.col, 1, n.sc);
+    const pop = n.t < 0.017 ? -1 : 0;
+    v.globalAlpha = n.t < 0.25 ? 1 : Math.max(0, 1 - (n.t - 0.25) / 0.25);
+    text(n.s, n.x + camX, n.y + camY + pop, n.col, 1, 1);
+    v.globalAlpha = 1;
   }
   // vignette + tints
   v.drawImage(vignCv, 0, ARENA_TOP);
@@ -297,28 +299,58 @@ function drawHUD() {
 const BTN_SPIN = { x: 164, y: 398, r: 26 };
 const BTN_DASH = { x: 121, y: 404, r: 16 };
 const BTN_MUTE = { x: 187, y: 7, r: 10 };
+// pixel offsets inside the dash button, sorted clockwise from 12 o'clock (for the cooldown sweep)
+const DASH_SWEEP = (function () {
+  const pts = [];
+  for (let y = -12; y <= 12; y++) for (let x = -12; x <= 12; x++) {
+    if (x * x + y * y > 12.5 * 12.5) continue;
+    let a = Math.atan2(x, -y); if (a < 0) a += Math.PI * 2;
+    pts.push([a, x, y]);
+  }
+  pts.sort(function (p, q) { return p[0] - q[0]; });
+  const out = new Int8Array(pts.length * 2);
+  for (let i = 0; i < pts.length; i++) { out[i * 2] = pts[i][1]; out[i * 2 + 1] = pts[i][2]; }
+  return out;
+})();
+const DASH_SWEEP_N = DASH_SWEEP.length / 2;
 function drawConsole() {
   const y0 = ARENA_BOT;
   rectP(0, y0, VW, VH - y0, C.D1);
   rectP(0, y0, VW, 1, C.P1);
   rectP(0, y0 + 1, VW, 1, C.D3);
   for (let yy = y0 + 8; yy < VH; yy += 8) for (let xx = ((yy >> 3) & 1) * 8; xx < 80; xx += 16) rectP(xx, yy, 1, 1, C.D2);
-  // left column info
-  text(CLASSES[H.cls].title, 4, y0 + 5, H.evolved ? 'y' : 'w', 0);
-  text('EVO', 4, y0 + 16, 'd', 0);
-  for (let i = 0; i < 3; i++) spr(M[i < H.charges ? 'icon_star' : 'icon_star_off'], 0, 28 + i * 10, y0 + 20);
-  text('SPIN', 4, y0 + 27, 'd', 0);
+  // left panel: portrait + icon/bar rows
+  rectP(3, y0 + 4, 20, 20, C.K);
+  rectP(4, y0 + 5, 18, 18, H.evolved ? C.D3 : C.D2);
+  rectP(4, y0 + 5, 18, 1, H.evolved ? C.BR2 : C.P1);
+  spr(M['portrait_' + H.cls], 0, 13, y0 + 14);
+  if (H.cls === 'blademaster') { text('BLADE', 26, y0 + 6, 'y', 0); text('MASTER', 26, y0 + 15, 'y', 0); }
+  else { text(CLASSES[H.cls].title, 26, y0 + 6, H.evolved ? 'y' : 'w', 0); text(H.evolved ? 'EVOLVED' : 'NOVICE', 26, y0 + 15, 'd', 0); }
+  const RY = y0 + 28;
+  // EVO pips
+  spr(M.icon_mom, 0, 7, RY + 4);
+  for (let i = 0; i < 3; i++) spr(M[i < H.charges ? 'icon_star' : 'icon_star_off'], 0, 19 + i * 9, RY + 4);
+  // SPIN pips
+  spr(M.icon_gem, 0, 7, RY + 14);
   const mm = maxMom();
-  for (let i = 0; i < mm; i++) spr(M[i < SLOT.mom ? 'icon_gem' : 'icon_gem_off'], 0, 32 + i * 9, y0 + 31);
-  text('FATE', 4, y0 + 38, 'd', 0);
-  for (let i = 0; i < 5; i++) rectP(31 + i * 6, y0 + 40, 4, 4, i < SLOT.pity ? C.R3 : C.D3);
-  if (SLOT.combo > 0) text('COMBO x' + SLOT.combo, 4, y0 + 49, 'o', 0);
-  text('JKP ' + G.stats.triples, 4, y0 + 59, 'd', 0);
+  for (let i = 0; i < mm; i++) spr(M[i < SLOT.mom ? 'icon_gem' : 'icon_gem_off'], 0, 19 + i * 9, RY + 14);
+  // FATE bar (pity)
+  spr(M.icon_fate, 0, 7, RY + 24);
+  rectP(14, RY + 21, 44, 6, C.K); rectP(15, RY + 22, 42, 4, C.D2);
+  const pw = Math.round(42 * Math.min(1, SLOT.pity / 4));
+  if (pw > 0) { rectP(15, RY + 22, pw, 4, SLOT.pity >= 4 ? C.YL : C.R2); rectP(15, RY + 22, pw, 1, SLOT.pity >= 4 ? C.CR : C.R3); }
+  for (let i = 1; i < 4; i++) rectP(15 + Math.round(42 * i / 4), RY + 22, 1, 4, C.K);
+  // COMBO + JACKPOTS on one row
+  spr(M.icon_ember, 0, 7, RY + 34);
+  text('x', 13, RY + 31, 'd', 0);
+  text('' + SLOT.combo, 19, RY + 31, SLOT.combo > 0 ? 'o' : 'd', 0);
+  spr(M.icon_star, 0, 41, RY + 34);
+  text('' + G.stats.triples, 47, RY + 31, 'y', 0);
   // auras
   for (let i = 0; i < H.auras.length; i++) {
     const k = H.auras[i];
-    sprA(M['aura_' + AB[k].id], G.time, 8 + i * 13, y0 + 76);
-    for (let l = 0; l < H.auraLv[k]; l++) rectP(4 + i * 13 + l * 3, y0 + 82, 2, 1, C.V2);
+    sprA(M['aura_' + AB[k].id], G.time, 8 + i * 13, y0 + 80);
+    for (let l = 0; l < H.auraLv[k]; l++) rectP(4 + i * 13 + l * 3, y0 + 86, 2, 1, C.V2);
   }
   // reels
   const rx = 81, ry = y0 + 3;
@@ -345,11 +377,21 @@ function drawConsole() {
   // buttons
   const canSpin = SLOT.mom > 0 && !SLOT.spinning && SLOT.resolveT <= 0 && G.state === ST_RUN;
   spr(M.ui_spin, input.spinPressed > 0 ? 1 : canSpin ? 0 : 2, BTN_SPIN.x, BTN_SPIN.y);
+  if (canSpin && Math.sin(G.time * 7) > -0.2) { // pulsing 1px outline when a spin is available
+    v.fillStyle = PAL[Math.sin(G.time * 7) > 0.5 ? C.CR : C.YL];
+    for (let i = 0; i < 96; i++) { const a = i / 96 * 6.2832; v.fillRect(Math.round(BTN_SPIN.x - 0.5 + Math.cos(a) * 24.5), Math.round(BTN_SPIN.y - 0.5 + Math.sin(a) * 24.5), 1, 1); }
+  }
   text('SPIN', BTN_SPIN.x, BTN_SPIN.y - 5 + (input.spinPressed > 0 ? 1 : 0), canSpin ? 'y' : 'd', 1);
   text('x' + SLOT.mom, BTN_SPIN.x, BTN_SPIN.y + 5 + (input.spinPressed > 0 ? 1 : 0), canSpin ? 'w' : 'd', 1);
   const dashReady = H.dashCd <= 0;
   spr(M.ui_dash, input.dashPressed > 0 ? 1 : dashReady ? 0 : 2, BTN_DASH.x, BTN_DASH.y);
-  text(dashReady ? 'DASH' : '' + Math.ceil(H.dashCd * 10) / 10, BTN_DASH.x, BTN_DASH.y - 25, dashReady ? 'c' : 'd', 1);
+  if (!dashReady) { // radial cooldown sweep
+    const n = Math.round(DASH_SWEEP_N * clamp(H.dashCd / 1.4, 0, 1));
+    v.globalAlpha = 0.6; v.fillStyle = PAL[C.K];
+    for (let i = 0; i < n; i++) v.fillRect(BTN_DASH.x + DASH_SWEEP[i * 2], BTN_DASH.y + DASH_SWEEP[i * 2 + 1], 1, 1);
+    v.globalAlpha = 1;
+  }
+  text('DASH', BTN_DASH.x, BTN_DASH.y - 25, dashReady ? 'c' : 'd', 1);
   // virtual stick
   if (input.stickId >= 0) {
     spr(M.ui_stick_base, 0, input.sx, input.sy);
@@ -358,20 +400,29 @@ function drawConsole() {
 }
 
 /* ---------------- banners / overlays ---------------- */
+// compact banner pill: icon + one line of 8px text, max 140px wide
+function drawPill(s, sub, col, scol, icon, yy) {
+  let full = sub ? s + ' ' + sub : s;
+  if (textW(full) > 122) full = s;
+  if (textW(full) > 122) full = full.slice(0, 20);
+  const w = Math.min(140, textW(full) + 18), x0 = 97 - (w >> 1);
+  v.globalAlpha = 0.8; rectP(x0, yy, w, 11, C.K); v.globalAlpha = 1;
+  rectP(x0, yy, w, 1, C.D3); rectP(x0, yy + 10, w, 1, C.D3);
+  spr(M[icon] || M.icon_star, 0, x0 + 6, yy + 5);
+  text(full, x0 + 12, yy + 2, col, 0, 1);
+  if (sub && full !== s) text(sub, x0 + 12 + textW(s) + 6, yy + 2, scol, 0, 1);
+}
 function drawBanner() {
   const b = G.banner;
   if (b.t < b.dur && b.s) {
     const u = b.t / b.dur;
     if (!(u > 0.85 && (((b.t * 20) | 0) & 1))) {
-      const yy = 112 - (b.t < 0.1 ? (0.1 - b.t) * 80 : 0);
-      v.globalAlpha = 0.7; rectP(0, yy - 4, VW, b.sub ? 30 : 22, C.K); v.globalAlpha = 1;
-      const sc = textW(b.s, 2) > VW - 6 ? 1 : 2;
-      text(b.s, 97, yy + (sc === 1 ? 4 : 0), b.col, 1, sc);
-      if (b.sub) text(b.sub, 97, yy + 16, b.scol, 1, 1);
+      const yy = 46 - (b.t < 0.06 ? 3 : 0);
+      drawPill(b.s, b.sub, b.col, b.scol, b.icon, yy);
     }
   }
   const t = G.toast;
-  if (t.t < 1.3 && t.s && !(t.t > 1 && (((t.t * 20) | 0) & 1))) text(t.s, 97, 64, t.col, 1, 1);
+  if (t.t < 0.9 && t.s && !(t.t > 0.75 && (((t.t * 20) | 0) & 1))) drawPill(t.s, '', t.col, 'w', t.icon, 60);
 }
 
 function drawCards() {
@@ -423,33 +474,53 @@ function drawTitle() {
   drawFloor();
   v.drawImage(vignCv, 0, ARENA_TOP);
   v.drawImage(dimCv, 0, 0);
+  v.globalAlpha = 0.5; rectP(0, 0, VW, VH, C.K); v.globalAlpha = 1;
   rectP(0, 0, VW, ARENA_TOP, C.K);
-  rectP(0, ARENA_BOT, VW, VH - ARENA_BOT, C.K);
-  text('FATE', 97, 44, 'y', 1, 3);
-  text('FOUNDRY', 97, 70, 'o', 1, 3);
-  // parade of animated actors
+  rectP(0, 290, VW, VH - 290, C.D1);
+  rectP(0, 290, VW, 1, C.P1);
+  // breathing boss silhouette behind the logo
+  const bm = EM[T_BOSS][0].idle;
+  const bf = bm.frames[animFrame(bm, G.time * 0.8)];
+  const bs = 2 + (Math.sin(G.time * 1.6) > 0.6 ? 0 : 0);
+  v.drawImage(shadeSheet, bf[0], bf[1], bf[2], bf[3], 97 - bm.anchor[0] * bs, 92 - bm.anchor[1] * bs + Math.round(Math.sin(G.time * 1.6)), bf[2] * bs, bf[3] * bs);
+  text('FATE', 97, 22, 'y', 1, 3);
+  text('FOUNDRY', 97, 48, 'o', 1, 3);
+  // ledge + hero line-up (idle loop, occasional swing)
+  rectP(6, 122, VW - 12, 3, C.D3); rectP(6, 125, VW - 12, 1, C.K);
   for (let i = 0; i < CLASS_IDS.length; i++) {
     const c = CLASS_IDS[i];
-    const st = ((G.time * 0.5 + i * 0.37) | 0) % 3;
-    const m = st === 0 ? HM[c].run : st === 1 ? HM[c].attack : HM[c].idle;
-    sprA(m, G.time + i * 0.13, 22 + i * 38, 168, false, false, false);
+    const st = ((G.time * 0.4 + i * 0.37) | 0) % 4;
+    const m = st === 1 ? HM[c].attack : st === 3 ? HM[c].run : HM[c].idle;
+    spr(M.shadow_hero, 0, 22 + i * 38, 121);
+    sprA(m, G.time + i * 0.13, 22 + i * 38, 120, false, false, false);
   }
+  // reels showcase
+  spr(M.ui_reels, 0, 41, 142);
+  for (let k = 0; k < 3; k++) { rectP(45 + k * 36, 146, 32, 34, C.K); spr(M[SYM_SPR[(((G.time * 2) | 0) + k * 2) % 5]], 0, 61 + k * 36, 163); }
+  // enemy line-up
+  rectP(6, 192, VW - 12, 3, C.D3);
   const en = ['goblin', 'bat', 'skeleton', 'slime', 'wraith'];
   for (let i = 0; i < 5; i++) {
     const m = ((G.time * 0.7 + i * 0.5) | 0) % 2 ? EM[i][0].attack : EM[i][0].run;
-    sprA(m, G.time + i * 0.21, 22 + i * 38, 210 - (i === 1 ? 6 : 0), true, false, false);
+    sprA(m, G.time + i * 0.21, 22 + i * 38, 190 - (i === 1 ? 6 : 0), true, false, false);
   }
-  sprA(EM[T_BOSS][0].idle, G.time, 97, 262, true, false, false);
-  sprA(EM[T_ELITE_A][0].idle, G.time + 0.3, 50, 258, false, false, false);
-  sprA(EM[T_ELITE_B][0].idle, G.time + 0.6, 144, 258, true, false, false);
-  for (let k = 0; k < 3; k++) spr(M[SYM_SPR[(((G.time * 2) | 0) + k * 3) % 5]], 0, 61 + k * 36, 302);
-  if (((G.time * 2) | 0) & 1) text('TAP TO START', 97, 330, 'w', 1);
-  if (!sndOk()) text('TAP TO SOUND ON', 97, 344, 'c', 1);
+  sprA(EM[T_ELITE_A][0].idle, G.time + 0.3, 40, 228, false, false, false);
+  sprA(EM[T_ELITE_B][0].idle, G.time + 0.6, 155, 228, true, false, false);
+  text('ELITES DROP AURAS', 97, 214, 'p', 1);
+  if (((G.time * 2) | 0) & 1) text('TAP TO START', 97, 246, 'w', 1, 2);
+  text(sndOk() ? (Snd.muted ? 'SOUND OFF' : 'SOUND ON') : 'TAP TO SOUND ON', 97, 266, 'c', 1);
   const b = G.best;
-  if (b) text('BEST W' + b.wave + ' ' + b.score, 97, 358, 'y', 1);
-  text('DRAG LEFT SIDE: MOVE', 97, 376, 'd', 1);
-  text('SPIN: FATE SLOT  DASH: EVADE', 97, 386, 'd', 1);
-  text('12 WAVES + TYRANT', 97, 396, 'd', 1);
+  text(b ? 'BEST W' + b.wave + '  ' + b.score : 'NO BEST YET', 97, 278, 'y', 1);
+  // controls footer + rules
+  text('HOW TO PLAY', 97, 300, 'o', 1);
+  const rows = [['icon_heart', 'DRAG LEFT SIDE TO MOVE'], ['icon_atk', 'AUTO ATTACK + DASH'], ['icon_gem', 'SPIN THE FATE SLOT'],
+    ['icon_star', '3 OF A KIND = JACKPOT'], ['icon_mom', '3 TRIPLES = EVOLVE'], ['icon_kills', '12 WAVES + TYRANT']];
+  for (let i = 0; i < rows.length; i++) {
+    const yy = 314 + i * 12 + (i >= 2 ? 8 : 0);
+    spr(M[rows[i][0]], 0, 26, yy + 4);
+    text(rows[i][1], 34, yy, i >= 2 ? 'w' : 'd', 0);
+  }
+  text('F3 DEBUG  M MUTE', 97, 410, 'd', 1);
   spr(M[Snd.muted ? 'icon_sound_off' : 'icon_sound_on'], 0, 187, 7);
 }
 
@@ -490,11 +561,11 @@ function render() {
   if (!spritesReady) { present(); return; }
   if (G.state === ST_TITLE) {
     drawTitle();
-    setKo('title', '<b>운명의 주조장</b><br>슬롯으로 운명을 주조하라', 92);
+    setKo('title', '<b>운명의 주조장</b> · 슬롯으로 운명을 주조하라', 73);
   } else {
     drawWorld();
     drawBanner();
-    if (G.flash > 0) { v.globalAlpha = Math.min(0.6, G.flash * 2); rectP(0, ARENA_TOP, VW, ARENA_BOT - ARENA_TOP, G.flashCol); v.globalAlpha = 1; }
+    if (G.flash > 0) { v.globalAlpha = Math.min(G.flashFull ? 0.95 : 0.6, G.flash * 2); if (G.flashFull) rectP(0, 0, VW, VH, G.flashCol); else rectP(0, ARENA_TOP, VW, ARENA_BOT - ARENA_TOP, G.flashCol); v.globalAlpha = 1; } else G.flashFull = false;
     drawHUD();
     drawConsole();
     if (G.state === ST_WAVE_CLEAR && G.wc === 1) drawCards();

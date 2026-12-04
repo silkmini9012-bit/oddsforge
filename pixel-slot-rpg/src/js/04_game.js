@@ -37,8 +37,8 @@ const G = {
   state: ST_TITLE, time: 0, wave: 1, kills: 0, gold: 0, score: 0, hitstop: 0, trauma: 0, flash: 0, flashCol: C.CR,
   spawnT: 0, queue: pool(64, function () { return { t: 0, x: 0, y: 0, vr: 0 }; }), qLen: 0, qIdx: 0, maxAlive: 12,
   wc: 0, wcT: 0, cards: pool(3, function () { return { kind: 0, id: 0 }; }), cardPick: -1, cardT: 0,
-  evo: { t: 0, cls: '' }, banner: { s: '', sub: '', col: 'y', scol: 'w', t: 0, dur: 0 },
-  toast: { s: '', col: 'p', t: 0 }, deadT: 0, victory: false, victoryT: 0, goT: 0, debug: false,
+  evo: { t: 0, cls: '' }, banner: { s: '', sub: '', col: 'y', scol: 'w', t: 0, dur: 0, icon: 'icon_star' },
+  toast: { s: '', col: 'p', t: 0, icon: 'icon_gem' }, bossDie: 0, flashFull: false, burst: 0, deadT: 0, victory: false, victoryT: 0, goT: 0, debug: false,
   eid: 1, dashId: 1, alive: 0, best: lsGet('fatefoundry.best', null), newBest: false, bossRef: null,
   echoT: 0, echo: new Int8Array(3), stats: { spins: 0, triples: 0, jackpots: 0 }
 };
@@ -61,6 +61,7 @@ function maxMom() { return 3 + H.cores[CO_MOM]; }
 const HM = {}; // HM[cls] = {idle,run,runD,runU,attack,hurt,death}
 const EM = []; // EM[t][vr] = {run,attack,hurt,death,idle,cast}
 const M = {};  // misc metas
+let EMB2 = null; // boss phase-2 (cracked) metas
 function resolveMetas() {
   for (let i = 0; i < CLASS_IDS.length; i++) {
     const c = CLASS_IDS[i], p = 'hero_' + c + '_';
@@ -76,6 +77,7 @@ function resolveMetas() {
       };
     }
   }
+  EMB2 = { run: META.boss_p2_run, attack: META.boss_p2_attack, hurt: META.boss_p2_hurt, death: META.boss_p2_death, idle: META.boss_p2_idle, cast: META.boss_p2_cast };
   const names = Object.keys(META);
   for (let i = 0; i < names.length; i++) M[names[i]] = META[names[i]];
 }
@@ -93,7 +95,7 @@ function burst(x, y, n, cols, spd, life) {
 }
 function num(x, y, val, col, sc) {
   const n = grab(NUMS); if (!n) return;
-  n.x = x + rnd(-3, 3); n.y = y; n.vy = -38; n.t = 0; n.s = '' + Math.max(0, Math.round(val)); n.col = col; n.sc = sc || 1;
+  n.x = x + rnd(-3, 3); n.y = y; n.vy = -24; n.t = 0; n.s = (col === 'g' ? '+' : '') + Math.max(0, Math.round(val)); n.col = col === 'g' ? 'w' : col; n.sc = 1;
 }
 function numS(x, y, s, col) { const n = grab(NUMS); if (!n) return; n.x = x; n.y = y; n.vy = -26; n.t = 0; n.s = s; n.col = col; n.sc = 1; }
 function fx(name, x, y, ang, sc, flip, follow) {
@@ -112,10 +114,11 @@ function orb(k, x, y, val, ab) {
   o.val = val; o.ab = ab | 0; o.t = 0; o.life = k === 4 ? 999 : (k >= 2 ? 40 : 18);
   return o;
 }
-function banner(s, col, sub, scol, dur) {
-  const b = G.banner; b.s = s; b.col = col || 'y'; b.sub = sub || ''; b.scol = scol || 'w'; b.t = 0; b.dur = dur || 1.4;
+function banner(s, col, sub, scol, dur, icon) {
+  const b = G.banner; b.s = s; b.col = col || 'y'; b.sub = sub || ''; b.scol = scol || 'w'; b.t = 0;
+  b.dur = 0.9; b.icon = icon || 'icon_star';
 }
-function toast(s, col) { G.toast.s = s; G.toast.col = col || 'p'; G.toast.t = 0; }
+function toast(s, col, icon) { G.toast.s = s; G.toast.col = col || 'p'; G.toast.t = 0; G.toast.icon = icon || 'icon_gem'; }
 function shake(a) { G.trauma = Math.min(1, G.trauma + a); }
 function flash(col, a) { G.flash = Math.max(G.flash, a || 0.25); G.flashCol = col; }
 
@@ -138,7 +141,7 @@ function resetRun() {
   clearPool(ENEMIES); clearPool(PROJ); clearPool(PARTS); clearPool(NUMS); clearPool(ORBS);
   clearPool(FX); clearPool(RINGS); clearPool(BOLTS); clearPool(HAZ); clearPool(GHOSTS);
   G.time = 0; G.wave = 1; G.kills = 0; G.gold = 0; G.score = 0; G.hitstop = 0; G.trauma = 0; G.flash = 0;
-  G.deadT = 0; G.victory = false; G.victoryT = 0; G.goT = 0; G.newBest = false; G.bossRef = null; G.echoT = 0;
+  G.deadT = 0; G.victory = false; G.victoryT = 0; G.bossDie = 0; G.flashFull = false; G.burst = 0; G.goT = 0; G.newBest = false; G.bossRef = null; G.echoT = 0;
   G.banner.t = 99; G.toast.t = 99; G.stats.spins = 0; G.stats.triples = 0; G.stats.jackpots = 0;
   H.x = 97; H.y = 200; H.cls = 'wanderer'; H.def = CLASSES.wanderer; H.mhp = H.def.hp; H.hp = H.mhp; H.shield = 0;
   H.face = 1; H.dir = 0; H.st = H_IDLE; H.at = 0; H.atkCd = 0.4; H.iT = 0; H.flash = 0; H.dashT = 0; H.dashCd = 0;
@@ -165,10 +168,10 @@ function edgePoint(q) {
   for (let tries = 0; tries < 8; tries++) {
     const side = rndi(0, 3);
     let x, y;
-    if (side === 0) { x = rnd(AR.x0 + 6, AR.x1 - 6); y = AR.y0 + 2; }
-    else if (side === 1) { x = rnd(AR.x0 + 6, AR.x1 - 6); y = AR.y1 - 2; }
-    else if (side === 2) { x = AR.x0 + 2; y = rnd(AR.y0 + 10, AR.y1 - 10); }
-    else { x = AR.x1 - 2; y = rnd(AR.y0 + 10, AR.y1 - 10); }
+    if (side === 0) { x = rnd(SAR.x0, SAR.x1); y = SAR.y0; }
+    else if (side === 1) { x = rnd(SAR.x0, SAR.x1); y = SAR.y1; }
+    else if (side === 2) { x = SAR.x0; y = rnd(SAR.y0 + 6, SAR.y1 - 6); }
+    else { x = SAR.x1; y = rnd(SAR.y0 + 6, SAR.y1 - 6); }
     q.x = x; q.y = y;
     const dx = x - H.x, dy = y - H.y;
     if (dx * dx + dy * dy > 70 * 70) return;
@@ -176,8 +179,10 @@ function edgePoint(q) {
 }
 
 function startWave(w) {
-  G.wave = w;
+  w = w | 0;
   const W = WAVES[w - 1];
+  if (!W) { if (w > WAVE_COUNT) { G.wave = WAVE_COUNT; endRun(true); } return; }
+  G.wave = clamp(w, 1, WAVE_COUNT);
   G.qLen = 0; G.qIdx = 0;
   if (W.boss) { const q = G.queue[G.qLen++]; q.t = T_BOSS; q.x = 97; q.y = AR.y0 + 30; q.vr = 0; }
   if (W.el) for (let i = 0; i < W.el.length; i++) { const q = G.queue[G.qLen++]; q.t = W.el[i]; edgePoint(q); q.vr = 0; }
@@ -190,8 +195,8 @@ function startWave(w) {
     const vr = Math.random();
     q.vr = vr < 0.025 ? 1 : vr < 0.05 ? 2 : 0; // 5% variant (2.5% gold / 2.5% void)
   }
-  G.maxAlive = Math.min(40, (12 + w * 3) | 0);
-  G.spawnT = 0.3;
+  G.maxAlive = Math.min(40, 12 + (w - 1) * 4); // 12 on wave 1 -> 40 by wave 8
+  G.spawnT = 0.3; G.burst = Math.min(10, G.maxAlive - 2);
   if (W.boss) musicSet(true, true); else musicSet(true, false);
 }
 
@@ -223,7 +228,7 @@ function spawnEnemy(t, x, y, vr) {
 function damageEnemy(e, dmg, crit, kx, ky, melee) {
   if (!e.on || e.st === E_DIE || e.st === E_SPAWN) return false;
   dmg = fin(dmg, 0);
-  e.hp -= dmg; e.flash = 0.08;
+  e.hp -= dmg; e.flash = 0.05;
   const kb = e.def.boss ? 0.05 : e.def.elite ? 0.3 : 1;
   e.kx += kx * kb; e.ky += ky * kb;
   const hy = e.y - e.def.h * 0.6;
@@ -238,7 +243,10 @@ function damageEnemy(e, dmg, crit, kx, ky, melee) {
 function killEnemy(e) {
   e.st = E_DIE; e.at = 0; e.hp = 0;
   const d = e.def, hy = e.y - d.h * 0.5;
-  burst(e.x, hy, d.boss ? 40 : d.elite ? 22 : 10, d.deb, d.boss ? 120 : 70, 0.6);
+  const ns = d.boss ? 30 : d.elite ? 10 : rndi(4, 6);
+  for (let s = 0; s < ns; s++) { const a = Math.random() * 6.283, sp = rnd(30, 80); particle(e.x, hy, Math.cos(a) * sp, Math.sin(a) * sp - 40, 220, rnd(0.35, 0.6), d.deb[s % 3], 2); }
+  particle(e.x, hy - 2, rnd(-4, 4), -22, -6, 0.9, e.vr === 2 ? C.PK : C.B3, 2); // soul wisp
+  if (d.boss) { G.bossDie = 0.0001; }
   sfx('kill');
   G.kills++;
   G.score += d.boss ? 1000 : d.elite ? 100 : 10;
@@ -255,7 +263,7 @@ function killEnemy(e) {
   // momentum refill: 1 per 8 kills
   SLOT.killC++;
   if (SLOT.killC >= 8) { SLOT.killC = 0; if (SLOT.mom < maxMom()) { SLOT.mom++; numS(H.x, H.y - 26, '+1 SPIN', 'p'); } }
-  if (H.cores[CO_VAMP]) healHero(2 * H.cores[CO_VAMP], false);
+  if (H.cores[CO_VAMP] && G.vampPool > 0) { const hh = Math.min(G.vampPool, 2 * H.cores[CO_VAMP]); G.vampPool -= hh; healHero(hh, false); }
 }
 
 function healHero(a, show) {
@@ -265,16 +273,23 @@ function healHero(a, show) {
   if (show && H.hp - before >= 1) num(H.x, H.y - 24, H.hp - before, 'g', 1);
 }
 
-function hurtHero(dmg, src) {
+function hurtHero(dmg, src, fx_, fy_) {
   if (H.st === H_DEAD || H.iT > 0 || H.dashT > 0 || G.state !== ST_RUN) return;
   dmg = fin(dmg, 0);
   const orig = dmg;
   if (H.shield > 0) {
     if (H.cls === 'warden') dmg *= 0.6;
     const ab = Math.min(H.shield, dmg); H.shield -= ab; dmg -= ab;
-    if (ab > 0) numS(H.x, H.y - 28, '-' + Math.round(ab), 'c');
+    if (ab > 0) numS(H.x, H.y - 28, '-' + Math.round(ab), 'w');
   }
   H.hp -= dmg; H.iT = 0.6; H.flash = 0.08;
+  { // 3px recoil away from the source
+    const sx = src ? src.x : fx_, sy = src ? src.y : fy_;
+    if (sx === sx && sx !== undefined) {
+      const ddx = H.x - sx, ddy = H.y - sy, l = Math.sqrt(ddx * ddx + ddy * ddy) || 1;
+      H.x = clamp(H.x + ddx / l * 3, HAR.x0, HAR.x1); H.y = clamp(H.y + ddy / l * 3, HAR.y0, HAR.y1);
+    }
+  }
   if (H.st !== H_ATK) { H.st = H_HURT; H.at = 0; }
   shake(0.35); sfx('hurt');
   if (dmg >= 1) num(H.x, H.y - 20, dmg, 'r', 1);
@@ -306,7 +321,7 @@ function heroStrike() {
   const cx = H.x, cy = H.y - 7;
   const half = d.arc * Math.PI / 360;
   let any = false, anyCrit = false;
-  fx(d.fx, cx, cy, H.atkAng, d.range / 15, false, true);
+  fx(d.fx, cx, cy, H.atkAng, d.range / 16, false, true);
   sfx('swing');
   H.swings++;
   for (let i = 0; i < ENEMIES.length; i++) {
@@ -321,7 +336,8 @@ function heroStrike() {
     const crit = Math.random() < critChance();
     const dmg = d.dmg * mult * (crit ? 2 : 1) * rnd(0.9, 1.1);
     const l = dist || 1;
-    damageEnemy(e, dmg, crit, dx / l * 90, dy / l * 90, true);
+    damageEnemy(e, dmg, crit, dx / l * 18, dy / l * 18, true);
+    for (let s = 0, n = 3 + (crit ? 2 : 0); s < n; s++) particle(e.x - dx / l * 3, e.y - e.def.h * 0.45, rnd(-50, 50), rnd(-60, 10), 120, 0.25, s & 1 ? C.CR : C.YL, 1);
     any = true; if (crit) anyCrit = true;
   }
   if (H.cls === 'warden' && H.swings % 3 === 0) {
@@ -331,7 +347,7 @@ function heroStrike() {
   }
   if (any) {
     G.hitstop = Math.max(G.hitstop, anyCrit ? 0.16 : 0.07);
-    shake(anyCrit ? 0.25 : 0.1);
+    shake(anyCrit ? 0.35 : 0.15);
     sfx(anyCrit ? 'crit' : 'hit');
   }
 }
@@ -356,7 +372,7 @@ function tryDash() {
   H.dashT = 0.18; H.dashCd = 1.4; H.iT = Math.max(H.iT, 0.3); G.dashId++;
   if (Math.abs(H.dx) > 0.2) H.face = H.dx > 0 ? 1 : -1;
   sfx('dash');
-  fx(H.def.fx, H.x + H.dx * 6, H.y - 7 + H.dy * 6, Math.atan2(H.dy, H.dx), 0.9, false, true);
+  fx(H.def.fx, H.x + H.dx * 4, H.y - 7 + H.dy * 4, Math.atan2(H.dy, H.dx), 0.8, false, true);
   burst(H.x, H.y - 2, 6, [C.L1, C.P3], 40, 0.3);
 }
 
@@ -405,14 +421,14 @@ function updateHero(dt) {
       if (dx * dx + dy * dy < rr * rr) {
         e.dashHit = G.dashId;
         const crit = Math.random() < critChance();
-        damageEnemy(e, H.def.dmg * heroDmgMult() * (bm ? 1.6 : 0.8) * (crit ? 2 : 1), crit, H.dx * 60, H.dy * 60, true);
+        damageEnemy(e, H.def.dmg * heroDmgMult() * (bm ? 1.6 : 0.8) * (crit ? 2 : 1), crit, H.dx * 20, H.dy * 20, true);
       }
     }
   } else if (H.moving) {
     const sp = heroSpeed() * (H.st === H_ATK ? 0.75 : 1);
     H.x += mx * sp * dt; H.y += my * sp * dt;
   }
-  H.x = clamp(fin(H.x, 97), AR.x0, AR.x1); H.y = clamp(fin(H.y, 200), AR.y0, AR.y1);
+  H.x = clamp(fin(H.x, 97), HAR.x0, HAR.x1); H.y = clamp(fin(H.y, 200), HAR.y0, HAR.y1);
 
   // facing / direction for 8-dir animation
   if (H.st !== H_ATK && H.moving) {
@@ -639,7 +655,7 @@ function updateEnemies(dtR) {
         }
       } else if (!e.struck && e.at >= 2 / m.fps) {
         e.struck = true;
-        if (d.ranged) { const hy = e.y - 9; shootEnemy(e.x + e.face * 4, hy, Math.atan2((H.y - 7) - hy, H.x - e.x), 62, e.dmg, M.fx_skull); }
+        if (d.ranged) { const hy = e.y - 9; shootEnemy(e.x + e.face * 4, hy, Math.atan2((H.y - 7) - hy, H.x - e.x), 78, e.dmg, M.fx_skull); }
         else { enemyAttackHit(e, d.atkR + 6); if (e.t === 1) { e.kx += dx / dist * 60; e.ky += dy / dist * 60; } }
       }
       if (e.at >= animLen(m)) { e.st = E_MOVE; e.at = 0; e.cd = d.atkCd * rnd(0.85, 1.15); }
@@ -670,8 +686,9 @@ function updateEnemies(dtR) {
 function updateBoss(e, dt, dx, dy, dist, sp) {
   const d = e.def;
   if (e.ph === 1 && e.hp < e.mhp * 0.5) {
-    e.ph = 2; e.tA = 1.5; banner('PHASE 2', 'r', 'THE FORGE BURNS', 'o', 1.6); sfx('boss'); shake(0.6); flash(C.R3, 0.35);
+    e.ph = 2; e.tA = 1.2; e.m = EMB2; banner('PHASE 2', 'r', 'THE FORGE BURNS', 'o', 0.9, 'icon_kills'); sfx('boss'); shake(0.6); flash(C.R3, 0.35);
     summon(e, 4);
+    const ho = orb(1, e.x, e.y - 6, Math.round(H.mhp * 0.15), 0); if (ho) ho.life = 30;
   }
   e.tA -= dt;
   if (e.st === E_MOVE) {
@@ -698,16 +715,16 @@ function updateBoss(e, dt, dx, dy, dist, sp) {
     }
     if (e.at >= animLen(m)) { e.st = E_MOVE; e.at = 0; e.cd = e.ph === 2 ? 1.4 : 2.0; }
   } else if (e.st === E_CAST) {
-    if (!e.struck && e.at >= 0.8) {
+    if (!e.struck && e.at >= (e.ph === 2 ? 0.55 : 0.8)) {
       e.struck = true;
-      if (e.tB === 1) { summon(e, 3 + (Math.random() < 0.5 ? 1 : 0)); }
+      if (e.tB === 1) { summon(e, 4); }
       else { // ring slam: radial bolts
         const n = e.ph === 2 ? 16 : 12, off = Math.random();
         for (let k = 0; k < n; k++) shootEnemy(e.x, e.y - 14, (k + off) / n * 6.2832, 55, e.dmg * 0.55, M.fx_bolt_e);
         ring(e.x, e.y - 4, 6, 40, 0.4, C.R3, 0); shake(0.4); sfx('nova');
       }
     }
-    if (e.at >= 1.2) { e.st = E_MOVE; e.at = 0; e.tA = e.ph === 2 ? rnd(3, 4.5) : rnd(5, 6.5); }
+    if (e.at >= (e.ph === 2 ? 0.9 : 1.2)) { e.st = E_MOVE; e.at = 0; e.tA = e.ph === 2 ? rnd(2, 3) : rnd(4.5, 6); }
   } else if (e.st === E_WIND) {
     if (e.at >= 0.7) { e.st = E_CHARGE; e.at = 0; e.hitHero = false; sfx('dash'); }
   } else if (e.st === E_CHARGE) {
@@ -751,7 +768,7 @@ function updateProjectiles(dt) {
     if (p.t > p.life || p.x < -10 || p.x > VW + 10 || p.y < ARENA_TOP - 10 || p.y > ARENA_BOT + 6 || !(p.x === p.x)) { p.on = false; continue; }
     if (enemy) {
       const dx = H.x - p.x, dy = (H.y - 7) - p.y;
-      if (dx * dx + dy * dy < 7 * 7) { hurtHero(p.dmg, null); p.on = false; burst(p.x, p.y, 4, [C.B3, C.L2], 30, 0.3); }
+      if (dx * dx + dy * dy < 7 * 7) { hurtHero(p.dmg, null, p.x - p.vx, p.y - p.vy); p.on = false; burst(p.x, p.y, 4, [C.B3, C.L2], 30, 0.3); }
       continue;
     }
     for (let j = 0; j < ENEMIES.length; j++) {
@@ -818,8 +835,8 @@ function updateMisc(dt) {
   }
   for (let i = 0; i < NUMS.length; i++) {
     const n = NUMS[i]; if (!n.on) continue;
-    n.t += dt; if (n.t > 0.8) { n.on = false; continue; }
-    n.y += n.vy * dt; n.vy *= Math.pow(0.05, dt);
+    n.t += dt; if (n.t > 0.5) { n.on = false; continue; }
+    n.y += n.vy * dt;
   }
   for (let i = 0; i < FX.length; i++) {
     const f = FX[i]; if (!f.on) continue;
@@ -844,6 +861,12 @@ function updateMisc(dt) {
       }
     }
   }
+  if (G.bossDie > 0) {
+    const t0 = G.bossDie; G.bossDie += dt;
+    for (let k = 0; k < 3; k++) { const at = k * 0.4; if (t0 < at && G.bossDie >= at) { G.flashFull = true; flash(C.CR, 0.18); shake(0.6); sfx('nova'); } }
+    if (t0 < 1.2 && G.bossDie >= 1.2) { G.flashFull = true; flash(C.CR, 0.6); G.bossDie = 0; }
+  }
+  G.vampPool = Math.min(4 * H.cores[CO_VAMP], (G.vampPool || 0) + dt * 2.5 * H.cores[CO_VAMP]); // vampire heal is throttled per second
   if (G.banner.t < 99) G.banner.t += dt;
   if (G.toast.t < 99) G.toast.t += dt;
   if (G.flash > 0) G.flash -= dt;
@@ -960,7 +983,7 @@ function applySlot(r, powerMul, isEcho) {
     } else {
       label = 'MINOR FATE'; healHero(15 * p, true); sfx('buff');
     }
-    banner(label, a === S_STAR ? 'y' : a === S_SKULL ? 'g' : a === S_SHIELD ? 'c' : a === S_COIN ? 'y' : 'o', isEcho ? 'ECHO 50%' : 'JACKPOT x3', 'w', 1.4);
+    banner(label, a === S_STAR ? 'y' : a === S_SKULL ? 'g' : a === S_SHIELD ? 'c' : a === S_COIN ? 'y' : 'o', isEcho ? 'ECHO' : 'x3', 'w', 0.9, SYM_ICON[a]);
     if (a !== S_STAR || label !== 'FATE RUSH') if (!isEcho) sfx('jackpot');
     // evolution charge
     if (!isEcho && !H.evolved) {
@@ -980,12 +1003,12 @@ function applySlot(r, powerMul, isEcho) {
     else if (pair === S_STAR) { label = '+25% CRIT 5S'; H.buffCritT = 5 * p; }
     else if (pair === S_COIN) { label = '+10 GOLD'; G.gold += Math.round(10 * p); G.score += Math.round(10 * p); sfx('coin'); }
     else { label = 'SMALL HEAL'; healHero(8 * p, true); }
-    banner(label, 'w', 'PAIR', 'd', 1.1);
+    banner(label, 'w', '', 'd', 0.9, SYM_ICON[pair]);
     sfx('buff');
     return true;
   }
   if (!isEcho) SLOT.pity++;
-  G.gold += 2; banner('MISS', 'd', 'FATE +1', 'd', 0.9); sfx('miss');
+  G.gold += 2; banner('MISS  FATE +1', 'd', '', 'd', 0.9, 'icon_fate'); sfx('miss');
   return false;
 }
 
@@ -1043,6 +1066,10 @@ function makeCards() {
   c2.kind = 2; c2.id = 0;
 }
 function pickCard(i) {
+  if (G.state !== ST_WAVE_CLEAR || G.wc !== 1) return false; // only once, only while cards are shown
+  i = i | 0;
+  if (i < 0 || i > 2) return false;
+  if (G.wave >= WAVE_COUNT) return false;
   const c = G.cards[i];
   if (c.kind === 0) { addCore(c.id); banner(CORES[c.id].name, 'c', 'CORE x' + H.cores[c.id], 'w', 1.2); }
   else if (c.kind === 1) addAura(c.id);
@@ -1052,8 +1079,9 @@ function pickCard(i) {
   G.wc = 2; G.wcT = 0;
   G.cardPick = i;
   // telegraph next wave at the arena edge
-  startWave(G.wave + 1);
+  startWave(Math.min(WAVE_COUNT, G.wave + 1));
   G.spawnT = 3.0;
+  return true;
 }
 
 /* ---------------- waves ---------------- */
@@ -1064,11 +1092,12 @@ function updateWaves(dt) {
     if (G.spawnT <= 0 && G.alive < G.maxAlive) {
       const q = G.queue[G.qIdx++];
       spawnEnemy(q.t, q.x, q.y, q.vr);
-      G.spawnT = Math.max(0.22, 0.95 - 0.06 * G.wave) * rnd(0.6, 1.2);
+      G.spawnT = G.burst > 0 ? 0.14 : Math.max(0.2, 0.7 - 0.04 * G.wave) * rnd(0.6, 1.2);
+      if (G.burst > 0) G.burst--;
       if (ET[q.t].elite || ET[q.t].boss) G.spawnT = 1.2;
     }
   } else if (G.alive === 0 && G.victoryT <= 0 && H.st !== H_DEAD) {
-    if (G.wave >= WAVE_COUNT) return;
+    if (G.wave >= WAVE_COUNT) { if (!G.bossRef && G.victoryT <= 0 && G.state === ST_RUN) endRun(true); return; }
     // wave clear
     G.state = ST_WAVE_CLEAR; G.wc = 0; G.wcT = 0;
     G.score += 250;
@@ -1092,6 +1121,8 @@ function endRun(victory) {
   G.state = ST_GAMEOVER; G.goT = 0; G.victory = victory;
   musicSet(true, false);
   const b = G.best;
+  if (G.state === ST_GAMEOVER && G.goT > 0) return;
+  G.wave = clamp(G.wave, 1, WAVE_COUNT);
   const cur = { wave: G.wave, kills: G.kills, gold: G.gold, score: G.score, cls: H.cls, win: victory };
   if (!b || cur.score > b.score) { G.best = cur; G.newBest = true; lsSet('fatefoundry.best', cur); }
 }

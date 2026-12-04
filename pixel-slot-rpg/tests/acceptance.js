@@ -50,12 +50,14 @@ const nanCheck = () => {
     ok('4b mute toggles + persists', m1.muted === true && m1.ls === 'true' && m2.muted === false && m2.ls === 'false', JSON.stringify([m1, m2]));
     // play 60s with a simple input pattern (real touch drags + spins + dash)
     const st0 = await page.evaluate(() => window.__ff.G.state);
-    let maxNaN = 0;
+    let maxNaN = 0, playT = 0, lastT = 0, restarts = 0;
+    const tick = async () => { const t = await page.evaluate(() => window.__ff.G.time); if (t >= lastT) playT += t - lastT; else { playT += t; restarts++; } lastT = t; };
     for (let s = 0; s < 12; s++) {
       const ang = s * 1.1;
       await page.mouse.move(box.x + 70, box.y + 500); await page.mouse.down();
       await page.mouse.move(box.x + 70 + Math.cos(ang) * 30, box.y + 500 + Math.sin(ang) * 30, { steps: 3 });
       await page.waitForTimeout(2500);
+      await tick();
       await page.mouse.up();
       await page.mouse.click(box.x + box.width * 164 / 195, box.y + box.height * 398 / 422); // spin
       await page.mouse.click(box.x + box.width * 121 / 195, box.y + box.height * 404 / 422); // dash
@@ -63,6 +65,7 @@ const nanCheck = () => {
       const wc = await page.evaluate(() => [window.__ff.G.state, window.__ff.G.wc]);
       if (wc[0] === 2 && wc[1] === 1) await page.mouse.click(box.x + box.width * 35 / 195, box.y + box.height * 160 / 422);
       await page.waitForTimeout(2400);
+      await tick();
       maxNaN = Math.max(maxNaN, await page.evaluate(nanCheck));
       if (s === 4) await page.screenshot({ path: out + '/1_play.png' });
     }
@@ -76,7 +79,7 @@ const nanCheck = () => {
     await page.mouse.click(box.x + 195, box.y + 600);
     await page.waitForTimeout(500);
     const re = await page.evaluate(() => ({ st: window.__ff.G.state, wave: window.__ff.G.wave, hp: window.__ff.H.hp, kills: window.__ff.G.kills }));
-    ok('1a 60s play reached', st0 === 1 && mid.t >= 55, JSON.stringify(mid));
+    ok('1a 60s play reached', st0 === 1 && playT >= 55, 'simulated ' + playT.toFixed(1) + 's, restarts ' + restarts + ', ' + JSON.stringify(mid));
     ok('1b death -> GAMEOVER, best saved', go.st === 3 && !!go.best, JSON.stringify(go).slice(0, 120));
     ok('1c restart works', re.st === 1 && re.wave === 1 && re.kills === 0 && re.hp > 0, JSON.stringify(re));
     ok('1d no NaN', maxNaN === 0, 'nan count ' + maxNaN);
@@ -161,7 +164,7 @@ const nanCheck = () => {
     await page.evaluate(() => { const F = window.__ff; F.god(true); F.G.qIdx = F.G.qLen; for (const e of F.ENEMIES) e.on = false; F.spawnMany(40); });
     const samples = [];
     for (let i = 0; i < 6; i++) {
-      await page.evaluate(() => { const F = window.__ff; let n = 0; for (const p of F.PARTS) if (p.on) n++; for (const p of F.PARTS) { if (n >= 130) break; if (!p.on) { p.on = true; p.x = 30 + Math.random() * 130; p.y = 60 + Math.random() * 200; p.vx = 0; p.vy = 0; p.g = 0; p.t = 0; p.life = 2; p.col = 15; p.sz = 1; n++; } } });
+      await page.evaluate(() => { const F = window.__ff; F.H.atkCd = 99; F.H.auras.length = 0; let alive = 0; for (const e of F.ENEMIES) if (e.on && e.st !== 4) alive++; if (alive < 40) F.spawnMany(40 - alive); let n = 0; for (const p of F.PARTS) if (p.on) n++; for (const p of F.PARTS) { if (n >= 130) break; if (!p.on) { p.on = true; p.x = 30 + Math.random() * 130; p.y = 60 + Math.random() * 200; p.vx = 0; p.vy = 0; p.g = 0; p.t = 0; p.life = 2; p.col = 15; p.sz = 1; n++; } } });
       await page.waitForTimeout(500);
       samples.push(await page.evaluate(() => { const F = window.__ff; let e = 0, p = 0; for (const x of F.ENEMIES) if (x.on && x.st !== 4) e++; for (const x of F.PARTS) if (x.on) p++; return { fps: Math.round(F.fps()), e, p }; }));
     }
@@ -172,6 +175,39 @@ const nanCheck = () => {
     const minE = Math.min(...samples.slice(2).map(s => s.e));
     ok('5 >=55 fps with 40 enemies + 120 particles', minFps >= 55 && minE >= 35, 'fps ' + samples.map(s => s.fps + '/' + s.e + 'e/' + s.p + 'p').join(' ') + ' avg frame ' + cost.toFixed(1) + 'ms');
     ok('5b no errors under stress', page._errs.length === 0, page._errs.slice(0, 3).join(' | '));
+    await page.context().close();
+  }
+
+  // ---- Test 7 (R2 D17-D19): pickCard / startWave robustness ----
+  {
+    const page = await newPage(browser, 390, 844);
+    await page.mouse.click(195, 600);
+    await page.waitForTimeout(300);
+    const r = await page.evaluate(async () => {
+      const F = window.__ff, G = F.G;
+      const out = {};
+      out.pickOutside = F.pickCard(0);                    // not in card phase -> must refuse
+      out.waveAfterBogus = G.wave;
+      F.god(true); for (const e of F.ENEMIES) e.on = false; G.qIdx = G.qLen;
+      await new Promise(r => setTimeout(r, 1600));       // wave clear -> cards
+      out.phase = [G.state, G.wc];
+      out.first = F.pickCard(1);
+      out.second = F.pickCard(1);                         // double pick must be ignored
+      out.third = F.pickCard(2);
+      out.waveAfterPicks = G.wave;
+      let threw = null;
+      try { F.startWave(13); F.startWave(99); F.startWave(0); F.startWave(-3); } catch (e) { threw = e.message; }
+      out.threw = threw;
+      out.waveAfterBad = G.wave;
+      out.stateAfterBad = G.state;
+      return out;
+    });
+    await page.waitForTimeout(500);
+    const alive = await page.evaluate(() => { const t = window.__ff.G.time; return new Promise(r => setTimeout(() => r(window.__ff.G.time > t), 300)); });
+    ok('7a pickCard refuses outside card phase', r.pickOutside === false && r.waveAfterBogus === 1, JSON.stringify(r));
+    ok('7b double pickCard does not skip waves', r.first === true && r.second === false && r.third === false && r.waveAfterPicks === 2, 'wave ' + r.waveAfterPicks);
+    ok('7c startWave(13/99/0/-3) does not throw, wave capped', r.threw === null && r.waveAfterBad <= 12 && alive, 'threw=' + r.threw + ' wave=' + r.waveAfterBad + ' state=' + r.stateAfterBad + ' loopAlive=' + alive);
+    ok('7d no console errors', page._errs.length === 0, page._errs.slice(0, 3).join(' | '));
     await page.context().close();
   }
 

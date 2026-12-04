@@ -117,7 +117,7 @@ requestAnimationFrame(frame);
 // test / debug hook
 window.__ff = {
   G: G, H: H, SLOT: SLOT, ENEMIES: ENEMIES, PARTS: PARTS, ORBS: ORBS, input: input, META: META,
-  trySpin: trySpin, tryDash: tryDash, pickCard: pickCard, heroMeta: function () { const m = heroMeta(); return { name: Object.keys(META).find(function (k) { return META[k] === m; }), frame: animFrame(m, H.at) }; },
+  trySpin: trySpin, tryDash: tryDash, pickCard: pickCard, startWave: startWave, heroMeta: function () { const m = heroMeta(); return { name: Object.keys(META).find(function (k) { return META[k] === m; }), frame: animFrame(m, H.at) }; },
   start: function () { resetRun(); },
   spawnMany: function (n) {
     let c = 0;

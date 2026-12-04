@@ -15,6 +15,8 @@ const C = {
 };
 // play field bounds (feet positions)
 const AR = { x0: 10, y0: 46, x1: 185, y1: 322 };
+const HAR = { x0: AR.x0 + 8, y0: AR.y0 + 8, x1: AR.x1 - 8, y1: AR.y1 - 8 }; // hero is clamped 8px inside the arena
+const SAR = { x0: AR.x0 + 6, y0: AR.y0 + 4, x1: AR.x1 - 6, y1: AR.y1 - 10 }; // spawn rect: visible, above the console
 const ARENA_TOP = 24, ARENA_BOT = 330;
 
 const canvas = document.getElementById('c');
@@ -61,7 +63,7 @@ function setKo(key, html, vy) {
 
 /* ---------------- sprites ---------------- */
 const sheet = new Image();
-let flashSheet = null;
+let flashSheet = null, shadeSheet = null;
 let spritesReady = false;
 const FONT_IDX = new Int16Array(128).fill(-1);
 
@@ -73,6 +75,13 @@ function prepareSheet() {
   f.globalCompositeOperation = 'source-in';
   f.fillStyle = PAL[C.CR];
   f.fillRect(0, 0, sheet.width, sheet.height);
+  shadeSheet = document.createElement('canvas');
+  shadeSheet.width = sheet.width; shadeSheet.height = sheet.height;
+  const sh = shadeSheet.getContext('2d');
+  sh.drawImage(sheet, 0, 0);
+  sh.globalCompositeOperation = 'source-in';
+  sh.fillStyle = PAL[C.P1];
+  sh.fillRect(0, 0, sheet.width, sheet.height);
   const chars = META.font_w.chars;
   for (let i = 0; i < chars.length; i++) FONT_IDX[chars.charCodeAt(i)] = i;
   spritesReady = true;

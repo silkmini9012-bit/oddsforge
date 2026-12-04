@@ -280,15 +280,15 @@ HERO = 24
 HAY = 22  # feet line
 
 STYLES = {
-    'wanderer': dict(cloak=(BR0, BR1), tunic=(P2, P3), belt=BR1, legs=D3, boots=BR0, skin=(CR, L1),
+    'wanderer': dict(cloak=(BR0, BR1), tunic=(P2, P3), belt=BR1, legs=D3, boots=BR0, skin=(OR, BR2),
                      weapon='sword', sleeve=P2),
-    'blademaster': dict(cloak=(R1, R2), tunic=(R1, R2), belt=YL, legs=D2, boots=D1, skin=(CR, L1),
+    'blademaster': dict(cloak=(R1, R2), tunic=(R1, R2), belt=YL, legs=D2, boots=D1, skin=(OR, BR2),
                         weapon='greatsword', sleeve=R2),
-    'warden': dict(cloak=(B0, B1), tunic=(B1, SV), belt=BR1, legs=B0, boots=D2, skin=(CR, L1),
+    'warden': dict(cloak=(B0, B1), tunic=(B1, SV), belt=BR1, legs=B0, boots=D2, skin=(OR, BR2),
                    weapon='mace', sleeve=SV),
-    'reaper': dict(cloak=(D2, D3), tunic=(D3, P1), belt=M1, legs=D2, boots=D1, skin=(CR, L1),
+    'reaper': dict(cloak=(D2, D3), tunic=(D3, P1), belt=M1, legs=D2, boots=D1, skin=(OR, BR2),
                    weapon='scythe', sleeve=D3),
-    'starseer': dict(cloak=(V1, V2), tunic=(V1, V2), belt=YL, legs=V1, boots=D3, skin=(CR, L1),
+    'starseer': dict(cloak=(V1, V2), tunic=(V1, V2), belt=YL, legs=V1, boots=D3, skin=(OR, BR2),
                      weapon='staff', sleeve=V2),
 }
 
@@ -343,51 +343,72 @@ def draw_shield(cv, x, y):
 
 
 def draw_head_side(cv, cls, st, x, y, sway, hurt):
-    """x,y = top-left of a 5x6 head box."""
+    """x,y = top-left of a 5x6 head box, facing right."""
     sk, sk2 = st['skin']
-    cv.rect(x, y, x + 4, y + 5, sk)
-    cv.rect(x, y + 4, x + 1, y + 5, sk2)
-    eye = (x + 3, y + 3)
+    eye = None
     if cls == 'wanderer':
-        cv.rect(x - 1, y - 1, x + 4, y + 1, BR1)
-        cv.rect(x - 1, y - 1, x + 1, y + 5, BR1)
+        cv.rect(x + 1, y + 3, x + 4, y + 5, sk)
+        cv.px(x + 5, y + 3, sk)
+        cv.rect(x + 1, y + 5, x + 3, y + 5, sk2)            # jaw line
+        cv.rect(x - 1, y - 1, x + 4, y + 1, BR1)            # hood
+        cv.rect(x - 1, y - 1, x + 0, y + 6, BR1)
         cv.rect(x - 1, y + 2, x - 1, y + 6, BR0)
+        cv.rect(x + 1, y + 2, x + 4, y + 2, BR0)            # hood shadow over the brow
         cv.px(x + 4, y + 1, BR0)
         cv.px(x - 2, y + 1 + sway % 2, BR0)
+        eye = (x + 3, y + 3)
     elif cls == 'blademaster':
-        cv.rect(x - 1, y - 1, x + 4, y + 1, D3)
-        cv.rect(x - 1, y, x, y + 3, D3)
-        cv.rect(x - 1, y + 1, x + 4, y + 1, R3)
-        cv.line(x - 2, y + 1, x - 4, y + 1 + (sway % 3) - 1, R3)
-        cv.px(x - 5, y + 2 + (sway % 2), R2)
+        cv.rect(x + 1, y + 3, x + 3, y + 5, sk)
+        cv.rect(x + 1, y + 5, x + 3, y + 5, sk2)
+        cv.rect(x + 1, y + 3, x + 2, y + 3, sk2)            # brim shadow
+        cv.rect(x - 1, y - 1, x + 4, y + 2, SV)             # steel helmet
+        cv.rect(x, y - 1, x + 3, y - 1, L2)
+        cv.rect(x - 1, y, x, y + 4, L1)
+        cv.rect(x + 4, y + 2, x + 4, y + 4, SV)             # nose guard
+        cv.line(x - 2, y + 1, x - 4, y + 2 + (sway % 3) - 1, R3)   # cloth tail
+        cv.px(x - 5, y + 3 + (sway % 2), R2)
+        eye = (x + 3, y + 3)
     elif cls == 'warden':
         cv.rect(x - 1, y - 1, x + 4, y + 5, SV)
-        cv.rect(x - 1, y + 3, x + 1, y + 5, L1)
-        cv.rect(x + 2, y + 2, x + 4, y + 2, K)
-        cv.line(x, y - 2, x - 2 - sway % 2, y - 2 + sway % 2, B2)
+        cv.rect(x, y - 1, x + 2, y - 1, L2)
+        cv.rect(x - 1, y + 3, x + 0, y + 5, L1)
+        cv.rect(x + 2, y + 2, x + 4, y + 2, K)              # visor slit
+        cv.px(x + 4, y + 2, B3)
+        cv.rect(x + 3, y + 4, x + 4, y + 5, L1)             # cheek plate
+        cv.px(x + 1, y + 3, L1)
+        cv.line(x, y - 2, x - 3 - sway % 2, y - 1 + sway % 2, B2)  # plume
         cv.px(x + 1, y - 2, B3)
-        eye = None
+        cv.px(x - 1, y - 2, B2)
     elif cls == 'reaper':
-        cv.rect(x - 1, y - 1, x + 5, y + 6, D3)
+        cv.rect(x - 1, y - 2, x + 5, y + 6, D3)
+        cv.px(x, y - 3, D3)
+        cv.rect(x + 1, y - 2, x + 4, y - 2, P1)
         cv.rect(x - 1, y + 1, x - 1, y + 6, D2)
-        cv.rect(x + 2, y + 1, x + 4, y + 4, K)
-        cv.px(x + 4, y + 2, G3)
-        cv.px(x + 3, y + 2, G2)
+        cv.rect(x + 2, y + 1, x + 5, y + 5, K)              # deep hood
+        cv.px(x + 3, y + 3, G3)
+        cv.px(x + 5, y + 3, G3)
+        cv.px(x + 4, y + 4, G1)
         cv.px(x - 2, y + 4 + sway % 2, D2)
-        eye = None
     elif cls == 'starseer':
-        cv.rect(x - 2, y + 1, x + 5, y + 1, V1)
-        cv.rect(x, y - 1, x + 4, y, V2)
-        cv.rect(x, y - 2, x + 3, y - 2, V2)
-        cv.rect(x - 1, y - 3, x + 2, y - 3, V1)
-        cv.px(x - 2 - sway % 2, y - 4, V1)
-        cv.px(x + 2, y - 1, YL)
-        cv.rect(x + 2, y + 5, x + 4, y + 6, L2)
+        cv.rect(x + 1, y + 2, x + 4, y + 5, sk)
+        cv.px(x + 5, y + 3, sk)
+        cv.rect(x + 1, y + 5, x + 3, y + 5, sk2)
+        cv.rect(x - 1, y - 1, x + 3, y + 0, L2)             # long white hair
+        cv.rect(x - 1, y, x + 0, y + 8, L2)
+        cv.rect(x - 1, y + 2, x - 1, y + 8, L1)
+        cv.px(x + 1, y - 1, CR)
+        cv.px(x - 2, y + 7 + sway % 2, L2)
+        cv.rect(x - 1, y + 1, x + 4, y + 1, YL)             # circlet
+        cv.px(x + 4, y + 1, B3)
+        eye = (x + 3, y + 3)
     if eye:
-        cv.px(eye[0], eye[1], K if not hurt else sk2)
         if hurt:
-            cv.px(eye[0], eye[1] - 1, K)
-            cv.px(eye[0] + 1, eye[1], K)
+            cv.px(eye[0], eye[1], K)
+            cv.px(eye[0] + 1, eye[1] - 1, K)
+            cv.px(eye[0] - 1, eye[1] - 1, K)
+        else:
+            cv.px(eye[0], eye[1], K)
+            cv.px(eye[0] + 1, eye[1], CR)                   # eye highlight
 
 
 def hero_side(cls, bob=0, lean=0, sway=0, fa=(13, 22), fb=(9, 22), ha=(3, 4), hb=(-2, 4),
@@ -439,50 +460,79 @@ def hero_side(cls, bob=0, lean=0, sway=0, fa=(13, 22), fb=(9, 22), ha=(3, 4), hb
 
 def draw_head_front(cv, cls, st, x, y, back, sway):
     sk, sk2 = st['skin']
+
+    def face(top, eyes=True):
+        cv.rect(x, top, x + 4, y + 5, sk)
+        cv.rect(x, y + 5, x + 4, y + 5, sk2)
+        cv.px(x + 2, y + 5, sk)
+        if eyes:
+            cv.px(x + 1, y + 3, K)
+            cv.px(x + 3, y + 3, K)
+            cv.px(x + 1, y + 2, CR)
+            cv.px(x + 3, y + 2, CR)
     if cls == 'wanderer':
-        cv.rect(x - 1, y - 1, x + 5, y + 5, BR1)
-        cv.rect(x - 1, y + 4, x + 5, y + 5, BR0)
+        cv.rect(x - 1, y - 1, x + 5, y + 6, BR1)
+        cv.rect(x - 1, y + 2, x - 1, y + 6, BR0)
+        cv.rect(x + 5, y + 2, x + 5, y + 6, BR0)
         if not back:
-            cv.rect(x, y + 1, x + 4, y + 5, sk)
-            cv.px(x + 1, y + 3, K)
-            cv.px(x + 3, y + 3, K)
-            cv.rect(x, y + 5, x + 4, y + 5, sk2)
-    elif cls == 'blademaster':
-        cv.rect(x, y, x + 4, y + 5, sk if not back else D3)
-        cv.rect(x - 1, y - 1, x + 5, y + 1, D3)
-        cv.rect(x - 1, y + 1, x + 5, y + 1, R3)
-        if back:
-            cv.line(x + 2, y + 2, x + 2 + (sway % 3) - 1, y + 6, R3)
+            face(y + 2, False)
+            cv.rect(x, y + 1, x + 4, y + 1, BR0)
+            cv.px(x + 1, y + 3, K); cv.px(x + 3, y + 3, K)
+            cv.px(x + 2, y + 3, CR)
         else:
-            cv.px(x + 1, y + 3, K)
-            cv.px(x + 3, y + 3, K)
+            cv.line(x + 2, y, x + 2, y + 6, BR0)
+            cv.px(x + 1, y + 6, BR0); cv.px(x + 3, y + 6, BR0)
+    elif cls == 'blademaster':
+        if not back:
+            face(y + 2, False)
+            cv.px(x + 1, y + 3, K); cv.px(x + 3, y + 3, K)
+        cv.rect(x - 1, y - 1, x + 5, y + 1, SV)
+        cv.rect(x, y - 1, x + 4, y - 1, L2)
+        cv.rect(x - 1, y + 2, x + 5, y + 2, L1)
+        if not back:
+            cv.rect(x + 2, y + 2, x + 2, y + 4, SV)
+            cv.px(x, y + 2, K); cv.px(x + 4, y + 2, K)
+        else:
+            cv.rect(x - 1, y + 2, x + 5, y + 4, L1)
+            cv.line(x + 2, y + 3, x + 2 + (sway % 3) - 1, y + 7, R3)
+            cv.px(x + 2, y + 2, R3)
     elif cls == 'warden':
         cv.rect(x - 1, y - 1, x + 5, y + 5, SV)
-        cv.rect(x - 1, y + 4, x + 5, y + 5, L1)
+        cv.rect(x, y - 1, x + 3, y - 1, L2)
+        cv.rect(x - 1, y + 3, x - 1, y + 5, L1)
+        cv.rect(x + 5, y + 3, x + 5, y + 5, L1)
         if not back:
             cv.rect(x, y + 2, x + 4, y + 2, K)
+            cv.px(x + 1, y + 2, B3)
             cv.px(x + 2, y + 3, K)
+            cv.rect(x - 1, y + 4, x, y + 5, L1); cv.rect(x + 4, y + 4, x + 5, y + 5, L1)
+        else:
+            cv.line(x + 2, y, x + 2, y + 5, L1)
         cv.rect(x + 2, y - 3, x + 2, y - 2, B2)
         cv.px(x + 2 + (sway % 2), y - 3, B3)
     elif cls == 'reaper':
         cv.rect(x - 1, y - 1, x + 5, y + 6, D3)
+        cv.px(x + 2, y - 2, D3)
+        cv.rect(x, y - 1, x + 4, y - 1, P1)
         if not back:
-            cv.rect(x, y + 1, x + 4, y + 4, K)
-            cv.px(x + 1, y + 2, G3)
-            cv.px(x + 3, y + 2, G3)
+            cv.rect(x, y + 1, x + 4, y + 5, K)
+            cv.px(x + 1, y + 3, G3)
+            cv.px(x + 3, y + 3, G3)
         else:
-            cv.rect(x + 2, y, x + 2, y + 5, D2)
+            cv.line(x + 2, y, x + 2, y + 6, D2)
+            cv.px(x + 1, y + 6, D2); cv.px(x + 3, y + 5, D2)
     elif cls == 'starseer':
-        cv.rect(x, y, x + 4, y + 5, sk if not back else V1)
-        cv.rect(x - 2, y, x + 6, y, V1)
-        cv.rect(x, y - 2, x + 4, y - 1, V2)
-        cv.rect(x + 1, y - 3, x + 3, y - 3, V2)
-        cv.px(x + 2 + (sway % 2), y - 4, V1)
-        cv.px(x + 2, y - 2, YL)
         if not back:
-            cv.px(x + 1, y + 2, K)
-            cv.px(x + 3, y + 2, K)
-            cv.rect(x + 1, y + 4, x + 3, y + 6, L2)
+            face(y + 2)
+        cv.rect(x - 1, y - 1, x + 5, y + 0, L2)
+        cv.rect(x - 1, y, x - 1, y + 8, L2); cv.rect(x + 5, y, x + 5, y + 8, L2)
+        cv.px(x - 1, y + 9, L1); cv.px(x + 5, y + 9, L1)
+        if back:
+            cv.rect(x - 1, y + 1, x + 5, y + 8, L2)
+            cv.line(x + 1, y + 2, x + 1, y + 8, L1); cv.line(x + 3, y + 2, x + 3, y + 9, L1)
+        cv.rect(x - 1, y + 1, x + 5, y + 1, YL)
+        if not back:
+            cv.px(x + 2, y + 1, B3)
 
 
 def hero_front(cls, back, bob, liftl, liftr, swl, swr, sway):
@@ -490,51 +540,64 @@ def hero_front(cls, back, bob, liftl, liftr, swl, swr, sway):
     cv = Cv(HERO, HERO)
     t1, t2 = st['tunic']
     c1, c2 = st['cloak']
-    if back:  # cloak drawn behind everything except it covers torso
-        pass
+    sk = st['skin']
     # legs
     cv.rect(9, 16 + bob, 10, HAY - 1 - liftl, st['legs'])
     cv.rect(9, HAY - 1 - liftl, 10, HAY - liftl, st['boots'])
     cv.rect(13, 16 + bob, 14, HAY - 1 - liftr, st['legs'])
     cv.rect(13, HAY - 1 - liftr, 14, HAY - liftr, st['boots'])
-    # torso
-    cv.rect(8, 9 + bob, 15, 15 + bob, t1)
-    cv.rect(10, 9 + bob, 13, 12 + bob, t2)
-    cv.rect(8, 13 + bob, 15, 13 + bob, st['belt'])
-    if cls in ('reaper', 'starseer'):
-        cv.rect(8, 15 + bob, 15, 17 + bob, t1)
-    # arms (swing up/down)
-    cv.line(7, 10 + bob, 7, 13 + bob - swl, st['sleeve'])
-    cv.px(7, 14 + bob - swl, st['skin'][0])
-    cv.line(16, 10 + bob, 16, 13 + bob - swr, st['sleeve'])
-    cv.px(16, 14 + bob - swr, st['skin'][0])
     if back:
-        cv.poly([(8, 9 + bob), (15.9, 9 + bob), (16.5 + sway % 2, 18 + bob), (7 - sway % 2, 18 + bob)], c1)
-        cv.line(11, 10 + bob, 11 + (sway % 3) - 1, 17 + bob, c2)
-    # weapon in right hand (viewer's right when front, left when back)
-    hx = 16 if not back else 7
-    hy = 14 + bob - (swr if not back else swl)
+        # cloak with two fold lines, hem
+        cv.poly([(8, 9 + bob), (15.9, 9 + bob), (17 + sway % 2, 18 + bob), (6.5 - sway % 2, 18 + bob)], c2)
+        cv.line(10, 11 + bob, 9 - (sway % 2), 17 + bob, c1)
+        cv.line(13, 11 + bob, 14 + (sway % 2), 17 + bob, c1)
+        cv.px(11, 18 + bob, c1)
+        cv.rect(8, 9 + bob, 15, 9 + bob, c1)
+    else:
+        cv.rect(8, 9 + bob, 15, 15 + bob, t1)
+        cv.rect(10, 9 + bob, 13, 12 + bob, t2)
+        cv.rect(8, 13 + bob, 15, 13 + bob, st['belt'])
+        if cls in ('reaper', 'starseer'):
+            cv.rect(8, 15 + bob, 15, 17 + bob, t1)
+            cv.px(11, 16 + bob, t2)
+    # shoulders + two-segment arms (elbows visible)
+    sl = st['sleeve']
+    cv.rect(7, 9 + bob, 8, 10 + bob, sl)
+    cv.rect(15, 9 + bob, 16, 10 + bob, sl)
+    lex, ley = 6, 12 + bob - swl // 2
+    rex, rey = 17, 12 + bob - swr // 2
+    lhx, lhy = 7, 14 + bob - swl
+    rhx, rhy = 16, 14 + bob - swr
+    cv.line(7, 10 + bob, lex, ley, sl); cv.line(lex, ley, lhx, lhy, sl)
+    cv.line(16, 10 + bob, rex, rey, sl); cv.line(rex, rey, rhx, rhy, sl)
+    cv.px(lex, ley, c1); cv.px(rex, rey, c1)            # elbow shading
+    cv.px(lhx, lhy + 1, sk[0]); cv.px(rhx, rhy + 1, sk[0])
+    # weapon: held in the hero's right hand (viewer left from the front, viewer right from behind), low
+    hx, hy = (rhx, rhy + 1) if back else (lhx, lhy + 1)
+    sd = 1 if back else -1
     kind = st['weapon']
     if kind == 'sword':
-        cv.line(hx, hy - 1, hx, hy - 7, SV)
-        cv.px(hx - 1, hy - 1, BR2)
-        cv.px(hx + 1, hy - 1, BR2)
+        cv.px(hx, hy + 1, BR2)
+        cv.line(hx + sd, hy + 1, hx + sd * 3, hy + 6, SV)
+        cv.px(hx + sd * 3, hy + 6, L2)
     elif kind == 'greatsword':
-        cv.line(hx, hy - 1, hx, hy - 10, SV)
-        cv.line(hx - 1, hy - 1, hx + 1, hy - 1, YL)
-        cv.px(hx, hy - 10, CR)
+        cv.line(hx - 1, hy, hx + 1, hy, YL)
+        cv.line(hx, hy + 1, hx + sd * 2, hy + 8, SV)
+        cv.px(hx + sd * 2, hy + 8, CR)
     elif kind == 'mace':
-        cv.line(hx, hy, hx, hy - 5, BR1)
-        cv.disc(hx, hy - 6, 1.4, SV)
+        cv.line(hx, hy, hx + sd, hy + 4, BR1)
+        cv.disc(hx + sd * 1.5, hy + 5.5, 1.4, SV)
     elif kind == 'scythe':
-        cv.line(hx, hy + 2, hx, hy - 10, BR1)
-        cv.line(hx, hy - 10, hx - 4 if not back else hx + 4, hy - 8, L2)
+        cv.line(hx, hy + 3, hx, hy - 9, BR1)
+        cv.line(hx, hy - 9, hx - sd * 4, hy - 7, L2)
+        cv.px(hx - sd * 4, hy - 6, SV)
     elif kind == 'staff':
-        cv.line(hx, hy + 2, hx, hy - 8, BR2)
+        cv.line(hx, hy + 3, hx, hy - 7, BR2)
         for ox, oy in ((0, 0), (1, 0), (-1, 0), (0, 1), (0, -1)):
-            cv.px(hx + ox, hy - 10 + oy, YL)
+            cv.px(hx + ox, hy - 9 + oy, YL)
+        cv.px(hx, hy - 9, CR)
     if cls == 'warden':
-        draw_shield(cv, 7 if not back else 16, 13 + bob - (swl if not back else swr))
+        draw_shield(cv, lhx - 1 if back else rhx + 1, lhy if back else rhy)
     draw_head_front(cv, cls, st, 9, 3 + bob, back, sway)
     return cv.im
 
@@ -550,6 +613,28 @@ ATTACK_POSES = {
 IDLE_ANG = {'sword': -60, 'greatsword': -70, 'mace': -75, 'scythe': -95, 'staff': -88}
 
 
+RIM = {BR0: BR1, BR1: BR2, BR2: BR3, BR3: YL, R0: R1, R1: R2, R2: R3, R3: OR, B0: B1, B1: B2, B2: B3,
+       SV: L2, L1: L2, L2: CR, D1: D2, D2: D3, D3: P1, P1: P2, P2: P3, P3: L1, V1: V2, V2: L1, OR: CR,
+       G1: G2, G2: G3, M1: R2}
+
+
+def rim(im, maxy=12):
+    """1px top-left rim highlight on head/shoulders so the hero pops from the floor."""
+    out = im.copy()
+    s = im.load()
+    o = out.load()
+    for y in range(min(maxy, im.height)):
+        for x in range(im.width):
+            c = s[x, y]
+            if not c[3] or c not in RIM:
+                continue
+            up = s[x, y - 1][3] if y > 0 else 0
+            lf = s[x - 1, y][3] if x > 0 else 0
+            if not up or not lf:
+                o[x, y] = RIM[c]
+    return out
+
+
 def build_hero(cls):
     st = STYLES[cls]
     w = st['weapon']
@@ -561,7 +646,10 @@ def build_hero(cls):
         hy = 4 + [0, 0, 1, 1][i]
         idle.append(hero_side(cls, bob=bob, sway=sway, ha=(2, hy), hb=(-1, 4 + (i % 2)),
                               wang=ia + [0, -4, -6, -2][i]))
+    idle = [rim(f) for f in idle]
     add('hero_%s_idle' % cls, idle, 6, (12, HAY))
+    pt = SPRITES['hero_%s_idle' % cls]['frames'][0].crop((4, 0, 20, 16))
+    add('portrait_' + cls, [pt], 1, (8, 8), do_outline=False)
 
     run = []
     for i in range(6):
@@ -576,7 +664,7 @@ def build_hero(cls):
         hb = (int(round(1 + 3 * s)) - 1, 4)
         run.append(hero_side(cls, bob=bob, lean=1, sway=2 + int(round(c)), fa=fa, fb=fb, ha=ha, hb=hb,
                              wang=ia + 25 + int(10 * s)))
-    add('hero_%s_run' % cls, run, 12, (12, HAY))
+    add('hero_%s_run' % cls, [rim(f) for f in run], 12, (12, HAY))
 
     for view, back in (('runD', False), ('runU', True)):
         fr = []
@@ -587,19 +675,19 @@ def build_hero(cls):
             lr = int(round(2 * max(0, -c)))
             bob = 1 if abs(s) < 0.5 else 0
             fr.append(hero_front(cls, back, bob, ll, lr, int(round(2 * s)), int(round(-2 * s)), i))
-        add('hero_%s_%s' % (cls, view), fr, 12, (12, HAY))
+        add('hero_%s_%s' % (cls, view), [rim(f) for f in fr], 12, (12, HAY))
 
     atk = []
     for (ha, ang, lean, bob, fdx) in ATTACK_POSES[w]:
         atk.append(hero_side(cls, bob=bob, lean=lean, sway=1 + lean, fa=(13 + fdx, HAY), fb=(8, HAY),
                              ha=ha, hb=(-2, 3), wang=ang))
-    add('hero_%s_attack' % cls, atk, 16, (12, HAY), loop=False)
+    add('hero_%s_attack' % cls, [rim(f) for f in atk], 16, (12, HAY), loop=False)
 
     hurt_raw = [hero_side(cls, bob=0, lean=-2, sway=3, fa=(12, HAY), fb=(8, HAY), ha=(-1, 0), hb=(-3, 1),
                           wang=ia - 40, hurt=True),
                 hero_side(cls, bob=1, lean=-1, sway=2, fa=(12, HAY), fb=(9, HAY), ha=(0, 2), hb=(-2, 2),
                           wang=ia - 20, hurt=True)]
-    add('hero_%s_hurt' % cls, hurt_raw, 12, (12, HAY), loop=False)
+    add('hero_%s_hurt' % cls, [rim(f) for f in hurt_raw], 12, (12, HAY), loop=False)
     add('hero_%s_death' % cls, death_frames(hurt_raw[1], 5, HAY), 8, (12, HAY), loop=False)
 
 
@@ -646,6 +734,8 @@ def goblin(t=0, mode='run', i=0):
     cv.rect(hx + 4, hy + 4, hx + 5, hy + 4, CR)  # fang/mouth
     if eyec:
         cv.px(hx + 4, hy + 2, eyec)
+        cv.px(hx + 3, hy + 2, eyec)
+        cv.rect(hx + 3, hy + 1, hx + 5, hy + 1, G1)
     else:
         cv.px(hx + 4, hy + 2, K)
         cv.px(hx + 3, hy + 1, K)
@@ -685,6 +775,8 @@ def bat(mode='run', i=0):
     if eyes:
         cv.px(cx - 1, cy, eyes)
         cv.px(cx + 1, cy, eyes)
+        cv.px(cx - 1, cy - 1, OR)
+        cv.px(cx + 1, cy - 1, OR)
     else:
         cv.px(cx - 1, cy, K)
         cv.px(cx + 1, cy, K)
@@ -699,7 +791,7 @@ def skeleton(t=0, mode='run', i=0):
     s, c = math.sin(t), math.cos(t)
     lean, bob = 0, 0
     ha, ang = (2, 1), -50
-    eye = R3
+    eye = B3
     if mode == 'run':
         bob = 1 if abs(s) < 0.5 else 0
         fa = (8 + int(round(3 * s)), EAY - int(round(max(0, c) * 2)))
@@ -724,9 +816,11 @@ def skeleton(t=0, mode='run', i=0):
     # skull
     cv.rect(x - 1, 1 + bob, x + 3, 4 + bob, L2)
     cv.rect(x, 5 + bob, x + 3, 5 + bob, L1)
-    cv.px(x + 2, 3 + bob, K)
+    cv.rect(x + 1, 2 + bob, x + 2, 3 + bob, K)
+    cv.px(x - 1, 3 + bob, L1)
     if eye:
         cv.px(x + 2, 3 + bob, eye)
+        cv.px(x + 1, 2 + bob, B2)
     cv.px(x + 3, 5 + bob, K)
     sx, sy = x + 2, 7 + bob
     hx, hy = sx + ha[0], sy + ha[1]
@@ -753,7 +847,10 @@ def slime(mode='run', i=0):
     cv.px(cx - rx / 2 + hl, cy - ry + 1.5, B3)
     cv.px(cx - rx / 2 + hl + 1, cy - ry + 1.5, B3)
     cv.rect(cx - rx + 1, EAY, cx + rx - 1, EAY, B0)
+    cv.px(cx - rx / 2 + hl, cy - ry + 2.5, CR)
     if eyes:
+        cv.px(cx + 1, cy - 2, CR)
+        cv.px(cx + 3, cy - 2, CR)
         cv.px(cx + 1, cy - 1, K)
         cv.px(cx + 3, cy - 1, K)
     else:
@@ -769,7 +866,7 @@ def wraith(mode='run', i=0):
     bob = [0, 1, 1, 0][i] if mode == 'run' else 0
     lean = 0
     arm = (3, 2)
-    eye = B3
+    eye = PK
     if mode == 'attack':
         arm = [(1, -2), (2, -4), (4, -1), (3, 1)][i]
         lean = [0, -1, 1, 0][i]
@@ -896,15 +993,15 @@ def build_elites():
 
 
 # ================================================================ BOSS (40x40)
-BAY = 38
+BAY = 46
 
 
-def boss(mode='idle', i=0):
-    cv = Cv(40, 40)
+def boss(mode='idle', i=0, crack=0):
+    cv = Cv(48, 48)
     bob, lean = 0, 0
     core = [OR, YL, OR, R3][i % 4]
     ha, ang = (4, 2), -80
-    fa, fb = (24, BAY), (13, BAY)
+    fa, fb = (29, BAY), (16, BAY)
     eye = R3
     arms_up = 0
     if mode == 'idle':
@@ -913,8 +1010,8 @@ def boss(mode='idle', i=0):
     elif mode == 'run':
         t = 2 * math.pi * i / 4
         s, c = math.sin(t), math.cos(t)
-        fa = (21 + int(round(4 * s)), BAY - int(round(max(0, c) * 3)))
-        fb = (16 - int(round(4 * s)), BAY - int(round(max(0, -c) * 3)))
+        fa = (26 + int(round(4 * s)), BAY - int(round(max(0, c) * 3)))
+        fb = (19 - int(round(4 * s)), BAY - int(round(max(0, -c) * 3)))
         bob = 1 if abs(s) < 0.5 else 0
         lean = 2
         ang = -30 + int(8 * s)
@@ -931,78 +1028,109 @@ def boss(mode='idle', i=0):
         ha, ang = (0, -4), -140
         eye = None
         core = R1
-    x = 11 + lean
+    bob += 7  # headroom for horns + raised hammer inside 48x48
+    x = 12 + lean
+    # tattered cape behind
+    cv.poly([(x + 2, 13 + bob), (x + 18, 13 + bob), (x + 20, 36 + bob), (x + 15, 33 + bob), (x + 10, 37 + bob),
+             (x + 5, 33 + bob), (x - 1, 36 + bob)], R0)
+    cv.line(x + 5, 16 + bob, x + 3, 33 + bob, M1)
     # legs (hooves)
-    cv.line(x + 5, 26 + bob, fb[0], fb[1] - 2, D2, 3)
-    cv.rect(fb[0] - 1, fb[1] - 1, fb[0] + 3, fb[1], K if False else D1)
-    cv.line(x + 11, 26 + bob, fa[0], fa[1] - 2, P1, 3)
+    cv.line(x + 7, 31 + bob, fb[0], fb[1] - 2, D2, 3)
+    cv.rect(fb[0] - 1, fb[1] - 1, fb[0] + 3, fb[1], D1)
+    cv.line(x + 13, 31 + bob, fa[0], fa[1] - 2, P1, 3)
     cv.rect(fa[0] - 1, fa[1] - 1, fa[0] + 3, fa[1], D2)
     # body
-    cv.ell(x + 8, 18 + bob, 9, 9, D3)
-    cv.ell(x + 9, 17 + bob, 7, 7, P1)
-    cv.rect(x + 2, 24 + bob, x + 15, 27 + bob, D3)
-    cv.rect(x + 2, 24 + bob, x + 15, 24 + bob, BR1)
+    cv.ell(x + 10, 22 + bob, 11, 11, D3)
+    cv.ell(x + 11, 21 + bob, 8.5, 8.5, P1)
+    cv.ell(x + 9, 18 + bob, 4, 3, P2)
+    cv.rect(x + 2, 29 + bob, x + 18, 32 + bob, D3)
+    cv.rect(x + 2, 29 + bob, x + 18, 29 + bob, BR1)
+    cv.px(x + 10, 30 + bob, BR3)
     # molten core
-    cv.disc(x + 10, 17 + bob, 3, R2)
-    cv.disc(x + 10, 17 + bob, 2, core)
-    cv.px(x + 10, 17 + bob, CR)
-    cv.line(x + 6, 14 + bob, x + 8, 16 + bob, OR)
-    cv.line(x + 13, 20 + bob, x + 15, 22 + bob, OR)
+    cv.disc(x + 12, 21 + bob, 3.6, R2)
+    cv.disc(x + 12, 21 + bob, 2.4, core)
+    cv.px(x + 12, 21 + bob, CR)
+    cv.line(x + 7, 17 + bob, x + 9, 19 + bob, OR)
+    cv.line(x + 15, 24 + bob, x + 17, 26 + bob, OR)
+    if crack:
+        cc = [OR, YL, R3][(crack - 1) % 3]
+        c2 = [YL, CR, OR][(crack - 1) % 3]
+        cx, cy = x + 12, 21 + bob
+        for (ax, ay) in ((-7, -6), (6, -7), (-8, 4), (7, 6), (0, 9)):
+            mx, my = cx + ax * 0.5 + (crack % 2), cy + ay * 0.5
+            cv.line(cx, cy, mx, my, cc)
+            cv.line(mx, my, cx + ax, cy + ay + (1 if crack == 2 else 0), c2 if crack == 3 else cc)
+        cv.px(cx - 4, cy - 9, cc)
     # back arm
     if arms_up:
-        cv.line(x + 3, 12 + bob, x - 1, 12 + bob - arms_up * 1.4, D3, 2)
-        cv.disc(x - 1, 11 + bob - arms_up * 1.4, 2, P1)
+        cv.line(x + 3, 13 + bob, x - 2, 13 + bob - arms_up * 1.4, D3, 2)
+        cv.disc(x - 2, 12 + bob - arms_up * 1.4, 2.2, P1)
     else:
-        cv.line(x + 3, 12 + bob, x + 1, 22 + bob, D3, 2)
-        cv.disc(x + 1, 23 + bob, 2, P1)
+        cv.line(x + 3, 13 + bob, x + 1, 25 + bob, D3, 2)
+        cv.disc(x + 1, 26 + bob, 2.2, P1)
+    # pauldrons (heavy silhouette)
+    cv.ell(x + 3, 12 + bob, 5, 3.2, L1)
+    cv.ell(x + 3, 11 + bob, 3.5, 1.6, SV)
+    cv.line(x + 1, 9 + bob, x - 1, 6 + bob, L2)
+    cv.ell(x + 18, 12 + bob, 5, 3.2, SV)
+    cv.ell(x + 18, 11 + bob, 3.5, 1.6, L2)
+    cv.line(x + 20, 9 + bob, x + 22, 6 + bob, CR)
     # head
-    hx, hy = x + 9, 4 + bob
-    cv.rect(hx, hy + 1, hx + 7, hy + 7, D3)
-    cv.rect(hx + 1, hy, hx + 6, hy, D3)
-    cv.rect(hx + 4, hy + 3, hx + 7, hy + 4, K)
+    hx, hy = x + 9, 3 + bob
+    cv.rect(hx, hy + 1, hx + 8, hy + 8, D3)
+    cv.rect(hx + 1, hy, hx + 7, hy, D3)
+    cv.rect(hx + 1, hy + 1, hx + 3, hy + 2, P1)
+    cv.rect(hx + 4, hy + 3, hx + 8, hy + 4, K)
     if eye:
         cv.px(hx + 5, hy + 3, eye)
         cv.px(hx + 7, hy + 3, eye)
         cv.px(hx + 6, hy + 4, R1)
-    cv.rect(hx + 4, hy + 6, hx + 7, hy + 6, CR)
-    # horns
-    cv.line(hx + 1, hy + 1, hx - 3, hy - 3, L2, 2)
-    cv.px(hx - 4, hy - 3, CR)
-    cv.line(hx + 6, hy, hx + 9, hy - 4, L2, 2)
-    cv.px(hx + 10, hy - 5, CR)
+    cv.rect(hx + 4, hy + 7, hx + 8, hy + 7, CR)
+    cv.px(hx + 5, hy + 8, CR); cv.px(hx + 7, hy + 8, CR)
+    # big horns
+    cv.line(hx + 1, hy + 2, hx - 4, hy - 2, L2, 2)
+    cv.line(hx - 4, hy - 2, hx - 5, hy - 6, L2, 2)
+    cv.px(hx - 5, hy - 7, CR)
+    cv.line(hx + 7, hy + 1, hx + 11, hy - 3, L2, 2)
+    cv.line(hx + 11, hy - 3, hx + 11, hy - 7, L2, 2)
+    cv.px(hx + 12, hy - 8, CR)
     # hammer + front arm
-    sx, sy = x + 13, 13 + bob
+    sx, sy = x + 16, 14 + bob
     if arms_up:
         hx2, hy2 = sx + 3, sy - arms_up * 1.5
         cv.line(sx, sy, hx2, hy2, P1, 2)
-        cv.disc(hx2, hy2 - 1, 2, P2)
+        cv.disc(hx2, hy2 - 1, 2.2, P2)
         for k in range(3):
             cv.px(hx2 - 2 + k * 2, hy2 - 4 - (k % 2), [V2, B3, V2][k])
-        cv.px(x - 1, 8 + bob - arms_up, B3)
+        cv.px(x - 2, 8 + bob - arms_up, B3)
     else:
         hx2, hy2 = sx + ha[0], sy + ha[1]
         a = math.radians(ang)
         dx, dy = math.cos(a), math.sin(a)
-        cv.line(hx2 - dx * 3, hy2 - dy * 3, hx2 + dx * 13, hy2 + dy * 13, BR1, 2)
-        ex, ey = hx2 + dx * 13, hy2 + dy * 13
+        cv.line(hx2 - dx * 3, hy2 - dy * 3, hx2 + dx * 15, hy2 + dy * 15, BR1, 2)
+        ex, ey = hx2 + dx * 15, hy2 + dy * 15
         pxv, pyv = -dy, dx
-        cv.poly([(ex + pxv * 5 - dx * 2, ey + pyv * 5 - dy * 2), (ex + pxv * 5 + dx * 3, ey + pyv * 5 + dy * 3),
-                 (ex - pxv * 5 + dx * 3, ey - pyv * 5 + dy * 3), (ex - pxv * 5 - dx * 2, ey - pyv * 5 - dy * 2)], P2)
-        cv.line(ex + pxv * 4, ey + pyv * 4, ex - pxv * 4, ey - pyv * 4, L1)
-        cv.px(ex, ey, core)
+        cv.poly([(ex + pxv * 6 - dx * 2, ey + pyv * 6 - dy * 2), (ex + pxv * 6 + dx * 4, ey + pyv * 6 + dy * 4),
+                 (ex - pxv * 6 + dx * 4, ey - pyv * 6 + dy * 4), (ex - pxv * 6 - dx * 2, ey - pyv * 6 - dy * 2)], P2)
+        cv.line(ex + pxv * 5, ey + pyv * 5, ex - pxv * 5, ey - pyv * 5, L1)
+        cv.px(ex + dx, ey + dy, core)
         cv.line(sx, sy, hx2, hy2, P1, 2)
-        cv.disc(hx2, hy2, 1.6, P2)
+        cv.disc(hx2, hy2, 1.8, P2)
     return cv.im
 
 
 def build_boss():
-    add('boss_idle', [boss('idle', i) for i in range(4)], 5, (20, BAY))
-    add('boss_run', [boss('run', i) for i in range(4)], 10, (20, BAY))
-    add('boss_attack', [boss('attack', i) for i in range(6)], 10, (20, BAY), loop=False)
-    add('boss_cast', [boss('cast', i) for i in range(4)], 8, (20, BAY))
-    hurt = [boss('hurt', 0)]
-    add('boss_hurt', hurt, 10, (20, BAY), loop=False)
-    add('boss_death', death_frames(hurt[0], 6, BAY), 8, (20, BAY), loop=False)
+    for pre, ck in (('boss_', 0), ('boss_p2_', 1)):
+        def cr(i):
+            return (i % 3) + 1 if ck else 0
+        add(pre + 'idle', [boss('idle', i, cr(i)) for i in range(4)], 5, (24, BAY))
+        add(pre + 'run', [boss('run', i, cr(i)) for i in range(4)], 10, (24, BAY))
+        add(pre + 'attack', [boss('attack', i, cr(i)) for i in range(6)], 10 if not ck else 12, (24, BAY), loop=False)
+        add(pre + 'cast', [boss('cast', i, cr(i)) for i in range(4)], 8, (24, BAY))
+        hurt = [boss('hurt', 0, cr(0))]
+        add(pre + 'hurt', hurt, 10, (24, BAY), loop=False)
+        add(pre + 'death', death_frames(hurt[0], 6, BAY), 5, (24, BAY), loop=False)
+    add('boss_crack', [boss('idle', 0, k) for k in (1, 2, 3)], 8, (24, BAY))
 
 
 # ================================================================ FX / PROPS / UI
@@ -1130,6 +1258,32 @@ def build_fx():
                     cv.px(18 + math.cos(a) * rr, 18 + math.sin(a) * rr, col)
             fr.append(cv.im)
         return fr
+    def smear(cols):
+        fr = []
+        for k in range(4):
+            cv = Cv(40, 40)
+            lead = -60 + k * 40
+            for st_ in range(0, 61):
+                a = lead - 50 + st_ * 50 / 60.0
+                t = st_ / 60.0
+                th = 1 + int(t * 3.2) if k < 3 else 1 + int(t * 2)
+                for j in range(th):
+                    if k == 3 and (st_ + j) % 2 == 0:
+                        continue
+                    r = 17 - j
+                    col = cols[0] if (t > 0.7 and j < 2) else (cols[1] if t > 0.35 else cols[2])
+                    cv.px(20 + math.cos(math.radians(a)) * r, 20 + math.sin(math.radians(a)) * r, col)
+            fr.append(cv.im)
+        return fr
+    add('fx_smear_w', smear((CR, L2, L1)), 20, (20, 20), loop=False, do_outline=False)
+    add('fx_smear_r', smear((CR, R3, R2)), 20, (20, 20), loop=False, do_outline=False)
+    add('fx_smear_b', smear((CR, B3, B2)), 20, (20, 20), loop=False, do_outline=False)
+    add('fx_smear_g', smear((CR, G3, G2)), 20, (20, 20), loop=False, do_outline=False)
+    add('fx_smear_v', smear((CR, YL, V2)), 20, (20, 20), loop=False, do_outline=False)
+    cvs = Cv(12, 4)
+    cvs.ell(5.5, 1.5, 5.5, 1.6, D1)
+    cvs.rect(3, 1, 8, 2, K)
+    add('shadow_hero', [cvs.im], 1, (6, 2), do_outline=False)
     add('fx_arc_w', arc(120, 6, 15, (CR, L2, L1)), 18, (18, 18), loop=False, do_outline=False)
     add('fx_arc_r', arc(160, 6, 17, (CR, R3, R2)), 18, (18, 18), loop=False, do_outline=False)
     add('fx_arc_b', arc(140, 6, 14, (B3, B2, B1)), 18, (18, 18), loop=False, do_outline=False)
@@ -1293,21 +1447,21 @@ def build_tiles_props():
 
     def tile(variant, cracked):
         cv = Cv(16, 16)
-        base = [D2, D2, D3, D2][variant]
+        base = [D1, D1, D2, D1][variant]
         cv.rect(0, 0, 15, 15, base)
         # flagstone seams
-        cv.rect(0, 15, 15, 15, D1)
-        cv.rect(15, 0, 15, 15, D1)
+        cv.rect(0, 15, 15, 15, K)
+        cv.rect(15, 0, 15, 15, K)
         if variant in (1, 3):
-            cv.rect(0, 7, 15, 7, D1)
-            cv.rect(7 if variant == 1 else 9, 0, 7 if variant == 1 else 9, 6, D1)
+            cv.rect(0, 7, 15, 7, K)
+            cv.rect(7 if variant == 1 else 9, 0, 7 if variant == 1 else 9, 6, K)
         if variant == 2:
-            cv.rect(8, 0, 8, 15, D1)
+            cv.rect(8, 0, 8, 15, K)
         for _ in range(7):
             x, y = rnd.randint(1, 13), rnd.randint(1, 13)
-            cv.px(x, y, D3 if base == D2 else P1)
-        cv.px(rnd.randint(1, 13), rnd.randint(1, 13), D1)
-        cv.rect(0, 0, 14, 0, D3 if base == D2 else P1)
+            cv.px(x, y, D2 if base == D1 else D3)
+        cv.px(rnd.randint(1, 13), rnd.randint(1, 13), K)
+        cv.rect(0, 0, 14, 0, D2 if base == D1 else D3)
         if cracked:
             x, y = rnd.randint(3, 6), 1
             for _ in range(12):
@@ -1664,6 +1818,8 @@ FONT = {
     ')': ['.#...', '..#..', '...#.', '...#.', '...#.', '..#..', '.#...'],
     '#': ['.#.#.', '#####', '.#.#.', '.#.#.', '.#.#.', '#####', '.#.#.'],
     '*': ['.....', '#.#.#', '.###.', '#####', '.###.', '#.#.#', '.....'],
+    '=': ['.....', '.....', '#####', '.....', '#####', '.....', '.....'],
+    '>': ['.#...', '..#..', '...#.', '....#', '...#.', '..#..', '.#...'],
 }
 CHARS = ''.join(FONT.keys())
 
