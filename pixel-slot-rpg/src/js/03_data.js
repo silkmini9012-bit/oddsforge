@@ -45,17 +45,18 @@ const AB = [
   { id: 'bone', name: 'BONE SENTRY', col: 'w' },
   { id: 'void', name: 'VOID PULL', col: 'p' },
 ];
-const AB_DESC = [['3 FLAMES', 'ORBIT+BURN'], ['2 SHARDS', 'HIT+SLOW'], ['ZAP CHAIN', 'X3 / 1.4S'], ['TOXIC', 'CLOUD'], ['SKULL', 'TURRET'], ['PULL IN', '+CRUSH']];
+// card text: max 2 lines, max 8 chars (47px) per line so it fits the 58px card
+const AB_DESC = [['3 FLAMES', 'ORBIT'], ['2 SHARDS', '+SLOW'], ['ZAP X3', '1.4S CD'], ['TOXIC', 'CLOUD'], ['SKULL', 'TURRET'], ['PULL IN', '+CRUSH']];
 
 // cores (passives, stack to 3)
 const CORES = [
   { id: 'atk', name: 'SHARPEN', l: ['+8% ATK'] },
   { id: 'mom', name: 'SURGE', l: ['+1 SPIN', 'MAX'] },
-  { id: 'echo', name: 'ECHO', l: ['SLOT', 'REPEATS', 'AT 50%'] },
+  { id: 'echo', name: 'ECHO', l: ['REPEATS', 'SLOT 50%'] },
   { id: 'vamp', name: 'VAMPIRE', l: ['KILLS', 'HEAL 2'] },
   { id: 'crit', name: 'KEEN EYE', l: ['+10%', 'CRIT'] },
-  { id: 'ember', name: 'EMBER', l: ['DASH', 'LEAVES', 'FIRE'] },
-  { id: 'swift', name: 'SWIFT', l: ['+15%', 'MOVE SPD'] },
+  { id: 'ember', name: 'EMBER', l: ['DASH', 'BURNS'] },
+  { id: 'swift', name: 'SWIFT', l: ['+15%', 'MOVE'] },
   { id: 'midas', name: 'MIDAS', l: ['GOLD =', 'SCORE'] },
 ];
 const CO_ATK = 0, CO_MOM = 1, CO_ECHO = 2, CO_VAMP = 3, CO_CRIT = 4, CO_EMBER = 5, CO_SWIFT = 6, CO_MIDAS = 7;

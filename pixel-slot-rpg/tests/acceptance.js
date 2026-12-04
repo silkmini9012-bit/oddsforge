@@ -8,8 +8,8 @@ require('fs').mkdirSync(out, { recursive: true });
 const results = [];
 function ok(name, pass, info) { results.push({ name, pass, info }); console.log((pass ? 'PASS ' : 'FAIL ') + name + (info ? '  — ' + info : '')); }
 
-async function newPage(browser, w, h) {
-  const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 1, isMobile: true, hasTouch: true });
+async function newPage(browser, w, h, dpr) {
+  const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: dpr || 1, isMobile: true, hasTouch: true });
   const page = await ctx.newPage();
   page._errs = [];
   page.on('console', m => { if (m.type() === 'error' || (m.type() === 'warning' && /nan/i.test(m.text()))) page._errs.push(m.text()); });
@@ -70,7 +70,9 @@ const nanCheck = () => {
       if (s === 4) await page.screenshot({ path: out + '/1_play.png' });
     }
     const mid = await page.evaluate(() => ({ st: window.__ff.G.state, wave: window.__ff.G.wave, kills: window.__ff.G.kills, t: window.__ff.G.time }));
-    // force death
+    // force death (leave the card screen first: the hero cannot die there)
+    await page.evaluate(() => { const F = window.__ff; if (F.G.state === 2 && F.G.wc === 1) F.pickCard(0); });
+    await page.waitForFunction(() => window.__ff.G.state === 1, null, { timeout: 8000 }).catch(() => { });
     await page.evaluate(() => { const H = window.__ff.H; H.hp = 1; H.iT = 0; H.dashT = 0; window.__ff.spawnMany(12); });
     await page.waitForFunction(() => window.__ff.G.state === 3, null, { timeout: 30000 }).catch(() => { });
     await page.waitForTimeout(1300);
@@ -208,6 +210,56 @@ const nanCheck = () => {
     ok('7b double pickCard does not skip waves', r.first === true && r.second === false && r.third === false && r.waveAfterPicks === 2, 'wave ' + r.waveAfterPicks);
     ok('7c startWave(13/99/0/-3) does not throw, wave capped', r.threw === null && r.waveAfterBad <= 12 && alive, 'threw=' + r.threw + ' wave=' + r.waveAfterBad + ' state=' + r.stateAfterBad + ' loopAlive=' + alive);
     ok('7d no console errors', page._errs.length === 0, page._errs.slice(0, 3).join(' | '));
+    await page.context().close();
+  }
+
+  // ---- Test 8 (R3 #1): HUD text stays crisp at DPR 2/3 in RUN / WAVE_CLEAR / EVOLVE / GAMEOVER ----
+  for (const dpr of [2, 3]) {
+    const page = await newPage(browser, 390, 844, dpr);
+    await page.mouse.click(195, 560); await page.waitForTimeout(400);
+    await page.evaluate(() => { const F = window.__ff; F.god(true); F.spawnMany(8); F.G.gold = 123; F.G.kills = 45; });
+    await page.waitForTimeout(600);
+    const r = await page.evaluate(() => {
+      const F = window.__ff, G = F.G, X = F.gfx, view = X.view, render = X.render, VW = X.VW, VH = X.VH, ARENA_TOP = X.ARENA_TOP, ARENA_BOT = X.ARENA_BOT, SCALE = X.scale();
+      F.H.mhp = 100; F.H.hp = 100;
+      const vc = view.getContext('2d');
+      const grab = (y0, y1, w) => Array.from(vc.getImageData(0, y0, w || VW, y1 - y0).data);
+      const eq = (a, b) => { let d = 0; for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) d++; return d; };
+      // every SCALE x SCALE block of the presented canvas must be one flat colour (no smear / sub-pixel text)
+      const blocks = (y0, y1) => {
+        const c = document.getElementById('c'), cx = c.getContext('2d'), S = SCALE;
+        const d = cx.getImageData(0, y0 * S, VW * S, (y1 - y0) * S).data, W = VW * S;
+        let bad = 0;
+        for (let by = 0; by < (y1 - y0); by++) for (let bx = 0; bx < VW; bx++) {
+          const o = ((by * S) * W + bx * S) * 4;
+          for (let yy = 0; yy < S; yy++) for (let xx = 0; xx < S; xx++) {
+            const q = (((by * S + yy) * W) + bx * S + xx) * 4;
+            if (d[q] !== d[o] || d[q + 1] !== d[o + 1] || d[q + 2] !== d[o + 2]) { bad++; yy = S; break; }
+          }
+        }
+        return bad;
+      };
+      const saved = { st: G.state, wc: G.wc };
+      const res = {}; let base = null;
+      const shot = name => {
+        render();
+        const top = grab(0, ARENA_TOP - 1), con = grab(ARENA_BOT + 2, VH, 100); // stat panel (SPIN greys out in overlays by design)
+        if (!base) base = { top, con };
+        res[name] = { topDiff: eq(top, base.top), conDiff: eq(con, base.con), blocks: blocks(0, ARENA_TOP) + blocks(ARENA_BOT, VH),
+          alpha: vc.globalAlpha, comp: vc.globalCompositeOperation, scale: SCALE };
+      };
+      G.state = 1; shot('RUN');
+      G.state = 2; G.wc = 1; G.cards = [{ kind: 1, id: 2 }, { kind: 0, id: 0 }, { kind: 2, id: 0 }]; shot('WAVE_CLEAR');
+      G.state = 4; G.evo = { t: 0.6, cls: 'starseer' }; shot('EVOLVE');
+      G.evo = { t: 0.05, cls: 'starseer' }; shot('EVOLVE_FLASH');
+      G.state = 3; G.goT = 2; G.victory = false; shot('GAMEOVER');
+      G.state = saved.st; G.wc = saved.wc;
+      return res;
+    });
+    let pass = true;
+    for (const k in r) if (r[k].topDiff || r[k].conDiff || r[k].blocks || r[k].alpha !== 1 || r[k].comp !== 'source-over') pass = false;
+    ok('8 HUD crisp DPR' + dpr + ' (RUN/WAVE_CLEAR/EVOLVE/GAMEOVER)', pass, Object.entries(r).map(([k, x]) => k + ':top' + x.topDiff + '/con' + x.conDiff + '/blk' + x.blocks).join(' ') + ' scale ' + r.RUN.scale);
+    ok('8 no console errors DPR' + dpr, page._errs.length === 0, page._errs.slice(0, 3).join(' | '));
     await page.context().close();
   }
 

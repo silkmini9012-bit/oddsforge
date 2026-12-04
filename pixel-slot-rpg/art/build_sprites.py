@@ -548,11 +548,22 @@ def hero_front(cls, back, bob, liftl, liftr, swl, swr, sway):
     cv.rect(13, HAY - 1 - liftr, 14, HAY - liftr, st['boots'])
     if back:
         # cloak with two fold lines, hem
-        cv.poly([(8, 9 + bob), (15.9, 9 + bob), (17 + sway % 2, 18 + bob), (6.5 - sway % 2, 18 + bob)], c2)
-        cv.line(10, 11 + bob, 9 - (sway % 2), 17 + bob, c1)
-        cv.line(13, 11 + bob, 14 + (sway % 2), 17 + bob, c1)
-        cv.px(11, 18 + bob, c1)
+        # cloak: trapezoid that flares with the stride, shaded right half
+        fl = sway % 2
+        cv.poly([(8, 9 + bob), (15.9, 9 + bob), (17 + fl, 18 + bob), (6.5 - fl, 18 + bob)], c2)
+        cv.line(15, 10 + bob, 16 + fl, 18 + bob, c1)
+        # two diagonal folds that swing with the stride, each with a 1px light edge
+        f = (sway % 3) - 1
+        hl = RIM.get(c2, c2)
+        cv.line(9, 11 + bob, 11 + f, 17 + bob, c1)
+        cv.line(10, 11 + bob, 12 + f, 16 + bob, hl)
+        cv.line(14, 11 + bob, 12 + f + 1, 17 + bob, c1)
+        cv.line(13, 11 + bob, 12 + f, 15 + bob, hl)
+        # ragged hem + collar
+        for hx_ in range(7 - fl, 17 + fl, 2):
+            cv.px(hx_, 18 + bob, c1)
         cv.rect(8, 9 + bob, 15, 9 + bob, c1)
+        cv.px(11, 10 + bob, c1); cv.px(12, 10 + bob, c1)
     else:
         cv.rect(8, 9 + bob, 15, 15 + bob, t1)
         cv.rect(10, 9 + bob, 13, 12 + bob, t2)
@@ -577,13 +588,15 @@ def hero_front(cls, back, bob, liftl, liftr, swl, swr, sway):
     sd = 1 if back else -1
     kind = st['weapon']
     if kind == 'sword':
-        cv.px(hx, hy + 1, BR2)
-        cv.line(hx + sd, hy + 1, hx + sd * 3, hy + 6, SV)
-        cv.px(hx + sd * 3, hy + 6, L2)
+        cv.line(hx - 1, hy, hx + 1, hy, BR2)          # crossguard
+        cv.line(hx + sd, hy + 1, hx + sd * 3, hy + 7, SV)
+        cv.line(hx + sd * 2, hy + 1, hx + sd * 4, hy + 6, L2) if back else None
+        cv.px(hx + sd * 3, hy + 7, CR)
     elif kind == 'greatsword':
         cv.line(hx - 1, hy, hx + 1, hy, YL)
-        cv.line(hx, hy + 1, hx + sd * 2, hy + 8, SV)
-        cv.px(hx + sd * 2, hy + 8, CR)
+        cv.line(hx, hy + 1, hx + sd * 3, hy + 8, SV)
+        cv.line(hx + sd, hy + 1, hx + sd * 4, hy + 8, L2) if back else None
+        cv.px(hx + sd * 3, hy + 8, CR)
     elif kind == 'mace':
         cv.line(hx, hy, hx + sd, hy + 4, BR1)
         cv.disc(hx + sd * 1.5, hy + 5.5, 1.4, SV)
@@ -1769,7 +1782,7 @@ FONT = {
     'A': ['.###.', '#...#', '#...#', '#####', '#...#', '#...#', '#...#'],
     'B': ['####.', '#...#', '#...#', '####.', '#...#', '#...#', '####.'],
     'C': ['.###.', '#...#', '#....', '#....', '#....', '#...#', '.###.'],
-    'D': ['####.', '#...#', '#...#', '#...#', '#...#', '#...#', '####.'],
+    'D': ['###..', '#..#.', '#...#', '#...#', '#...#', '#..#.', '###..'],
     'E': ['#####', '#....', '#....', '####.', '#....', '#....', '#####'],
     'F': ['#####', '#....', '#....', '####.', '#....', '#....', '#....'],
     'G': ['.###.', '#...#', '#....', '#.###', '#...#', '#...#', '.####'],

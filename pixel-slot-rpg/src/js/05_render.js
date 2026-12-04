@@ -77,7 +77,7 @@ let parX = 0, parY = 0;
 function drawFloor() {
   parX = Math.round(clamp(-(H.x - 97) / 45, -2, 2));
   parY = Math.round(clamp(-(H.y - 185) / 70, -2, 2));
-  v.drawImage(floorCv, -4 + parX + camX, ARENA_TOP - 4 + parY + camY);
+  v.drawImage(floorCv, Math.round(-4 + parX + camX), Math.round(ARENA_TOP - 4 + parY + camY));
   const fl = ((G.time * 8) | 0) & 1;
   for (let i = 0; i < BRAZ.length; i++) v.drawImage(glowCv[fl], BRAZ[i][0] - 24 + camX, BRAZ[i][1] - 22 + camY);
   for (let i = 0; i < PROPS.length; i++) { const p = PROPS[i]; sprA(M[p.k], G.time + i * 0.3, p.x, p.y, false, false, true); }
@@ -425,36 +425,53 @@ function drawBanner() {
   if (t.t < 0.9 && t.s && !(t.t > 0.75 && (((t.t * 20) | 0) & 1))) drawPill(t.s, '', t.col, 'w', t.icon, 60);
 }
 
+function dimArena(a) {
+  v.drawImage(dimCv, 0, ARENA_TOP, VW, ARENA_BOT - ARENA_TOP, 0, ARENA_TOP, VW, ARENA_BOT - ARENA_TOP);
+  v.globalAlpha = a; rectP(0, ARENA_TOP, VW, ARENA_BOT - ARENA_TOP, C.K); v.globalAlpha = 1;
+}
+const CARD_W = 58, CARD_H = 84, CARD_TXT = 52; // inner text width (px)
+// fit a string into the card: never wider than CARD_TXT (drops trailing chars)
+function fitCard(s) { while (s.length > 1 && textW(s) > CARD_TXT) s = s.slice(0, -1); return s; }
+function cardTitleLines(t) {
+  if (textW(t) <= CARD_TXT) return [t];
+  const sp = t.indexOf(' ');
+  return sp > 0 ? [fitCard(t.slice(0, sp)), fitCard(t.slice(sp + 1))] : [fitCard(t)];
+}
+// fixed layout (offsets from the card top): kind 5, icon centre 21, title 32/41 (one line: 36),
+// description 2 lines at 53/62, stat line 73. Every line is <= 52px wide, the card is 58x84.
+const CARD_Y = { kind: 5, icon: 21, t1: 32, t2: 41, t: 36, d1: 53, d2: 62, stat: 73 };
+function cardInfo(c) {
+  if (c.kind === 0) return { title: CORES[c.id].name, lines: CORES[c.id].l, icon: M['icon_' + CORES[c.id].id] };
+  if (c.kind === 1) return { title: AB[c.id].name, lines: AB_DESC[c.id], icon: M['aura_' + AB[c.id].id] };
+  return { title: c.id === 1 ? 'TREASURE' : 'MEND', lines: c.id === 1 ? ['+60 GOLD'] : ['+35% HP', '+25 GOLD'], icon: M.icon_heart };
+}
 function drawCards() {
-  v.drawImage(dimCv, 0, 0); v.globalAlpha = 0.3; rectP(0, 0, VW, VH, C.K); v.globalAlpha = 1;
+  dimArena(0.3);
   text('CHOOSE A FATE', 97, 96, 'y', 1, 1);
   text('WAVE ' + G.wave + ' CLEARED', 97, 108, 'd', 1, 1);
   for (let i = 0; i < 3; i++) {
     const c = G.cards[i];
     const x = 6 + i * 62, y = 124 + Math.round(Math.sin(G.time * 3 + i) * 1.5);
     spr(M[c.kind === 0 ? 'ui_card_core' : c.kind === 1 ? 'ui_card_aura' : 'ui_card_heal'], 0, x, y);
-    const cx = x + 29;
-    text(c.kind === 0 ? 'CORE' : c.kind === 1 ? 'AURA' : 'MEND', cx, y + 7, c.kind === 0 ? 'c' : c.kind === 1 ? 'p' : 'g', 1);
-    let title, lines, icon;
-    if (c.kind === 0) { title = CORES[c.id].name; lines = CORES[c.id].l; icon = M['icon_' + CORES[c.id].id]; }
-    else if (c.kind === 1) { title = AB[c.id].name; lines = AB_DESC[c.id]; icon = M['aura_' + AB[c.id].id]; }
-    else { title = c.id === 1 ? 'TREASURE' : 'MEND'; lines = c.id === 1 ? ['+60 GOLD'] : ['+35% HP', '+25 GOLD']; icon = M.icon_heart; }
-    sprScaled(icon, ((G.time * 4) | 0) % icon.frames.length, cx, y + 30, 2);
-    // title (split long names onto two lines)
-    const sp = title.indexOf(' ');
-    if (textW(title) > 50 && sp > 0) { text(title.slice(0, sp), cx, y + 42, 'w', 1); text(title.slice(sp + 1), cx, y + 51, 'w', 1); }
-    else text(title, cx, y + 46, 'w', 1);
-    for (let l = 0; l < lines.length; l++) text(lines[l], cx, y + 61 + l * 8, 'y', 1);
-    if (c.kind === 0 && H.cores[c.id]) text('x' + H.cores[c.id] + '>' + (H.cores[c.id] + 1), cx, y + 88, 'd', 1);
-    if (c.kind === 1 && H.auraLv[c.id]) text('LV UP', cx, y + 88, 'd', 1);
-    if (c.kind === 1 && !H.auraLv[c.id] && H.auras.length >= 3) text('REPLACE', cx, y + 88, 'r', 1);
+    const cx = x + 29, info = cardInfo(c);
+    text(c.kind === 0 ? 'CORE' : c.kind === 1 ? 'AURA' : 'MEND', cx, y + CARD_Y.kind, c.kind === 0 ? 'c' : c.kind === 1 ? 'p' : 'g', 1);
+    sprScaled(info.icon, ((G.time * 4) | 0) % info.icon.frames.length, cx, y + CARD_Y.icon, 2);
+    const tl = cardTitleLines(info.title);
+    if (tl.length > 1) { text(tl[0], cx, y + CARD_Y.t1, 'w', 1); text(tl[1], cx, y + CARD_Y.t2, 'w', 1); }
+    else text(tl[0], cx, y + CARD_Y.t, 'w', 1);
+    for (let l = 0; l < info.lines.length && l < 2; l++) text(fitCard(info.lines[l]), cx, y + (l ? CARD_Y.d2 : CARD_Y.d1), 'y', 1);
+    let stat = '', sc = 'd';
+    if (c.kind === 0 && H.cores[c.id]) stat = 'x' + H.cores[c.id] + '>' + (H.cores[c.id] + 1);
+    if (c.kind === 1 && H.auraLv[c.id]) stat = 'LV UP';
+    if (c.kind === 1 && !H.auraLv[c.id] && H.auras.length >= 3) { stat = 'REPLACE'; sc = 'r'; }
+    if (stat) text(fitCard(stat), cx, y + CARD_Y.stat, sc, 1);
   }
   text('TAP A CARD', 97, 222, ((G.time * 2) | 0) & 1 ? 'w' : 'd', 1);
 }
 
 function drawEvolve() {
   const t = G.evo.t;
-  v.drawImage(dimCv, 0, 0); v.globalAlpha = 0.45; rectP(0, 0, VW, VH, C.K); v.globalAlpha = 1;
+  dimArena(0.45);
   const sg = M['sigil_' + G.evo.cls];
   const sc = t < 0.25 ? 1 + (t / 0.25) * 2 : 3;
   sprScaled(sg, ((t * 8) | 0) & 1, 97, 150, Math.round(sc));
@@ -466,7 +483,7 @@ function drawEvolve() {
     for (let i = 0; i < L.length; i++) if (t > 0.3 + i * 0.12) text(L[i], 97, 270 + i * 10, 'w', 1);
   }
   text('EVOLUTION', 97, 92, ((t * 10) | 0) & 1 ? 'y' : 'o', 1);
-  if (t < 0.12) { v.globalAlpha = 1 - t / 0.12; rectP(0, 0, VW, VH, C.CR); v.globalAlpha = 1; }
+  if (t < 0.12) { v.globalAlpha = 1 - t / 0.12; rectP(0, ARENA_TOP, VW, ARENA_BOT - ARENA_TOP, C.CR); v.globalAlpha = 1; }
 }
 
 function drawTitle() {
@@ -476,8 +493,6 @@ function drawTitle() {
   v.drawImage(dimCv, 0, 0);
   v.globalAlpha = 0.5; rectP(0, 0, VW, VH, C.K); v.globalAlpha = 1;
   rectP(0, 0, VW, ARENA_TOP, C.K);
-  rectP(0, 290, VW, VH - 290, C.D1);
-  rectP(0, 290, VW, 1, C.P1);
   // breathing boss silhouette behind the logo
   const bm = EM[T_BOSS][0].idle;
   const bf = bm.frames[animFrame(bm, G.time * 0.8)];
@@ -494,29 +509,34 @@ function drawTitle() {
     spr(M.shadow_hero, 0, 22 + i * 38, 121);
     sprA(m, G.time + i * 0.13, 22 + i * 38, 120, false, false, false);
   }
-  // reels showcase
-  spr(M.ui_reels, 0, 41, 142);
-  for (let k = 0; k < 3; k++) { rectP(45 + k * 36, 146, 32, 34, C.K); spr(M[SYM_SPR[(((G.time * 2) | 0) + k * 2) % 5]], 0, 61 + k * 36, 163); }
-  // enemy line-up
-  rectP(6, 192, VW - 12, 3, C.D3);
-  const en = ['goblin', 'bat', 'skeleton', 'slime', 'wraith'];
+  // reels showcase (134..176) — clear gap to the enemy row below
+  spr(M.ui_reels, 0, 41, 134);
+  for (let k = 0; k < 3; k++) { rectP(45 + k * 36, 138, 32, 34, C.K); spr(M[SYM_SPR[(((G.time * 2) | 0) + k * 2) % 5]], 0, 61 + k * 36, 155); }
+  // enemy line-up: feet on a ledge at 206 (sprites 188..204, bat hovers at 198)
+  rectP(6, 206, VW - 12, 3, C.D3); rectP(6, 209, VW - 12, 1, C.K);
   for (let i = 0; i < 5; i++) {
     const m = ((G.time * 0.7 + i * 0.5) | 0) % 2 ? EM[i][0].attack : EM[i][0].run;
-    sprA(m, G.time + i * 0.21, 22 + i * 38, 190 - (i === 1 ? 6 : 0), true, false, false);
+    sprA(m, G.time + i * 0.21, 22 + i * 38, 204 - (i === 1 ? 6 : 0), true, false, false);
   }
-  sprA(EM[T_ELITE_A][0].idle, G.time + 0.3, 40, 228, false, false, false);
-  sprA(EM[T_ELITE_B][0].idle, G.time + 0.6, 155, 228, true, false, false);
-  text('ELITES DROP AURAS', 97, 214, 'p', 1);
-  if (((G.time * 2) | 0) & 1) text('TAP TO START', 97, 246, 'w', 1, 2);
-  text(sndOk() ? (Snd.muted ? 'SOUND OFF' : 'SOUND ON') : 'TAP TO SOUND ON', 97, 266, 'c', 1);
+  // elites flank the caption from above it, caption sits below them (no overlap)
+  sprA(EM[T_ELITE_A][0].idle, G.time + 0.3, 62, 236, false, false, false);
+  sprA(EM[T_ELITE_B][0].idle, G.time + 0.6, 133, 236, true, false, false);
+  rectP(44, 238, 107, 11, C.K);
+  text('ELITES DROP AURAS', 97, 240, 'p', 1);
+  // clean dark band for the call to action: nothing is drawn behind these lines
+  rectP(0, 252, VW, 46, C.K); rectP(0, 252, VW, 1, C.D3);
+  if (((G.time * 2) | 0) & 1) text('TAP TO START', 97, 257, 'w', 1, 2);
+  text(sndOk() ? (Snd.muted ? 'SOUND OFF' : 'SOUND ON') : 'TAP TO SOUND ON', 97, 276, 'c', 1);
   const b = G.best;
-  text(b ? 'BEST W' + b.wave + '  ' + b.score : 'NO BEST YET', 97, 278, 'y', 1);
+  text(b ? 'BEST W' + b.wave + '  ' + b.score : 'NO BEST YET', 97, 287, 'y', 1);
   // controls footer + rules
-  text('HOW TO PLAY', 97, 300, 'o', 1);
+  rectP(0, 298, VW, VH - 298, C.D1);
+  rectP(0, 298, VW, 1, C.P1);
+  text('HOW TO PLAY', 97, 305, 'o', 1);
   const rows = [['icon_heart', 'DRAG LEFT SIDE TO MOVE'], ['icon_atk', 'AUTO ATTACK + DASH'], ['icon_gem', 'SPIN THE FATE SLOT'],
     ['icon_star', '3 OF A KIND = JACKPOT'], ['icon_mom', '3 TRIPLES = EVOLVE'], ['icon_kills', '12 WAVES + TYRANT']];
   for (let i = 0; i < rows.length; i++) {
-    const yy = 314 + i * 12 + (i >= 2 ? 8 : 0);
+    const yy = 318 + i * 12 + (i >= 2 ? 6 : 0);
     spr(M[rows[i][0]], 0, 26, yy + 4);
     text(rows[i][1], 34, yy, i >= 2 ? 'w' : 'd', 0);
   }
@@ -525,7 +545,7 @@ function drawTitle() {
 }
 
 function drawGameOver() {
-  v.drawImage(dimCv, 0, 0); v.globalAlpha = 0.35; rectP(0, 0, VW, VH, C.K); v.globalAlpha = 1;
+  dimArena(0.35);
   const t = G.goT;
   text(G.victory ? 'VICTORY' : 'FALLEN', 97, 92, G.victory ? 'y' : 'r', 1, 3);
   const rows = [['WAVE', G.wave + '/' + WAVE_COUNT], ['KILLS', '' + G.kills], ['GOLD', '' + G.gold], ['SCORE', '' + G.score], ['CLASS', CLASSES[H.cls].title], ['JACKPOTS', '' + G.stats.triples]];
@@ -554,9 +574,15 @@ function drawDebug() {
   text(STATE_NAMES[G.state] + ' ' + SCALE + 'X', 4, ARENA_TOP + 40, 'c', 0);
 }
 
-function render() {
+function resetV() {
   v.setTransform(1, 0, 0, 1, 0, 0);
   v.globalAlpha = 1;
+  v.globalCompositeOperation = 'source-over';
+  if (v.filter !== undefined && v.filter !== 'none') v.filter = 'none';
+  v.imageSmoothingEnabled = false;
+}
+function render() {
+  resetV();
   rectP(0, 0, VW, VH, C.K);
   if (!spritesReady) { present(); return; }
   if (G.state === ST_TITLE) {
@@ -564,20 +590,27 @@ function render() {
     setKo('title', '<b>운명의 주조장</b> · 슬롯으로 운명을 주조하라', 73);
   } else {
     drawWorld();
-    drawBanner();
+    // banners/toasts are small text: never draw them under the overlay dither
+    if (G.state === ST_RUN || (G.state === ST_WAVE_CLEAR && G.wc !== 1)) drawBanner();
     if (G.flash > 0) { v.globalAlpha = Math.min(G.flashFull ? 0.95 : 0.6, G.flash * 2); if (G.flashFull) rectP(0, 0, VW, VH, G.flashCol); else rectP(0, ARENA_TOP, VW, ARENA_BOT - ARENA_TOP, G.flashCol); v.globalAlpha = 1; } else G.flashFull = false;
-    drawHUD();
-    drawConsole();
     if (G.state === ST_WAVE_CLEAR && G.wc === 1) drawCards();
     if (G.state === ST_WAVE_CLEAR && G.wc === 2) text('NEXT WAVE IN ' + Math.ceil(3 - G.wcT), 97, 150, 'r', 1);
     if (G.state === ST_EVOLVE) drawEvolve();
     if (G.state === ST_GAMEOVER) { drawGameOver(); setKo('go', G.victory ? '<b>주조 완료!</b> 폭군을 쓰러뜨렸다' : '운명이 다했다… 탭하여 재도전', 306); }
     else setKo('', '', 0);
+    // HUD + console last: clean state, no dim/dither/transform over the small text
+    resetV(); camX = 0; camY = 0;
+    drawHUD();
+    drawConsole();
   }
+  resetV();
   drawDebug();
   present();
 }
 function present() {
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.globalAlpha = 1;
+  ctx.globalCompositeOperation = 'source-over';
   noSmooth(ctx);
   ctx.drawImage(view, 0, 0, VW * SCALE, VH * SCALE);
 }

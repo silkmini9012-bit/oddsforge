@@ -125,6 +125,7 @@ window.__ff = {
     return c;
   },
   fps: function () { return fpsEMA; },
+  gfx: { view: view, render: render, scale: function () { return SCALE; }, VW: VW, VH: VH, ARENA_TOP: ARENA_TOP, ARENA_BOT: ARENA_BOT },
   sound: function () { return { started: Snd.started, state: Snd.ctx ? Snd.ctx.state : 'none', muted: Snd.muted }; },
   god: function (on) { H.mhp = on ? 1e6 : H.def.hp; H.hp = H.mhp; },
 };
