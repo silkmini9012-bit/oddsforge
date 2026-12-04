@@ -1,5 +1,6 @@
 // R7 screenshots: 390x844 DPR2, ~60 s of real play (touch stick + spin button), forcing the moments we need to see.
 // Usage: node tests/r7shots.js [outDir]
+// NOTE (R8): this script targets the R7 layout (34% panel, reel-piece prompt band). R8 removed both; use tests/r8shots.js.
 const { chromium } = require('playwright');
 const path = require('path');
 const out = process.argv[2] || path.resolve(__dirname, '..', 'screenshots', 'r7');
@@ -62,6 +63,13 @@ require('fs').mkdirSync(out, { recursive: true });
   await page.waitForFunction(() => { const S = window.__ff.SLOT; return !S.spinning && S.resolveT <= 0; });
   await page.waitForTimeout(120);
   await shot('3_pair');
+  // 3b) reel-piece prompt band above the panel, clear of the dash button
+  await page.evaluate(() => { const F = window.__ff; F.offerPiece(4); });
+  await page.waitForTimeout(250);
+  const pcGap = await page.evaluate(() => { const a = document.getElementById('pc').getBoundingClientRect(), d = document.getElementById('dash').getBoundingClientRect(), p = document.getElementById('slotp').getBoundingClientRect(); return { gap: a.top - d.bottom, h: a.height, toPanel: p.top - a.bottom }; });
+  console.log('pcGap', JSON.stringify(pcGap));
+  await shot('3b_piece_prompt');
+  await page.evaluate(() => { const F = window.__ff; if (F.G.piece) F.placePiece(-1, false); });
   await play(4000);
   // 4) loot pillars: graded spoils dropped away from the hero (outside the magnet)
   await page.evaluate(() => { const F = window.__ff, H = F.H, A = F.AR; const x0 = H.x < (A.x0 + A.x1) / 2 ? H.x + 40 : H.x - 70;
@@ -88,11 +96,11 @@ require('fs').mkdirSync(out, { recursive: true });
   console.log('battle seconds', ((Date.now() - t0) / 1000).toFixed(1));
   // 8) result with unlock progress: end the run (2nd run -> chest unlock)
   await page.evaluate(() => { const F = window.__ff; if (F.G.state === 9) { F.G.ev = null; F.G.state = 1; } F.H.hp = 1; F.H.iT = 0; F.H.shield = 0; F.H.guardT = 0; F.spawnMany(16); });
-  await page.waitForFunction(() => window.__ff.G.state === 3, null, { timeout: 40000 });
+  await page.waitForFunction(() => { const F = window.__ff; if (F.G.state === 3) return true; if (F.G.state === 9) { F.G.ev = null; F.G.state = 1; } if (F.G.state === 7 && F.G.pick) F.fatePick(0, false); F.H.hp = Math.min(F.H.hp, 1); F.H.iT = 0; F.H.shield = 0; F.H.guardT = 0; if (F.G.ens && F.G.ens.length < 6) F.spawnMany(6); return false; }, null, { timeout: 40000, polling: 300 });
   await page.waitForTimeout(1600);
   await shot('8_result_progress');
-  // 7) sortie tab: the unlock cut-in first, then the next-unlock card
-  await page.click('[data-a=toforge]'); await page.waitForTimeout(500);
+  // 7) the unlock cut-in rises over the result after 2.5 s; [보러 가기] -> 강화 tab, then the sortie tab's next-unlock card
+  await page.waitForTimeout(1400);
   await shot('7a_unlock_cutin');
   await page.click('[data-a=unlok]'); await page.waitForTimeout(300);
   await page.evaluate(() => window.__ff.tab(0)); await page.waitForTimeout(300);
