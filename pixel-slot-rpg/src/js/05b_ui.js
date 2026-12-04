@@ -586,7 +586,8 @@ function syncR9() {
     if (R9U.bub !== COMP.bub.id) { R9U.bub = COMP.bub.id; cb.children[0].innerHTML = sp(AI_MOODS[COMP.bub.mood] || 'icon_gem', 1, 0, 'sm'); cb.children[1].textContent = COMP.bub.s; }
     worldToScreen(COMP.x, COMP.y - 26, _ws);
     const lw = window.innerWidth;
-    cb.style.transform = 'translate(' + Math.round(clamp(_ws[0], 70, lw - 70)) + 'px,' + Math.round(_ws[1]) + 'px) translate(-50%,-100%)';
+    const hw = Math.min(lw / 2 - 4, (cb.offsetWidth || 140) / 2 + 6);
+    cb.style.transform = 'translate(' + Math.round(clamp(_ws[0], hw, lw - hw)) + 'px,' + Math.round(_ws[1]) + 'px) translate(-50%,-100%)';
   }
   if (cb._on !== con) { cb._on = con; cb.style.display = con ? 'flex' : 'none'; }
   // rescue cut-in (0.8 s)
@@ -600,7 +601,9 @@ function syncR9() {
     if (!p) { if (el._on) { el._on = false; el.style.display = 'none'; } continue; }
     if (R9U.pk[i] !== p.label) { R9U.pk[i] = p.label; el.textContent = p.label; }
     worldToScreen(p.x, p.y - 14, _ws);
-    const tr = 'translate(' + Math.round(clamp(_ws[0], 50, window.innerWidth - 50)) + 'px,' + Math.round(Math.max(96, _ws[1])) + 'px) translate(-50%,-100%)';   // R10-2: never over the HUD
+    const py = Math.max(96, _ws[1]), mmB = $('mm').getBoundingClientRect(), phw = (el.offsetWidth || 80) / 2 + 4;
+    const px = clamp(_ws[0], phw, window.innerWidth - phw - (py - 4 < mmB.bottom ? window.innerWidth - mmB.left + 4 : 0));   // R10-3: never over the minimap either
+    const tr = 'translate(' + Math.round(px) + 'px,' + Math.round(py) + 'px) translate(-50%,-100%)';   // R10-2: never over the HUD
     if (R9U.px[i] !== tr) { R9U.px[i] = tr; el.style.transform = tr; }
     if (!el._on) { el._on = true; el.style.display = 'block'; }
   }
@@ -618,7 +621,7 @@ function syncDoorTags(run) {
     if (DTU.k[n - 1] !== txt) { DTU.k[n - 1] = txt; el.textContent = txt; el.style.color = css; el.style.borderColor = css; }
     worldToScreen(c.cx, r.y0 - 22, _ws);
     // keep clear of the HUD (top 96 px) and the minimap (top-right): a door above the screen edge slides down to it
-    const ty = Math.max(104, _ws[1]), tx = clamp(_ws[0], 60, window.innerWidth - (ty < 160 ? 124 : 60));
+    const hw = (el.offsetWidth || 120) / 2 + 6, ty = Math.max(104, _ws[1]), tx = clamp(_ws[0], hw, window.innerWidth - hw - (ty < 160 ? 64 : 0));
     const tr = 'translate(' + Math.round(tx) + 'px,' + Math.round(ty) + 'px) translate(-50%,-100%)';
     if (DTU.tr[n - 1] !== tr) { DTU.tr[n - 1] = tr; el.style.transform = tr; }
     if (!el._on) { el._on = true; el.style.display = 'block'; }

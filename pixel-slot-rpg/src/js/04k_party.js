@@ -125,11 +125,10 @@ function partyScout(from) {
     if (t.kind === 'zone') {
       if (t.elPre === undefined) t.elPre = ZONES[t.zone].el > 0 && Math.random() < ZONES[t.zone].el;
       t.scouted = true;
-      lines.push((from.kind === 'fork' ? (t.side === 0 ? '왼쪽 ' : '오른쪽 ') : '') + ZONES[t.zone].n + ' ' + (t.elPre ? '정예 있음' : '정예 없음'));
-    } else if (t.kind === 'boss') { t.scouted = true; lines.push('폭군이 기다려 · 체력을 채워 가'); }
-    else { t.scouted = true; lines.push('갈림길 · 적 ' + WAVE_N[Math.min(11, G.wave)] + '마리'); }
+      lines.push((t.side === 0 ? '왼쪽 ' : '오른쪽 ') + (t.elPre ? '정예 있음' : '정예 없음'));
+    } else if (t.kind === 'boss') { t.scouted = true; lines.push('폭군이 기다려 · 그 방은 회복 절반'); }
   }
-  if (!lines.length) return;
+  if (!lines.length) return;   // only forks and the tyrant's gate are worth a report
   const c0 = RT.cors[from.exits.find(function (id) { return !RT.cors[id].shut; })];
   PARTY.scoutT = 2.2; PARTY.scoutX = c0.cx; PARTY.scoutY = from.wy0 + 6; PARTY.scouts++;
   PARTY.scoutMsg = '정찰: ' + lines.join(' · ');

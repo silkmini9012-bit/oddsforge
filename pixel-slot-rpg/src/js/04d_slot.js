@@ -509,8 +509,8 @@ function lootCard(g, n, e, ico, chest) {
 }
 function lootGet(g, x, y, chest) {
   lootReward(g);
-  if (g >= 3) gearGet(g, x, y);          // R10-3: a hero+ spoil is also a weapon or armour piece
-  lootCard(g, LR.n, LR.e, LR.ico, chest);
+  // R10-3: a hero+ spoil is also a weapon or armour piece; when it is worn its big 전 → 후 card replaces the small loot card
+  if (!(g >= 3 && gearGet(g, x, y))) lootCard(g, LR.n, LR.e, LR.ico, chest);
   if (g >= 4) aiEmit('legendary', { grade: g });
   if (g >= 3) {
     markBoom();

@@ -128,7 +128,7 @@ function walkFix(e) {
 }
 function roomAt(x, y) { for (const r of RT.rooms) if (x >= r.wx0 - 1 && x <= r.wx1 + 1 && y >= r.wy0 - 1 && y <= r.wy1 + 1) return r; return null; }
 function roomName(r) { return !r ? '' : r.kind === 'camp' ? '야영지' : r.kind === 'fork' ? '갈림길' : r.kind === 'boss' ? '폭군의 방' : ZONES[r.zone].n; }
-function zoneTag(r) { const z = ZONES[r.zone]; return z.n + ' · 정예 ' + Math.round(z.el * 100) + '%' + (r.scouted && r.elPre !== undefined ? ' · 정찰: ' + (r.elPre ? '있음!' : '없음') : ''); }
+function zoneTag(r) { const z = ZONES[r.zone]; return z.n + ' · 정예 ' + Math.round(z.el * 100) + '%' + (r.scouted && r.elPre !== undefined ? '\n정찰: ' + (r.elPre ? '정예 있음!' : '정예 없음') : ''); }
 function zoneLong(r) { const z = ZONES[r.zone]; return z.n + ' · ' + z.odds + ' · 정예 ' + Math.round(z.el * 100) + '%'; }
 // a spawn point inside the hero's room: off-screen when the room allows it, never closer than 70
 function routePoint(q) {

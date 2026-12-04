@@ -113,7 +113,8 @@ const ok = (n, pass, info) => { results.push(pass); console.log((pass ? 'PASS ' 
   // legendary pickup -> reaction bubble
   await page.waitForTimeout(2600);
   await page.evaluate(() => { const F = window.__ff; F.COMP.said = {}; F.dropLoot(F.H.x + 1, F.H.y - 2, 4, 'loot'); });
-  await page.waitForFunction(() => /전설/.test(document.getElementById('cbub').innerText) && document.getElementById('cbub').style.display === 'flex', null, { timeout: 4000 }).catch(() => { });
+  // R10-3: a 영웅+ spoil now shows its gear card first (2.6 s); the keeper's line waits its turn in the one message channel
+  await page.waitForFunction(() => /전설/.test(document.getElementById('cbub').innerText) && document.getElementById('cbub').style.display === 'flex', null, { timeout: 8000 }).catch(() => { });
   await page.waitForTimeout(150);
   await shot('5_companion_legend_bubble'); await grab('bubble');
   const bub = await page.evaluate(() => ({ txt: document.getElementById('cbub').innerText, ev: window.__ff.AI.evq.map(e => e.type).join(',') }));

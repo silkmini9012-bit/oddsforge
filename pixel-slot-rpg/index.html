@@ -327,7 +327,7 @@ body.focus #c{filter:saturate(.25) brightness(.65);transition:filter .12s}
 #tfl .ts{position:absolute;bottom:calc(max(15dvh,104px) + 2px);font-size:11px;font-weight:700;color:#a89bb5}
 #tfb{position:absolute;left:50%;top:calc(146px + var(--sat));transform:translateX(-50%);display:none;padding:5px 12px;border-radius:12px;background:rgba(16,14,22,.92);border:1.5px solid var(--au);font-size:13px;font-weight:900;color:var(--au);white-space:nowrap;box-shadow:0 3px 0 #000;pointer-events:none}
 #tfb.on{display:block;animation:tfin .2s ease-out}
-#cbub{position:absolute;left:0;top:0;display:none;align-items:center;gap:4px;padding:3px 8px 3px 4px;border-radius:10px;background:#f2e8d5;color:#16131c;font-size:12px;font-weight:900;white-space:nowrap;box-shadow:0 2px 0 #000;pointer-events:none;will-change:transform}
+#cbub{position:absolute;left:0;top:0;display:none;align-items:center;gap:4px;padding:3px 8px 3px 4px;border-radius:10px;background:#f2e8d5;color:#16131c;font-size:12px;font-weight:900;white-space:nowrap;box-shadow:0 2px 0 #000;pointer-events:none;will-change:transform;max-width:calc(100vw - 16px);overflow:hidden;text-overflow:ellipsis}
 #cbub:after{content:'';position:absolute;left:50%;bottom:-5px;margin-left:-5px;border:5px solid transparent;border-bottom:0;border-top-color:#f2e8d5}
 #cbub .spr{flex:none}
 #pinl{position:absolute;inset:0;pointer-events:none}
@@ -338,7 +338,7 @@ body.focus #c{filter:saturate(.25) brightness(.65);transition:filter .12s}
 #arw .aw span{padding:1px 6px;border-radius:7px;background:rgba(11,10,15,.9);border:1.5px solid currentColor;font-size:11px;font-weight:900;white-space:nowrap}
 #arw .aw.g{color:#ffd166;animation:awp .6s ease-in-out infinite alternate}#arw .aw.r{color:#ff6b6b}#arw .aw.w{color:#7dffb0;animation:awp .6s ease-in-out infinite alternate}
 #rlbl{position:absolute;inset:0;pointer-events:none}
-#rlbl div{position:absolute;left:0;top:0;display:none;padding:2px 7px;border-radius:7px;border:1.5px solid #fff;background:rgba(11,10,15,.9);font-size:11.5px;font-weight:900;white-space:nowrap;box-shadow:0 2px 0 #000}
+#rlbl div{position:absolute;left:0;top:0;display:none;padding:2px 7px;border-radius:7px;border:1.5px solid #fff;background:rgba(11,10,15,.9);font-size:11.5px;font-weight:900;white-space:pre;text-align:center;line-height:1.25;box-shadow:0 2px 0 #000}
 @keyframes awp{from{opacity:.75}to{opacity:1}}
 #pinl div{position:absolute;left:0;top:0;display:none;padding:1px 6px;border-radius:7px;border:1.5px solid #8ee6ff;background:rgba(11,10,15,.88);font-size:11px;font-weight:900;color:#8ee6ff;white-space:nowrap}
 #cutin{position:absolute;left:0;right:0;top:38%;height:74px;display:none;align-items:center;gap:12px;padding:0 18px;background:linear-gradient(90deg,rgba(255,138,91,.0),rgba(16,14,22,.96) 18%,rgba(16,14,22,.96) 82%,rgba(255,138,91,0));border-top:2px solid #ff8a5b;border-bottom:2px solid #ff8a5b;pointer-events:none}
@@ -3355,8 +3355,8 @@ function lootCard(g, n, e, ico, chest) {
 }
 function lootGet(g, x, y, chest) {
   lootReward(g);
-  if (g >= 3) gearGet(g, x, y);          // R10-3: a hero+ spoil is also a weapon or armour piece
-  lootCard(g, LR.n, LR.e, LR.ico, chest);
+  // R10-3: a hero+ spoil is also a weapon or armour piece; when it is worn its big 전 → 후 card replaces the small loot card
+  if (!(g >= 3 && gearGet(g, x, y))) lootCard(g, LR.n, LR.e, LR.ico, chest);
   if (g >= 4) aiEmit('legendary', { grade: g });
   if (g >= 3) {
     markBoom();
@@ -3557,7 +3557,7 @@ function hint(id) {
 }
 function hintUpdate(rdt) {
   if (HINT.cur) { HINT.t -= rdt; if (HINT.t <= 0) HINT.cur = null; }
-  if (!HINT.cur && HINT.q.length && !TUT.on && !MSG.cur && !EXPL.cur) { HINT.cur = HINT.q.shift(); HINT.t = 3; HINT.id++; }
+  if (!HINT.cur && HINT.q.length && !TUT.on && !MSG.cur && !EXPL.cur && !ASK.cur && !G.gearCard) { HINT.cur = HINT.q.shift(); HINT.t = 3; HINT.id++; }
 }
 function hintReset() { HINT.q.length = 0; HINT.cur = null; }
 
@@ -4139,7 +4139,7 @@ function walkFix(e) {
 }
 function roomAt(x, y) { for (const r of RT.rooms) if (x >= r.wx0 - 1 && x <= r.wx1 + 1 && y >= r.wy0 - 1 && y <= r.wy1 + 1) return r; return null; }
 function roomName(r) { return !r ? '' : r.kind === 'camp' ? '야영지' : r.kind === 'fork' ? '갈림길' : r.kind === 'boss' ? '폭군의 방' : ZONES[r.zone].n; }
-function zoneTag(r) { const z = ZONES[r.zone]; return z.n + ' · 정예 ' + Math.round(z.el * 100) + '%' + (r.scouted && r.elPre !== undefined ? ' · 정찰: ' + (r.elPre ? '있음!' : '없음') : ''); }
+function zoneTag(r) { const z = ZONES[r.zone]; return z.n + ' · 정예 ' + Math.round(z.el * 100) + '%' + (r.scouted && r.elPre !== undefined ? '\n정찰: ' + (r.elPre ? '정예 있음!' : '정예 없음') : ''); }
 function zoneLong(r) { const z = ZONES[r.zone]; return z.n + ' · ' + z.odds + ' · 정예 ' + Math.round(z.el * 100) + '%'; }
 // a spawn point inside the hero's room: off-screen when the room allows it, never closer than 70
 function routePoint(q) {
@@ -4597,7 +4597,7 @@ const MSG = { q: [], cur: null, hist: [], gap: 0, shown: 0, dropped: 0 };
 const MSG_GAP = 0.35, MSG_TOAST = 2.4, MSG_PER10 = 3;
 function msgLive() { return G.state === ST_RUN || G.state === ST_EVENT || G.state === ST_EVOLVE; }
 function msgReset() { MSG.q.length = 0; MSG.cur = null; MSG.hist.length = 0; MSG.gap = 0; }
-function msgBusy() { return !!MSG.cur || !!HINT.cur || (TUT.on && G.state === ST_RUN) || !!EXPL.cur; }
+function msgBusy() { return !!MSG.cur || !!HINT.cur || (TUT.on && G.state === ST_RUN) || !!EXPL.cur || !!ASK.cur || !!G.gearCard; }   // R10-3: the keeper's question holds the channel too
 function msgPush(kind, prio, d) {
   const key = kind + '|' + d.s + '|' + (d.sub || '');
   if (!msgLive()) { msgShow({ kind: kind, prio: prio, d: d, key: key }); return; }
@@ -4840,11 +4840,10 @@ function partyScout(from) {
     if (t.kind === 'zone') {
       if (t.elPre === undefined) t.elPre = ZONES[t.zone].el > 0 && Math.random() < ZONES[t.zone].el;
       t.scouted = true;
-      lines.push((from.kind === 'fork' ? (t.side === 0 ? '왼쪽 ' : '오른쪽 ') : '') + ZONES[t.zone].n + ' ' + (t.elPre ? '정예 있음' : '정예 없음'));
-    } else if (t.kind === 'boss') { t.scouted = true; lines.push('폭군이 기다려 · 체력을 채워 가'); }
-    else { t.scouted = true; lines.push('갈림길 · 적 ' + WAVE_N[Math.min(11, G.wave)] + '마리'); }
+      lines.push((t.side === 0 ? '왼쪽 ' : '오른쪽 ') + (t.elPre ? '정예 있음' : '정예 없음'));
+    } else if (t.kind === 'boss') { t.scouted = true; lines.push('폭군이 기다려 · 그 방은 회복 절반'); }
   }
-  if (!lines.length) return;
+  if (!lines.length) return;   // only forks and the tyrant's gate are worth a report
   const c0 = RT.cors[from.exits.find(function (id) { return !RT.cors[id].shut; })];
   PARTY.scoutT = 2.2; PARTY.scoutX = c0.cx; PARTY.scoutY = from.wy0 + 6; PARTY.scouts++;
   PARTY.scoutMsg = '정찰: ' + lines.join(' · ');
@@ -5998,7 +5997,8 @@ function syncR9() {
     if (R9U.bub !== COMP.bub.id) { R9U.bub = COMP.bub.id; cb.children[0].innerHTML = sp(AI_MOODS[COMP.bub.mood] || 'icon_gem', 1, 0, 'sm'); cb.children[1].textContent = COMP.bub.s; }
     worldToScreen(COMP.x, COMP.y - 26, _ws);
     const lw = window.innerWidth;
-    cb.style.transform = 'translate(' + Math.round(clamp(_ws[0], 70, lw - 70)) + 'px,' + Math.round(_ws[1]) + 'px) translate(-50%,-100%)';
+    const hw = Math.min(lw / 2 - 4, (cb.offsetWidth || 140) / 2 + 6);
+    cb.style.transform = 'translate(' + Math.round(clamp(_ws[0], hw, lw - hw)) + 'px,' + Math.round(_ws[1]) + 'px) translate(-50%,-100%)';
   }
   if (cb._on !== con) { cb._on = con; cb.style.display = con ? 'flex' : 'none'; }
   // rescue cut-in (0.8 s)
@@ -6012,7 +6012,9 @@ function syncR9() {
     if (!p) { if (el._on) { el._on = false; el.style.display = 'none'; } continue; }
     if (R9U.pk[i] !== p.label) { R9U.pk[i] = p.label; el.textContent = p.label; }
     worldToScreen(p.x, p.y - 14, _ws);
-    const tr = 'translate(' + Math.round(clamp(_ws[0], 50, window.innerWidth - 50)) + 'px,' + Math.round(Math.max(96, _ws[1])) + 'px) translate(-50%,-100%)';   // R10-2: never over the HUD
+    const py = Math.max(96, _ws[1]), mmB = $('mm').getBoundingClientRect(), phw = (el.offsetWidth || 80) / 2 + 4;
+    const px = clamp(_ws[0], phw, window.innerWidth - phw - (py - 4 < mmB.bottom ? window.innerWidth - mmB.left + 4 : 0));   // R10-3: never over the minimap either
+    const tr = 'translate(' + Math.round(px) + 'px,' + Math.round(py) + 'px) translate(-50%,-100%)';   // R10-2: never over the HUD
     if (R9U.px[i] !== tr) { R9U.px[i] = tr; el.style.transform = tr; }
     if (!el._on) { el._on = true; el.style.display = 'block'; }
   }
@@ -6030,7 +6032,7 @@ function syncDoorTags(run) {
     if (DTU.k[n - 1] !== txt) { DTU.k[n - 1] = txt; el.textContent = txt; el.style.color = css; el.style.borderColor = css; }
     worldToScreen(c.cx, r.y0 - 22, _ws);
     // keep clear of the HUD (top 96 px) and the minimap (top-right): a door above the screen edge slides down to it
-    const ty = Math.max(104, _ws[1]), tx = clamp(_ws[0], 60, window.innerWidth - (ty < 160 ? 124 : 60));
+    const hw = (el.offsetWidth || 120) / 2 + 6, ty = Math.max(104, _ws[1]), tx = clamp(_ws[0], hw, window.innerWidth - hw - (ty < 160 ? 64 : 0));
     const tr = 'translate(' + Math.round(tx) + 'px,' + Math.round(ty) + 'px) translate(-50%,-100%)';
     if (DTU.tr[n - 1] !== tr) { DTU.tr[n - 1] = tr; el.style.transform = tr; }
     if (!el._on) { el._on = true; el.style.display = 'block'; }
