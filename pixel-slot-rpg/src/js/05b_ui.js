@@ -57,7 +57,7 @@ function tabGo() {
     h += '<div class="claim panel"><div class="ic">' + ICO.ore(4) + '</div><div class="t"><b>광석 ' + o.ore + ' 제련 완료</b>' + (hr ? hr + '시간' + (mn ? ' ' + mn + '분' : '') : mn + '분') + ' 동안 화로가 일했습니다</div><button class="btn gold" data-a="claim">받기</button></div>';
   }
   h += nextCard();
-  h += '<div class="goWrap"><button class="btn gold go" data-a="go">출정하기</button><div class="cap">심연 1층 · 12웨이브 · 웨이브마다 20초</div></div>';
+  h += '<div class="goWrap"><button class="btn gold go" data-a="go">출정하기</button><div class="cap">야영지에서 폭군의 방까지 · 12웨이브 · 매번 다른 길</div></div>';
   return h;
 }
 // R7: the next thing to unlock, always visible on the sortie tab
@@ -314,7 +314,7 @@ function syncHud() {
   setTxt($('hpt'), 'hpt', hp + '/' + H.mhp);
   const low = H.hp < H.mhp * 0.25;
   if (h.low !== low) { h.low = low; $('hpb').classList.toggle('low', low); }
-  setTxt($('wv'), 'wv', (G.depth > 1 ? '심연 ' + G.depth + '층 · ' : '') + G.wave + ' / ' + WAVE_COUNT + ' 웨이브' + (G.breakT > 0 ? ' · 숨 고르기' : TUT.on ? '' : ' · 남은 적 ' + (G.waveLeft | 0)));
+  setTxt($('wv'), 'wv', (G.depth > 1 ? '심연 ' + G.depth + '층 · ' : '') + G.wave + ' / ' + WAVE_COUNT + ' 웨이브' + (G.travel ? ' · 다음 방으로' : G.breakT > 0 ? ' · 숨 고르기' : TUT.on ? '' : ' · 남은 적 ' + (G.waveLeft | 0)));
   if (h.souls !== (G.souls | 0)) { h.souls = G.souls | 0; $('hsl').innerHTML = ICO.soul() + fmt(h.souls); }
   const p = powerValue();
   if (h.pw !== p) { const up = h.pw !== undefined && p > h.pw; h.pw = p; const el = $('hpw'); el.textContent = '전투력 ' + fmt(p); if (up) { el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); } }
@@ -526,6 +526,8 @@ function uiAction(a, v, el) {
   if (a === 'tutskip') { tutEnd(true); return; }
   if (a === 'tfskip') { tfSkip(); return; }
   if (a === 'objact') { objAct(+v); return; }
+  if (a === 'altar') { objAct(Math.floor(+v / 10), +v % 10); return; }
+  if (a === 'fork') { forkPick(+v); return; }
   if (a === 'smith') { const o = OBJ.find(function (x) { return x.k === 'smith' && !x.used; }); if (o) smithBuy(o, +v); return; }
   if (a === 'ev') { eventChoose(+v, false); return; }
   if (a === 'fate') { fatePick(+v, false); return; }
@@ -595,11 +597,30 @@ function syncR9() {
     if (!p) { if (el._on) { el._on = false; el.style.display = 'none'; } continue; }
     if (R9U.pk[i] !== p.label) { R9U.pk[i] = p.label; el.textContent = p.label; }
     worldToScreen(p.x, p.y - 14, _ws);
-    const tr = 'translate(' + Math.round(clamp(_ws[0], 50, window.innerWidth - 50)) + 'px,' + Math.round(_ws[1]) + 'px) translate(-50%,-100%)';
+    const tr = 'translate(' + Math.round(clamp(_ws[0], 50, window.innerWidth - 50)) + 'px,' + Math.round(Math.max(96, _ws[1])) + 'px) translate(-50%,-100%)';   // R10-2: never over the HUD
     if (R9U.px[i] !== tr) { R9U.px[i] = tr; el.style.transform = tr; }
     if (!el._on) { el._on = true; el.style.display = 'block'; }
   }
+  syncDoorTags(run);
   syncArrows(run);
+}
+// R10-2: name tags over the doors of the room the hero stands in: fork doors say what is behind them (+ elite %)
+const DTU = { k: ['', ''], tr: ['', ''] };
+function syncDoorTags(run) {
+  const els = $('rlbl').children, r = run && !TF.on && G.bonusT <= 0 && RT.cur >= 0 ? RT.rooms[RT.cur] : null;
+  let n = 0;
+  if (r && (r.kind === 'fork' || r.tier === 6)) for (const id of r.exits) {
+    const c = RT.cors[id], t = RT.rooms[c.to]; if (c.shut || n > 1) continue;
+    const el = els[n++], txt = t.kind === 'zone' ? zoneTag(t) : '폭군의 문', css = t.kind === 'zone' ? ZONES[t.zone].css : '#ff6b6b';
+    if (DTU.k[n - 1] !== txt) { DTU.k[n - 1] = txt; el.textContent = txt; el.style.color = css; el.style.borderColor = css; }
+    worldToScreen(c.cx, r.y0 - 22, _ws);
+    // keep clear of the HUD (top 96 px) and the minimap (top-right): a door above the screen edge slides down to it
+    const ty = Math.max(104, _ws[1]), tx = clamp(_ws[0], 60, window.innerWidth - (ty < 160 ? 124 : 60));
+    const tr = 'translate(' + Math.round(tx) + 'px,' + Math.round(ty) + 'px) translate(-50%,-100%)';
+    if (DTU.tr[n - 1] !== tr) { DTU.tr[n - 1] = tr; el.style.transform = tr; }
+    if (!el._on) { el._on = true; el.style.display = 'block'; }
+  }
+  for (let i = n; i < 2; i++) { const el = els[i]; if (el._on) { el._on = false; el.style.display = 'none'; DTU.k[i] = ''; } }
 }
 // R10: where is it? goblin / elites / boss get an arrow on the screen edge when off-screen; the goblin also gets a
 // countdown over its head when visible. Up to 4 markers.
@@ -630,6 +651,26 @@ function syncArrows(run) {
     if (ARW.tr[n - 1] !== tr + rot) { ARW.tr[n - 1] = tr + rot; el.style.transform = tr; el.children[0].style.transform = rot; }
     if (!el._on) { el._on = true; el.style.display = 'flex'; }
   }
+  // R10-2: the open path: one arrow toward the next room (none at a fork while both doors are on screen)
+  const g = run && !TF.on && n < 4 ? routeGoal() : null;
+  if (g) {
+    worldToScreen(g.x, g.y, _ws);
+    const inside = _ws[0] > x0 && _ws[0] < x1 && _ws[1] > y0 && _ws[1] < y1;
+    if (!(inside && g.n > 1)) {
+      const el = els[n++], txt = g.n > 1 ? '갈림길' : '다음 방', cls = 'aw w';
+      let tx = _ws[0], ty = _ws[1] - 10, rot = 'none';
+      if (!inside) {
+        const dx = _ws[0] - cx, dy = _ws[1] - cy;
+        const s = Math.min(Math.abs((dx > 0 ? x1 - cx : x0 - cx) / (dx || 1e-6)), Math.abs((dy > 0 ? y1 - cy : y0 - cy) / (dy || 1e-6)));
+        tx = cx + dx * s; ty = cy + dy * s; rot = 'rotate(' + Math.round(Math.atan2(dy, dx) * 57.3) + 'deg)';
+      }
+      const k = cls + '|' + txt + '|' + (inside ? 1 : 0);
+      if (ARW.k[n - 1] !== k) { ARW.k[n - 1] = k; el.className = cls + (inside ? ' in' : ''); el.children[1].textContent = inside ? txt + ' ▲' : txt; }
+      const tr = 'translate(' + Math.round(tx) + 'px,' + Math.round(ty) + 'px) translate(-50%,-50%)';
+      if (ARW.tr[n - 1] !== tr + rot) { ARW.tr[n - 1] = tr + rot; el.style.transform = tr; el.children[0].style.transform = rot; }
+      if (!el._on) { el._on = true; el.style.display = 'flex'; }
+    }
+  }
   for (let i = n; i < 4; i++) { const el = els[i]; if (el._on) { el._on = false; el.style.display = 'none'; ARW.k[i] = ''; } }
 }
 
@@ -645,7 +686,7 @@ function syncWorld() {
     MMU.opKey = k;
     if (n) {
       op.children[0].textContent = n.s;
-      let h = ''; if (n.b) for (const b of n.b) h += '<button data-a="' + b[0] + '" data-v="' + b[1] + '"' + (b[0] === 'objact' ? ' class="red"' : '') + '>' + b[2] + '</button>';
+      let h = ''; if (n.b) for (const b of n.b) h += '<button data-a="' + b[0] + '" data-v="' + b[1] + '"' + (b[0] === 'objact' || b[0] === 'altar' ? ' class="red"' : b[0] === 'fork' ? ' class="fk"' : '') + '>' + b[2] + '</button>';
       op.children[1].innerHTML = h;
     }
     op.classList.toggle('on', !!n);
@@ -654,18 +695,31 @@ function syncWorld() {
   if (MMU.big > 0) { MMU.big -= lastFrameMs / 1000; if (MMU.big <= 0) $('mm').classList.remove('big'); }
   if (!run || (MMU.n++ % 3)) return;
   const c = MMU.ctx || (MMU.ctx = $('mm').children[0].getContext('2d'));
-  const S = 152, sx = S / WORLD.w, sy = S / WORLD.h;
+  // R10-2: the route map. A 600-wide window of the route around the hero; rooms appear once seen (fog elsewhere).
+  const S = 152, sc = S / WORLD.w, oy = clamp(H.y - WORLD.w * 0.55, 0, Math.max(0, WORLD.h - WORLD.w));
+  const X = function (x) { return x * sc; }, Y = function (y) { return (y - oy) * sc; };
   c.clearRect(0, 0, S, S);
-  c.fillStyle = 'rgba(255,255,255,.07)';
-  for (let i = 1; i < 3; i++) { c.fillRect(i * S / 3, 0, 1, S); c.fillRect(0, i * S / 3, S, 1); }
-  c.fillStyle = 'rgba(0,0,0,.6)'; c.fillRect(BRW.x0 * sx, BRW.y0 * sy, (BRW.x1 - BRW.x0) * sx, (BRW.y1 - BRW.y0) * sy);
-  c.strokeStyle = 'rgba(242,232,213,.45)'; c.lineWidth = 2; c.strokeRect(CAM.x * sx, CAM.y * sy, BVIEW.bw * sx, BVIEW.bh * sy);
-  for (const o of OBJ) { if (o.k === 'portal' && o.used) continue; c.globalAlpha = o.used ? 0.35 : 1; c.fillStyle = OBJ_CSS[o.k]; c.fillRect(o.x * sx - 4, o.y * sy - 4, 8, 8); }
+  for (const k of RT.cors) {
+    const a = RT.rooms[k.from], b = RT.rooms[k.to]; if (!a.seen || !b.seen) continue;
+    c.fillStyle = k.shut ? 'rgba(255,80,80,.35)' : k.open ? (G.travel && k.from === RT.from ? '#ffe14d' : 'rgba(242,232,213,.75)') : 'rgba(242,232,213,.25)';
+    c.fillRect(X(k.x0 + 8), Y(k.y0), Math.max(3, (k.x1 - k.x0 - 16) * sc), (k.y1 - k.y0) * sc);
+  }
+  for (const r of RT.rooms) {
+    if (!r.seen) continue;
+    const zc = r.kind === 'zone' ? ZONES[r.zone].css : r.kind === 'boss' ? '#ff5050' : r.kind === 'camp' ? '#ffd166' : '#d8cfe0';
+    const shut = r.ins.length && r.ins.every(function (id) { return RT.cors[id].shut; });
+    c.globalAlpha = shut ? 0.25 : r.visited ? 0.55 : 0.3; c.fillStyle = '#2f2940'; c.fillRect(X(r.x0), Y(r.y0), (r.x1 - r.x0) * sc, (r.y1 - r.y0) * sc);
+    c.globalAlpha = shut ? 0.35 : 1; c.strokeStyle = zc; c.lineWidth = RT.cur === r.id ? 3 : 1.5; c.strokeRect(X(r.x0) + 1, Y(r.y0) + 1, (r.x1 - r.x0) * sc - 2, (r.y1 - r.y0) * sc - 2);
+  }
+  c.globalAlpha = 1;
+  if (G.bonusT > 0) { c.fillStyle = 'rgba(0,0,0,.6)'; c.fillRect(X(BRW.x0), Y(BRW.y0), (BRW.x1 - BRW.x0) * sc, (BRW.y1 - BRW.y0) * sc); }
+  c.strokeStyle = 'rgba(242,232,213,.45)'; c.lineWidth = 2; c.strokeRect(X(CAM.x), Y(CAM.y), BVIEW.bw * sc, BVIEW.bh * sc);
+  for (const o of OBJ) { if (o.k === 'portal' && o.used) continue; if (o.room >= 0 && !RT.rooms[o.room].seen) continue; c.globalAlpha = o.used ? 0.35 : 1; c.fillStyle = OBJ_CSS[o.k]; c.fillRect(X(o.x) - 4, Y(o.y) - 4, 8, 8); }
   c.globalAlpha = 1;
   c.fillStyle = '#ff5050';
-  for (const e of ENEMIES) { if (!e.on || e.st === E_DIE) continue; if (e.def.boss) { c.fillRect(e.x * sx - 6, e.y * sy - 6, 12, 12); continue; } c.fillRect(e.x * sx - 2, e.y * sy - 2, 4, 4); }
-  if (COMP.on) { c.fillStyle = '#8ee6ff'; c.fillRect(COMP.x * sx - 3, COMP.y * sy - 3, 6, 6); }
-  c.fillStyle = '#ffe14d'; for (const p of AI.pins) { c.beginPath(); c.moveTo(p.x * sx, p.y * sy + 2); c.lineTo(p.x * sx - 6, p.y * sy - 10); c.lineTo(p.x * sx + 6, p.y * sy - 10); c.fill(); }
-  c.fillStyle = '#ffd166'; c.fillRect(H.x * sx - 5, H.y * sy - 5, 10, 10); c.strokeStyle = '#000'; c.lineWidth = 2; c.strokeRect(H.x * sx - 5, H.y * sy - 5, 10, 10);
+  for (const e of ENEMIES) { if (!e.on || e.st === E_DIE) continue; if (e.def.boss) { c.fillRect(X(e.x) - 6, Y(e.y) - 6, 12, 12); continue; } c.fillRect(X(e.x) - 2, Y(e.y) - 2, 4, 4); }
+  if (COMP.on) { c.fillStyle = '#8ee6ff'; c.fillRect(X(COMP.x) - 3, Y(COMP.y) - 3, 6, 6); }
+  c.fillStyle = '#ffe14d'; for (const p of AI.pins) { c.beginPath(); c.moveTo(X(p.x), Y(p.y) + 2); c.lineTo(X(p.x) - 6, Y(p.y) - 10); c.lineTo(X(p.x) + 6, Y(p.y) - 10); c.fill(); }
+  c.fillStyle = '#ffd166'; c.fillRect(X(H.x) - 5, Y(H.y) - 5, 10, 10); c.strokeStyle = '#000'; c.lineWidth = 2; c.strokeRect(X(H.x) - 5, Y(H.y) - 5, 10, 10);
 }
 $('mm').addEventListener('pointerdown', function (e) { e.preventDefault(); e.stopPropagation(); MMU.big = 2.5; $('mm').classList.add('big'); sfx('tick'); });

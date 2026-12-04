@@ -15,7 +15,7 @@ const C = {
 };
 // play field bounds (feet positions). R7/R8: the battle shows a zoomed window (everything above the slim slot bar,
 // 15% bigger sprites); the arena is recomputed from that window in resize() (layoutArena).
-// R9-2: a 3x3 world (585x1266 = 3x the 195x422 view). AR/HAR = world feet bounds; the camera (CAM = world
+// R9-2: a scrolling world. R10-2: its size is set per run by the route builder (camp -> forks -> rooms -> boss gate). AR/HAR = world feet bounds; the camera (CAM = world
 // position of the battle window's top-left) follows the hero; VIS = the visible feet rect; SAR = the spawn ring
 // just outside the screen (clamped to the world).
 const WORLD = { w: 585, h: 1266, cw: 195, ch: 422 };
@@ -47,8 +47,9 @@ function camUpdate(dt) {
   CAM.x += (CAM.tx - CAM.x) * k; CAM.y += (CAM.ty - CAM.y) * k;
   visUpdate();
 }
-function arenaCX() { return WORLD.cw * 1.5; }     // the centre cell = the start arena
-function arenaCY() { return WORLD.ch * 1.5; }
+// R10-2: the start point is the camp of this run's route (04h_world.js builds it)
+function arenaCX() { return RT.start.x; }
+function arenaCY() { return RT.start.y - 20; }
 function visCX() { return (VIS.x0 + VIS.x1) / 2; }
 function visCY() { return (VIS.y0 + VIS.y1) / 2; }
 function onScreen(x, y, m) { return x > CAM.x - m && x < CAM.x + BVIEW.bw + m && y > CAM.y - m && y < CAM.y + BVIEW.bh + m; }

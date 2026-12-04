@@ -21,20 +21,20 @@ const ok = (n, pass, info) => { results.push(pass); console.log((pass ? 'PASS ' 
   await page.waitForTimeout(600);
   const quiet = () => page.evaluate(() => { const F = window.__ff; F.tfSkip(); F.TF.q.length = 0; F.H.evolved = true; F.COMP.bub.t = 0; for (const e of F.ENEMIES) e.on = false; F.G.qIdx = F.G.qLen; F.G.waveT = 0; });
 
-  // 1) camera snapshot before / after moving the hero (292,653) -> (462,469)
+  // 1) camera snapshot before / after moving the hero across the camp (R10-2: the world is the route; stay inside the room)
   await quiet();
   const snap = () => page.evaluate(() => { const F = window.__ff, r = FateAI.read(); return { cam: r.camera, hero: { x: r.hero.x, y: r.hero.y }, real: { x: Math.round(F.CAM.x), y: Math.round(F.CAM.y), w: F.BVIEW.bw, h: F.BVIEW.bh } }; });
-  await page.evaluate(() => { const F = window.__ff; F.H.x = 292; F.H.y = 653; F.camSnap(); });
+  await page.evaluate(() => { const F = window.__ff; const r = F.RT.rooms[0]; F.H.x = r.wx0 + 8; F.H.y = r.wy1 - 8; F.camSnap(); });
   await page.waitForTimeout(300);
   const a = await snap();
-  await page.evaluate(() => { const F = window.__ff; F.H.x = 462; F.H.y = 469; });
+  await page.evaluate(() => { const F = window.__ff; const r = F.RT.rooms[0]; F.H.x = r.wx1 - 8; F.H.y = r.wy0 + 8; });
   await page.waitForTimeout(900);   // camera lag 0.12 s -> settled
   const b = await snap();
   console.log('[console] before', JSON.stringify(a));
   console.log('[console] after ', JSON.stringify(b));
   const inView = s => s.hero.x >= s.cam.x && s.hero.x <= s.cam.x + s.cam.w && s.hero.y >= s.cam.y && s.hero.y <= s.cam.y + s.cam.h;
   ok('C1 read().camera equals the live camera (world top-left + view size), before and after', JSON.stringify(a.cam) === JSON.stringify(a.real) && JSON.stringify(b.cam) === JSON.stringify(b.real));
-  ok('C2 camera moves with the hero (dx/dy match the hero move direction, clamped to the world)', b.cam.x - a.cam.x > 100 && a.cam.y - b.cam.y > 150, 'cam d=(' + (b.cam.x - a.cam.x) + ',' + (b.cam.y - a.cam.y) + ') hero d=(170,-184)');
+  ok('C2 camera moves with the hero (dx/dy match the hero move direction, clamped to the world)', b.cam.x - a.cam.x > 100 && a.cam.y - b.cam.y > 150, 'cam d=(' + (b.cam.x - a.cam.x) + ',' + (b.cam.y - a.cam.y) + ') hero moved corner to corner of the camp');
   ok('C3 camera and hero share one coordinate space (hero inside camera rect both times)', inView(a) && inView(b));
 
   // 2) hint + toast together

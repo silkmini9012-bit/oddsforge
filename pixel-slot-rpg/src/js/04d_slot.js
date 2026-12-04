@@ -383,7 +383,7 @@ function summonMinions(n, life) {
     let m = grab(MINIONS);
     if (!m) { let old = MINIONS[0]; for (const q of MINIONS) if (q.life - q.t < old.life - old.t) old = q; m = old; m.on = true; }
     const a = Math.random() * 6.283;
-    m.x = clamp(H.x + Math.cos(a) * 14, AR.x0, AR.x1); m.y = clamp(H.y + Math.sin(a) * 10, AR.y0, AR.y1);
+    m.x = clamp(H.x + Math.cos(a) * 14, AR.x0, AR.x1); m.y = clamp(H.y + Math.sin(a) * 10, AR.y0, AR.y1); walkFix(m);
     m.t = 0; m.life = life; m.cd = 0.3; m.at = 0; m.atk = false;
     burst(m.x, m.y - 6, 6, [C.G2, C.G3, C.L2], 40, 0.35);
   }
@@ -406,7 +406,7 @@ function updateMinions(dt) {
       DSRC = 1; damageEnemy(e, 0.25 * U * SM, false, dx / d * 20, dy / d * 20, false); DSRC = 2;
       particle(e.x, e.y - 6, rnd(-20, 20), -30, 80, 0.25, C.G3, 1);
     }
-    m.x = clamp(m.x, AR.x0, AR.x1); m.y = clamp(m.y, AR.y0, AR.y1);
+    m.x = clamp(m.x, AR.x0, AR.x1); m.y = clamp(m.y, AR.y0, AR.y1); walkFix(m);
   }
 }
 

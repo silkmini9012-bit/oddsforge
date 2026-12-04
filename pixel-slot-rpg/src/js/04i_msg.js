@@ -40,7 +40,14 @@ function msgUpdate(rdt) {
     if ((m.prio <= 1 && m.age > 3) || (m.prio === 2 && m.age > 7)) { MSG.q.splice(i, 1); MSG.dropped++; }
   }
   if (!msgLive()) { MSG.cur = null; return; }
-  if (MSG.cur) { MSG.cur.t += rdt; if (MSG.cur.t >= MSG.cur.dur) { MSG.cur = null; MSG.gap = MSG_GAP; } return; }
+  if (MSG.cur) {
+    MSG.cur.t += rdt;
+    // R10-2: banner / toast clocks run on game time (slower during the slot focus): the slot stays taken until the
+    // text has really left the screen, so a hint can never appear on top of it
+    const k = MSG.cur.kind, gone = k === 'ban' ? G.banner.t >= G.banner.dur : k === 'toast' ? G.toast.t >= MSG_TOAST : true;
+    if (MSG.cur.t >= MSG.cur.dur && gone) { MSG.cur = null; MSG.gap = MSG_GAP; }
+    return;
+  }
   if (MSG.gap > 0) { MSG.gap -= rdt; return; }
   if (msgBusy() || !MSG.q.length) return;
   let bi = -1;

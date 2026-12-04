@@ -31,7 +31,8 @@ const BOT = `(function (F) { const G = F.G, H = F.H;
   let nx = 0, ny = 0, ne = null, nd = 1e9;
   for (const e of F.ENEMIES) { if (!e.on || e.st === 4) continue; const dx = H.x - e.x, dy = H.y - e.y, d = Math.hypot(dx, dy) || 1; if (d < nd) { nd = d; ne = e; } if (d < 22) { nx += dx / d / d; ny += dy / d / d; } }
   if (!nx && !ny && ne && nd > 18) { nx = (ne.x - H.x) / nd; ny = (ne.y - H.y) / nd; }
-  const n = Math.hypot(nx, ny); F.input.bot = true; F.input.bx = n ? nx / n : 0; F.input.by = n ? ny / n : 0; })(window.__ff)`;
+  if (!nx && !ny && G.travel) { const g = F.routeGoal(); if (g) { nx = g.x - H.x; ny = g.y - H.y; } }   // R10-2: follow the open path
+  const n = Math.hypot(nx, ny); F.input.bot = true; F.input.bx = F.input.mx = n ? nx / n : 0; F.input.by = F.input.my = n ? ny / n : 0; })(window.__ff)`;
 
 (async () => {
   const browser = await chromium.launch();
@@ -80,7 +81,7 @@ const BOT = `(function (F) { const G = F.G, H = F.H;
     a.wave2 = G.wave; a.n2 = G.waveN;
     return a;
   });
-  ok('P2 clearing a wave gives a 3 s breather (nothing spawns), then wave 2 with 10 enemies', br.breakT > 2.5 && br.wave === 1 && br.spawnedInBreak === 0 && br.wave2 === 2 && br.n2 === 10, JSON.stringify(br));
+  ok('P2 clearing a wave gives a 3 s breather (nothing spawns), then wave 2 with 9 enemies (R10-2)', br.breakT > 2.5 && br.wave === 1 && br.spawnedInBreak === 0 && br.wave2 === 2 && br.n2 === 9, JSON.stringify(br));
   // manual spin: the battle slows to 30% while the reels turn; one-line read-out above the reels
   await page.evaluate(() => { const F = window.__ff; F.SLOT.mom = 1; F.spawnMany(4); });
   await page.waitForTimeout(200);

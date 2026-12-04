@@ -178,6 +178,7 @@ function resetRun() {
   }
   rollSpin(SLOT.res, false, -1);
   SLOT.mom = 1;                                   // start with one spin in hand
+  worldReset();                                   // R10-2: a new route every run (camp -> forks -> rooms -> boss gate)
   H.x = arenaCX(); H.y = arenaCY() + 20; camSnap();
   codexAdd('cls_wanderer', '떠돌이');
   startWave(1);
@@ -186,7 +187,6 @@ function resetRun() {
   powerBump();
   tutStart();
   aiReset(); tfReset(); tfQueueMeta();
-  worldReset();
 }
 
 function rollSym() {
@@ -196,29 +196,18 @@ function rollSym() {
   return 0;
 }
 
-function edgePoint(q) {
-  for (let tries = 0; tries < 8; tries++) {
-    const side = rndi(0, 3);
-    let x, y;
-    if (side === 0) { x = rnd(SAR.x0, SAR.x1); y = SAR.y0; }
-    else if (side === 1) { x = rnd(SAR.x0, SAR.x1); y = SAR.y1; }
-    else if (side === 2) { x = SAR.x0; y = rnd(SAR.y0 + 6, SAR.y1 - 6); }
-    else { x = SAR.x1; y = rnd(SAR.y0 + 6, SAR.y1 - 6); }
-    q.x = x; q.y = y;
-    const dx = x - H.x, dy = y - H.y;
-    if (dx * dx + dy * dy > 70 * 70) return;
-  }
-}
+// R10-2: enemies come out inside the hero's current room (off-screen when the room allows it)
+function edgePoint(q) { routePoint(q); }
 
 function startWave(w) {
   w = w | 0;
   const W = WAVES[w - 1];
   if (!W) { if (w > WAVE_COUNT) { G.wave = WAVE_COUNT; endRun(true); } return; }
   G.wave = clamp(w, 1, WAVE_COUNT);
-  G.waveT = 0; G.pieceGiven = false; G.combatEv = false; G.waveSp = 0; G.waveN = WAVE_N[G.wave - 1]; G.breakT = 0; G.waveLeft = G.waveN;
+  G.waveT = 0; G.pieceGiven = false; G.combatEv = false; G.waveSp = 0; G.waveN = WAVE_N[G.wave - 1]; G.breakT = 0; G.waveLeft = G.waveN; G.travel = false;
   if (G.wave === 2) explain('wave');
   G.qLen = 0; G.qIdx = 0;
-  if (W.boss) { const q = G.queue[G.qLen++]; q.t = T_BOSS; q.x = clamp(H.x, AR.x0 + 30, AR.x1 - 30); q.y = Math.max(AR.y0 + 24, VIS.y0 + 20); q.vr = 0; }
+  if (W.boss) { const q = G.queue[G.qLen++]; q.t = T_BOSS; bossPoint(q); q.vr = 0; }
   if (W.el) for (let i = 0; i < W.el.length; i++) { const q = G.queue[G.qLen++]; q.t = W.el[i]; edgePoint(q); q.vr = 0; }
   G.maxAlive = W.boss ? 12 : waveCap(G.wave);
   G.spawnT = 0.3;
@@ -255,6 +244,7 @@ function spawnEnemy(t, x, y, vr) {
   e.slowT = 0; e.auraCd.fill(0); e.dashHit = -1; e.wob = Math.random() * 6.28; e.pulse = 2.2; e.ph = 1;
   e.tA = d.boss ? 5 : 0; e.tB = 0; e.hitHero = false; e.spark = 0;
   e.ab = t === T_ELITE_A ? [0, 2, 5][rndi(0, 2)] : t === T_ELITE_B ? [1, 3, 4][rndi(0, 2)] : rndi(0, 5);
+  if (G.bonusT <= 0) walkFix(e);                  // R10-2: never inside a wall
   if (vr) {
     flash(vr === 1 ? C.YL : C.V2, 0.3);
     if (!G.gobSpawn) explain(vr === 1 ? 'goldv' : 'voidv');   // the goblin explains itself, not as a golden variant
@@ -698,12 +688,12 @@ function updateEnemies(dtR) {
       if (e.x < AR.x0 + 12) mx += 1; if (e.x > AR.x1 - 12) mx -= 1; if (e.y < AR.y0 + 12) my += 1; if (e.y > AR.y1 - 12) my -= 1;
       const ml = Math.sqrt(mx * mx + my * my) || 1;
       e.x += mx / ml * e.spd * (e.slowT > 0 ? 0.55 : 1) * dt; e.y += my / ml * e.spd * dt; e.face = mx > 0 ? 1 : -1;
-      e.x = clamp(e.x, AR.x0, AR.x1); e.y = clamp(e.y, AR.y0, AR.y1);
+      e.x = clamp(e.x, AR.x0, AR.x1); e.y = clamp(e.y, AR.y0, AR.y1); roomBlock(e, false);   // R10-2: the goblin stays in the room too
       if (e.flash > 0) e.flash -= dt;
       e.spark -= dt; if (e.spark <= 0) { e.spark = 0.12; particle(e.x + rnd(-6, 6), e.y - rnd(2, 12), 0, -10, 0, 0.5, C.YL, 1); }
       continue;
     }
-    if (e.stunT > 0) { e.stunT -= dt; e.x += e.kx * dt; e.y += e.ky * dt; const kd0 = Math.pow(0.0005, dt); e.kx *= kd0; e.ky *= kd0; e.x = clamp(e.x, AR.x0 - 4, AR.x1 + 4); e.y = clamp(e.y, AR.y0 - 6, AR.y1 + 4); continue; }
+    if (e.stunT > 0) { e.stunT -= dt; e.x += e.kx * dt; e.y += e.ky * dt; const kd0 = Math.pow(0.0005, dt); e.kx *= kd0; e.ky *= kd0; e.x = clamp(e.x, AR.x0 - 4, AR.x1 + 4); e.y = clamp(e.y, AR.y0 - 6, AR.y1 + 4); roomBlock(e, false); continue; }
     if (e.st === E_SPAWN) { if (e.at >= (e.def.boss ? 1.0 : 0.5)) { e.st = E_MOVE; e.at = 0; } continue; }
     for (let k = 0; k < 6; k++) if (e.auraCd[k] > 0) e.auraCd[k] -= dt;
     if (e.slowT > 0) e.slowT -= dt;
@@ -835,7 +825,7 @@ function updateBoss(e, dt, dx, dy, dist, sp) {
     e.x += e.chx * 150 * dt; e.y += e.chy * 150 * dt;
     if (Math.random() < 0.5) particle(e.x, e.y - 2, rnd(-20, 20), rnd(-30, -5), 60, 0.4, C.OR, 2);
     if (!e.hitHero && dist < d.r + 8) { e.hitHero = true; hurtHero(e.dmg, null); }
-    if (e.at >= 0.55 || e.x <= AR.x0 || e.x >= AR.x1 || e.y <= AR.y0 || e.y >= AR.y1) {
+    if (e.at >= 0.55 || e.x <= AR.x0 || e.x >= AR.x1 || e.y <= AR.y0 || e.y >= AR.y1 || !walkIn(e.x, e.y)) {
       e.st = E_MOVE; e.at = 0; e.tA = rnd(2.5, 4); shake(0.4);
     }
   }
@@ -940,7 +930,7 @@ function updateOrbs(dt) {
       o.x += dx / d * Math.min(d, s * dt); o.y += dy / d * Math.min(d, s * dt);
     }
     if (o.t > 0.3 && d < 7 && H.st !== H_DEAD) collectOrb(o);
-    else { o.x = clamp(fin(o.x, H.x), AR.x0, AR.x1); o.y = clamp(fin(o.y, H.y), AR.y0, AR.y1); }
+    else { o.x = clamp(fin(o.x, H.x), AR.x0, AR.x1); o.y = clamp(fin(o.y, H.y), AR.y0, AR.y1); if (G.bonusT <= 0) walkFix(o); }
   }
 }
 
@@ -1042,6 +1032,7 @@ function addCore(i) {
 function waveFoesAlive() { let n = 0; for (let i = 0; i < ENEMIES.length; i++) { const e = ENEMIES[i]; if (e.on && e.st !== E_DIE && !e.gob && !e.chest && !e.def.boss) n++; } return n; }
 function updateWaves(dt) {
   if (G.state !== ST_RUN || tutHold() || G.bonusT > 0) return;
+  if (G.travel) { routeTravel(); return; }        // R10-2: the path is open; the next wave starts in the next room
   const W = WAVES[G.wave - 1];
   if (G.breakT > 0) {                              // breather between waves: nothing spawns
     G.breakT -= dt;
@@ -1089,6 +1080,7 @@ function waveEnd() {
   absorbAll();
   hint('absorb');
   sfx('wave');
+  if (routeEnd(w)) return;                        // R10-2: the room is cleared: its door opens, no countdown
   G.breakT = WAVE_BREAK;
   banner(w + ' 웨이브 클리어', 'g', w + 1 === WAVE_COUNT ? '다음은 폭군입니다 · 숨을 고르세요' : '3초 뒤 ' + (w + 1) + ' 웨이브', 'w', 1.6, 'icon_star', 3);
 }
@@ -1096,8 +1088,7 @@ function nextWave() {
   const w = G.wave;
   startWave(w + 1);
   banner(G.wave + ' 웨이브', G.wave === WAVE_COUNT ? 'r' : 'y', G.wave === WAVE_COUNT ? '폭군이 깨어난다' : '적 ' + G.waveN + '마리', 'w', 1.2, undefined, 3);
-  if (w % 3 === 0 && w < WAVE_COUNT) openEvent();
-  else if (G.wave === WAVE_COUNT) { healHero(H.mhp * BOSS_REST_HEAL, true); }
+  if (G.wave === WAVE_COUNT) { healHero(H.mhp * BOSS_REST_HEAL, true); }   // R10-2: forks / altars live on the map now (no stop events)
 }
 
 /* ---------------- top-level step ---------------- */

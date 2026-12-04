@@ -1,4 +1,5 @@
-// R9-2: wide 3x3 battlefield, camera, minimap, 6 interactive objects, keeper discovery pins.
+// R9-2: scrolling battlefield, camera, minimap, 6 interactive objects, keeper discovery pins.
+// R10-2: the battlefield is the adventure route now (camp -> forks -> rooms -> boss gate); world checks follow it.
 // 390x844 DPR 2 (+ 360x780 / 430x932 layouts). Screenshots -> screenshots/r9. Usage: node tests/r92.js [outDir]
 const { chromium } = require('playwright');
 const path = require('path');
@@ -32,11 +33,12 @@ const quiet = (page) => page.evaluate(() => { const F = window.__ff; F.tfSkip();
   await page.waitForTimeout(600);
 
   // ---- 1) world 3x3 + camera follow (real drags + a dash), minimap ----
-  const w0 = await page.evaluate(() => { const F = window.__ff; return { world: F.WORLD, n: F.OBJ.length, kinds: [...new Set(F.OBJ.map(o => o.k))].sort().join(','), gap: Math.min(...F.OBJ.flatMap((a, i) => F.OBJ.slice(i + 1).map(b => Math.hypot(a.x - b.x, a.y - b.y)))) }; });
-  ok('W1 world 585x1266; 9 objects (6 kinds + torch puzzle) placed without overlap', w0.world.w === 585 && w0.world.h === 1266 && w0.kinds === 'altar,chest,fountain,smith,stele,torch' && w0.gap >= 40, JSON.stringify(w0));
+  const w0 = await page.evaluate(() => { const F = window.__ff; return { world: F.WORLD, rooms: F.RT.rooms.length, n: F.OBJ.length, kinds: [...new Set(F.OBJ.map(o => o.k))].sort().join(','), inRoom: F.OBJ.every(o => { const r = F.RT.rooms[o.room]; return r && o.x > r.wx0 && o.x < r.wx1 && o.y > r.wy0 && o.y < r.wy1; }), gap: Math.min(...F.OBJ.flatMap((a, i) => F.OBJ.slice(i + 1).map(b => Math.hypot(a.x - b.x, a.y - b.y)))) }; });
+  ok('W1 route world (600 wide, tall); 11 rooms; all 6 object kinds placed inside their rooms without overlap', w0.world.w === 600 && w0.world.h > 2000 && w0.rooms === 11 && w0.kinds === 'altar,chest,fountain,smith,stele,torch' && w0.inRoom && w0.gap >= 40, JSON.stringify(w0));
   const box = await page.locator('#c').boundingBox();
   const lost = [];
   let far = 0;
+  const [s0x, s0y] = await page.evaluate(() => [window.__ff.H.x, window.__ff.H.y]);
   const dirs = [[1, 0.2], [0.3, 1], [-1, 0.4], [-0.2, -1], [1, -0.6]];
   for (let k = 0; k < dirs.length; k++) {
     const [dx, dy] = dirs[k], cx = 195, cy = 420;
@@ -46,12 +48,12 @@ const quiet = (page) => page.evaluate(() => { const F = window.__ff; F.tfSkip();
       await page.waitForTimeout(150);
       const s = await page.evaluate(() => { const F = window.__ff, p = F.worldToScreen(F.H.x, F.H.y), r = document.getElementById('slotp').getBoundingClientRect(); return { x: p[0], y: p[1], top: r.top, w: innerWidth, hx: F.H.x, hy: F.H.y }; });
       if (s.x < 8 || s.x > s.w - 8 || s.y < 30 || s.y > s.top - 4) lost.push(JSON.stringify(s));
-      far = Math.max(far, Math.hypot(s.hx - 292.5, s.hy - 653));
+      far = Math.max(far, Math.hypot(s.hx - s0x, s.hy - s0y));
     }
     if (k === 2) { await page.mouse.move(cx + dx * 26 + 70, cy + dy * 26); }   // a swipe dash out of the circle mid-run
     await page.mouse.up();
   }
-  ok('W2 the camera never loses the hero over ~10 s of real drags + a dash (hero always inside the battle window)', lost.length === 0 && far > 150, 'travel ' + far.toFixed(0) + ' lost ' + lost.slice(0, 2).join(' '));
+  ok('W2 the camera never loses the hero over ~10 s of real drags + a dash (hero always inside the battle window)', lost.length === 0 && far > 80, 'travel ' + far.toFixed(0) + ' lost ' + lost.slice(0, 2).join(' '));
   await goTo(page, 'stele', 60); await page.waitForTimeout(700);
   await page.evaluate(() => { const F = window.__ff; F.spawnMany(12); });
   await page.waitForTimeout(900);
@@ -63,25 +65,25 @@ const quiet = (page) => page.evaluate(() => { const F = window.__ff; F.tfSkip();
   await page.waitForTimeout(2600);
   const small = await page.evaluate(() => document.getElementById('mm').classList.contains('big'));
   ok('W4 tapping the minimap zooms it 3x for a moment', big.big && big.w >= 220 && !small, JSON.stringify([big, small]));
-  const ro = await page.evaluate(() => { const o = window.FateAI.read().objects; return { kinds: [...new Set(o.filter(x => x.name).map(x => x.kind))].sort().join(','), n: o.length }; });
-  ok('W5 FateAI.read().objects lists the world objects', /altar/.test(ro.kinds) && /stele/.test(ro.kinds) && /smith/.test(ro.kinds), JSON.stringify(ro));
+  const ro = await page.evaluate(() => { const F = window.__ff; F.H.x = F.RT.start.x; F.H.y = F.RT.start.y; F.camSnap(); for (const r of F.RT.rooms) r.seen = r.kind === 'camp' || r.kind === 'fork' && r.tier === 1; const a = window.FateAI.read().objects; for (const r of F.RT.rooms) r.seen = true; const o = window.FateAI.read().objects; return { early: [...new Set(a.map(x => x.kind))].join(','), kinds: [...new Set(o.filter(x => x.name).map(x => x.kind))].sort().join(','), n: o.length }; });
+  ok('W5 FateAI.read().objects lists the world objects of rooms already seen (fog hides the rest)', ro.early === 'smith' && ro.n >= 12 && ro.kinds.split(',').length >= 4 && /stele/.test(ro.kinds) && /smith/.test(ro.kinds), JSON.stringify(ro));
 
   // ---- 2) blood altar: the one-line prompt, one real tap ----
   await quiet(page);
-  await goTo(page, 'altar', 18); await page.waitForTimeout(400);
+  await goTo(page, 'altar', 18); await page.evaluate(() => { window.__ff.WD.roll = 0.1; }); await page.waitForTimeout(400);   // R10-2: the altar rolls 70%; force a success here
   await page.screenshot({ path: out + '/8_altar_choice.png' }); await grab(page, 'altar');
   const a0 = await page.evaluate(() => ({ hp: window.__ff.H.hp, op: document.getElementById('op').innerText, on: document.getElementById('op').classList.contains('on') }));
   await page.click('#op button');
   await page.waitForTimeout(200);
   const a1 = await page.evaluate(() => ({ hp: window.__ff.H.hp, altarT: window.__ff.G.altarT, used: window.__ff.OBJ.find(o => o.k === 'altar').used }));
-  ok('O1 피의 제단: prompt + [체력 25% 바치기] tap -> HP -25%, slot damage x2 for 3 waves', a0.on && /체력 25% 바치기/.test(a0.op) && Math.abs((a0.hp - a1.hp) - 250000) < 2 && a1.altarT > 0 && a1.used, JSON.stringify([a0, a1]));
+  ok('O1 피의 제단: prompt shows the odds; [피 바치기 · 성공 70%] tap -> HP -25%, success -> slot damage x2 for 3 waves', a0.on && /피 바치기\(체력 25%\) · 성공 70% · 실패 30%/.test(a0.op) && /50% 두 배/.test(a0.op) && Math.abs((a0.hp - a1.hp) - 250000) < 2 && a1.altarT > 0 && a1.used, JSON.stringify([a0, a1]));
 
   // ---- 3) ancient stele: stand 2 s ----
   await quiet(page);
   const sg0 = await page.evaluate(() => window.__ff.G.souls);
   await goTo(page, 'stele', 6); await page.waitForTimeout(2400);
   // R10: the keeper line waits its turn in the one message channel
-  await page.waitForFunction(() => /글씨/.test(window.__ff.COMP.bub.s), null, { timeout: 3500 }).catch(() => { });
+  await page.waitForFunction(() => /글씨/.test(window.__ff.COMP.bub.s), null, { timeout: 7000 }).catch(() => { });
   const sg = await page.evaluate(() => ({ souls: window.__ff.G.souls, frag: window.__ff.meta().frag, bub: window.__ff.COMP.bub.s }));
   ok('O2 고대 비석: 2 s read -> souls + codex fragment + keeper line', sg.souls > sg0 && sg.frag >= 1 && /글씨/.test(sg.bub), JSON.stringify(sg));
 
@@ -130,20 +132,21 @@ const quiet = (page) => page.evaluate(() => { const F = window.__ff; F.tfSkip();
   await page.waitForTimeout(300);
   await page.screenshot({ path: out + '/11_torch_puzzle.png' }); await grab(page, 'torch');
   const t2 = await page.evaluate(() => ({ lit: window.__ff.WD.torch.lit, op: document.getElementById('op').innerText }));
+  await page.evaluate(() => { window.__ff.WD.roll = 0.2; });   // R10-2: the torches roll portal 50% / ambush 30% / curse 20%; force the portal
   await goTo(page, 'torch', 4); await page.waitForTimeout(300);
   const portal = await page.evaluate(() => { const p = window.__ff.OBJ.find(o => o.k === 'portal'); return p ? { x: p.x, y: p.y } : null; });
   await page.evaluate(() => { const F = window.__ff, p = F.OBJ.find(o => o.k === 'portal'); F.H.x = p.x; F.H.y = p.y + 4; });
   await page.waitForTimeout(400);
-  const bon = await page.evaluate(() => { const F = window.__ff; return { T: +F.G.bonusT.toFixed(1), hx: F.H.x, hy: F.H.y, loot: F.ORBS.filter(o => o.on && (o.k === 6 || o.k === 7) && o.x < 180 && o.y < 260).length, op: document.getElementById('op').innerText }; });
+  const bon = await page.evaluate(() => { const F = window.__ff; return { T: +F.G.bonusT.toFixed(1), hx: F.H.x, hy: F.H.y, loot: F.ORBS.filter(o => o.on && (o.k === 6 || o.k === 7) && o.x < 180 && o.y > F.WORLD.h - 240).length, inBR: F.H.x < 160 && F.H.y > F.WORLD.h - 240, op: document.getElementById('op').innerText }; });
   await page.evaluate(() => { window.__ff.G.bonusT = 0.05; }); await page.waitForTimeout(300);
   const back = await page.evaluate(() => ({ T: window.__ff.G.bonusT, hx: window.__ff.H.x, hy: window.__ff.H.y }));
-  ok('O6 횃불 퍼즐: a failed attempt relights after 15 s; 3 torches -> secret portal -> 30 s bonus room full of loot -> back', tf.lit === 0 && tf.cd > 14 && t2.lit === 2 && /횃불 2 \/ 3/.test(t2.op) && portal && bon.T > 29 && bon.hx < 180 && bon.hy < 260 && bon.loot >= 10 && /보너스 방/.test(bon.op) && back.T === 0 && back.hx > 300, JSON.stringify([tf, t2, portal, bon, back]));
+  ok('O6 횃불 퍼즐: a failed attempt relights after 15 s; 3 torches -> secret portal -> 30 s bonus room full of loot -> back', tf.lit === 0 && tf.cd > 14 && t2.lit === 2 && /횃불 2 \/ 3/.test(t2.op) && portal && bon.T > 29 && bon.inBR && bon.loot >= 10 && /보너스 방/.test(bon.op) && back.T === 0 && Math.hypot(back.hx - portal.x, back.hy - portal.y) < 40, JSON.stringify([tf, t2, portal, bon, back]));
 
   // ---- 8) keeper discovery pin: an unused object within 200 -> pin + line; reaching it removes it ----
   await page.evaluate(() => { const F = window.__ff; F.start(); F.god(true); });
   await page.waitForTimeout(300);
   await quiet(page);
-  await page.evaluate(() => { const F = window.__ff, o = F.OBJ.find(o => o.k === 'chest'); F.H.x = o.x - 120; F.H.y = o.y + 40; F.COMP.x = F.H.x - 14; F.COMP.y = F.H.y; F.camSnap(); F.AI.pins.length = 0; F.BRAIN.discT = 0; F.COMP.said = {}; });
+  await page.evaluate(() => { const F = window.__ff, o = F.OBJ.find(o => o.k === 'chest'), r = F.RT.rooms[o.room]; F.H.x = o.x < r.cx ? r.wx1 - 8 : r.wx0 + 8; F.H.y = r.wy1 - 8; F.COMP.x = F.H.x - 14; F.COMP.y = F.H.y; F.camSnap(); F.AI.pins.length = 0; F.BRAIN.discT = 0; F.COMP.said = {}; });
   await page.waitForFunction(() => window.__ff.AI.pins.length > 0, null, { timeout: 4000 }).catch(() => { });
   await page.waitForTimeout(300);
   await page.screenshot({ path: out + '/12_companion_pin.png' }); await grab(page, 'pin');
@@ -167,7 +170,7 @@ const quiet = (page) => page.evaluate(() => { const F = window.__ff; F.tfSkip();
   ok('O7 smith auto-picks the first relic after 5 s', auto.rr.length === 1 && auto.ore === 10, JSON.stringify(auto));
 
   // ---- 9) 40 enemies on screen + 30 off screen, 60 fps ----
-  await page.evaluate(() => { const F = window.__ff; F.H.x = 292; F.H.y = 640; F.camSnap(); F.spawnMany(40); for (const e of F.ENEMIES) if (e.on) { e.hp = 1e9; e.mhp = 1e9; } });
+  await page.evaluate(() => { const F = window.__ff; F.H.x = F.RT.start.x; F.H.y = F.RT.start.y - 40; F.camSnap(); F.spawnMany(40); for (const e of F.ENEMIES) if (e.on) { e.hp = 1e9; e.mhp = 1e9; } });
   await page.waitForTimeout(3500);
   const fps = await page.evaluate(() => ({ fps: window.__ff.fps(), alive: window.__ff.ENEMIES.filter(e => e.on).length }));
   ok('Z1 40 enemies on screen, 60 fps', fps.fps >= 55 && fps.alive >= 40, JSON.stringify(fps));

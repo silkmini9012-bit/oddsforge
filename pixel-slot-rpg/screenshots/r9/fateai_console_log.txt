@@ -1,47 +1,38 @@
 [FateAI] read() keys: v,t,state,paused,hero,wave,waves,depth,camera,build,enemies,enemyCount,boss,objects,pins,events,companion
-[FateAI] read().hero {"hp":1000000,"mhp":1000000,"hpPct":1,"x":293,"y":653,"cls":"wanderer","title":"떠돌이","invuln":false,"dashReady":true}
+[FateAI] read().hero {"hp":1000000,"mhp":1000000,"hpPct":1,"x":323,"y":2565,"cls":"wanderer","title":"떠돌이","invuln":false,"dashReady":true}
 [FateAI] read().build {"class":"wanderer","blade":1,"wake":0,"mythic":null,"cores":[0,0,0,0,0,0,0,0],"auras":[0,0,0,0,0,0],"reels":[{"sym":0,"lv":0},{"sym":0,"lv":0},{"sym":0,"lv":0}],"relics":{"fate":0,"breath":0,"furnace":0}}
-[FateAI] read().companion {"x":278,"y":650,"rescueReady":true,"jointReady":false,"triples":0,"bubble":"대장장이가 있네!"}
-[FateAI.act] {"t":0.82,"cmd":"say","ok":true}
+[FateAI] read().companion {"x":308,"y":2562,"rescueReady":true,"jointReady":false,"triples":0,"bubble":"대장장이가 있네!"}
+[FateAI.act] {"t":0.8,"cmd":"say","ok":true}
 [FateAI] act({"cmd":"say","text":"좋아, 가자!","mood":"cheer"}) -> {"ok":true}
-[FateAI.act] {"t":0.82,"cmd":"hint","ok":true}
+[FateAI.act] {"t":0.8,"cmd":"hint","ok":true}
 [FateAI] act({"cmd":"hint","text":"왼쪽에 상자가 있어요"}) -> {"ok":true}
-[FateAI.act] {"t":0.82,"cmd":"pin","ok":true}
-[FateAI] act({"cmd":"pin","x":323,"y":623,"label":"수상한 곳"}) -> {"ok":true}
-[FateAI.act] {"t":0.82,"cmd":"buff","ok":true}
+[FateAI.act] {"t":0.8,"cmd":"pin","ok":true}
+[FateAI] act({"cmd":"pin","x":353,"y":2535,"label":"수상한 곳"}) -> {"ok":true}
+[FateAI.act] {"t":0.8,"cmd":"buff","ok":true}
 [FateAI] act({"cmd":"buff","kind":"atk","dur":5}) -> {"ok":true}
-[FateAI.act] {"t":0.82,"cmd":"buff","ok":true}
+[FateAI.act] {"t":0.8,"cmd":"buff","ok":true}
 [FateAI] act({"cmd":"buff","kind":"shield","dur":3}) -> {"ok":true}
-[FateAI.act] {"t":0.82,"cmd":"reward","ok":true}
+[FateAI.act] {"t":0.8,"cmd":"reward","ok":true}
 [FateAI] act({"cmd":"reward","grade":2}) -> {"ok":true}
-[FateAI.act] {"t":0.82,"cmd":"spawn","ok":true}
+[FateAI.act] {"t":0.8,"cmd":"spawn","ok":true}
 [FateAI] act({"cmd":"spawn","kind":"swarm","n":4}) -> {"ok":true}
-[FateAI.act] {"t":0.82,"cmd":"joint","ok":false,"err":"not_ready"}
+[FateAI.act] {"t":0.8,"cmd":"joint","ok":false,"err":"not_ready"}
 [FateAI] act({"cmd":"joint","skillId":"lantern_strike"}) -> {"ok":false,"err":"not_ready"}
-[FateAI.act] {"t":0.82,"cmd":"rescue","ok":false,"err":"hp_not_low"}
+[FateAI.act] {"t":0.8,"cmd":"rescue","ok":false,"err":"hp_not_low"}
 [FateAI] act({"cmd":"rescue"}) -> {"ok":false,"err":"hp_not_low"}
-[FateAI.act] {"t":0.82,"cmd":"teleport","ok":false,"err":"unknown_command"}
+[FateAI.act] {"t":0.8,"cmd":"teleport","ok":false,"err":"unknown_command"}
 [FateAI] act({"cmd":"teleport","x":1}) -> {"ok":false,"err":"unknown_command"}
-[FateAI.act] {"t":0.82,"cmd":"buff","ok":false,"err":"bad_duration"}
+[FateAI.act] {"t":0.8,"cmd":"buff","ok":false,"err":"bad_duration"}
 [FateAI] act({"cmd":"buff","kind":"atk","dur":99}) -> {"ok":false,"err":"bad_duration"}
-[FateAI.act] {"t":0.82,"cmd":"say","ok":false,"err":"empty_text"}
+[FateAI.act] {"t":0.8,"cmd":"say","ok":false,"err":"empty_text"}
 [FateAI] act({"cmd":"say","text":"hello"}) -> {"ok":false,"err":"empty_text"}
-[FateAI.act] {"t":0.82,"cmd":"?","ok":false,"err":"bad_command"}
+[FateAI.act] {"t":0.8,"cmd":"?","ok":false,"err":"bad_command"}
 [FateAI] act(null) -> {"ok":false,"err":"bad_command"}
-[FateAI.act] {"t":0.82,"cmd":"on:nope","ok":false,"err":"unknown_event"}
-[FateAI.act] {"t":0.72,"cmd":"pin","ok":true}
-[FateAI.act] {"t":0.72,"cmd":"say","ok":true}
-[FateAI.act] {"t":2,"cmd":"say","ok":true}
-[FateAI.act] {"t":2,"cmd":"rescue","ok":true}
-[FateAI.act] {"t":5.12,"cmd":"pin","ok":true}
-[FateAI.act] {"t":5.12,"cmd":"say","ok":true}
-[FateAI.act] {"t":6.23,"cmd":"say","ok":true}
-[FateAI.act] {"t":9.32,"cmd":"say","ok":true}
-[FateAI.act] {"t":10,"cmd":"pin","ok":true}
-[FateAI.act] {"t":10,"cmd":"say","ok":true}
-[FateAI.act] {"t":12.32,"cmd":"joint","ok":true}
-[FateAI.act] {"t":15.97,"cmd":"pin","ok":true}
-[FateAI.act] {"t":15.97,"cmd":"say","ok":true}
-[FateAI.act] {"t":19.83,"cmd":"pin","ok":true}
-[FateAI.act] {"t":19.83,"cmd":"say","ok":true}
-[FateAI.act] {"t":20.47,"cmd":"say","ok":true}
+[FateAI.act] {"t":0.8,"cmd":"on:nope","ok":false,"err":"unknown_event"}
+[FateAI.act] {"t":0.4,"cmd":"pin","ok":true}
+[FateAI.act] {"t":0.4,"cmd":"say","ok":true}
+[FateAI.act] {"t":2.07,"cmd":"say","ok":true}
+[FateAI.act] {"t":2.07,"cmd":"rescue","ok":true}
+[FateAI.act] {"t":6.13,"cmd":"say","ok":true}
+[FateAI.act] {"t":9.15,"cmd":"say","ok":true}
+[FateAI.act] {"t":12.13,"cmd":"joint","ok":true}

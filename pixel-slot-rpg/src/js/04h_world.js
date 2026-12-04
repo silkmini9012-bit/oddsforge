@@ -1,17 +1,19 @@
 /* ================================================================
-   R9-2: the wide battlefield — 3x3 cells of 195x422 (world 585x1266).
-   Centre cell = the start arena. Outer zones: north = altar, west = steles, east = chests, south = fountains.
-   Top-right corner = the torch puzzle, top-left corner = the walled bonus room (reached only by the secret portal).
-   Interactive objects (9 on the map; the torch puzzle counts as one): no modal in battle — touch, a timed stand,
-   or one tap on the one-line prompt. All of them are on the minimap and in FateAI.read().objects.
+   R10-2: the adventure route. No square arena any more: every run builds a new path that goes UP the screen
+     야영지(1~2웨이브) → 갈림길(3) → 구역 방(4~5) → 갈림길(6) → 구역 방(7~8) → 갈림길(9) → 구역 방(10~11) → 폭군의 방(12)
+   - a room's last wave opens its door(s); walking into the next room starts the next wave and the doors behind close
+   - at a fork the two doors carry name tags (what is inside, elite chance %); passing one shuts the other
+   - zone rooms are drawn at random per run (폐허 · 보물고 · 제단실 · 샘터 · 둥지), sizes and offsets jitter
+   - every uncertain result shows its odds on screen (torch 50/30/20, altar 70%, chest 30%, elite %)
+   Enemies spawn inside the hero's current room. The bonus room (secret portal) is a walled room off the route.
    ================================================================ */
 const OBJ = [];
 const OBJ_NAME = { altar: '피의 제단', stele: '고대 비석', chest: '봉인된 보물상자', smith: '떠돌이 대장장이', torch: '횃불', fountain: '버프 샘', portal: '비밀 포탈' };
 const OBJ_PIN = { altar: '피의 제단', stele: '고대 비석', chest: '보물상자', smith: '대장장이', torch: '횃불 퍼즐', fountain: '버프 샘', portal: '비밀 포탈' };
 const OBJ_LINE = { altar: '저기 제단이 있어!', stele: '비석이 보여!', chest: '보물상자 발견!', smith: '대장장이가 있네!', torch: '횃불을 밝혀 봐!', fountain: '샘을 찾았어!', portal: '포탈이 열렸어!' };
 const OBJ_CSS = { altar: '#ff6b6b', stele: '#a68cff', chest: '#ffd166', smith: '#ff8a5b', torch: '#ffb347', fountain: '#4aa8ff', portal: '#8ee6ff' };
-// the walled bonus room in the top-left cell (feet rect) and its walls
-const BR = { x0: 36, y0: 76, x1: 164, y1: 236 }, BRW = { x0: 26, y0: 56, x1: 174, y1: 252 };
+// the walled bonus room (feet rect) and its walls: set per run, bottom-left, off the route
+const BR = { x0: 22, y0: 0, x1: 142, y1: 0 }, BRW = { x0: 12, y0: 0, x1: 152, y1: 0 };
 // run-only relics sold by the wandering smith (ore 50, pick 1 of 3, auto after 5 s)
 const RRELICS = [
   { id: 'ember', n: '불씨 칼날', d: '공격 +20%' },
@@ -24,51 +26,229 @@ const SMITH_COST = 50;
 function rrDmg() { return G.rr && G.rr.ember ? 1.2 : 1; }
 function rrSpd() { return G.rr && G.rr.gale ? 1.15 : 1; }
 function rrSlot() { return G.rr && G.rr.coin ? 1.15 : 1; }
-function rrTaken() { return G.rr && G.rr.plate ? 0.85 : 1; }
+function cursed() { return !!(G.curseW && G.wave <= G.curseW); }
+function rrTaken() { return (G.rr && G.rr.plate ? 0.85 : 1) * (cursed() ? 1.25 : 1); }
 
-const WD = { built: false, cv: null, torch: { t: 0, cd: 0, lit: 0 }, near: null, nearKey: '', id: 1 };
+const WD = { built: false, cv: null, torch: { t: 0, cd: 0, lit: 0 }, near: null, nearKey: '', id: 1, props: [], braz: [], amb: null, roll: -1, torchRes: '' };
+// every uncertain result rolls here; tests may force the next roll with WD.roll = 0..1
+function wroll() { if (WD.roll >= 0) { const r = WD.roll; WD.roll = -1; return r; } return Math.random(); }
+
+/* ---------------- the route ---------------- */
+const ZONES = {
+  ruin:   { n: '폐허',   ci: C.OR, css: '#ffb347', el: 0.3, odds: '횃불: 포탈 50% · 매복 30% · 저주+유물 20%' },
+  vault:  { n: '보물고', ci: C.YL, css: '#ffd166', el: 0.5, odds: '봉인 상자 2개 · 영웅 등급 이상 30%' },
+  shrine: { n: '제단실', ci: C.R3, css: '#ff6b6b', el: 0.3, odds: '피의 제단: 성공 70% · 비석' },
+  spring: { n: '샘터',   ci: C.B3, css: '#4aa8ff', el: 0,   odds: '버프 샘 2개 · 비석' },
+  nest:   { n: '둥지',   ci: C.V2, css: '#a68cff', el: 1,   odds: '방을 비우면 등급 상자 100%' },
+};
+const ZONE_KEYS = ['ruin', 'vault', 'shrine', 'spring', 'nest'];
+// wave -> tier (0 camp, odd = fork, 2/4/6 = zone room, 7 = the tyrant's room); TIER_END: that wave opens the path
+const TIER_OF = [0, 0, 0, 1, 2, 2, 3, 4, 4, 5, 6, 6, 7];
+const TIER_END = [0, 0, 1, 1, 0, 1, 1, 0, 1, 1, 0, 1, 0];
+const ROOM_HEAL = 0.2;
+const RT = { rooms: [], cors: [], walk: [], act: {}, node: 0, cur: 0, from: -1, pick: -1, start: { x: 300, y: 300 } };
+function shuf(a) { for (let i = a.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; const t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
+function rmk(kind, tier, x0, y0, w, h, extra) {
+  const r = Object.assign({ id: RT.rooms.length, kind: kind, tier: tier, x0: Math.round(x0), y0: Math.round(y0), x1: Math.round(x0 + w), y1: Math.round(y0 + h), seen: false, visited: false, zone: '', side: -1, exits: [], ins: [], elRoll: false }, extra || {});
+  RT.rooms.push(r); return r;
+}
+function cmk(a, b, x) {            // a vertical corridor from room a (below) up to room b (above), centred on x
+  const c = { id: RT.cors.length, from: a.id, to: b.id, cx: Math.round(x), x0: Math.round(x) - 17, x1: Math.round(x) + 17, y0: b.y1 - 2, y1: a.y0 + 2, open: false, shut: false };
+  a.exits.push(c.id); b.ins.push(c.id); RT.cors.push(c); return c;
+}
+function rfin(r) { r.cx = (r.x0 + r.x1) / 2; r.cy = (r.y0 + r.y1) / 2; r.wx0 = r.x0 + 7; r.wx1 = r.x1 - 7; r.wy0 = r.y0 + 14; r.wy1 = r.y1 - 5; }
+function zoneSlots() {
+  for (let t = 0; t < 60; t++) {
+    const a = shuf(ZONE_KEYS.slice().concat([['vault', 'shrine', 'spring', 'nest'][rndi(0, 3)]]));
+    if (a[0] !== a[1] && a[2] !== a[3] && a[4] !== a[5]) return a;
+  }
+  return ['ruin', 'vault', 'shrine', 'spring', 'nest', 'vault'];
+}
+function routeBuild() {
+  RT.rooms.length = 0; RT.cors.length = 0; RT.from = -1; RT.pick = -1;
+  const slots = zoneSlots();
+  const c0 = 300 + rnd(-25, 25), chh = rndi(280, 320);
+  const camp = rmk('camp', 0, c0 - 95, -chh, 190, chh);
+  let cx = clamp(c0 + rnd(-30, 30), camp.x0 + 40, camp.x1 - 40), top = camp.y0, prev = [camp], fc = 300;
+  for (let t = 0; t < 3; t++) {
+    const L = rndi(56, 90), fh = rndi(180, 214);
+    fc = t === 0 ? clamp(cx + rnd(-28, 28), 256, 344) : clamp(fc + rnd(-22, 22), 256, 344);
+    const fork = rmk('fork', 1 + 2 * t, fc - 100, top - L - fh, 200, fh);
+    if (t === 0) cmk(camp, fork, cx); else { cmk(prev[0], fork, prev[0].x1 - 33); cmk(prev[1], fork, prev[1].x0 + 33); }
+    const L2 = rndi(50, 80), zy1 = fork.y0 - L2;
+    const wl = rndi(196, 226), hl = rndi(250, 320), wr = rndi(196, 226), hr = rndi(250, 320);
+    const zl = rmk('zone', 2 + 2 * t, fc - 12 - wl, zy1 - hl, wl, hl, { side: 0, zone: slots[2 * t] });
+    const zr = rmk('zone', 2 + 2 * t, fc + 12, zy1 - hr, wr, hr, { side: 1, zone: slots[2 * t + 1] });
+    cmk(fork, zl, fc - 70); cmk(fork, zr, fc + 70);
+    prev = [zl, zr]; top = Math.min(zl.y0, zr.y0);
+  }
+  const L = rndi(60, 90), bh = rndi(280, 310), bc = clamp(fc + rnd(-15, 15), 140, 460);
+  const boss = rmk('boss', 7, bc - 125, top - L - bh, 250, bh);
+  cmk(prev[0], boss, prev[0].x1 - 33); cmk(prev[1], boss, prev[1].x0 + 33);
+  // shift everything so the top wall is at y >= 40 and leave room below for the bonus room
+  const dy = 44 - boss.y0;
+  for (const r of RT.rooms) { r.y0 += dy; r.y1 += dy; rfin(r); }
+  for (const c of RT.cors) { c.y0 += dy; c.y1 += dy; const a = RT.rooms[c.from], b = RT.rooms[c.to]; c.wx0 = c.x0 + 6; c.wx1 = c.x1 - 6; c.wy0 = b.wy1 - 12; c.wy1 = a.wy0 + 12; }
+  WORLD.w = 600; WORLD.h = camp.y1 + 40;
+  BRW.y1 = WORLD.h - 14; BRW.y0 = BRW.y1 - 190; BR.y0 = BRW.y0 + 20; BR.y1 = BRW.y1 - 12;
+  AR.x0 = 8; AR.y0 = 8; AR.x1 = WORLD.w - 8; AR.y1 = WORLD.h - 8;
+  HAR.x0 = 10; HAR.y0 = 10; HAR.x1 = WORLD.w - 10; HAR.y1 = WORLD.h - 10;
+  RT.start = { x: Math.round(camp.cx), y: camp.y1 - 62 };
+  RT.node = camp.id; RT.cur = camp.id; camp.seen = camp.visited = true; RT.rooms[1].seen = true; RT.act = {}; RT.act[camp.id] = 1;
+  // camp decor: four pillars, a campfire brazier at the top and one on each side
+  WD.props = [
+    { k: 'prop_pillar', x: camp.x0 + 10, y: camp.y0 + 26 }, { k: 'prop_pillar', x: camp.x1 - 10, y: camp.y0 + 26 },
+    { k: 'prop_pillar', x: camp.x0 + 10, y: camp.y1 - 10 }, { k: 'prop_pillar', x: camp.x1 - 10, y: camp.y1 - 10 },
+    { k: 'prop_brazier', x: camp.x0 + 9, y: Math.round(camp.cy) }, { k: 'prop_brazier', x: camp.x1 - 9, y: Math.round(camp.cy) },
+  ];
+  WD.braz = [[camp.x0 + 9, Math.round(camp.cy) - 6], [camp.x1 - 9, Math.round(camp.cy) - 6]];
+  for (const r of RT.rooms) if (r.kind === 'boss') { WD.props.push({ k: 'prop_brazier', x: r.x0 + 12, y: r.y1 - 30 }, { k: 'prop_brazier', x: r.x1 - 12, y: r.y1 - 30 }); WD.braz.push([r.x0 + 12, r.y1 - 36], [r.x1 - 12, r.y1 - 36]); }
+  routeWalk();
+}
+// the walkable set = the active room(s) + the open corridors (feet rects). Active = the room of this wave, plus the
+// rooms behind open doors while the path is open. Nothing can be knocked across a gap into another room.
+function routeWalk() {
+  RT.walk.length = 0;
+  for (const c of RT.cors) if (c.open) { RT.act[c.from] = 1; RT.act[c.to] = 1; }
+  for (const r of RT.rooms) if (RT.act[r.id]) RT.walk.push([r.wx0, r.wy0, r.wx1, r.wy1]);
+  for (const c of RT.cors) if (c.open) RT.walk.push([c.wx0, c.wy0, c.wx1, c.wy1]);
+}
+function routeAct(id) { RT.act = {}; RT.act[id] = 1; routeWalk(); }
+function walkIn(x, y, m) { m = m || 0; const L = RT.walk; for (let i = 0; i < L.length; i++) { const r = L[i]; if (x >= r[0] - m && x <= r[2] + m && y >= r[1] - m && y <= r[3] + m) return true; } return !L.length; }
+function walkFix(e) {
+  const L = RT.walk; if (!L.length) return;
+  let bd = 1e12, bx = e.x, by = e.y;
+  for (let i = 0; i < L.length; i++) {
+    const r = L[i];
+    if (e.x >= r[0] && e.x <= r[2] && e.y >= r[1] && e.y <= r[3]) return;
+    const x = clamp(e.x, r[0], r[2]), y = clamp(e.y, r[1], r[3]), d = (x - e.x) * (x - e.x) + (y - e.y) * (y - e.y);
+    if (d < bd) { bd = d; bx = x; by = y; }
+  }
+  e.x = bx; e.y = by;
+}
+function roomAt(x, y) { for (const r of RT.rooms) if (x >= r.wx0 - 1 && x <= r.wx1 + 1 && y >= r.wy0 - 1 && y <= r.wy1 + 1) return r; return null; }
+function roomName(r) { return !r ? '' : r.kind === 'camp' ? '야영지' : r.kind === 'fork' ? '갈림길' : r.kind === 'boss' ? '폭군의 방' : ZONES[r.zone].n; }
+function zoneTag(r) { const z = ZONES[r.zone]; return z.n + ' · 정예 ' + Math.round(z.el * 100) + '%'; }
+function zoneLong(r) { const z = ZONES[r.zone]; return z.n + ' · ' + z.odds + ' · 정예 ' + Math.round(z.el * 100) + '%'; }
+// a spawn point inside the hero's room: off-screen when the room allows it, never closer than 70
+function routePoint(q) {
+  const r = RT.rooms[RT.cur >= 0 ? RT.cur : RT.node] || RT.rooms[RT.node];
+  if (!r) { q.x = H.x; q.y = H.y - 90; return; }
+  let bs = -1, bx = r.cx, by = r.wy0 + 8;
+  for (let i = 0; i < 16; i++) {
+    const x = rnd(r.wx0 + 6, r.wx1 - 6), y = rnd(r.wy0 + 6, r.wy1 - 6), dx = x - H.x, dy = y - H.y, d2 = dx * dx + dy * dy;
+    if (d2 < 70 * 70) continue;
+    const off = x < VIS.x0 - 6 || x > VIS.x1 + 6 || y < VIS.y0 - 6 || y > VIS.y1 + 6;
+    const sc = off ? 4e6 - d2 : d2;              // off-screen and near first, else as far as the room allows
+    if (sc > bs) { bs = sc; bx = x; by = y; }
+  }
+  q.x = bx; q.y = by;
+}
+function bossPoint(q) { const r = RT.rooms[RT.rooms.length - 1]; if (!r || roomAt(H.x, H.y) !== r) { routePoint(q); q.y = Math.min(q.y, H.y - 60); return; } q.x = r.cx; q.y = r.wy0 + 34; }
+// the last wave of a room: open its door(s). Returns false when this wave does not end a room.
+function routeEnd(w) {
+  if (!TIER_END[w] || !RT.rooms.length) return false;
+  const r = RT.rooms[RT.cur >= 0 ? RT.cur : RT.node];
+  if (!r || !r.exits.length || r.tier !== TIER_OF[w]) return false;
+  let n = 0;
+  for (const id of r.exits) { const c = RT.cors[id]; if (c.shut) continue; c.open = true; RT.rooms[c.to].seen = true; n++; }
+  if (!n) return false;
+  routeWalk(); G.travel = true; RT.from = r.id; RT.pick = -1;
+  if (r.zone === 'nest') { dropLoot(H.x, H.y - 10, rndi(2, 3), 'chest'); }
+  healHero(H.mhp * ROOM_HEAL, true);              // a cleared room = a short rest
+  const fork = r.kind === 'fork', gate = r.tier === 6;
+  banner(w + ' 웨이브 클리어', 'g', r.zone === 'nest' ? '둥지 보상 · 등급 상자 · 체력 20% 회복' : fork ? '체력 20% 회복 · 두 문 중 하나를 고르세요' : gate ? '체력 20% 회복 · 폭군의 문이 열렸습니다' : '체력 20% 회복 · 길이 열렸습니다', 'w', 1.8, 'icon_star', 3);
+  explain(fork ? 'fork' : 'path');
+  return true;
+}
+// fork: choose a door (tap on the prompt, or walk into its corridor). The other door shuts for good.
+function forkPick(i) {
+  const f = RT.rooms[RT.from];
+  if (!G.travel || !f || f.kind !== 'fork') return false;
+  const c = RT.cors[f.exits[i | 0]]; if (!c || c.shut) return false;
+  if (RT.pick === (i | 0)) return true;
+  for (const id of f.exits) if (id !== c.id) { RT.cors[id].shut = true; RT.cors[id].open = false; }
+  RT.act = {}; RT.act[f.id] = 1; routeWalk(); RT.pick = i | 0;
+  const t = RT.rooms[c.to];
+  banner(ZONES[t.zone].n + '(으)로 갑니다', 'y', ZONES[t.zone].odds, 'w', 1.6, 'icon_star', 4);
+  sfx('card');
+  return true;
+}
+// walking into the next room starts its first wave; every door closes behind the hero
+function enterRoom(r) {
+  for (const c of RT.cors) { if (c.open) c.open = false; if (c.to !== r.id && RT.rooms[c.to].tier === r.tier) c.shut = true; }
+  routeAct(r.id);
+  RT.node = r.id; r.visited = r.seen = true; G.travel = false; RT.from = -1;
+  const w = G.wave + 1;
+  startWave(w);
+  let el = false;
+  if (r.kind === 'zone') {
+    const z = ZONES[r.zone];
+    if (z.el > 0 && Math.random() < z.el) { const q = G.queue[G.qLen++]; q.t = Math.random() < 0.5 ? T_ELITE_A : T_ELITE_B; routePoint(q); q.vr = 0; el = true; }
+  }
+  r.elRoll = el;
+  banner(w + ' 웨이브 · ' + roomName(r), w === WAVE_COUNT ? 'r' : 'y', w === WAVE_COUNT ? '폭군이 깨어난다' : '적 ' + G.waveN + '마리' + (r.kind === 'zone' ? ' · 정예 ' + (el ? '출현!' : '없음') : ''), 'w', 1.5, undefined, 3);
+  if (w === WAVE_COUNT) healHero(H.mhp * BOSS_REST_HEAL, true);
+}
+function routeTravel() {
+  const r = RT.cur >= 0 ? RT.rooms[RT.cur] : null;
+  if (r && r.tier === TIER_OF[G.wave] + 1 && H.y < r.wy1 - 16) enterRoom(r);
+}
+// where to walk now (the arrow and the test bots use it): the open door, then the next room
+function routeGoal() {
+  if (!G.travel) return null;
+  const f = RT.rooms[RT.from]; if (!f) return null;
+  let c = null; for (const id of f.exits) { const k = RT.cors[id]; if (k.open && !k.shut) { if (!c || (RT.pick >= 0 && f.exits[RT.pick] === id)) c = k; } }
+  if (!c) return null;
+  const t = RT.rooms[c.to];
+  if (RT.cur === f.id) return { x: c.cx, y: f.wy0 - 4, c: c.id, n: f.exits.filter(function (id) { return !RT.cors[id].shut; }).length };
+  return { x: c.cx, y: Math.min(t.wy1 - 30, t.cy + 40), c: c.id, n: 1 };
+}
+function corAt(x, y) { for (const c of RT.cors) if (c.open && x >= c.wx0 && x <= c.wx1 && y >= c.wy0 && y <= c.wy1) return c; return null; }
 
 /* ---------------- placement ---------------- */
 function objAdd(k, x, y, extra) {
-  const o = Object.assign({ id: WD.id++, k: k, x: Math.round(x), y: Math.round(y), used: false, found: false, st: 0, t: 0 }, extra || {});
+  const o = Object.assign({ id: WD.id++, k: k, x: Math.round(x), y: Math.round(y), used: false, found: false, st: 0, t: 0, room: -1 }, extra || {});
   OBJ.push(o); return o;
 }
 function objFree(x, y, minD) {
   for (const o of OBJ) { const dx = o.x - x, dy = o.y - y; if (dx * dx + dy * dy < minD * minD) return false; }
-  const hx = arenaCX() - x, hy = arenaCY() + 20 - y;
-  return hx * hx + hy * hy > 60 * 60;
+  return true;
 }
-function objPlaceAt(k, cx, cy, j, extra) {
-  for (let i = 0; i < 30; i++) { const x = cx + rnd(-j, j), y = cy + rnd(-j, j); if (objFree(x, y, 44)) return objAdd(k, x, y, extra); }
-  return objAdd(k, cx, cy, extra);
+// fx/fy = 0..1 across the room's usable middle; jitter and spacing keep objects apart and away from the doors
+function objIn(k, r, fx, fy, extra) {
+  const x0 = r.wx0 + 22, x1 = r.wx1 - 22, y0 = r.wy0 + 30, y1 = r.wy1 - 18;
+  for (let i = 0; i < 30; i++) {
+    const x = x0 + (x1 - x0) * clamp(fx + rnd(-0.1, 0.1), 0, 1), y = y0 + (y1 - y0) * clamp(fy + rnd(-0.08, 0.08), 0, 1);
+    if (objFree(x, y, 44)) return objAdd(k, x, y, Object.assign({ room: r.id }, extra || {}));
+  }
+  return objAdd(k, x0 + (x1 - x0) * fx, y0 + (y1 - y0) * fy, Object.assign({ room: r.id }, extra || {}));
 }
-function pick3() { const a = RRELICS.map(function (r) { return r.id; }); for (let i = a.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; const t = a[i]; a[i] = a[j]; a[j] = t; } return a.slice(0, 3); }
+function pick3() { return shuf(RRELICS.map(function (r) { return r.id; })).slice(0, 3); }
 function objPlace() {
   OBJ.length = 0; WD.id = 1;
-  const cw = WORLD.cw, ch = WORLD.ch;
-  objAdd('smith', cw * 1.5, ch * 1.5 - 58, { opts: pick3() });             // just above the start: the tutorial pin
-  objPlaceAt('altar', cw * 1.5, ch * 0.5 + 10, 26);
-  objPlaceAt('stele', cw * 0.5, ch * 1.5 - 60, 22); objPlaceAt('stele', cw * 0.5 + 10, ch * 1.5 + 70, 22);
-  objPlaceAt('chest', cw * 2.5, ch * 1.5 - 60, 22); objPlaceAt('chest', cw * 2.5 - 10, ch * 1.5 + 70, 22);
-  objPlaceAt('fountain', cw * 1.5 - 50, ch * 2.5 - 20, 20); objPlaceAt('fountain', cw * 1.5 + 50, ch * 2.5 + 60, 20);
-  objAdd('torch', cw * 2.2, ch * 0.33); objAdd('torch', cw * 2.78, ch * 0.4); objAdd('torch', cw * 2.5, ch * 0.68);
+  for (const r of RT.rooms) {
+    if (r.kind === 'camp') objIn('smith', r, 0.5, 0.18, { opts: pick3() });
+    else if (r.zone === 'ruin') { objIn('torch', r, 0.12, 0.2); objIn('torch', r, 0.88, 0.32); objIn('torch', r, 0.5, 0.85); objIn('stele', r, 0.1, 0.9); }
+    else if (r.zone === 'vault') { objIn('chest', r, 0.25, 0.35); objIn('chest', r, 0.75, 0.6); }
+    else if (r.zone === 'shrine') { objIn('altar', r, 0.5, 0.3); objIn('stele', r, 0.18, 0.78); }
+    else if (r.zone === 'spring') { objIn('fountain', r, 0.28, 0.4); objIn('fountain', r, 0.72, 0.66); objIn('stele', r, 0.82, 0.12); }
+  }
 }
 function worldReset() {
-  if (!WD.built) buildWorldFloor();
+  routeBuild();
+  buildWorldFloor();
   objPlace();
-  G.bonusT = 0; G.bonusRet = null; G.rr = {}; WD.near = null; WD.nearKey = '';
+  G.bonusT = 0; G.bonusRet = null; G.rr = {}; G.travel = false; G.curseW = 0; WD.near = null; WD.nearKey = ''; WD.amb = null; WD.roll = -1; WD.torchRes = '';
   WD.torch.t = 0; WD.torch.cd = 0; WD.torch.lit = 0;
   camSnap();
 }
 
-/* ---------------- collisions with the bonus room walls ---------------- */
+/* ---------------- collisions: rooms, open corridors, the bonus room ---------------- */
 function roomBlock(e, hero) {
   if (hero && G.bonusT > 0) { e.x = clamp(e.x, BR.x0, BR.x1); e.y = clamp(e.y, BR.y0, BR.y1); return; }
-  const p = 5;
-  if (e.x > BRW.x0 - p && e.x < BRW.x1 + p && e.y > BRW.y0 - p && e.y < BRW.y1 + p) {
-    const dl = e.x - (BRW.x0 - p), dr = BRW.x1 + p - e.x, dt = e.y - (BRW.y0 - p), db = BRW.y1 + p - e.y, m = Math.min(dl, dr, dt, db);
-    if (m === dr) e.x = BRW.x1 + p; else if (m === db) e.y = BRW.y1 + p; else if (m === dl) e.x = BRW.x0 - p; else e.y = BRW.y0 - p;
-  }
+  if (hero) { const r = roomAt(e.x, e.y); if (r && !RT.act[r.id]) { RT.node = r.id; routeAct(r.id); } }   // placed in another room (a jump / a test): that room is the one now
+  walkFix(e);
 }
 
 /* ---------------- per-frame ---------------- */
@@ -78,10 +258,23 @@ function worldUpdate(dt) {
   if (H.st === H_DEAD) return;
   if (G.bonusT > 0) {
     G.bonusT -= dt;
-    let left = 0; for (const o of ORBS) if (o.on && (o.k === 6 || o.k === 7) && o.x < BRW.x1 && o.y < BRW.y1) left++;
+    let left = 0; for (const o of ORBS) if (o.on && (o.k === 6 || o.k === 7) && o.x > BRW.x0 && o.x < BRW.x1 && o.y > BRW.y0 && o.y < BRW.y1) left++;
     WD.near = { key: 'bonus' + Math.ceil(G.bonusT), s: '보너스 방 · 남은 시간 ' + Math.ceil(G.bonusT) + '초 · 전리품 ' + left + '개' };
     if (G.bonusT <= 0 || (left === 0 && G.bonusT < 27)) bonusExit();
     return;
+  }
+  // where am I on the route
+  const here = roomAt(H.x, H.y);
+  RT.cur = here ? here.id : -1;
+  if (here && !here.seen) here.seen = true;
+  if (G.travel) {
+    const f = RT.rooms[RT.from];
+    if (f && f.kind === 'fork' && RT.pick < 0) { const c = corAt(H.x, H.y); if (c && c.from === f.id) forkPick(f.exits.indexOf(c.id)); }
+  }
+  // ambush (torch result): all ambushers down -> a graded chest
+  if (WD.amb && WD.amb.on) {
+    let n = 0; for (const e of ENEMIES) if (e.on && e.chest === -1 && e.st !== E_DIE) n++;
+    if (n === 0) { WD.amb.on = false; dropLoot(WD.amb.x, WD.amb.y, rndi(2, 3), 'chest'); banner('매복 격퇴', 'y', '등급 상자가 나왔습니다', 'w', 1.4, 'icon_gold', 3); sfx('jackpot'); }
   }
   const T = WD.torch;
   if (T.cd > 0) { T.cd -= dt; if (T.cd <= 0) toast('횃불을 다시 밝힐 수 있습니다', 'c'); }
@@ -89,8 +282,9 @@ function worldUpdate(dt) {
   for (const o of OBJ) {
     if (o.used && o.k !== 'chest') continue;
     if (EXPLS[o.k] && !explSeen(o.k) && nearObj(o, 46) && explain(o.k)) continue;   // R10: first meeting explains it first
-    if (o.k === 'altar' && nearObj(o, 24)) { WD.near = { key: 'altar' + o.id, s: '피의 제단 · 체력 25%를 바치면 3웨이브 동안 슬롯 피해 2배', b: [['objact', o.id, '체력 25% 바치기']] }; }
-    else if (o.k === 'stele') {
+    if (o.k === 'altar' && nearObj(o, 26)) {
+      WD.near = { key: 'altar' + o.id + '_' + (G.gold | 0), s: '피의 제단 · 성공하면 3웨이브 동안 슬롯 피해 2배', b: [['altar', o.id * 10, '피 바치기(체력 25%) · 성공 70% · 실패 30%'], ['altar', o.id * 10 + 1, '금화 ' + (G.gold | 0) + ' 걸기 · 50% 두 배 · 50% 모두 잃음']] };
+    } else if (o.k === 'stele') {
       if (nearObj(o, 20)) {
         o.t += dt;
         WD.near = { key: 'stele' + o.id + '_' + Math.ceil((2 - o.t) * 10), s: '고대 비석 해독 중 · ' + Math.max(0, 2 - o.t).toFixed(1) + '초' };
@@ -98,9 +292,10 @@ function worldUpdate(dt) {
       } else if (o.t > 0) o.t = Math.max(0, o.t - dt * 2);
     } else if (o.k === 'chest') {
       if (o.st === 0 && nearObj(o, 18)) chestUnseal(o);
+      else if (o.st === 0 && nearObj(o, 44)) WD.near = { key: 'chs' + o.id, s: '봉인된 보물상자 · 건드리면 수호자 3기 · 영웅 등급 이상 30%' };
       else if (o.st === 1) {
         let n = 0; for (const e of ENEMIES) if (e.on && e.chest === o.id && e.st !== E_DIE) n++;
-        if (nearObj(o, 70)) WD.near = { key: 'chest' + o.id + '_' + n, s: '봉인된 보물상자 · 수호자 ' + n + '기를 물리치면 열립니다' };
+        if (nearObj(o, 70)) WD.near = { key: 'chest' + o.id + '_' + n, s: '봉인된 보물상자 · 수호자 ' + n + '기를 물리치면 열립니다 · 영웅 등급 이상 30%' };
         if (n === 0) chestOpen(o);
       }
     } else if (o.k === 'smith' && nearObj(o, 26)) {
@@ -111,21 +306,42 @@ function worldUpdate(dt) {
       if (can && o.t >= 5) smithBuy(o, 0);
     } else if (o.k === 'smith') o.t = 0;
     else if (o.k === 'torch' && T.cd <= 0 && !o.used && nearObj(o, 16)) torchLight(o);
+    else if (o.k === 'torch' && T.cd <= 0 && !o.used && T.lit === 0 && nearObj(o, 40)) WD.near = { key: 'tq' + o.id, s: '횃불 퍼즐 · 3개를 20초 안에 · 포탈 50% · 매복 30% · 저주+유물 20%' };
     else if (o.k === 'fountain' && nearObj(o, 15)) fountainUse(o);
     else if (o.k === 'portal' && nearObj(o, 14)) bonusEnter(o);
   }
-  if (!WD.near && (T.t > 0 || T.cd > 0) && OBJ.some(function (o) { return o.k === 'torch' && nearObj(o, 120); })) {
-    WD.near = T.cd > 0 ? { key: 'tcd' + Math.ceil(T.cd), s: '횃불이 꺼졌습니다 · ' + Math.ceil(T.cd) + '초 뒤 다시' } : { key: 'tt' + T.lit + Math.ceil(T.t), s: '횃불 ' + T.lit + ' / 3 · 남은 시간 ' + Math.ceil(T.t) + '초' };
+  if (!WD.near && (T.t > 0 || T.cd > 0) && OBJ.some(function (o) { return o.k === 'torch' && nearObj(o, 140); })) {
+    WD.near = T.cd > 0 ? { key: 'tcd' + Math.ceil(T.cd), s: '횃불이 꺼졌습니다 · ' + Math.ceil(T.cd) + '초 뒤 다시' } : { key: 'tt' + T.lit + Math.ceil(T.t), s: '횃불 ' + T.lit + ' / 3 · 남은 시간 ' + Math.ceil(T.t) + '초 · 포탈 50% · 매복 30% · 저주+유물 20%' };
+  }
+  // the route prompt: which way, and what is behind each door
+  if (!WD.near && G.travel) {
+    const f = RT.rooms[RT.from];
+    if (f && f.kind === 'fork' && RT.pick < 0 && RT.cur === f.id) {
+      const a = RT.rooms[RT.cors[f.exits[0]].to], b = RT.rooms[RT.cors[f.exits[1]].to];
+      WD.near = { key: 'fork' + f.id, s: '갈림길 · 문 하나를 지나면 다른 쪽은 닫힙니다', b: [['fork', 0, '◀ ' + zoneLong(a)], ['fork', 1, zoneLong(b) + ' ▶']], fork: true };
+    } else if (f && RT.cur === f.id) {
+      WD.near = { key: 'path' + f.id, s: f.tier === 6 ? '폭군의 문이 열렸습니다 · 들어가면 마지막 웨이브' : '길이 열렸습니다 · 화살표를 따라 다음 방에 들어가면 다음 웨이브' };
+    }
   }
 }
 
 /* ---------------- object actions ---------------- */
 function objById(id) { return OBJ.find(function (o) { return o.id === +id; }); }
-function altarOffer(o) {
+// R10-2: the altar is a gamble with its odds on the button: blood (70% slot x2 for 3 waves) or gold (50/50)
+function altarOffer(o, i) {
   if (!o || o.used || G.state !== ST_RUN) return false;
+  if ((i | 0) === 1) {
+    if ((G.gold | 0) <= 0) { toast('걸 금화가 없습니다', 'd', undefined, 4); return false; }
+    o.used = true; const bet = G.gold | 0;
+    if (wroll() < 0.5) { G.gold += bet; o.res = 'gold_win'; banner('도박 성공', 'y', '확률 50% · 금화 ' + bet + ' → ' + (bet * 2), 'w', 1.6, 'icon_gold', 4); sfx('jackpot'); }
+    else { G.gold = 0; o.res = 'gold_lose'; banner('도박 실패', 'r', '확률 50% · 금화를 모두 잃었습니다', 'w', 1.6, 'icon_gold', 4); sfx('miss'); }
+    ring(o.x, o.y - 6, 4, 40, 0.5, C.YL, 0);
+    return true;
+  }
   o.used = true;
-  H.hp = Math.max(1, H.hp - H.mhp * 0.25); G.altarT = 3 * WAVE_T;
-  banner('피의 제단', 'r', '3웨이브 동안 슬롯 피해 2배', 'w', 1.6, 'icon_heart', 4);
+  H.hp = Math.max(1, H.hp - H.mhp * 0.25);
+  if (wroll() < 0.7) { G.altarT = 3 * WAVE_T; o.res = 'blood_win'; banner('제단이 응답했다', 'r', '성공(70%) · 3웨이브 동안 슬롯 피해 2배', 'w', 1.8, 'icon_heart', 4); }
+  else { o.res = 'blood_lose'; banner('제단이 침묵했다', 'd', '실패(30%) · 체력만 잃었습니다', 'w', 1.8, 'icon_heart', 4); }
   flash(C.R2, 0.3); shake(0.4); sfx('hurt'); ring(o.x, o.y - 6, 4, 40, 0.5, C.R3, 0);
   burst(o.x, o.y - 8, 16, [C.R2, C.R3, C.OR], 60, 0.6);
   return true;
@@ -139,14 +355,15 @@ function steleRead(o) {
 }
 function chestUnseal(o) {
   o.st = 1;
-  for (let i = 0; i < 3; i++) { const a = i / 3 * 6.283 + 0.5, e = spawnEnemy(2, clamp(o.x + Math.cos(a) * 26, AR.x0, AR.x1), clamp(o.y + Math.sin(a) * 20, AR.y0, AR.y1), i === 0 ? 1 : 0); if (e) e.chest = o.id; }
+  for (let i = 0; i < 3; i++) { const a = i / 3 * 6.283 + 0.5, e = spawnEnemy(2, o.x + Math.cos(a) * 26, o.y + Math.sin(a) * 20, i === 0 ? 1 : 0); if (e) e.chest = o.id; }
   banner('봉인 해제', 'y', '수호자 3기를 물리치면 열립니다', 'w', 1.6, 'icon_kills', 4);
   sfx('boss'); shake(0.3);
 }
 function chestOpen(o) {
   o.st = 2; o.used = true;
-  dropLoot(o.x, o.y + 6, rndi(2, 3), 'chest');
-  banner('보물상자 개방', 'y', '등급 상자가 나왔습니다', 'w', 1.4, 'icon_gold', 3); sfx('jackpot');
+  const g = wroll() < 0.3 ? (Math.random() < 0.2 ? 4 : 3) : 2; o.grade = g;
+  dropLoot(o.x, o.y + 6, g, 'chest');
+  banner('보물상자 개방', 'y', GRADES[g].n + ' 상자' + (g >= 3 ? ' · 30%를 뚫었습니다!' : ' · 영웅 이상은 30%'), 'w', 1.6, 'icon_gold', 3); sfx(g >= 3 ? 'legend' : 'jackpot');
   burst(o.x, o.y - 6, 18, [C.YL, C.BR3, C.CR], 70, 0.6);
 }
 function smithBuy(o, i) {
@@ -164,12 +381,31 @@ function torchLight(o) {
   o.used = true; T.lit++; sfx('ding');
   burst(o.x, o.y - 14, 8, [C.OR, C.YL], 40, 0.4);
   if (T.lit === 1) T.t = 20;
-  if (T.lit >= 3) {
-    T.t = 0;
-    let cx = 0, cy = 0, n = 0; for (const t of OBJ) if (t.k === 'torch') { cx += t.x; cy += t.y; n++; }
-    const p = objAdd('portal', cx / n, cy / n);
-    banner('비밀 포탈', 'c', '보너스 방이 열렸습니다', 'w', 1.6, 'icon_star', 4); sfx('fate'); ring(p.x, p.y - 6, 4, 50, 0.6, C.B3, 0);
-  } else toast('횃불 ' + T.lit + ' / 3 · 20초 안에 모두 밝히세요', 'y', undefined, 4);
+  if (T.lit >= 3) { T.t = 0; torchOutcome(); }
+  else toast('횃불 ' + T.lit + ' / 3 · 20초 안에 모두 밝히세요', 'y', undefined, 4);
+}
+// R10-2: three torches are no longer a sure secret room: portal 50% / ambush 30% / curse + relic 20%
+function torchOutcome() {
+  let cx = 0, cy = 0, n = 0, room = -1; for (const t of OBJ) if (t.k === 'torch') { cx += t.x; cy += t.y; n++; room = t.room; }
+  cx /= n; cy /= n;
+  const r = wroll();
+  if (r < 0.5) {
+    WD.torchRes = 'portal';
+    const p = objAdd('portal', cx, cy, { room: room });
+    banner('비밀 포탈', 'c', '확률 50% · 보너스 방이 열렸습니다', 'w', 1.8, 'icon_star', 4); sfx('fate'); ring(p.x, p.y - 6, 4, 50, 0.6, C.B3, 0);
+  } else if (r < 0.8) {
+    WD.torchRes = 'ambush'; WD.amb = { x: cx, y: cy, on: true };
+    for (let i = 0; i < 4; i++) { const a = i / 4 * 6.283 + 0.4, e = spawnEnemy(randomFoe(), cx + Math.cos(a) * 44, cy + Math.sin(a) * 32, 0); if (e) e.chest = -1; }
+    const el = spawnEnemy(Math.random() < 0.5 ? T_ELITE_A : T_ELITE_B, cx, cy - 26, 0); if (el) el.chest = -1;
+    banner('매복!', 'r', '확률 30% · 모두 쓰러뜨리면 등급 상자', 'w', 1.8, 'icon_kills', 4); sfx('boss'); shake(0.45); flash(C.R2, 0.25);
+  } else {
+    WD.torchRes = 'curse';
+    G.curseW = G.wave + 2;
+    const free = RRELICS.filter(function (x) { return !G.rr[x.id]; });
+    if (free.length) { const rel = free[rndi(0, free.length - 1)]; G.rr[rel.id] = 1; powerBump(); banner('저주와 유물', 'p', '확률 20% · ' + rel.n + '(' + rel.d + ') · 3웨이브 동안 받는 피해 +25%', 'w', 2, 'icon_mom', 4); }
+    else { addSouls(40); banner('저주와 유물', 'p', '확률 20% · 영혼 +40 · 3웨이브 동안 받는 피해 +25%', 'w', 2, 'icon_mom', 4); }
+    sfx('legend'); flash(C.V2, 0.3); ring(cx, cy - 6, 4, 50, 0.6, C.V2, 0);
+  }
 }
 function torchFail() {
   const T = WD.torch; T.lit = 0; T.cd = 15;
@@ -193,66 +429,109 @@ function bonusEnter(o) {
 }
 function bonusExit() {
   G.bonusT = 0;
-  for (const o of ORBS) if (o.on && (o.k === 6 || o.k === 7) && o.x < BRW.x1 && o.y < BRW.y1) { o.pull = true; o.x = H.x; o.y = H.y; }  // leftovers come along
+  for (const o of ORBS) if (o.on && (o.k === 6 || o.k === 7) && o.x > BRW.x0 && o.x < BRW.x1 && o.y > BRW.y0 && o.y < BRW.y1) { o.pull = true; o.x = H.x; o.y = H.y; }  // leftovers come along
   const r = G.bonusRet || { x: arenaCX(), y: arenaCY() };
   H.x = r.x; H.y = r.y; camSnap();
   toast('보너스 방을 나왔습니다', 'c', undefined, 3); flash(C.B3, 0.2);
 }
-function objAct(id) { const o = objById(id); if (o && o.k === 'altar') return altarOffer(o); return false; }
+function objAct(id, i) { const o = objById(id); if (o && o.k === 'altar') return altarOffer(o, i); return false; }
 
 /* ---------------- FateAI view of the world objects ---------------- */
 function worldObjects(hx, hy) {
   const r = [];
   for (const o of OBJ) {
     if (o.k === 'portal' && o.used) continue;
+    if (o.room >= 0 && RT.rooms[o.room] && !RT.rooms[o.room].seen) continue;   // R10-2: rooms not yet seen stay hidden
     const dx = o.x - hx, dy = o.y - hy;
     r.push({ kind: o.k, name: OBJ_NAME[o.k], used: !!o.used, found: !!o.found, x: o.x, y: o.y, dist: Math.round(Math.sqrt(dx * dx + dy * dy)), id: o.id });
   }
   return r;
 }
 
-/* ---------------- floor (pre-rendered once) ---------------- */
+/* ---------------- floor (pre-rendered once per run: the route changes every run) ---------------- */
 function buildWorldFloor() {
-  const W = WORLD.w, Hh = WORLD.h, cv = document.createElement('canvas'); cv.width = W; cv.height = Hh;
+  const W = WORLD.w, Hh = WORLD.h;
+  let cv = WD.cv; if (!cv || cv.width !== W || cv.height !== Hh) { cv = document.createElement('canvas'); cv.width = W; cv.height = Hh; }
   const f = cv.getContext('2d'); noSmooth(f);
-  const T = ['tile_0', 'tile_1', 'tile_2', 'tile_3'];
-  let seed = 11;
-  function hr() { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }
-  for (let ty = 0; ty * 16 < Hh; ty++) for (let tx = 0; tx * 16 < W; tx++) {
-    const r = hr(), name = ty === 0 ? 'tile_wall' : r < 0.05 ? 'tile_crack_0' : r < 0.09 ? 'tile_crack_1' : T[(r * 997 | 0) % 4];
-    const fr = META[name].frames[0]; f.drawImage(sheet, fr[0], fr[1], 16, 16, tx * 16, ty * 16 + (ty === 0 ? 0 : 2), 16, 16);
-  }
   const P = function (ci, x, y, w, h) { f.fillStyle = PAL[ci]; f.fillRect(x, y, w, h); };
-  P(C.K, 0, 18, W, 1); P(C.D1, 0, 19, W, 2); P(C.D1, 0, 0, 6, Hh); P(C.D1, W - 6, 0, 6, Hh); P(C.D3, 6, 18, 1, Hh); P(C.D3, W - 7, 18, 1, Hh); P(C.D1, 0, Hh - 6, W, 6);
-  // zone runes (dithered rings) and dotted paths from the centre
+  let seed = 11 + ((Math.random() * 1e6) | 0);
+  function hr() { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }
+  P(C.K, 0, 0, W, Hh);
+  for (let i = 0; i < 1400; i++) P(hr() < 0.6 ? C.D1 : C.D2, (hr() * W) | 0, (hr() * Hh) | 0, 1, 1);   // the dark around the route
+  const TL = ['tile_0', 'tile_1', 'tile_2', 'tile_3'];
+  const tiles = function (x0, y0, x1, y1) {
+    f.save(); f.beginPath(); f.rect(x0, y0, x1 - x0, y1 - y0); f.clip();
+    for (let ty = Math.floor(y0 / 16); ty * 16 < y1; ty++) for (let tx = Math.floor(x0 / 16); tx * 16 < x1; tx++) {
+      const r = hr(), name = r < 0.05 ? 'tile_crack_0' : r < 0.09 ? 'tile_crack_1' : TL[(r * 997 | 0) % 4];
+      const fr = META[name].frames[0]; f.drawImage(sheet, fr[0], fr[1], 16, 16, tx * 16, ty * 16, 16, 16);
+    }
+    f.restore();
+  };
+  const wallRow = function (x0, x1, y) {
+    f.save(); f.beginPath(); f.rect(x0, y - 18, x1 - x0, 18); f.clip();
+    const fr = META.tile_wall.frames[0]; for (let x = Math.floor(x0 / 16) * 16; x < x1; x += 16) f.drawImage(sheet, fr[0], fr[1], 16, 16, x, y - 16, 16, 16);
+    f.restore(); P(C.K, x0, y - 18, x1 - x0, 2); P(C.K, x0, y, x1 - x0, 1); P(C.D1, x0, y + 1, x1 - x0, 2);
+  };
   const ring_ = function (cx, cy, r, c1, c2) { for (let a = 0; a < 360; a += 3) { const x = cx + Math.cos(a * Math.PI / 180) * r, y = cy + Math.sin(a * Math.PI / 180) * r * 0.8; P((a / 3) % 4 === 0 ? c1 : c2, Math.round(x), Math.round(y), 1, 1); } };
-  const cw = WORLD.cw, ch = WORLD.ch, mx = cw * 1.5, my = ch * 1.5;
-  ring_(mx, my, 46, C.P1, C.D3); ring_(mx, my, 30, C.D3, C.D2);
-  ring_(mx, ch * 0.5 + 10, 40, C.R1, C.D3); ring_(cw * 0.5, my, 40, C.V1, C.D3); ring_(cw * 2.5, my, 40, C.BR1, C.D3); ring_(mx, ch * 2.5 + 20, 40, C.B1, C.D3); ring_(cw * 2.5, ch * 0.47, 44, C.BR1, C.D2);
-  const path = function (x0, y0, x1, y1) { const n = Math.hypot(x1 - x0, y1 - y0) / 6; for (let i = 0; i < n; i++) { const u = i / n; P(i & 1 ? C.D3 : C.P1, Math.round(x0 + (x1 - x0) * u), Math.round(y0 + (y1 - y0) * u), 2, 1); } };
-  path(mx, my - 50, mx, ch * 0.5 + 50); path(mx - 50, my, cw * 0.5 + 44, my); path(mx + 50, my, cw * 2.5 - 44, my); path(mx, my + 50, mx, ch * 2.5 - 20); path(mx + 40, my - 40, cw * 2.5 - 30, ch * 0.47 + 40);
-  // scattered bones
   const bones = META.prop_bones.frames[0];
-  for (let i = 0; i < 26; i++) { const x = (hr() * (W - 40) + 20) | 0, y = (hr() * (Hh - 60) + 40) | 0; if (x < BRW.x1 + 8 && y < BRW.y1 + 8) continue; f.drawImage(sheet, bones[0], bones[1], 16, 16, x, y, 16, 16); }
-  // the bonus room: walls with a sealed rune door, a richer floor inside
+  for (const r of RT.rooms) {
+    tiles(r.x0, r.y0, r.x1, r.y1);
+    wallRow(r.x0 - 4, r.x1 + 4, r.y0);
+    P(C.D1, r.x0 - 4, r.y0 - 18, 4, r.y1 - r.y0 + 22); P(C.D1, r.x1, r.y0 - 18, 4, r.y1 - r.y0 + 22); P(C.D1, r.x0 - 4, r.y1, r.x1 - r.x0 + 8, 4);
+    P(C.D3, r.x0, r.y0, 1, r.y1 - r.y0); P(C.D3, r.x1 - 1, r.y0, 1, r.y1 - r.y0); P(C.K, r.x0 - 5, r.y0 - 18, 1, r.y1 - r.y0 + 22); P(C.K, r.x1 + 4, r.y0 - 18, 1, r.y1 - r.y0 + 22);
+    const zc = r.kind === 'zone' ? ZONES[r.zone].ci : r.kind === 'boss' ? C.R2 : r.kind === 'fork' ? C.P2 : C.P1;
+    ring_(r.cx, r.cy, 46, zc, C.D3); ring_(r.cx, r.cy, 30, C.D3, C.D2);
+    if (r.kind === 'boss') { ring_(r.cx, r.cy - 30, 70, C.R1, C.D3); ring_(r.cx, r.cy - 30, 58, C.R2, C.D2); }
+    const nb = r.kind === 'camp' ? 0 : r.kind === 'boss' ? 6 : 3;
+    for (let i = 0; i < nb; i++) f.drawImage(sheet, bones[0], bones[1], 16, 16, (r.x0 + 12 + hr() * (r.x1 - r.x0 - 40)) | 0, (r.y0 + 18 + hr() * (r.y1 - r.y0 - 40)) | 0, 16, 16);
+  }
+  for (const c of RT.cors) {
+    tiles(c.x0, c.y0, c.x1, c.y1);
+    P(C.D1, c.x0 - 3, c.y0, 3, c.y1 - c.y0); P(C.D1, c.x1, c.y0, 3, c.y1 - c.y0); P(C.D3, c.x0, c.y0, 1, c.y1 - c.y0); P(C.D3, c.x1 - 1, c.y0, 1, c.y1 - c.y0);
+    for (let y = c.y0 + 4; y < c.y1 - 2; y += 6) P((y / 6) & 1 ? C.D3 : C.P1, c.cx - 1, y, 2, 1);   // a worn runner up the middle
+  }
+  // the bonus room: walls, a richer floor inside
   P(C.D2, BRW.x0 + 4, BRW.y0 + 4, BRW.x1 - BRW.x0 - 8, BRW.y1 - BRW.y0 - 8);
   for (let y = BRW.y0 + 6; y < BRW.y1 - 6; y += 8) for (let x = BRW.x0 + 6; x < BRW.x1 - 6; x += 8) P(((x + y) >> 3) & 1 ? C.D3 : C.P1, x, y, 7, 7);
   P(C.K, BRW.x0, BRW.y0, BRW.x1 - BRW.x0, 4); P(C.K, BRW.x0, BRW.y1 - 4, BRW.x1 - BRW.x0, 4); P(C.K, BRW.x0, BRW.y0, 4, BRW.y1 - BRW.y0); P(C.K, BRW.x1 - 4, BRW.y0, 4, BRW.y1 - BRW.y0);
   P(C.P2, BRW.x0, BRW.y0 + 4, BRW.x1 - BRW.x0, 1); P(C.P2, BRW.x0 + 4, BRW.y1 - 1, BRW.x1 - BRW.x0 - 8, 1);
-  const dx = (BRW.x0 + BRW.x1) / 2 - 10; P(C.V1, dx, BRW.y1 - 4, 20, 4); P(C.B3, dx + 9, BRW.y1 - 4, 2, 4);
   ring_((BR.x0 + BR.x1) / 2, (BR.y0 + BR.y1) / 2, 38, C.YL, C.BR1);
   WD.cv = cv; WD.built = true;
 }
 function drawWorldFloor() {
   const sx = Math.max(0, -camX), sy = Math.max(0, -camY), w = Math.min(VW - Math.max(0, camX), WORLD.w - sx), h = Math.min(VH - Math.max(0, camY), WORLD.h - sy);
   if (w > 0 && h > 0) v.drawImage(WD.cv, sx, sy, w, h, sx + camX, sy + camY, w, h);
-  const fl = ((G.time * 8) | 0) & 1, ox = WORLD.cw, oy = WORLD.ch;
-  for (let i = 0; i < BRAZ.length; i++) v.drawImage(glowCv[fl], BRAZ[i][0] + ox - 24 + camX, BRAZ[i][1] + oy - 22 + camY);
-  for (let i = 0; i < PROPS.length; i++) { const p = PROPS[i]; sprA(M[p.k], G.time + i * 0.3, p.x + ox, p.y + oy, false, false, true); }
+  const fl = ((G.time * 8) | 0) & 1;
+  for (let i = 0; i < WD.braz.length; i++) { const b = WD.braz[i]; if (onScreen(b[0], b[1], 30)) v.drawImage(glowCv[fl], b[0] - 24 + camX, b[1] - 22 + camY); }
+  for (let i = 0; i < WD.props.length; i++) { const p = WD.props[i]; if (onScreen(p.x, p.y, 30)) sprA(M[p.k], G.time + i * 0.3, p.x, p.y, false, false, true); }
+}
+// doors: a gate at each end of every corridor. Closed = bars, shut for good (the fork you did not take) = red bars.
+function drawDoors() {
+  for (const c of RT.cors) {
+    const a = RT.rooms[c.from], b = RT.rooms[c.to], boss = b.kind === 'boss';
+    for (let k = 0; k < 2; k++) {
+      const wy = k === 0 ? a.y0 : b.y1 + 2;                 // the lower room's top wall / the upper room's bottom edge
+      if (!onScreen(c.cx, wy, 40)) continue;
+      const x0 = Math.round(c.x0 + camX), x1 = Math.round(c.x1 + camX), y = Math.round(wy + camY), w = x1 - x0;
+      const post = boss ? C.R1 : C.P2, lint = boss ? C.R2 : C.P3;
+      rectP(x0 - 3, y - 18, 4, 19, post); rectP(x1 - 1, y - 18, 4, 19, post); rectP(x0 - 3, y - 20, w + 6, 3, lint); rectP(x0 - 3, y - 17, w + 6, 1, C.K);
+      if (k === 0 && a.kind === 'fork' && b.kind === 'zone') { const zc = ZONES[b.zone].ci; rectP(c.cx - 5 + camX, y - 17, 10, 6, zc); rectP(c.cx - 4 + camX, y - 11, 8, 2, zc); rectP(c.cx - 1 + camX, y - 15, 2, 2, C.K); }
+      if (boss && k === 0) { rectP(c.cx - 3 + camX, y - 17, 6, 4, C.CR); rectP(c.cx - 2 + camX, y - 16, 1, 1, C.K); rectP(c.cx + 1 + camX, y - 16, 1, 1, C.K); }
+      if (!c.open) {
+        const bc = c.shut ? C.R2 : C.SV;
+        for (let x = x0 + 2; x < x1 - 1; x += 4) rectP(x, y - 16, 1, 17, bc);
+        rectP(x0 + 1, y - 11, w - 2, 1, bc); rectP(x0 + 1, y - 4, w - 2, 1, bc);
+      } else if (G.travel && k === 0 && c.from === RT.from && !c.shut) {
+        const gl = ((G.time * 4) | 0) & 1;                  // an open door glows while the path is open
+        rectP(x0 + 1, y - 1, w - 2, 1, gl ? C.YL : C.G3);
+      }
+    }
+  }
 }
 
 /* ---------------- objects (canvas) ---------------- */
 function drawObjects() {
+  drawDoors();
   for (const o of OBJ) {
     if (!onScreen(o.x, o.y, 30)) continue;
     const x = Math.round(o.x + camX), y = Math.round(o.y + camY), t = G.time, fl = ((t * 8 + o.id) | 0) & 1;

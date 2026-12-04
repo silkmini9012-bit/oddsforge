@@ -55,6 +55,8 @@ const nanCheck = () => {
     const st0 = await page.evaluate(() => window.__ff.G.state);
     let maxNaN = 0, playT = 0, lastT = 0, restarts = 0; const states = new Set();
     // R10: a real first run shows first-time explanation cards; the player taps 알겠어요 like anyone would
+    // R10-2: a player taps 알겠어요 on a card within moments (the route adds 길/갈림길 cards)
+    await page.evaluate(() => { setInterval(() => { if (window.__ff.EXPL.cur) window.__ff.explClose(); }, 300); });
     const tick = async () => { await page.evaluate(() => { if (window.__ff.EXPL.cur) window.__ff.explClose(); }); const t = await page.evaluate(() => window.__ff.G.time); if (t >= lastT) playT += t - lastT; else { playT += t; restarts++; } lastT = t; };
     for (let s = 0; s < 12; s++) {
       const ang = s * 1.1;
@@ -104,14 +106,14 @@ const nanCheck = () => {
     const page = await newPage(browser, 390, 844);
     await page.mouse.click(195, 600);
     await page.waitForTimeout(300); await page.click('#tutskip').catch(() => { });
-    await page.evaluate(() => { const F = window.__ff; F.god(true); for (const e of F.ENEMIES) e.on = false; F.G.qIdx = F.G.qLen; F.H.x = 40; F.H.y = 200; F.input.bot = true; F.input.bx = 1; F.input.by = 0; });
+    await page.evaluate(() => { const F = window.__ff; F.god(true); for (const e of F.ENEMIES) e.on = false; F.G.qIdx = F.G.qLen; F.H.x = F.RT.start.x - 60; F.H.y = F.RT.start.y - 40; F.camSnap(); F.input.bot = true; F.input.bx = 1; F.input.by = 0; });
     await page.waitForTimeout(250);
     const box = await page.locator('#c').boundingBox();
     const hashes = [], names = [];
     for (let i = 0; i < 6; i++) {
-      const hp = await page.evaluate(() => { const H = window.__ff.H; return { x: H.x, y: H.y, m: window.__ff.heroMeta() }; });
-      const sc = box.width / 195;
-      const buf = await page.screenshot({ clip: { x: box.x + (hp.x - 12) * sc, y: box.y + (hp.y - 22) * sc, width: 24 * sc, height: 24 * sc } });
+      const hp = await page.evaluate(() => { const F = window.__ff, H = F.H, p = F.worldToScreen(H.x - 12, H.y - 22, [0, 0]), q = F.worldToScreen(H.x + 12, H.y + 2, [0, 0]); return { x: H.x, y: H.y, sx: p[0], sy: p[1], sw: q[0] - p[0], m: F.heroMeta() }; });
+      // R10-2: the camera scrolls along the route: clip around the hero's screen position
+      const buf = await page.screenshot({ clip: { x: hp.sx, y: hp.sy, width: hp.sw, height: hp.sw } });
       if (i === 0) require('fs').writeFileSync(out + '/2_hero_run0.png', buf);
       hashes.push(crypto.createHash('md5').update(buf).digest('hex').slice(0, 8));
       names.push(hp.m.name + '#' + hp.m.frame);

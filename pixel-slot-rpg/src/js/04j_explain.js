@@ -26,15 +26,17 @@ const EXPLS = {
   gamble:  { ico: 'icon_gem',   t: '도박석', a: '줍는 순간 운을 시험합니다.', b: '당첨: 코어 또는 슬롯 2번 · 꽝: 체력 -15' },
   core:    { ico: 'icon_gem',   t: '코어', a: '이번 판 동안 영웅을 강화하는 부품입니다.', b: '공격·치명타·속도 등. 판이 끝나면 사라집니다.' },
   wave:    { ico: 'icon_kills', t: '웨이브', a: '화면 위 "남은 적"을 모두 쓰러뜨리면 웨이브 클리어.', b: '12웨이브 끝에 폭군이 나옵니다.' },
-  altar:   { ico: 'icon_heart', t: '피의 제단', a: '체력 25%를 바치면 3웨이브 동안 슬롯 피해가 2배.', b: '버튼을 눌러야만 바칩니다. 그냥 지나가도 됩니다.' },
+  altar:   { ico: 'icon_heart', t: '피의 제단', a: '체력 25%를 바치면 70% 확률로 3웨이브 동안 슬롯 피해 2배(30%는 체력만 잃음).', b: '금화를 걸 수도 있습니다: 50% 두 배 · 50% 모두 잃음. 버튼을 눌러야만 바칩니다.' },
   stele:   { ico: 'icon_gem',   t: '고대 비석', a: '옆에 2초 서 있으면 해독됩니다.', b: '영혼과 도감 조각을 줍니다.' },
-  chest:   { ico: 'icon_gold',  t: '봉인된 보물상자', a: '건드리면 수호자 3마리가 깨어납니다.', b: '모두 쓰러뜨리면 등급 상자가 열립니다.' },
+  chest:   { ico: 'icon_gold',  t: '봉인된 보물상자', a: '건드리면 수호자 3마리가 깨어납니다.', b: '모두 쓰러뜨리면 상자가 열립니다. 영웅 등급 이상이 나올 확률 30%.' },
   smith:   { ico: 'icon_mom',   t: '떠돌이 대장장이', a: '광석 50으로 이번 판 유물 1개를 삽니다(3개 중 선택).', b: '유물은 이번 판이 끝나면 사라집니다.' },
-  torch:   { ico: 'icon_star',  t: '횃불 퍼즐', a: '횃불 3개를 20초 안에 모두 밝히세요.', b: '성공하면 무언가가 열립니다.' },
+  torch:   { ico: 'icon_star',  t: '횃불 퍼즐', a: '횃불 3개를 20초 안에 모두 밝히면 운명이 갈립니다.', b: '비밀 포탈 50% · 매복(이기면 상자) 30% · 저주+유물 20%' },
   fountain:{ ico: 'icon_heart', t: '버프 샘', a: '밟으면 한 번만 효과가 납니다.', b: '체력이 70% 미만이면 30% 회복, 아니면 8초 공격 +25%.' },
+  path:    { ico: 'icon_star',  t: '길이 열렸다', a: '방의 적을 모두 쓰러뜨리면 문이 열립니다. 서두를 필요는 없습니다.', b: '초록 화살표를 따라 다음 방에 들어가면 다음 웨이브가 시작됩니다.' },
+  fork:    { ico: 'icon_star',  t: '갈림길', a: '문 위 이름표가 그 방에 있는 것과 정예 확률입니다. 아래 버튼에 확률이 모두 적혀 있습니다.', b: '한쪽 문을 지나면 다른 쪽은 닫힙니다. 위험한 방일수록 보상이 큽니다.' },
   comp:    { ico: 'icon_star',  t: '등불지기 (동료)', a: '함께 싸우는 동료입니다. 근처의 숨은 곳을 찾아 알려 줍니다.', b: '위험할 때 한 번 구해 줍니다.' },
 };
-const EXPL_ORDER = ['wave', 'spin', 'reels', 'pair', 'triple', 'sword', 'shield', 'skull', 'star', 'coin', 'blank', 'fever', 'loot', 'core', 'gamble', 'goldv', 'voidv', 'goblin', 'elite', 'boss', 'comp', 'altar', 'stele', 'chest', 'smith', 'torch', 'fountain'];
+const EXPL_ORDER = ['wave', 'path', 'fork', 'spin', 'reels', 'pair', 'triple', 'sword', 'shield', 'skull', 'star', 'coin', 'blank', 'fever', 'loot', 'core', 'gamble', 'goldv', 'voidv', 'goblin', 'elite', 'boss', 'comp', 'altar', 'stele', 'chest', 'smith', 'torch', 'fountain'];
 const EXPL = { cur: null, q: [], t: 0, n: 0 };
 const EXPL_AUTO = 9;          // a card closes by itself after 9 s (real time)
 function explSeen(id) { return !!(MS.expl && MS.expl[id]); }

@@ -310,7 +310,7 @@ body.focus #c{filter:saturate(.25) brightness(.65);transition:filter .12s}
 @media (max-height:700px){.stage{height:30vh;min-height:0;padding-bottom:10px}.stage .floor{margin-bottom:6px}.rec{padding:7px 6px}.rec b{font-size:18px}}
 
 /* R9 transformation cut (DOM part), badge, companion bubble/cut-in, pins; R8b stick-ring swipe fx */
-#app.tfon #gl,#app.tfon #pinl,#app.tfon #arw,#app.tfon #lcards,#app.tfon #ban,#app.tfon #toast,#app.tfon #hint,#app.tfon #mult,#app.tfon #cbub,#app.tfon #tfb{visibility:hidden}
+#app.tfon #gl,#app.tfon #pinl,#app.tfon #rlbl,#app.tfon #arw,#app.tfon #lcards,#app.tfon #ban,#app.tfon #toast,#app.tfon #hint,#app.tfon #mult,#app.tfon #cbub,#app.tfon #tfb{visibility:hidden}
 #tfl{z-index:40;pointer-events:auto;align-items:center}
 #tfl .tt{margin-top:calc(70px + var(--sat));font-size:22px;font-weight:900;color:var(--au);text-shadow:0 2px 0 #000,0 0 12px rgba(255,209,102,.6);opacity:0;transition:opacity .15s}
 #tfl .tt.on{opacity:1}
@@ -336,7 +336,9 @@ body.focus #c{filter:saturate(.25) brightness(.65);transition:filter .12s}
 #arw .aw i{display:block;width:0;height:0;border-top:9px solid transparent;border-bottom:9px solid transparent;border-left:16px solid currentColor;filter:drop-shadow(0 0 4px currentColor)}
 #arw .aw.in i{display:none}
 #arw .aw span{padding:1px 6px;border-radius:7px;background:rgba(11,10,15,.9);border:1.5px solid currentColor;font-size:11px;font-weight:900;white-space:nowrap}
-#arw .aw.g{color:#ffd166;animation:awp .6s ease-in-out infinite alternate}#arw .aw.r{color:#ff6b6b}
+#arw .aw.g{color:#ffd166;animation:awp .6s ease-in-out infinite alternate}#arw .aw.r{color:#ff6b6b}#arw .aw.w{color:#7dffb0;animation:awp .6s ease-in-out infinite alternate}
+#rlbl{position:absolute;inset:0;pointer-events:none}
+#rlbl div{position:absolute;left:0;top:0;display:none;padding:2px 7px;border-radius:7px;border:1.5px solid #fff;background:rgba(11,10,15,.9);font-size:11.5px;font-weight:900;white-space:nowrap;box-shadow:0 2px 0 #000}
 @keyframes awp{from{opacity:.75}to{opacity:1}}
 #pinl div{position:absolute;left:0;top:0;display:none;padding:1px 6px;border-radius:7px;border:1.5px solid #8ee6ff;background:rgba(11,10,15,.88);font-size:11px;font-weight:900;color:#8ee6ff;white-space:nowrap}
 #cutin{position:absolute;left:0;right:0;top:38%;height:74px;display:none;align-items:center;gap:12px;padding:0 18px;background:linear-gradient(90deg,rgba(255,138,91,.0),rgba(16,14,22,.96) 18%,rgba(16,14,22,.96) 82%,rgba(255,138,91,0));border-top:2px solid #ff8a5b;border-bottom:2px solid #ff8a5b;pointer-events:none}
@@ -367,6 +369,7 @@ body.focus #c{filter:saturate(.25) brightness(.65);transition:filter .12s}
 #op .s{max-width:100%;box-sizing:border-box;padding:6px 11px;border-radius:11px;background:rgba(16,14,22,.94);border:1.5px solid var(--au);font-size:12.5px;font-weight:800;color:#fff;text-align:center;line-height:1.3;box-shadow:0 3px 0 #000}
 #op .bs{display:flex;gap:5px;flex-wrap:wrap;justify-content:center}
 #op button{pointer-events:auto;min-height:38px;padding:4px 10px;border-radius:10px;border:1.5px solid var(--au);background:linear-gradient(#3a2d14,#2a1f0d);color:var(--au);font-size:12px;font-weight:900;box-shadow:0 2px 0 #000}
+#op button.fk{flex:1 1 140px;max-width:49%;font-size:11.5px;line-height:1.25;padding:4px 7px;border-color:#7dffb0;color:#dfffe9;background:linear-gradient(#173a28,#0d2418)}
 #op button.red{border-color:#ff6b6b;color:#ffd7d7;background:linear-gradient(#4a1418,#2e0c0f)}
 #hud.wide #tut,#hud.wide #hint{right:92px}
 </style>
@@ -389,6 +392,7 @@ body.focus #c{filter:saturate(.25) brightness(.65);transition:filter .12s}
     <div class="boss" id="boss"><div class="t"><span>심연의 폭군</span><em id="enr"></em></div><div class="bar"><i id="bossf"></i></div></div>
     <div id="gl"></div>
     <div id="pinl"><div></div><div></div><div></div></div>
+    <div id="rlbl"><div></div><div></div></div>
     <div id="arw"><div class="aw"><i></i><span></span></div><div class="aw"><i></i><span></span></div><div class="aw"><i></i><span></span></div><div class="aw"><i></i><span></span></div></div>
     <div id="cbub"><span class="mo"></span><span class="tx"></span></div>
     <div id="tfb"></div>

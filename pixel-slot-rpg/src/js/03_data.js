@@ -71,7 +71,7 @@ const WAVES = [
   { w: [4, 3, 3, 3, 0] },
   { w: [4, 3, 3, 3, 2] },
   { w: [3, 3, 3, 3, 3] },
-  { w: [3, 2, 2, 2, 2], el: [T_ELITE_A, T_ELITE_B] },
+  { w: [3, 2, 2, 2, 2], el: [T_ELITE_A] },
   { w: [3, 3, 3, 3, 3] },
   { w: [2, 3, 3, 4, 3] },
   { w: [2, 3, 3, 3, 3], el: [T_ELITE_A] },
@@ -86,9 +86,9 @@ function waveHpM(w) { return Math.pow(1.18, w - 1) * (1 + 0.09 * (w - 1)); }   /
 function unitHp(w) { return 18 * Math.pow(1.18, (w | 0) - 1); }
 function spawnRate(w) { return 0.75 + 0.1 * (w - 1); }   // R10: enemies per second (was 1.3 + 0.22/wave: too busy to follow)
 // R10: a wave is a fixed number of enemies (the HUD counts them down); clearing it gives a 3 s breather
-const WAVE_N = [8, 10, 12, 14, 16, 18, 20, 22, 24, 26, 28, 30];
+const WAVE_N = [8, 9, 10, 12, 14, 15, 18, 20, 22, 24, 26, 30];   // R10-2: gentler first rooms
 function waveCap(w) { return Math.min(14, 5 + w); }       // enemies on the field at once
 const WAVE_BREAK = 3;
 function waveDmgM(w) { return (1 + 0.2 * (w - 1)) * (w >= 7 ? 1.25 : 1) * (EARLY_DMG[w] || 1); } // R6: +18% from wave 7, softer first 4 waves
-const EARLY_DMG = [1, 0.5, 0.6, 0.7, 0.85];
+const EARLY_DMG = [1, 0.42, 0.46, 0.5, 0.6, 0.7, 0.82];   // R10-2: waves 1-6 hit softer (a player who spins gets through)
 function waveSpdM(w) { return 1 + 0.02 * (w - 1); }

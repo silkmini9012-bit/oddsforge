@@ -129,7 +129,7 @@ function aiAct(c) {
   }
   if (k === 'pin') {
     const x = +c.x, y = +c.y, s = aiText(c.label, 10);
-    if (!(x === x) || !(y === y) || x < AR.x0 || x > AR.x1 || y < AR.y0 || y > AR.y1) return aiLog(k, false, 'out_of_arena');
+    if (!(x === x) || !(y === y) || x < AR.x0 || x > AR.x1 || y < AR.y0 || y > AR.y1 || !walkIn(x, y)) return aiLog(k, false, 'out_of_arena');
     if (!s) return aiLog(k, false, 'empty_text');
     if (AI.pins.length >= 3) AI.pins.shift();
     AI.pins.push({ x: Math.round(x), y: Math.round(y), label: s, t: 8, id: (AI.nAct) });
