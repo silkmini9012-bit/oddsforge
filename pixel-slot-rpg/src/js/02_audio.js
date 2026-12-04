@@ -1,0 +1,158 @@
+/* ================================================================
+   WebAudio chiptune synth: BGM sequencer + SFX
+   ================================================================ */
+const Snd = {
+  ctx: null, master: null, music: null, sfx: null, noise: null,
+  muted: !!lsGet('fatefoundry.mute', false), started: false, failed: false,
+  step: 0, bar: 0, nextT: 0, boss: false, playing: false, lastHit: 0, lastTick: 0
+};
+
+function sndInit() {
+  if (Snd.started || Snd.failed) { sndResume(); return; }
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) { Snd.failed = true; return; }
+    const c = new AC();
+    Snd.ctx = c;
+    const comp = c.createDynamicsCompressor();
+    comp.threshold.value = -14; comp.knee.value = 6; comp.ratio.value = 12;
+    comp.attack.value = 0.003; comp.release.value = 0.2;
+    Snd.master = c.createGain();
+    Snd.master.gain.value = Snd.muted ? 0 : 0.55;
+    Snd.master.connect(comp); comp.connect(c.destination);
+    Snd.music = c.createGain(); Snd.music.gain.value = 0.2; Snd.music.connect(Snd.master);
+    Snd.sfx = c.createGain(); Snd.sfx.gain.value = 0.42; Snd.sfx.connect(Snd.master);
+    const len = c.sampleRate | 0;
+    const buf = c.createBuffer(1, len, c.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+    Snd.noise = buf;
+    Snd.started = true;
+    Snd.nextT = c.currentTime + 0.1;
+    sndResume();
+  } catch (e) { Snd.failed = true; }
+}
+function sndResume() {
+  const c = Snd.ctx;
+  if (c && c.state === 'suspended') {
+    try { const p = c.resume(); if (p && p.catch) p.catch(function () { }); } catch (e) { /* ignore */ }
+  }
+}
+function sndOk() { return Snd.started && Snd.ctx && Snd.ctx.state === 'running'; }
+function setMute(m) {
+  Snd.muted = m;
+  lsSet('fatefoundry.mute', m);
+  if (Snd.master) Snd.master.gain.setTargetAtTime(m ? 0 : 0.55, Snd.ctx.currentTime, 0.02);
+}
+function mtof(n) { return 440 * Math.pow(2, (n - 69) / 12); }
+
+function tone(type, f0, f1, t, dur, vol, dest) {
+  const c = Snd.ctx;
+  const o = c.createOscillator(), g = c.createGain();
+  o.type = type;
+  o.frequency.setValueAtTime(Math.max(20, f0), t);
+  if (f1 && f1 !== f0) o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.linearRampToValueAtTime(vol, t + 0.005);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g); g.connect(dest || Snd.sfx);
+  o.start(t); o.stop(t + dur + 0.02);
+}
+function noiseHit(t, dur, vol, ftype, f0, f1, dest) {
+  const c = Snd.ctx;
+  const s = c.createBufferSource(); s.buffer = Snd.noise;
+  const fl = c.createBiquadFilter(); fl.type = ftype || 'highpass';
+  fl.frequency.setValueAtTime(f0 || 2000, t);
+  if (f1) fl.frequency.exponentialRampToValueAtTime(f1, t + dur);
+  const g = c.createGain();
+  g.gain.setValueAtTime(vol, t);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  s.connect(fl); fl.connect(g); g.connect(dest || Snd.sfx);
+  s.start(t, Math.random() * 0.5); s.stop(t + dur + 0.02);
+}
+
+const SFX = {
+  swing() { const t = Snd.ctx.currentTime; noiseHit(t, 0.09, 0.25, 'bandpass', 1800, 5000); },
+  hit() {
+    const t = Snd.ctx.currentTime; if (t - Snd.lastHit < 0.04) return; Snd.lastHit = t;
+    tone('square', 260, 90, t, 0.08, 0.18); noiseHit(t, 0.05, 0.2, 'highpass', 3000);
+  },
+  crit() {
+    const t = Snd.ctx.currentTime; Snd.lastHit = t;
+    tone('square', 880, 440, t, 0.1, 0.16); tone('square', 1320, 660, t + 0.03, 0.1, 0.12); noiseHit(t, 0.12, 0.3, 'highpass', 4000);
+  },
+  kill() { const t = Snd.ctx.currentTime; noiseHit(t, 0.18, 0.28, 'lowpass', 3000, 200); tone('triangle', 300, 60, t, 0.15, 0.15); },
+  hurt() { const t = Snd.ctx.currentTime; tone('sawtooth', 200, 55, t, 0.22, 0.2); noiseHit(t, 0.1, 0.25, 'lowpass', 1500); },
+  tick() { const t = Snd.ctx.currentTime; if (t - Snd.lastTick < 0.03) return; Snd.lastTick = t; tone('square', 1500, 1400, t, 0.02, 0.06); },
+  stop() { const t = Snd.ctx.currentTime; tone('square', 520, 380, t, 0.07, 0.16); noiseHit(t, 0.03, 0.3, 'highpass', 5000); },
+  spin() { const t = Snd.ctx.currentTime; tone('triangle', 300, 900, t, 0.25, 0.14); },
+  jackpot() {
+    const t = Snd.ctx.currentTime; const n = [72, 76, 79, 84, 88, 91, 96];
+    for (let i = 0; i < n.length; i++) tone('square', mtof(n[i]), 0, t + i * 0.06, 0.18, 0.13);
+    tone('triangle', mtof(48), 0, t, 0.6, 0.2);
+  },
+  evolve() {
+    const t = Snd.ctx.currentTime;
+    tone('sawtooth', 110, 880, t, 1.1, 0.12);
+    const n = [57, 60, 64, 69, 72, 76, 81];
+    for (let i = 0; i < n.length; i++) tone('square', mtof(n[i]), 0, t + 0.3 + i * 0.08, 0.25, 0.11);
+    noiseHit(t + 0.9, 0.4, 0.2, 'bandpass', 600, 6000);
+  },
+  coin() { const t = Snd.ctx.currentTime; if (t - Snd.lastTick < 0.025) return; Snd.lastTick = t; tone('square', 988, 0, t, 0.05, 0.08); tone('square', 1319, 0, t + 0.04, 0.09, 0.08); },
+  wave() { const t = Snd.ctx.currentTime; const n = [69, 72, 76, 81]; for (let i = 0; i < 4; i++) tone('square', mtof(n[i]), 0, t + i * 0.09, 0.2, 0.12); },
+  card() { const t = Snd.ctx.currentTime; tone('triangle', 660, 990, t, 0.12, 0.2); },
+  dash() { const t = Snd.ctx.currentTime; noiseHit(t, 0.16, 0.25, 'bandpass', 800, 3500); },
+  absorb() { const t = Snd.ctx.currentTime; tone('sine', 300, 1200, t, 0.5, 0.18); tone('square', 600, 2400, t + 0.1, 0.4, 0.06); },
+  variant() { const t = Snd.ctx.currentTime; tone('square', 1568, 0, t, 0.08, 0.1); tone('square', 2093, 0, t + 0.08, 0.15, 0.1); },
+  buff() { const t = Snd.ctx.currentTime; tone('triangle', 440, 880, t, 0.15, 0.16); },
+  nova() { const t = Snd.ctx.currentTime; noiseHit(t, 0.35, 0.3, 'lowpass', 4000, 150); tone('sine', 160, 40, t, 0.35, 0.25); },
+  miss() { const t = Snd.ctx.currentTime; tone('square', 220, 160, t, 0.15, 0.1); },
+  boss() { const t = Snd.ctx.currentTime; tone('sawtooth', 55, 40, t, 0.9, 0.25); noiseHit(t, 0.9, 0.2, 'lowpass', 600, 80); },
+};
+function sfx(name) { if (sndOk() && !Snd.muted) { try { SFX[name](); } catch (e) { /* ignore */ } } }
+
+/* ---- BGM: 16-step patterns, A minor, A/B sections; boss theme at 1.5x tempo ---- */
+const _ = -1;
+const MUS = {
+  leadA: [69, _, 72, _, 76, _, 74, 72, 71, _, 72, 74, 76, _, _, _],
+  leadA2: [69, _, 72, _, 76, _, 79, 77, 76, _, 74, _, 72, _, 71, _],
+  leadB: [77, _, 76, 74, 72, _, 74, _, 76, _, 72, _, 69, _, 68, _],
+  leadB2: [74, _, 72, 71, 69, _, 71, _, 72, _, 71, _, 68, _, 64, _],
+  bassA: [45, _, 45, _, 45, _, 52, _, 41, _, 41, _, 43, _, 43, _],
+  bassB: [38, _, 38, _, 41, _, 41, _, 40, _, 40, _, 44, _, 44, _],
+  bossL: [69, 70, 69, _, 75, _, 74, _, 69, 70, 69, _, 77, 76, 75, _],
+  bossL2: [81, _, 80, _, 77, _, 76, _, 75, _, 74, _, 70, _, 69, _],
+  bossB: [33, _, 33, 45, 33, _, 34, 46, 33, _, 33, 45, 39, _, 38, _],
+  kick: [1, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0],
+  snare: [0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 1],
+  bkick: [1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 1],
+};
+function musicTick() {
+  if (!sndOk() || !Snd.playing) return;
+  const c = Snd.ctx;
+  const bpm = Snd.boss ? 168 : 112;
+  const sixteenth = 60 / bpm / 4;
+  if (Snd.nextT < c.currentTime - 0.2) Snd.nextT = c.currentTime + 0.05; // resync after stall
+  let guard = 0;
+  while (Snd.nextT < c.currentTime + 0.12 && guard++ < 8) {
+    const t = Snd.nextT, s = Snd.step, sec = Snd.bar & 3;
+    let lead, bass, kick;
+    if (Snd.boss) { lead = (sec & 1) ? MUS.bossL2 : MUS.bossL; bass = MUS.bossB; kick = MUS.bkick; }
+    else {
+      lead = sec === 0 ? MUS.leadA : sec === 1 ? MUS.leadA2 : sec === 2 ? MUS.leadB : MUS.leadB2;
+      bass = sec < 2 ? MUS.bassA : MUS.bassB; kick = MUS.kick;
+    }
+    if (lead[s] > 0) tone('square', mtof(lead[s]), 0, t, sixteenth * 1.8, 0.11, Snd.music);
+    if (bass[s] > 0) tone('triangle', mtof(bass[s]), 0, t, sixteenth * 1.9, 0.32, Snd.music);
+    if (kick[s]) { tone('sine', 150, 40, t, 0.12, 0.45, Snd.music); }
+    if (MUS.snare[s]) noiseHit(t, 0.1, 0.22, 'bandpass', 1800, 900, Snd.music);
+    if (s & 1) noiseHit(t, 0.03, 0.08, 'highpass', 7000, 0, Snd.music);
+    Snd.nextT += sixteenth;
+    Snd.step = (s + 1) & 15;
+    if (Snd.step === 0) Snd.bar++;
+  }
+}
+function musicSet(playing, boss) {
+  if (boss !== Snd.boss) { Snd.boss = boss; Snd.step = 0; Snd.bar = 0; }
+  Snd.playing = playing;
+}

@@ -1,0 +1,196 @@
+// Acceptance tests from SPEC §5. Usage: node tests/acceptance.js [screenshotDir]
+const { chromium } = require('playwright');
+const path = require('path');
+const crypto = require('crypto');
+const URL = 'file://' + path.resolve(__dirname, '..', 'index.html');
+const out = process.argv[2] || path.resolve(__dirname, 'out');
+require('fs').mkdirSync(out, { recursive: true });
+const results = [];
+function ok(name, pass, info) { results.push({ name, pass, info }); console.log((pass ? 'PASS ' : 'FAIL ') + name + (info ? '  — ' + info : '')); }
+
+async function newPage(browser, w, h) {
+  const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 1, isMobile: true, hasTouch: true });
+  const page = await ctx.newPage();
+  page._errs = [];
+  page.on('console', m => { if (m.type() === 'error' || (m.type() === 'warning' && /nan/i.test(m.text()))) page._errs.push(m.text()); });
+  page.on('pageerror', e => page._errs.push('pageerror: ' + e.message));
+  await page.goto(URL);
+  await page.waitForFunction(() => window.__ff && window.__ff.G && document.readyState === 'complete');
+  await page.waitForTimeout(400);
+  return page;
+}
+const nanCheck = () => {
+  const F = window.__ff; let bad = 0;
+  const chk = v => { if (typeof v === 'number' && !isFinite(v)) bad++; };
+  chk(F.H.x); chk(F.H.y); chk(F.H.hp);
+  for (const e of F.ENEMIES) if (e.on) { chk(e.x); chk(e.y); chk(e.hp); }
+  for (const p of F.PARTS) if (p.on) { chk(p.x); chk(p.y); }
+  return bad;
+};
+
+(async () => {
+  const browser = await chromium.launch();
+
+  // ---- Test 1 + 4: title, start, play 60s, die, restart, audio ----
+  {
+    const page = await newPage(browser, 390, 844);
+    await page.screenshot({ path: out + '/1_title.png' });
+    const pre = await page.evaluate(() => window.__ff.sound());
+    await page.mouse.click(195, 600); // first tap: sound on + start
+    await page.waitForTimeout(400);
+    const snd = await page.evaluate(() => window.__ff.sound());
+    ok('4a audio starts on first tap', !pre.started && snd.started && snd.state !== 'none', JSON.stringify(pre) + ' -> ' + JSON.stringify(snd));
+    // mute button (top-right) persists
+    const box = await page.locator('#c').boundingBox();
+    const mx = box.x + box.width * 187 / 195, my = box.y + box.height * 7 / 422;
+    await page.mouse.click(mx, my);
+    const m1 = await page.evaluate(() => ({ muted: window.__ff.sound().muted, ls: localStorage.getItem('fatefoundry.mute') }));
+    await page.mouse.click(mx, my);
+    const m2 = await page.evaluate(() => ({ muted: window.__ff.sound().muted, ls: localStorage.getItem('fatefoundry.mute') }));
+    ok('4b mute toggles + persists', m1.muted === true && m1.ls === 'true' && m2.muted === false && m2.ls === 'false', JSON.stringify([m1, m2]));
+    // play 60s with a simple input pattern (real touch drags + spins + dash)
+    const st0 = await page.evaluate(() => window.__ff.G.state);
+    let maxNaN = 0;
+    for (let s = 0; s < 12; s++) {
+      const ang = s * 1.1;
+      await page.mouse.move(box.x + 70, box.y + 500); await page.mouse.down();
+      await page.mouse.move(box.x + 70 + Math.cos(ang) * 30, box.y + 500 + Math.sin(ang) * 30, { steps: 3 });
+      await page.waitForTimeout(2500);
+      await page.mouse.up();
+      await page.mouse.click(box.x + box.width * 164 / 195, box.y + box.height * 398 / 422); // spin
+      await page.mouse.click(box.x + box.width * 121 / 195, box.y + box.height * 404 / 422); // dash
+      // pick a card if offered
+      const wc = await page.evaluate(() => [window.__ff.G.state, window.__ff.G.wc]);
+      if (wc[0] === 2 && wc[1] === 1) await page.mouse.click(box.x + box.width * 35 / 195, box.y + box.height * 160 / 422);
+      await page.waitForTimeout(2400);
+      maxNaN = Math.max(maxNaN, await page.evaluate(nanCheck));
+      if (s === 4) await page.screenshot({ path: out + '/1_play.png' });
+    }
+    const mid = await page.evaluate(() => ({ st: window.__ff.G.state, wave: window.__ff.G.wave, kills: window.__ff.G.kills, t: window.__ff.G.time }));
+    // force death
+    await page.evaluate(() => { const H = window.__ff.H; H.hp = 1; H.iT = 0; H.dashT = 0; window.__ff.spawnMany(12); });
+    await page.waitForFunction(() => window.__ff.G.state === 3, null, { timeout: 30000 }).catch(() => { });
+    await page.waitForTimeout(1300);
+    await page.screenshot({ path: out + '/1_gameover.png' });
+    const go = await page.evaluate(() => ({ st: window.__ff.G.state, best: localStorage.getItem('fatefoundry.best') }));
+    await page.mouse.click(box.x + 195, box.y + 600);
+    await page.waitForTimeout(500);
+    const re = await page.evaluate(() => ({ st: window.__ff.G.state, wave: window.__ff.G.wave, hp: window.__ff.H.hp, kills: window.__ff.G.kills }));
+    ok('1a 60s play reached', st0 === 1 && mid.t >= 55, JSON.stringify(mid));
+    ok('1b death -> GAMEOVER, best saved', go.st === 3 && !!go.best, JSON.stringify(go).slice(0, 120));
+    ok('1c restart works', re.st === 1 && re.wave === 1 && re.kills === 0 && re.hp > 0, JSON.stringify(re));
+    ok('1d no NaN', maxNaN === 0, 'nan count ' + maxNaN);
+    ok('1e 0 console errors/NaN warnings', page._errs.length === 0, page._errs.slice(0, 5).join(' | '));
+    await page.context().close();
+  }
+
+  // ---- Test 2: consecutive frames while running differ (limb pixels) ----
+  {
+    const page = await newPage(browser, 390, 844);
+    await page.mouse.click(195, 600);
+    await page.waitForTimeout(300);
+    await page.evaluate(() => { const F = window.__ff; F.god(true); for (const e of F.ENEMIES) e.on = false; F.G.qIdx = F.G.qLen; F.H.x = 40; F.H.y = 200; F.input.bot = true; F.input.bx = 1; F.input.by = 0; });
+    await page.waitForTimeout(250);
+    const box = await page.locator('#c').boundingBox();
+    const hashes = [], names = [];
+    for (let i = 0; i < 6; i++) {
+      const hp = await page.evaluate(() => { const H = window.__ff.H; return { x: H.x, y: H.y, m: window.__ff.heroMeta() }; });
+      const sc = box.width / 195;
+      const buf = await page.screenshot({ clip: { x: box.x + (hp.x - 12) * sc, y: box.y + (hp.y - 22) * sc, width: 24 * sc, height: 24 * sc } });
+      if (i === 0) require('fs').writeFileSync(out + '/2_hero_run0.png', buf);
+      hashes.push(crypto.createHash('md5').update(buf).digest('hex').slice(0, 8));
+      names.push(hp.m.name + '#' + hp.m.frame);
+      await page.waitForTimeout(100);
+    }
+    let distinctPairs = 0;
+    for (let i = 1; i < 6; i++) if (hashes[i] !== hashes[i - 1]) distinctPairs++;
+    ok('2a screenshot frames differ while running', distinctPairs === 5, names.join(' ') + ' / ' + hashes.join(','));
+    // sheet-level check: every run frame differs from the previous in the leg region (rows 15..22)
+    const legCheck = await page.evaluate(() => {
+      const META = window.__ff.META; const img = new Image(); return new Promise(res => {
+        const src = document.querySelector('script').textContent.match(/data:image\/png;base64,[^"]+/)[0];
+        img.onload = () => {
+          const c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
+          const g = c.getContext('2d'); g.drawImage(img, 0, 0);
+          const bad = [];
+          for (const k of Object.keys(META)) {
+            if (!/^hero_.*_(run|runD|runU)$/.test(k)) continue;
+            const fr = META[k].frames;
+            for (let i = 0; i < fr.length; i++) {
+              const a = fr[i], b = fr[(i + 1) % fr.length];
+              const da = g.getImageData(a[0], a[1] + 14, a[2], 9).data, db = g.getImageData(b[0], b[1] + 14, b[2], 9).data;
+              let diff = 0; for (let p = 0; p < da.length; p++) if (da[p] !== db[p]) diff++;
+              if (!diff) bad.push(k + ':' + i);
+            }
+          }
+          res(bad);
+        };
+        img.src = src;
+      });
+    });
+    ok('2b every hero run frame changes leg pixels', legCheck.length === 0, legCheck.join(',') || 'all frames differ');
+    await page.context().close();
+  }
+
+  // ---- Test 3: every actor has multi-frame run/attack/death ----
+  {
+    const page = await newPage(browser, 390, 844);
+    const miss = await page.evaluate(() => {
+      const M = window.__ff.META, bad = [];
+      const actors = [];
+      for (const c of ['wanderer', 'blademaster', 'warden', 'reaper', 'starseer']) actors.push(['hero_' + c, ['idle', 'run', 'attack', 'hurt', 'death']]);
+      for (const e of ['goblin', 'bat', 'skeleton', 'slime', 'wraith']) for (const v of ['', '_gold', '_void']) actors.push([e + v, ['run', 'attack', 'hurt', 'death']]);
+      for (const e of ['elite_a', 'elite_b', 'boss']) actors.push([e, ['idle', 'run', 'attack', 'hurt', 'death']]);
+      for (const [n, sts] of actors) for (const s of sts) {
+        const m = M[n + '_' + s];
+        if (!m) { bad.push(n + '_' + s + ' missing'); continue; }
+        if (s !== 'hurt' && m.frames.length < 4) bad.push(n + '_' + s + ' only ' + m.frames.length);
+      }
+      return { bad, count: actors.length };
+    });
+    ok('3 all actors have run/attack/death animations', miss.bad.length === 0, miss.count + ' actors; ' + (miss.bad.join(',') || 'ok'));
+    await page.context().close();
+  }
+
+  // ---- Test 5: 40 enemies + 120 particles >= 55 fps (F3 overlay) ----
+  {
+    const page = await newPage(browser, 390, 844);
+    await page.mouse.click(195, 600);
+    await page.waitForTimeout(300);
+    await page.keyboard.press('F3');
+    await page.evaluate(() => { const F = window.__ff; F.god(true); F.G.qIdx = F.G.qLen; for (const e of F.ENEMIES) e.on = false; F.spawnMany(40); });
+    const samples = [];
+    for (let i = 0; i < 6; i++) {
+      await page.evaluate(() => { const F = window.__ff; let n = 0; for (const p of F.PARTS) if (p.on) n++; for (const p of F.PARTS) { if (n >= 130) break; if (!p.on) { p.on = true; p.x = 30 + Math.random() * 130; p.y = 60 + Math.random() * 200; p.vx = 0; p.vy = 0; p.g = 0; p.t = 0; p.life = 2; p.col = 15; p.sz = 1; n++; } } });
+      await page.waitForTimeout(500);
+      samples.push(await page.evaluate(() => { const F = window.__ff; let e = 0, p = 0; for (const x of F.ENEMIES) if (x.on && x.st !== 4) e++; for (const x of F.PARTS) if (x.on) p++; return { fps: Math.round(F.fps()), e, p }; }));
+    }
+    // measure raw frame cost too
+    const cost = await page.evaluate(() => new Promise(res => { let n = 0, t0 = performance.now(); function f() { if (++n < 120) requestAnimationFrame(f); else res((performance.now() - t0) / n); } requestAnimationFrame(f); }));
+    await page.screenshot({ path: out + '/5_stress.png' });
+    const minFps = Math.min(...samples.slice(2).map(s => s.fps));
+    const minE = Math.min(...samples.slice(2).map(s => s.e));
+    ok('5 >=55 fps with 40 enemies + 120 particles', minFps >= 55 && minE >= 35, 'fps ' + samples.map(s => s.fps + '/' + s.e + 'e/' + s.p + 'p').join(' ') + ' avg frame ' + cost.toFixed(1) + 'ms');
+    ok('5b no errors under stress', page._errs.length === 0, page._errs.slice(0, 3).join(' | '));
+    await page.context().close();
+  }
+
+  // ---- Test 6: no overflow at 360x640 and 430x932 (+ other widths) ----
+  for (const [w, h] of [[360, 640], [430, 932], [390, 844], [414, 896]]) {
+    const page = await newPage(browser, w, h);
+    const r = await page.evaluate(() => {
+      const c = document.getElementById('c').getBoundingClientRect();
+      return { sw: document.documentElement.scrollWidth, sh: document.documentElement.scrollHeight, iw: innerWidth, ih: innerHeight, c: [c.left, c.top, c.right, c.bottom].map(Math.round), w: document.getElementById('c').width };
+    });
+    if (w === 360) await page.screenshot({ path: out + '/6_360x640.png' });
+    if (w === 430) await page.screenshot({ path: out + '/6_430x932.png' });
+    const pass = r.sw <= r.iw && r.sh <= r.ih && r.c[0] >= 0 && r.c[1] >= 0 && r.c[2] <= r.iw && r.c[3] <= r.ih && r.w % 195 === 0;
+    ok('6 no overflow ' + w + 'x' + h, pass, JSON.stringify(r));
+    await page.context().close();
+  }
+
+  await browser.close();
+  const fails = results.filter(r => !r.pass).length;
+  console.log('\n' + (results.length - fails) + '/' + results.length + ' passed');
+  process.exit(fails ? 1 : 0);
+})();

@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#0b0a0f">
+<title>FATE FOUNDRY · 운명의 주조장</title>
+<style>
+html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#0b0a0f;overscroll-behavior:none;}
+body{position:fixed;inset:0;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;}
+#wrap{position:absolute;left:0;top:0;right:0;bottom:0;padding-bottom:env(safe-area-inset-bottom);box-sizing:border-box;display:flex;align-items:center;justify-content:center;}
+#c{display:block;image-rendering:pixelated;image-rendering:crisp-edges;touch-action:none;}
+#ko{position:absolute;pointer-events:none;color:#d8cfe0;font:600 13px/1.35 system-ui,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;text-align:center;text-shadow:0 1px 0 #0b0a0f,0 0 3px #0b0a0f;letter-spacing:.02em;}
+#ko b{color:#ffd166;font-weight:800;}
+</style>
+</head>
+<body>
+<div id="wrap"><canvas id="c" width="195" height="422"></canvas></div>
+<div id="ko"></div>
+<script>
+const SHEET_SRC = "__SPRITES_PNG__";
+const META = __SPRITES_JSON__;
+</script>
+<script>
+__GAME_JS__
+</script>
+</body>
+</html>
