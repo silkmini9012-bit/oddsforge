@@ -50,7 +50,7 @@ const nanCheck = () => {
     const box = await page.locator('#c').boundingBox();
     // play 60s with a simple input pattern (real touch drags + spins + dash)
     const st0 = await page.evaluate(() => window.__ff.G.state);
-    let maxNaN = 0, playT = 0, lastT = 0, restarts = 0;
+    let maxNaN = 0, playT = 0, lastT = 0, restarts = 0; const states = new Set();
     const tick = async () => { const t = await page.evaluate(() => window.__ff.G.time); if (t >= lastT) playT += t - lastT; else { playT += t; restarts++; } lastT = t; };
     for (let s = 0; s < 12; s++) {
       const ang = s * 1.1;
@@ -59,19 +59,20 @@ const nanCheck = () => {
       await page.waitForTimeout(2500);
       await tick();
       await page.mouse.up();
-      await page.click('#spin', { timeout: 1500 }).catch(() => { }); // spin (DOM; skipped while the card overlay covers it)
-      await page.click('#dash', { timeout: 1500 }).catch(() => { }); // dash (DOM)
-      // pick a card if offered (DOM card)
-      const wc = await page.evaluate(() => [window.__ff.G.state, window.__ff.G.wc]);
-      if (wc[0] === 2 && wc[1] === 1) await page.click('#cards .card >> nth=0');
+      await page.click('#spin', { timeout: 1500 }).catch(() => { }); // spin (DOM slot panel)
+      await page.click('#dash', { timeout: 1500 }).catch(() => { }); // dash (DOM, inside the arena)
+      // R7: no card pick any more; a stop event (state 9) is answered with its first button, or left to the 5 s auto
+      const st = await page.evaluate(() => window.__ff.G.state);
+      states.add(st);
+      if (st === 9 && s % 2 === 0) await page.click('#evt [data-a=ev] >> nth=0', { timeout: 1500 }).catch(() => { });
       await page.waitForTimeout(2400);
       await tick();
       maxNaN = Math.max(maxNaN, await page.evaluate(nanCheck));
       if (s === 4) await page.screenshot({ path: out + '/1_play.png' });
     }
     const mid = await page.evaluate(() => ({ st: window.__ff.G.state, wave: window.__ff.G.wave, kills: window.__ff.G.kills, t: window.__ff.G.time }));
-    // force death (leave the card screen first: the hero cannot die there)
-    await page.evaluate(() => { const F = window.__ff; if (F.G.state === 2 && F.G.wc === 1) F.pickCard(0); });
+    // force death (leave a stop event first: the hero cannot die there)
+    await page.evaluate(() => { const F = window.__ff; if (F.G.state === 9) { F.eventChoose(2, true); F.G.ev && (F.G.ev.closeT = 0); } });
     await page.waitForFunction(() => window.__ff.G.state === 1, null, { timeout: 8000 }).catch(() => { });
     await page.evaluate(() => { const H = window.__ff.H; H.hp = 1; H.iT = 0; H.dashT = 0; window.__ff.spawnMany(12); });
     await page.waitForFunction(() => window.__ff.G.state === 3, null, { timeout: 30000 }).catch(() => { });
@@ -88,6 +89,7 @@ const nanCheck = () => {
     ok('1b death -> GAMEOVER, best saved', go.st === 3 && !!go.best, JSON.stringify(go).slice(0, 120));
     ok('1c gameover -> forge -> restart works', forgeSt === 5 && re.st === 1 && re.wave === 1 && re.kills === 0 && re.hp > 0, JSON.stringify(re));
     ok('1d no NaN', maxNaN === 0, 'nan count ' + maxNaN);
+    ok('1f no card-pick state, no card DOM (R7)', !states.has(2) && !(await page.$('#cards')) && !(await page.$('.card')), 'states ' + [...states].join(','));
     ok('1e 0 console errors/NaN warnings', page._errs.length === 0, page._errs.slice(0, 5).join(' | '));
     await page.context().close();
   }
@@ -169,48 +171,47 @@ const nanCheck = () => {
     await page.evaluate(() => { const F = window.__ff; F.god(true); F.G.qIdx = F.G.qLen; for (const e of F.ENEMIES) e.on = false; F.spawnMany(40); });
     const samples = [];
     for (let i = 0; i < 6; i++) {
-      await page.evaluate(() => { const F = window.__ff; F.H.atkCd = 99; F.H.auras.length = 0; let alive = 0; for (const e of F.ENEMIES) if (e.on && e.st !== 4) alive++; if (alive < 40) F.spawnMany(40 - alive); let n = 0; for (const p of F.PARTS) if (p.on) n++; for (const p of F.PARTS) { if (n >= 130) break; if (!p.on) { p.on = true; p.x = 30 + Math.random() * 130; p.y = 60 + Math.random() * 200; p.vx = 0; p.vy = 0; p.g = 0; p.t = 0; p.life = 2; p.col = 15; p.sz = 1; n++; } } });
+      // R7: the reels keep spinning the whole time (fever = a spin every 0.7 s with the reel strips animating)
+      await page.evaluate(() => { const F = window.__ff; F.G.feverT = 99; F.SLOT.mom = 3; F.trySpin(); });
+      await page.evaluate(() => { const F = window.__ff; F.H.atkCd = 99; F.H.auras.length = 0; let alive = 0; for (const e of F.ENEMIES) if (e.on && e.st !== 4) alive++; if (alive < 40) F.spawnMany(40 - alive); for (const e of F.ENEMIES) if (e.on && e.st !== 4) { e.hp = e.mhp = 1e9; } let n = 0; for (const p of F.PARTS) if (p.on) n++; for (const p of F.PARTS) { if (n >= 130) break; if (!p.on) { p.on = true; p.x = 30 + Math.random() * 130; p.y = 60 + Math.random() * 200; p.vx = 0; p.vy = 0; p.g = 0; p.t = 0; p.life = 2; p.col = 15; p.sz = 1; n++; } } });
       await page.waitForTimeout(500);
-      samples.push(await page.evaluate(() => { const F = window.__ff; let e = 0, p = 0; for (const x of F.ENEMIES) if (x.on && x.st !== 4) e++; for (const x of F.PARTS) if (x.on) p++; return { fps: Math.round(F.fps()), e, p }; }));
+      samples.push(await page.evaluate(() => { const F = window.__ff; let e = 0, p = 0; for (const x of F.ENEMIES) if (x.on && x.st !== 4) e++; for (const x of F.PARTS) if (x.on) p++; return { fps: Math.round(F.fps()), e, p, sp: F.G.stats.spins }; }));
     }
     // measure raw frame cost too
     const cost = await page.evaluate(() => new Promise(res => { let n = 0, t0 = performance.now(); function f() { if (++n < 120) requestAnimationFrame(f); else res((performance.now() - t0) / n); } requestAnimationFrame(f); }));
     await page.screenshot({ path: out + '/5_stress.png' });
     const minFps = Math.min(...samples.slice(2).map(s => s.fps));
     const minE = Math.min(...samples.slice(2).map(s => s.e));
-    ok('5 >=55 fps with 40 enemies + 120 particles', minFps >= 55 && minE >= 35, 'fps ' + samples.map(s => s.fps + '/' + s.e + 'e/' + s.p + 'p').join(' ') + ' avg frame ' + cost.toFixed(1) + 'ms');
+    ok('5 >=55 fps with 40 enemies + 120 particles + spinning reels', minFps >= 55 && minE >= 35, 'fps ' + samples.map(s => s.fps + '/' + s.e + 'e/' + s.p + 'p/' + s.sp + 'spins').join(' ') + ' avg frame ' + cost.toFixed(1) + 'ms');
     ok('5b no errors under stress', page._errs.length === 0, page._errs.slice(0, 3).join(' | '));
     await page.context().close();
   }
 
-  // ---- Test 7 (R2 D17-D19): pickCard / startWave robustness ----
+  // ---- Test 7 (R7): prompt / event / startWave robustness ----
   {
     const page = await newPage(browser, 390, 844);
-    await page.mouse.click(195, 600);
+    await page.evaluate(() => window.__ff.start());
     await page.waitForTimeout(300);
     const r = await page.evaluate(async () => {
-      const F = window.__ff, G = F.G;
-      const out = {};
-      out.pickOutside = F.pickCard(0);                    // not in card phase -> must refuse
-      out.waveAfterBogus = G.wave;
-      F.god(true); for (const e of F.ENEMIES) e.on = false; G.qIdx = G.qLen;
-      await new Promise(r => setTimeout(r, 1600));       // wave clear -> cards
-      out.phase = [G.state, G.wc];
-      out.first = F.pickCard(1);
-      out.second = F.pickCard(1);                         // double pick must be ignored
-      out.third = F.pickCard(2);
-      out.waveAfterPicks = G.wave;
+      const F = window.__ff, G = F.G, out = {};
+      out.fateOutside = F.fatePick(0, false);              // no fate bank prompt -> refuse
+      out.pieceOutside = F.placePiece(0, false);           // no piece offered -> refuse
+      out.evOutside = F.eventChoose(0, false);             // no event -> refuse
+      F.god(true);
+      F.offerPiece(0); out.piece1 = F.placePiece(1, false); out.piece2 = F.placePiece(1, false);
+      out.p1 = +F.RUNP[1][0].toFixed(3);
+      G.evOrder = [0, 1, 2]; G.evIdx = 0; F.openEvent(); out.evState = G.state;
+      out.c1 = F.eventChoose(0, false); out.c2 = F.eventChoose(1, false);   // second press only closes
+      out.afterEv = G.state;
       let threw = null;
       try { F.startWave(13); F.startWave(99); F.startWave(0); F.startWave(-3); } catch (e) { threw = e.message; }
-      out.threw = threw;
-      out.waveAfterBad = G.wave;
-      out.stateAfterBad = G.state;
+      out.threw = threw; out.waveAfterBad = G.wave; out.stateAfterBad = G.state;
       return out;
     });
     await page.waitForTimeout(500);
     const alive = await page.evaluate(() => { const t = window.__ff.G.time; return new Promise(r => setTimeout(() => r(window.__ff.G.time > t), 300)); });
-    ok('7a pickCard refuses outside card phase', r.pickOutside === false && r.waveAfterBogus === 1, JSON.stringify(r));
-    ok('7b double pickCard does not skip waves', r.first === true && r.second === false && r.third === false && r.waveAfterPicks === 2, 'wave ' + r.waveAfterPicks);
+    ok('7a prompts refuse outside their phase', r.fateOutside === false && r.pieceOutside === false && r.evOutside === false, JSON.stringify(r));
+    ok('7b piece placed once, event answered once then closed', r.piece1 === true && r.piece2 === false && r.p1 > 0.2 && r.evState === 9 && r.c1 === true && r.afterEv === 1, JSON.stringify(r));
     ok('7c startWave(13/99/0/-3) does not throw, wave capped', r.threw === null && r.waveAfterBad <= 12 && alive, 'threw=' + r.threw + ' wave=' + r.waveAfterBad + ' state=' + r.stateAfterBad + ' loopAlive=' + alive);
     ok('7d no console errors', page._errs.length === 0, page._errs.slice(0, 3).join(' | '));
     await page.context().close();
@@ -220,15 +221,15 @@ const nanCheck = () => {
   // and the HUD is DOM text (font >= 11px) that is shown in RUN / WAVE_CLEAR / EVOLVE and replaced by overlays in GAMEOVER.
   for (const dpr of [2, 3]) {
     const page = await newPage(browser, 390, 844, dpr);
-    await page.mouse.click(195, 560); await page.waitForTimeout(400);
+    await page.evaluate(() => window.__ff.start()); await page.waitForTimeout(400);
     await page.evaluate(() => { const F = window.__ff; F.god(true); F.spawnMany(8); });
     await page.waitForTimeout(600);
     const r = await page.evaluate(() => {
       const F = window.__ff, G = F.G, X = F.gfx, render = X.render, VW = X.VW, VH = X.VH, SCALE = X.scale();
       const c = document.getElementById('c'), cx = c.getContext('2d');
       const blocks = () => {
-        const S = SCALE, d = cx.getImageData(0, 0, VW * S, VH * S).data, W = VW * S; let bad = 0;
-        for (let by = 0; by < VH; by += 3) for (let bx = 0; bx < VW; bx++) {
+        const S = SCALE, CW = c.width / S | 0, CH = c.height / S | 0, d = cx.getImageData(0, 0, CW * S, CH * S).data, W = c.width; let bad = 0;
+        for (let by = 0; by < CH; by += 3) for (let bx = 0; bx < CW; bx++) {
           const o = ((by * S) * W + bx * S) * 4;
           for (let yy = 0; yy < S; yy++) for (let xx = 0; xx < S; xx++) { const q = (((by * S + yy) * W) + bx * S + xx) * 4; if (d[q] !== d[o] || d[q + 1] !== d[o + 1] || d[q + 2] !== d[o + 2]) { bad++; yy = S; break; } }
         }
@@ -239,16 +240,16 @@ const nanCheck = () => {
       const res = {};
       const shot = name => { render(); const vc = X.view.getContext('2d'); res[name] = { blocks: blocks(), hud: hudOk(), alpha: vc.globalAlpha, comp: vc.globalCompositeOperation }; };
       G.state = 1; shot('RUN');
-      G.state = 2; G.wc = 1; G.cards[0].kind = 1; G.cards[0].id = 2; G.cards[1].kind = 0; G.cards[1].id = 0; G.cards[2].kind = 2; G.cards[2].id = 0; shot('WAVE_CLEAR');
+      F.openEvent(); shot('EVENT'); G.ev = null;
       G.state = 4; G.evo = { t: 0.6, cls: 'starseer' }; shot('EVOLVE');
       G.evo = { t: 0.05, cls: 'starseer' }; shot('EVOLVE_FLASH');
       G.state = 3; G.goT = 2; G.victory = false; shot('GAMEOVER');
-      G.state = saved.st; G.wc = saved.wc;
+      G.state = saved.st;
       return { res, scale: SCALE, backing: c.width, css: c.getBoundingClientRect().width, dpr: devicePixelRatio };
     });
-    let pass = r.backing === r.css * r.dpr && r.backing % 195 === 0;
+    let pass = Math.abs(r.backing - r.css * r.dpr) < 0.6;   // integer device-pixel upscale (no resampling)
     for (const k in r.res) { const x = r.res[k]; if (x.blocks || x.alpha !== 1 || x.comp !== 'source-over') pass = false; if (k === 'GAMEOVER' ? x.hud !== 'hidden' : x.hud !== 'ok') pass = false; }
-    ok('8 HUD crisp DPR' + dpr + ' (RUN/WAVE_CLEAR/EVOLVE/GAMEOVER)', pass, Object.entries(r.res).map(([k, x]) => k + ':blk' + x.blocks + '/hud-' + x.hud).join(' ') + ' scale ' + r.scale + ' backing ' + r.backing + ' css ' + r.css);
+    ok('8 HUD crisp DPR' + dpr + ' (RUN/EVENT/EVOLVE/GAMEOVER)', pass, Object.entries(r.res).map(([k, x]) => k + ':blk' + x.blocks + '/hud-' + x.hud).join(' ') + ' scale ' + r.scale + ' backing ' + r.backing + ' css ' + r.css);
     ok('8 no console errors DPR' + dpr, page._errs.length === 0, page._errs.slice(0, 3).join(' | '));
     await page.context().close();
   }
@@ -263,7 +264,7 @@ const nanCheck = () => {
     });
     await page.reload(); await page.waitForFunction(() => window.__ff && window.__ff.G); await page.waitForTimeout(300);
     const b = await page.evaluate(() => { const m = window.__ff.meta(); return { souls: m.souls, ore: m.ore, blade: m.blade, r1: m.reels[1].l, r2: m.reels[2].s, fate: m.relics.fate, life: m.life }; });
-    ok('9a forge purchases persist across reload', JSON.stringify(a) === JSON.stringify(b) && b.blade === 2 && b.r1 === 1 && b.r2 === 3 && b.fate === 1 && b.life === 1 && b.souls === 1000 - 150 - 60 - 120 - 40 && b.ore === 60, JSON.stringify(a) + ' / ' + JSON.stringify(b));
+    ok('9a forge purchases persist across reload', JSON.stringify(a) === JSON.stringify(b) && b.blade === 2 && b.r1 === 1 && b.r2 === 3 && b.fate === 1 && b.life === 1 && b.souls === 1000 - 180 - 60 - 120 - 40 && b.ore === 60, JSON.stringify(a) + ' / ' + JSON.stringify(b));
     // offline: pretend we left 3 hours ago
     // (closing the page stores lastSeen = now; then the clock moves 3 h forward before the next visit)
     await page.context().addInitScript(() => { const o = Date.now; Date.now = function () { return o() + 3 * 3600 * 1000 + 5000; }; });
@@ -278,7 +279,7 @@ const nanCheck = () => {
     await page.context().addInitScript(() => { if (!sessionStorage.getItem('bad')) { sessionStorage.setItem('bad', '1'); localStorage.setItem('fatefoundry.meta', '{bad json'); } });
     await page.reload(); await page.waitForFunction(() => window.__ff && window.__ff.G); await page.waitForTimeout(300);
     const mg = await page.evaluate(() => { const m = window.__ff.meta(); return { v: m.v, reels: m.reels.length, bak: localStorage.getItem('fatefoundry.meta.bak') }; });
-    ok('9c corrupt save -> defaults v2, original kept as .bak', mg.v === 2 && mg.reels === 3 && mg.bak === '{bad json', JSON.stringify(mg));
+    ok('9c corrupt save -> defaults v3, original kept as .bak', mg.v === 3 && mg.reels === 3 && mg.bak === '{bad json', JSON.stringify(mg));
     // R6: a v1 (R4/R5) save migrates to v2 without losing what was paid for
     const v1 = await page.evaluate(() => {
       const F = window.__ff, cell = (s, l) => ({ s, l }), reel = a => a.map(x => cell(x[0], x[1]));
@@ -286,8 +287,67 @@ const nanCheck = () => {
         relics: { whet: 2, heart: 3, coil: 1, sieve: 0, fate: 1, socket: 0, gear: 2 }, codex: { boss: 1 }, stats: { runs: 7, clears: 2, deepest: 2 } });
       const m = F.meta(); return { v: m.v, souls: m.souls, ore: m.ore, blade: m.blade, life: m.life, fate: m.relics.fate, furnace: m.relics.furnace, reels: m.reels.map(r => r.s + ':' + r.l).join(','), boss: m.codex.boss, runs: m.stats.runs };
     });
-    ok('9e v1 save -> v2 (souls/blade/codex kept, heart->life, removed relics refunded)', v1.v === 2 && v1.souls === 500 && v1.blade === 3 && v1.life === 2 && v1.fate === 1 && v1.furnace === 2 && v1.ore === 10 + 65 + 40 + 20 && v1.reels === '0:2,3:3,0:0' && v1.boss === 1 && v1.runs === 7, JSON.stringify(v1));
+    ok('9e v1 save -> v3 (souls/blade/codex kept, heart->life, removed relics refunded)', v1.v === 3 && v1.souls === 500 && v1.blade === 3 && v1.life === 2 && v1.fate === 1 && v1.furnace === 2 && v1.ore === 10 + 65 + 40 + 20 && v1.reels === '0:2,3:3,0:0' && v1.boss === 1 && v1.runs === 7, JSON.stringify(v1));
+    // R7: a v2 (R6) save -> v3: progress kept, nodes already earned open silently (2 = no cut-in), new counters start at 0
+    const v2 = await page.evaluate(() => {
+      const F = window.__ff;
+      F.setMeta({ v: 2, souls: 321, ore: 44, blade: 2, life: 1, ward: 0, relics: { fate: 0, breath: 0, furnace: 1 }, reels: [{ s: 0, l: 1 }, { s: 3, l: 0 }, { s: 0, l: 0 }], codex: { boss: 1 }, hidden: {}, stats: { runs: 9, clears: 1, deepest: 1, bestWave: 8 } });
+      const m = F.meta(); return { v: m.v, souls: m.souls, ore: m.ore, blade: m.blade, runs: m.stats.runs, best: m.stats.bestWave, unl: m.unl, prog: m.prog, pityH: m.pityH };
+    });
+    ok('9f v2 save -> v3 (kept + earned unlocks open without cut-in)', v2.v === 3 && v2.souls === 321 && v2.ore === 44 && v2.blade === 2 && v2.runs === 9 && v2.unl.chest === 2 && v2.unl.daily === 2 && v2.prog.triples === 0 && v2.pityH === 0, JSON.stringify(v2));
     ok('9d no console errors', page._errs.length === 0, page._errs.slice(0, 3).join(' | '));
+    await page.context().close();
+  }
+
+  // ---- Test 10 (R7): unlock flow: 2nd run ends -> chest opens with a cut-in -> 강화 tab shows the chest; 도전 tab only after wave 6 ----
+  {
+    const page = await newPage(browser, 390, 844);
+    const r = await page.evaluate(async () => {
+      const F = window.__ff, G = F.G, out = {};
+      F.setMeta({ v: 3, souls: 0, ore: 150, stats: { runs: 1, bestWave: 3 } });
+      out.tabsBefore = document.querySelectorAll('#tb button').length;
+      F.start(); F.H.hp = 1; F.H.iT = 0; F.spawnMany(14);
+      for (let i = 0; i < 1200 && G.state !== 3; i++) F.update(F.STEP);
+      out.state = G.state; out.unl = F.meta().unl.chest; out.prog = G.progLines;
+      return out;
+    });
+    await page.waitForTimeout(1300);
+    await page.screenshot({ path: out + '/10_result.png' });
+    const resTxt = await page.evaluate(() => document.getElementById('result').innerText);
+    await page.click('[data-a=toforge]'); await page.waitForTimeout(400);
+    const cut = await page.evaluate(() => ({ on: document.getElementById('unl').classList.contains('on'), txt: document.getElementById('unl').innerText }));
+    await page.screenshot({ path: out + '/10_unlock.png' });
+    await page.click('[data-a=unlok]'); await page.waitForTimeout(300);
+    const after = await page.evaluate(() => ({ tab: window.__ff.ui.tab, unl: window.__ff.meta().unl.chest, chest: !!document.querySelector('.chest [data-a=chest]'), tabs: document.querySelectorAll('#tb button').length }));
+    await page.click('.chest [data-a=chest]'); await page.waitForTimeout(200);
+    const pull = await page.evaluate(() => ({ ore: window.__ff.meta().ore, res: !!window.__ff.ui.chestRes }));
+    const dly = await page.evaluate(() => { const F = window.__ff, m = F.meta(); m.stats.bestWave = 6; m.unl.daily = 2; F.tab(0); return new Promise(r => setTimeout(() => r({ tabs: document.querySelectorAll('#tb button').length, next: (document.querySelector('.nxt') || {}).innerText || '' }), 200)); });
+    ok('10a run end shows unlock progress', r.state === 3 && r.unl === 1 && /해금 진척/.test(resTxt) && /유물 상자/.test(resTxt), JSON.stringify(r).slice(0, 200));
+    ok('10b first unlock cut-in -> 강화 tab with chest, opened once', cut.on && /새 기능 해금/.test(cut.txt) && after.unl === 2 && after.tab === 1 && after.chest && pull.ore === 50 && pull.res, JSON.stringify([cut.on, after, pull]));
+    ok('10c 도전 tab only after the daily unlock; next-unlock card on 출정', after.tabs === 4 && dly.tabs === 5 && /다음 해금/.test(dly.next), JSON.stringify([r.tabsBefore, after.tabs, dly]));
+    ok('10d no console errors', page._errs.length === 0, page._errs.slice(0, 3).join(' | '));
+    await page.context().close();
+  }
+
+  // ---- Test 11 (R7): no Latin letters on any screen (title, 5 tabs, battle, event, loot, result) ----
+  {
+    const page = await newPage(browser, 390, 844);
+    const texts = [];
+    const grab = async (n) => texts.push([n, await page.evaluate(() => document.body.innerText)]);
+    await grab('title');
+    await page.evaluate(() => { const F = window.__ff, m = F.meta(); m.stats.runs = 3; m.stats.bestWave = 7; m.unl.chest = 2; m.unl.daily = 2; F.enterForge(); });
+    for (let t = 0; t < 5; t++) { await page.evaluate(t => window.__ff.tab(t), t); await page.waitForTimeout(120); await grab('tab' + t); }
+    await page.evaluate(() => { const F = window.__ff; F.start(); F.god(true); F.offerPiece(2); });
+    await page.waitForTimeout(400); await grab('battle');
+    await page.evaluate(() => { const F = window.__ff; F.SLOT.bank = 5; F.G.pick = { t: 5 }; F.dropLoot(F.H.x, F.H.y, 4, 'loot'); });
+    await page.waitForTimeout(1500); await grab('loot');
+    for (let k = 0; k < 3; k++) { await page.evaluate(() => { const F = window.__ff; F.G.ev = null; F.G.state = 1; F.openEvent(); }); await page.waitForTimeout(150); await grab('event' + k); }
+    await page.evaluate(() => { const F = window.__ff; F.G.ev = null; F.G.state = 1; F.H.hp = 1; F.H.iT = 0; F.god(false); F.H.hp = 1; F.spawnMany(12); });
+    await page.waitForFunction(() => window.__ff.G.state === 3, null, { timeout: 30000 }).catch(() => { });
+    await page.waitForTimeout(800); await grab('result');
+    const bad = texts.filter(([n, t]) => /[A-Za-z]/.test(t)).map(([n, t]) => n + ':' + (t.match(/[A-Za-z]+/g) || []).slice(0, 4).join('/'));
+    ok('11 no Latin letters on 12 screens', bad.length === 0, bad.join(' ') || texts.map(x => x[0]).join(','));
+    ok('11b no console errors', page._errs.length === 0, page._errs.slice(0, 3).join(' | '));
     await page.context().close();
   }
 
@@ -300,16 +360,37 @@ const nanCheck = () => {
     });
     // R6 cover fit: no scrollbars, the canvas covers the whole window (no letterbox), integer backing scale
     if (w === 360) await page.screenshot({ path: out + '/6_360x640.png' });
-    if (w === 360) { // touch -> virtual coordinates under the cropped cover fit (canvas top is negative here)
-      await page.mouse.click(w / 2, h / 2); await page.waitForTimeout(300); // title -> first run
-      await page.mouse.move(60, 400); await page.mouse.down(); await page.waitForTimeout(50);
-      const m = await page.evaluate(() => { const F = window.__ff, V = F.gfx.viewport; return { sx: F.input.sx, sy: F.input.sy, ex: (60 - V.ox) / V.s, ey: (400 - V.oy) / V.s, oy: V.oy, id: F.input.stickId }; });
+    if (w === 360) { // touch -> virtual coordinates in the zoomed battle window
+      await page.evaluate(() => window.__ff.start()); await page.waitForTimeout(300);
+      await page.mouse.move(60, 300); await page.mouse.down(); await page.waitForTimeout(50);
+      const m = await page.evaluate(() => { const F = window.__ff, V = F.gfx.viewport, B = F.BVIEW; return { sx: F.input.sx, sy: F.input.sy, ex: (60 - V.ox) / V.s + B.bx, ey: (300 - V.oy) / V.s + B.by, id: F.input.stickId }; });
       await page.mouse.up();
-      ok('6b touch maps to the virtual canvas under cover crop 360x640', m.id >= 0 && Math.abs(m.sx - m.ex) < 0.01 && Math.abs(m.sy - m.ey) < 0.01 && m.oy < 0 && Math.abs(m.sy - (400 + 70) / (640 / 422 > 360 / 195 ? 640 / 422 : 360 / 195)) < 1, JSON.stringify(m));
+      await page.evaluate(() => window.__ff.enterForge()); await page.waitForTimeout(200);
+      ok('6b touch maps to the zoomed battle window 360x640', m.id >= 0 && Math.abs(m.sx - m.ex) < 0.01 && Math.abs(m.sy - m.ey) < 0.01, JSON.stringify(m));
     }
     if (w === 430) await page.screenshot({ path: out + '/6_430x932.png' });
     const pass = r.sw <= r.iw && r.sh <= r.ih && r.c[0] <= 0 && r.c[1] <= 0 && r.c[2] >= r.iw && r.c[3] >= r.ih && r.w % 195 === 0;
     ok('6 no overflow ' + w + 'x' + h, pass, JSON.stringify(r));
+    await page.context().close();
+  }
+
+  // ---- Test 12 (R7): slot panel vs arena at 360x640 / 390x844 / 430x932, DPR 1/2/3 ----
+  for (const [w, h, dpr] of [[360, 640, 1], [360, 640, 3], [390, 844, 2], [430, 932, 1], [430, 932, 3]]) {
+    const page = await newPage(browser, w, h, dpr);
+    await page.evaluate(() => { const F = window.__ff; F.start(); F.god(true); F.spawnMany(10); });
+    await page.waitForTimeout(500);
+    const r = await page.evaluate(() => {
+      const F = window.__ff, A = F.AR, p = document.getElementById('slotp').getBoundingClientRect(), d = document.getElementById('dash').getBoundingClientRect();
+      const reels = [...document.querySelectorAll('.reel')].map(e => { const b = e.getBoundingClientRect(); return [Math.round(b.width), Math.round(b.height)]; });
+      const lo = F.worldToScreen(A.x0, A.y1), hi = F.worldToScreen(A.x1, A.y0), hero = F.worldToScreen(F.H.x, F.H.y);
+      const sp = document.getElementById('spin').getBoundingClientRect();
+      return { panelTop: Math.round(p.top), panelH: Math.round(p.height), arenaBot: Math.round(lo[1]), arenaTop: Math.round(hi[1]), arenaL: Math.round(lo[0]), arenaR: Math.round(hi[0]), dash: [Math.round(d.left), Math.round(d.bottom)], reels, spinH: Math.round(sp.height), sw: document.documentElement.scrollWidth, iw: innerWidth };
+    });
+    if (dpr === 1 || w === 390) await page.screenshot({ path: out + '/12_panel_' + w + 'x' + h + '_dpr' + dpr + '.png' });
+    const reelOk = r.reels.every(([a, b]) => a >= 100 && b >= 90);
+    const pass = r.arenaBot <= r.panelTop && r.dash[1] <= r.panelTop && r.dash[0] >= 0 && reelOk && r.spinH >= 44 && r.arenaL >= 0 && r.arenaR <= r.iw && r.sw <= r.iw && Math.abs(r.panelH - h * 0.34) < 2;
+    ok('12 panel/arena no overlap, reels >=100x90 ' + w + 'x' + h + ' DPR' + dpr, pass, JSON.stringify(r));
+    ok('12b no console errors ' + w + 'x' + h + ' DPR' + dpr, page._errs.length === 0, page._errs.slice(0, 3).join(' | '));
     await page.context().close();
   }
 

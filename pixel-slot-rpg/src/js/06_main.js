@@ -1,16 +1,15 @@
 /* ================================================================
    Main: input wiring (registered once), fixed-timestep loop, boot
    ================================================================ */
-// canvas input = the movement stick only (left 70%); every button is a DOM element (05b_ui.js)
+// canvas input = the movement stick only (anywhere on the battlefield); every button is a DOM element (05b_ui.js)
 function onDown(e) {
   sndInit();
   if (e.target !== canvas) return;
   if (e.cancelable) e.preventDefault();
   if (!spritesReady) return;
-  if (G.state !== ST_RUN && G.state !== ST_WAVE_CLEAR) return;
-  if (G.state === ST_WAVE_CLEAR && G.wc === 1) return;
+  if (G.state !== ST_RUN) return;
   const p = toView(e), x = p[0], y = p[1];
-  if ((e.clientX < window.innerWidth * 0.7) && input.stickId < 0) {
+  if (input.stickId < 0) {
     input.stickId = e.pointerId; input.sx = x; input.sy = y; input.kx = 0; input.ky = 0;
     try { canvas.setPointerCapture && canvas.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
   }
@@ -55,7 +54,9 @@ function onKey(e) {
   if (G.state === ST_GAMEOVER && G.goT > 1 && (e.code === 'Enter' || e.code === 'Space')) { enterForge(); return; }
   if (G.state === ST_DECIDE && e.code === 'Digit1') { doExtract(); return; }
   if (G.state === ST_DECIDE && e.code === 'Digit2') { doDescend(); return; }
-  if (G.state === ST_WAVE_CLEAR && G.wc === 1 && (e.code === 'Digit1' || e.code === 'Digit2' || e.code === 'Digit3')) { pickCard(+e.code.slice(5) - 1); return; }
+  if (G.state === ST_EVENT && /^Digit[1-3]$/.test(e.code)) { eventChoose(+e.code.slice(5) - 1, false); return; }
+  if (G.piece && /^Digit[1-3]$/.test(e.code)) { placePiece(+e.code.slice(5) - 1, false); return; }
+  if (G.pick && /^Digit[1-5]$/.test(e.code)) { fatePick(+e.code.slice(5) - 1, false); return; }
   if (e.code === 'Space') { input.spinPressed = 0.12; trySpin(); e.preventDefault(); }
   if (e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'KeyJ') { input.dashPressed = 0.12; tryDash(); }
 }
@@ -112,7 +113,7 @@ requestAnimationFrame(frame);
 // test / debug hook
 window.__ff = {
   G: G, H: H, SLOT: SLOT, ENEMIES: ENEMIES, PARTS: PARTS, ORBS: ORBS, input: input, META: META,
-  trySpin: trySpin, tryDash: tryDash, pickCard: pickCard, startWave: startWave, heroMeta: function () { const m = heroMeta(); return { name: Object.keys(META).find(function (k) { return META[k] === m; }), frame: animFrame(m, H.at) }; },
+  trySpin: trySpin, tryDash: tryDash, startWave: startWave, heroMeta: function () { const m = heroMeta(); return { name: Object.keys(META).find(function (k) { return META[k] === m; }), frame: animFrame(m, H.at) }; },
   start: function () { resetRun(); },
   spawnMany: function (n) {
     let c = 0;
@@ -127,5 +128,8 @@ window.__ff = {
   ui: UI, tab: function (i) { UI.tab = i; UI.sheet = -1; UI.cx = -1; uiDirty(); }, sheet: function (k) { UI.sheet = k; uiDirty(); },
   gfx: { view: view, render: render, scale: function () { return SCALE; }, viewport: VIEWP, VW: VW, VH: VH, ARENA_TOP: ARENA_TOP, ARENA_BOT: ARENA_BOT },
   sound: function () { return { started: Snd.started, state: Snd.ctx ? Snd.ctx.state : 'none', muted: Snd.muted }; },
+  AR: AR, BVIEW: BVIEW, RUNP: RUNP, fatePick: fatePick, placePiece: placePiece, offerPiece: offerPiece, eventChoose: eventChoose, openEvent: openEvent, chestPull: chestPull, startDaily: startDaily,
+  dropLoot: dropLoot, spawnGoblin: spawnGoblin, raidWarn: raidWarn, unlocks: function () { return UNLOCKS.map(function (u) { return { id: u.id, cur: u.cur(), need: u.need, ready: !!u.ready, unl: MS.unl[u.id] | 0 }; }); },
+  stats: function () { return G.stats; }, dmg: function () { return G.dmg; }, tripleP: runTripleChance, worldToScreen: function (x, y) { return worldToScreen(x, y, [0, 0]); },
   god: function (on) { H.mhp = on ? 1e6 : H.def.hp; H.hp = H.mhp; },
 };

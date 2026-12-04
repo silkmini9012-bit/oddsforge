@@ -5,7 +5,7 @@
    plus codex, extraction/descent, offline refinery.
    ================================================================ */
 const ST_FORGE = 5, ST_CODEX = 6, ST_DECIDE = 7, ST_DUMMY = 8; // 6/8 are legacy: they fall back to the forge
-const META_KEY = 'fatefoundry.meta', META_V = 2;
+const META_KEY = 'fatefoundry.meta', META_V = 3;
 
 // ---- blade tiers (index = tier) ----
 const BLADE = [null,
@@ -15,7 +15,7 @@ const BLADE = [null,
   { arc: 180, range: 48, hits: 5, proj: 3, hs: 0.08, kb: 34, col: C.OR, ring: C.OR, d: '180° 참격 · 검기 3개' },
   { arc: 200, range: 58, hits: 8, proj: 5, hs: 0.05, kb: 40, col: C.V2, ring: C.V2, d: '200° 참격 · 검기 5개' },
 ];
-const BLADE_COST = [0, 0, 150, 340, 950, 3000];
+const BLADE_COST = [0, 0, 180, 900, 2200, 4500];
 const CLASS_BONUS = { wanderer: [0, 0], blademaster: [30, 4], warden: [15, 1], reaper: [45, 3], starseer: [0, -1] };
 
 // ---- body tracks (souls) ----
@@ -70,6 +70,9 @@ function defaultMeta() {
     codex: {}, hidden: { gild: 0, voidr: 0, breaker: 0 }, mythic: {},
     stats: { runs: 0, clears: 0, extracts: 0, deepest: 1, earned: 0, bestWave: 0 },
     lastSeen: 0,
+    // v3 (R7): unlock tree progress, loot pity, daily challenge
+    prog: { triples: 0, skullT: 0, coinT: 0, fevers: 0, bossKills: 0 },
+    unl: {}, pityH: 0, pityL: 0, chestPity: 0, dailyDone: '',
   };
 }
 const V1_RELIC_COST = { whet: [20, 45, 90, 180, 360], heart: [20, 45, 90, 180, 360], coil: [40, 120], sieve: [30, 90, 270], socket: [60] };
@@ -116,6 +119,13 @@ function migrateMeta(raw) {
     if (!validReels(m.reels)) m.reels = defaultMeta().reels;
   }
   delete m.equip; delete m.dummy;
+  // v2 -> v3: new fields only (nothing paid for changes)
+  m.prog = Object.assign(defaultMeta().prog, raw.prog && typeof raw.prog === 'object' ? raw.prog : {});
+  for (const k in m.prog) m.prog[k] = Math.max(0, fin(+m.prog[k], 0) | 0);
+  m.unl = raw.unl && typeof raw.unl === 'object' && !Array.isArray(raw.unl) ? raw.unl : {};
+  m.pityH = Math.max(0, raw.pityH | 0); m.pityL = Math.max(0, raw.pityL | 0); m.chestPity = Math.max(0, raw.chestPity | 0);
+  m.dailyDone = typeof raw.dailyDone === 'string' ? raw.dailyDone : '';
+  if (raw.v < 3) { if ((m.stats.runs | 0) >= 2) m.unl.chest = 1; if ((m.stats.bestWave | 0) >= 6) m.unl.daily = 1; for (const k in m.unl) m.unl[k] = 2; } // already earned: no first-time cut-in
   m.v = META_V;
   return m;
 }
@@ -149,22 +159,22 @@ function metaResetRun() {
   G.depth = 1; G.souls = 0; G.oreRun = 0; G.fateUsed = false; G.fateAlign = 0; G.slowT = 0;
   G.noHitT = 0; G.lowT = 0; G.ease = false; G.pressWave = 0; G.lastHit = 'swarm'; G.coinTriples = 0; G.heartT = 0;
   G.descended = false; G.summary = null; G.extracted = false; G.dec = null; G.clearHp = -1; G.prevBest = MS.stats.bestWave | 0;
+  G.daily = G.dailyNext || null; G.dailyNext = null; G.newUnl = null; G.progLines = null;
   H.mhp = heroMaxHpBase(H.cls); H.hp = H.mhp;
-  SLOT.mom = 3;
 }
 function heroMaxHpBase(cls) { return CLASSES[cls].hp + 20 * (MS.life | 0); }
 function bladeT() { return clamp(MS.blade | 0, 1, 5); }
 function heroArc() { return BLADE[bladeT()].arc + (CLASS_BONUS[H.cls] || [0, 0])[0]; }
 function heroRange() { return BLADE[bladeT()].range + (CLASS_BONUS[H.cls] || [0, 0])[1]; }
 function metaDmgMult() { return lastStand() ? BREATH_DMG[MS.relics.breath | 0] : 1; }
-function lastStand() { return H.hp > 0 && H.hp < H.mhp * 0.25 && (G.state === ST_RUN || G.state === ST_WAVE_CLEAR); }
+function lastStand() { return H.hp > 0 && H.hp < H.mhp * 0.25 && G.state === ST_RUN; }
 function soulMul() { return Math.pow(2, G.depth - 1); }
 function addSouls(n) { G.souls += n; }
 
 // called from killEnemy
 function metaOnKill(e) {
   const d = e.def;
-  const s = d.boss ? 60 : d.elite ? 20 : e.vr ? 10 : 2;
+  const s = d.boss ? 60 : d.elite ? 15 : e.vr ? 5 : 1;
   addSouls(s * soulMul());
   if (d.elite) G.oreRun += 2;
   if (d.boss) G.oreRun += 15 * G.depth;
@@ -236,9 +246,9 @@ function tryFateIntervention() {
 }
 function metaOnBossHit(e) {
   if (e.def.boss && !e.fateA && e.hp > 0 && e.hp <= e.mhp * 0.2) {
-    e.fateA = true; G.fateAlign = 1; if (!SLOT.spinning) prepNext();
+    e.fateA = true; G.fateAlign = 1;
     banner('운명 정렬', 'y', '다음 스핀은 트리플', 'w', 1.4, 'icon_star');
-    if (SLOT.mom <= 0) SLOT.mom = 1;
+    if (SLOT.mom <= 0) { SLOT.mom = 1; SLOT.gauge = 0; }
   }
 }
 
@@ -270,6 +280,7 @@ function deathAdvice() {
   return { head: head, need: need, text: head + ' — ' + need + ' 필요했습니다.', tab: tab };
 }
 function bankRun(extracted) {
+  const before = UNLOCKS.map(function (u) { return u.cur(); });   // R7 unlock progress is measured from before this run counted
   let kept;
   if (extracted) kept = Math.round(G.souls * (1 + 0.1 * G.depth));
   else if (!G.descended) kept = G.souls;                               // the shallows are safe
@@ -283,8 +294,83 @@ function bankRun(extracted) {
   const newRec = reach > (MS.stats.bestWave | 0);
   if (newRec) MS.stats.bestWave = reach;
   if (G.coinTriples >= 3) unlockHidden('gild');
-  G.summary = { earned: G.souls, kept: kept, lost: G.souls - kept, ore: ore, newRec: newRec, adv: extracted ? null : deathAdvice() };
+  // R7 unlock tree progress
+  const P = MS.prog;
+  P.triples += G.stats.triples | 0; P.skullT += G.stats.skullT | 0; P.coinT += G.coinTriples | 0; P.fevers += G.stats.fevers | 0;
+  if (G.clearHp >= 0 || extracted) P.bossKills++;
+  let dailyBonus = 0;
+  if (G.daily && MS.dailyDone !== todayKey()) { MS.dailyDone = todayKey(); dailyBonus = kept; MS.souls += kept; }
+  if (G.daily) restoreRandom();
+  G.progLines = [];
+  G.newUnl = null;
+  for (let i = 0; i < UNLOCKS.length; i++) {
+    const u = UNLOCKS[i], b = before[i], a = u.cur();
+    if (MS.unl[u.id]) continue;
+    if (a > b && G.progLines.length < 2) G.progLines.push({ i: i, b: Math.min(b, u.need), a: Math.min(a, u.need) });
+    if (a >= u.need && u.ready) { MS.unl[u.id] = 1; if (!G.newUnl) G.newUnl = u; }
+  }
+  if (!G.progLines.length) { const nu = nextUnlock(); if (nu) { const i = UNLOCKS.indexOf(nu); G.progLines.push({ i: i, b: Math.min(nu.cur(), nu.need), a: Math.min(nu.cur(), nu.need) }); } }
+  G.summary = { earned: G.souls, kept: kept, lost: G.souls - kept, ore: ore, newRec: newRec, adv: extracted ? null : deathAdvice(), daily: dailyBonus };
   saveMeta();
+}
+
+/* ---------------- R7 unlock tree (10 nodes; 1 and 2 are playable in this build) ---------------- */
+const UNLOCKS = [
+  { id: 'chest', n: '유물 상자 뽑기', c: '출정 2회 마치기', need: 2, cur: function () { return MS.stats.runs | 0; }, ready: true, ico: 'icon_gem', go: 1, d: '광석 100으로 상자를 열어 영혼과 유물을 얻습니다' },
+  { id: 'daily', n: '일일 도전', c: '6웨이브 돌파', need: 6, cur: function () { return MS.stats.bestWave | 0; }, ready: true, ico: 'icon_star', go: 4, d: '하루 한 번, 오늘의 규칙으로 영혼 2배' },
+  { id: 'knight', n: '소환수 · 해골 기사', c: '해골 트리플 누적', need: 10, cur: function () { return MS.prog.skullT | 0; }, ico: 'icon_kills' },
+  { id: 'forge', n: '각인석 합성', c: '트리플 누적', need: 40, cur: function () { return MS.prog.triples | 0; }, ico: 'icon_mom' },
+  { id: 'rush', n: '보스 러시', c: '폭군 처치', need: 1, cur: function () { return MS.prog.bossKills | 0; }, ico: 'icon_kills' },
+  { id: 'toad', n: '소환수 · 황금 두꺼비', c: '금화 트리플 누적', need: 15, cur: function () { return MS.prog.coinT | 0; }, ico: 'icon_gold' },
+  { id: 'wake1', n: '릴 각성 1', c: '트리플 누적', need: 60, cur: function () { return MS.prog.triples | 0; }, ico: 'icon_star' },
+  { id: 'abyss', n: '무한 심연', c: '폭군 처치', need: 3, cur: function () { return MS.prog.bossKills | 0; }, ico: 'icon_kills' },
+  { id: 'spirit', n: '소환수 · 별의 정령', c: '피버 누적', need: 10, cur: function () { return MS.prog.fevers | 0; }, ico: 'icon_star' },
+  { id: 'wake2', n: '릴 각성 2', c: '트리플 누적', need: 150, cur: function () { return MS.prog.triples | 0; }, ico: 'icon_star' },
+];
+function nextUnlock() {
+  let best = null, bp = -1;
+  for (const u of UNLOCKS) { if (MS.unl[u.id]) continue; const p = Math.min(1, u.cur() / u.need) + (u.ready ? 1 : 0); if (p > bp) { bp = p; best = u; } }
+  return best;
+}
+function unlocked(id) { return !!MS.unl[id]; }
+// meta chest (node 1): ore 100 -> graded souls; hero+ also gives a free relic level; legend guaranteed every 50
+const CHEST_COST = 100, CHEST_SOULS = [60, 120, 250, 500, 1000, 2500];
+function chestPull() {
+  if (!unlocked('chest')) return false;
+  if (MS.ore < CHEST_COST) { toast('광석 ' + (CHEST_COST - MS.ore) + ' 부족', 'r'); sfx('miss'); return false; }
+  MS.ore -= CHEST_COST; MS.chestPity = (MS.chestPity | 0) + 1;
+  let g = 0, x = Math.random();
+  for (let i = 0; i < 6; i++) { x -= GRADE_P[i]; if (x < 0) { g = i; break; } }
+  if (MS.chestPity >= 50 && g < 4) g = 4;
+  if (g >= 4) MS.chestPity = 0;
+  MS.souls += CHEST_SOULS[g];
+  let extra = '';
+  if (g >= 3) { const R = RELICS.find(function (r) { return MS.relics[r.id] < r.max; }); if (R) { MS.relics[R.id]++; extra = ' · ' + R.name + ' +1'; } }
+  saveMeta(); uiDirty();
+  UI.chestRes = { g: g, t: 0, s: GRADES[g].n + ' 상자 · 영혼 +' + CHEST_SOULS[g] + extra };
+  sfx(g >= 4 ? 'legend' : g >= 3 ? 'hero' : g >= 2 ? 'rare' : 'ding');
+  uiFlash('chest');
+  return g;
+}
+// daily challenge (node 2): one rule per day, seeded run, first clear of the day doubles the souls
+const DAILY = [
+  { id: 0, n: '공백 없는 릴', d: '릴에 공백이 없다 · 적 체력 1.5배' },
+  { id: 1, n: '황금의 날', d: '금화 3배 · 전리품 자주 · 적 피해 1.3배' },
+  { id: 2, n: '광폭', d: '적이 25% 빠르다 · 스핀 게이지 1.3배' },
+];
+function todayKey() { const d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
+function dayIndex() { return Math.floor((Date.now() - new Date().getTimezoneOffset() * 60000) / 86400000); }
+function dailyRule() { return DAILY[dayIndex() % DAILY.length]; }
+let _rnd0 = null;
+function seededRandom(seed) { let a = seed >>> 0; return function () { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+function restoreRandom() { if (_rnd0) { Math.random = _rnd0; _rnd0 = null; } }
+function startDaily() {
+  if (!unlocked('daily')) return false;
+  restoreRandom(); _rnd0 = Math.random; Math.random = seededRandom(dayIndex() * 7919 + 13);
+  G.dailyNext = dailyRule();
+  resetRun();
+  banner('일일 도전', 'y', G.daily.n, 'w', 1.8, 'icon_star');
+  return true;
 }
 function openDecide() {
   G.state = ST_DECIDE; G.decT = 0; if (!(G.clearHp >= 0)) G.clearHp = H.hp / H.mhp;
@@ -422,6 +508,7 @@ function reelUp(k) {
 }
 
 function enterForge() {
+  restoreRandom();
   G.state = ST_FORGE;
   clearPool(ENEMIES); clearPool(PROJ); clearPool(PARTS); clearPool(NUMS); clearPool(ORBS); clearPool(FX); clearPool(RINGS);
   musicSet(false, false);

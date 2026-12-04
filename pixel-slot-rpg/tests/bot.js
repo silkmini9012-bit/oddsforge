@@ -6,12 +6,11 @@ const BOT = () => {
   I.bot = true; I.bx = 0; I.by = 0; G.turbo = 4;
   const tick = () => {
     if (G.state === 0) F.start();
-    if (G.state === 2 && G.wc === 1) {
-      const c = G.cards; let pick = 0;
-      if (H.hp < H.mhp * 0.45) pick = 2; else if (c[1].kind === 1 && H.auras.length < 3) pick = 1; else pick = 0;
-      F.pickCard(pick);
-    }
-    if (G.state !== 1 && G.state !== 2) return;
+    // R7: no card pick; reel pieces / fate bank / stop events are answered the way a player would
+    if (G.piece) F.placePiece(-1, false);
+    if (G.pick) F.fatePick(H.hp < H.mhp * 0.4 ? 2 : 0, false);
+    if (G.state === 9 && G.ev && !G.ev.done && G.ev.rt <= 0 && G.ev.t > 0.6) F.eventChoose(G.ev.id === 'fork' ? (H.hp < H.mhp * 0.5 ? 1 : 0) : G.ev.id === 'altar' ? 2 : (G.ev.spins ? 9 : 0), false);
+    if (G.state !== 1) return;
     let fx = 0, fy = 0, near = 1e9;
     for (const e of F.ENEMIES) {
       if (!e.on || e.st === 4) continue;
@@ -22,7 +21,7 @@ const BOT = () => {
       else if (d < 90) { fx -= dx / d * 0.25; fy -= dy / d * 0.25; }
     }
     for (const o of F.ORBS) { if (!o.on) continue; const dx = o.x - H.x, dy = o.y - H.y, d = Math.hypot(dx, dy) || 1; if (d < 70) { fx += dx / d * 0.6; fy += dy / d * 0.6; } }
-    fx += (97 - H.x) / 120; fy += (185 - H.y) / 160;
+    fx += ((F.AR.x0 + F.AR.x1) / 2 - H.x) / 120; fy += ((F.AR.y0 + F.AR.y1) / 2 + 10 - H.y) / 160;
     const l = Math.hypot(fx, fy); I.bx = l > 0.15 ? fx / l : 0; I.by = l > 0.15 ? fy / l : 0;
     if (F.SLOT.mom > 0) F.trySpin();
     if (near < 12 && H.dashCd <= 0) F.tryDash();

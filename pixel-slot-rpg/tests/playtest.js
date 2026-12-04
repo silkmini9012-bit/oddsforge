@@ -8,8 +8,10 @@ const BOT = () => {
   const F = window.__ff, G = F.G, H = F.H, I = F.input;
   I.bot = true; I.bx = 0; I.by = 0;
   window.__botTick = setInterval(() => {
-    if (G.state === 2 && G.wc === 1) F.pickCard(H.hp < H.mhp * 0.45 ? 2 : (G.cards[1].kind === 1 && H.auras.length < 3 ? 1 : 0));
-    if (G.state !== 1 && G.state !== 2) return;
+    if (G.piece) F.placePiece(-1, false);
+    if (G.pick) F.fatePick(H.hp < H.mhp * 0.4 ? 2 : 0, false);
+    if (G.state === 9 && G.ev && !G.ev.done && G.ev.rt <= 0 && G.ev.t > 0.6) F.eventChoose(G.ev.id === 'fork' ? (H.hp < H.mhp * 0.5 ? 1 : 0) : G.ev.id === 'altar' ? 2 : (G.ev.spins ? 9 : 0), false);
+    if (G.state !== 1) return;
     let fx = 0, fy = 0, near = 1e9;
     for (const e of F.ENEMIES) {
       if (!e.on || e.st === 4) continue;
@@ -18,7 +20,7 @@ const BOT = () => {
       if (d < want) { fx += dx / d * (want - d) / want * 3; fy += dy / d * (want - d) / want * 3; } else if (d < 90) { fx -= dx / d * 0.25; fy -= dy / d * 0.25; }
     }
     for (const o of F.ORBS) { if (!o.on) continue; const dx = o.x - H.x, dy = o.y - H.y, d = Math.hypot(dx, dy) || 1; if (d < 70) { fx += dx / d * 0.6; fy += dy / d * 0.6; } }
-    fx += (97 - H.x) / 120; fy += (185 - H.y) / 160;
+    fx += ((F.AR.x0 + F.AR.x1) / 2 - H.x) / 120; fy += ((F.AR.y0 + F.AR.y1) / 2 + 10 - H.y) / 160;
     const l = Math.hypot(fx, fy); I.bx = l > 0.15 ? fx / l : 0; I.by = l > 0.15 ? fy / l : 0;
     if (F.SLOT.mom > 0 && !(G.state === 1 && H.charges === 2 && !H.evolved && window.__holdEvo)) F.trySpin();
     if (near < 12 && H.dashCd <= 0) F.tryDash();
@@ -53,13 +55,13 @@ const BOT = () => {
   await page.evaluate(() => { clearInterval(window.__botTick); const F = window.__ff; F.god(true); if (F.G.state !== 1) F.start(); F.H.evolved = false; F.H.cls = 'wanderer'; F.H.def = { ...F.H.def }; });
   await page.evaluate(() => { const F = window.__ff; F.start(); F.god(true); F.H.charges = 2; F.SLOT.pity = 4; F.SLOT.mom = 3; F.spawnMany(10); });
   await page.waitForTimeout(800);
-  await page.evaluate(() => { const F = window.__ff; F.SLOT.next[0] = F.SLOT.next[1] = F.SLOT.next[2] = 0; F.trySpin(); });
+  await page.evaluate(() => { const F = window.__ff; F.SLOT.forceSym = 0; F.trySpin(); });
   await page.waitForFunction(() => window.__ff.G.state === 4 && window.__ff.G.evo.t > 0.55, null, { timeout: 5000 });
   await page.screenshot({ path: out + '/r2_3_evolve.png' });
   const evo = await page.evaluate(() => window.__ff.G.evo.cls);
   // boss fight: jump to wave 12
   await page.waitForTimeout(1500);
-  await page.evaluate(() => { const F = window.__ff; for (const e of F.ENEMIES) e.on = false; F.startWave(12); F.G.state = 1; F.G.spawnT = 0; F.H.x = 97; F.H.y = 250; });
+  await page.evaluate(() => { const F = window.__ff; for (const e of F.ENEMIES) e.on = false; F.startWave(12); F.G.state = 1; F.G.spawnT = 0; F.H.x = (F.AR.x0 + F.AR.x1) / 2; F.H.y = F.AR.y1 - 20; });
   await page.evaluate(() => { const F = window.__ff, I = F.input; I.bot = true; window.__holdEvo = false; });
   await page.evaluate(BOT);
   await page.waitForTimeout(7000);

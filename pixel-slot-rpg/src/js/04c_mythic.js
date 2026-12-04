@@ -68,7 +68,7 @@ function updateMythic(dt) {
     if (G.mA <= 0) {
       const t = nearestEnemy(H.x, H.y - 7, 120, null);
       G.mA = t ? 0.8 : 0.2;
-      if (t) { const pr = grab(PROJ); if (pr) { const a = Math.atan2(t.y - t.def.h * 0.4 - (H.y - 8), t.x - H.x); pr.k = 1; pr.x = H.x; pr.y = H.y - 8; pr.vx = Math.cos(a) * 170; pr.vy = Math.sin(a) * 170; pr.t = 0; pr.life = 0.8; pr.dmg = mythicDmg(1.8); pr.m = M.fx_coin; pr.hn = 0; pr.tgt = null; sfx('coin'); } }
+      if (t) { const pr = grabP(); if (pr) { const a = Math.atan2(t.y - t.def.h * 0.4 - (H.y - 8), t.x - H.x); pr.k = 1; pr.x = H.x; pr.y = H.y - 8; pr.vx = Math.cos(a) * 170; pr.vy = Math.sin(a) * 170; pr.t = 0; pr.life = 0.8; pr.dmg = mythicDmg(1.8); pr.m = M.fx_coin; pr.hn = 0; pr.tgt = null; sfx('coin'); } }
     }
   } else if (id === 'maw') {
     G.mA = (G.mA || 0) - dt;
@@ -86,7 +86,7 @@ function mythicOnKill(e) {
   const id = MYTHICS[G.mythic].id;
   if (id === 'harvest') {
     const t = nearestEnemy(e.x, e.y - 6, 90, e);
-    if (t) { const p = grab(PROJ); if (p) { p.k = 0; p.x = e.x; p.y = e.y - 8; p.vx = rnd(-30, 30); p.vy = -50; p.t = 0; p.life = 1.6; p.dmg = mythicDmg(2); p.m = M.fx_skull; p.hn = 0; p.tgt = t; } }
+    if (t) { const p = grabP(); if (p) { p.k = 0; p.x = e.x; p.y = e.y - 8; p.vx = rnd(-30, 30); p.vy = -50; p.t = 0; p.life = 1.6; p.dmg = mythicDmg(2); p.m = M.fx_skull; p.hn = 0; p.tgt = t; } }
     if (Math.random() < 0.3) healHero(1, false);
   }
 }

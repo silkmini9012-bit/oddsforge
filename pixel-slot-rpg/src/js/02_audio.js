@@ -111,7 +111,35 @@ const SFX = {
   buy() { const t = Snd.ctx.currentTime; tone('square', 784, 0, t, 0.06, 0.1); tone('square', 1175, 0, t + 0.06, 0.06, 0.1); tone('square', 1568, 0, t + 0.12, 0.12, 0.1); },
   miss() { const t = Snd.ctx.currentTime; tone('square', 220, 160, t, 0.15, 0.1); },
   boss() { const t = Snd.ctx.currentTime; tone('sawtooth', 55, 40, t, 0.9, 0.25); noiseHit(t, 0.9, 0.2, 'lowpass', 600, 80); },
+  // R7: triple = low thud + a rising 3-note arpeggio in the symbol's key + its own colour
+  thud() { const t = Snd.ctx.currentTime; tone('sine', 60, 38, t, 0.18, 0.5); noiseHit(t, 0.12, 0.3, 'lowpass', 900, 120); },
+  tri0() { triArp(60, 'square'); const t = Snd.ctx.currentTime; noiseHit(t + 0.3, 0.4, 0.22, 'bandpass', 3000, 9000); },
+  tri1() { triArp(55, 'square'); const t = Snd.ctx.currentTime; tone('triangle', 880, 440, t + 0.3, 0.5, 0.16); tone('square', 1320, 660, t + 0.32, 0.4, 0.06); },
+  tri2() { triArp(57, 'sawtooth'); const t = Snd.ctx.currentTime; tone('sawtooth', 220, 110, t + 0.3, 0.6, 0.1); tone('sawtooth', 277, 138, t + 0.3, 0.6, 0.08); },
+  tri3() { triArp(64, 'triangle'); const t = Snd.ctx.currentTime; for (let i = 0; i < 6; i++) tone('sine', mtof(88 + (i % 3) * 4), 0, t + 0.3 + i * 0.07, 0.3, 0.08); },
+  tri4() { triArp(62, 'square'); const t = Snd.ctx.currentTime; for (let i = 0; i < 8; i++) { tone('square', 988 + i * 60, 0, t + 0.3 + i * 0.05, 0.05, 0.07); tone('square', 1319 + i * 60, 0, t + 0.33 + i * 0.05, 0.07, 0.06); } },
+  tri5() { triArp(52, 'triangle'); const t = Snd.ctx.currentTime; tone('sine', 400, 60, t + 0.3, 0.8, 0.2); },
+  ding() { const t = Snd.ctx.currentTime; tone('triangle', 1568, 0, t, 0.25, 0.12); },
+  rare() { const t = Snd.ctx.currentTime; tone('triangle', 1175, 0, t, 0.2, 0.13); tone('triangle', 1568, 0, t + 0.09, 0.3, 0.13); },
+  hero() { const t = Snd.ctx.currentTime; tone('sine', 110, 55, t, 0.3, 0.3); const n = [76, 79, 84]; for (let i = 0; i < 3; i++) tone('square', mtof(n[i]), 0, t + i * 0.08, 0.25, 0.12); },
+  legend() { const t = Snd.ctx.currentTime; tone('sine', 98, 49, t, 0.4, 0.32); const n = [72, 76, 79, 84, 88]; for (let i = 0; i < 5; i++) tone('square', mtof(n[i]), 0, t + i * 0.07, 0.35, 0.12); tone('triangle', mtof(96), 0, t + 0.4, 0.8, 0.1); },
+  myth() { const t = Snd.ctx.currentTime; tone('sawtooth', 65, 33, t, 0.8, 0.25); const n = [69, 73, 76, 81, 85, 88]; for (let i = 0; i < 6; i++) { tone('triangle', mtof(n[i]), 0, t + i * 0.09, 0.9, 0.09); tone('sine', mtof(n[i] + 12), 0, t + i * 0.09, 0.9, 0.05); } noiseHit(t + 0.5, 0.8, 0.15, 'bandpass', 2000, 8000); },
 };
+function triArp(root, type) {
+  const t = Snd.ctx.currentTime;
+  const n = [root + 12, root + 16, root + 19];
+  for (let i = 0; i < 3; i++) tone(type, mtof(n[i]), 0, t + 0.08 + i * 0.07, 0.22, 0.14);
+}
+// absorb combo: one semitone higher per pickup (12 steps), then a shimmer
+function sfxCombo(n) {
+  if (!sndOk() || Snd.muted) return;
+  const t = Snd.ctx.currentTime; if (t - Snd.lastTick < 0.03) return; Snd.lastTick = t;
+  try {
+    const k = Math.min(12, n - 1);
+    tone('square', 988 * Math.pow(2, k / 12), 0, t, 0.05, 0.07);
+    if (n === 13) { for (let i = 0; i < 4; i++) tone('triangle', 1976 * Math.pow(2, i / 12 * 4), 0, t + 0.04 + i * 0.04, 0.12, 0.06); }
+  } catch (e) { /* ignore */ }
+}
 function sfx(name) { if (sndOk() && !Snd.muted) { try { SFX[name](); } catch (e) { /* ignore */ } } }
 
 /* ---- BGM: 16-step patterns, A minor, A/B sections; boss theme at 1.5x tempo ---- */

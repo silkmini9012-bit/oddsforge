@@ -104,6 +104,8 @@ function drawEnemy(e) {
   if (d.fly && e.st !== E_DIE) yo = -6 + Math.sin(G.time * 6 + e.wob) * 1.5;
   sprA(meta, t, e.x, e.y + yo, flip, e.flash > 0, true);
   if (e.st === E_DIE) return;
+  if (e.stunT > 0) for (let k = 0; k < 3; k++) { const a = G.time * 6 + k * 2.09; rectP(e.x + Math.cos(a) * 5 + camX, e.y - d.h - 3 + Math.sin(a) * 2 + camY, 1, 1, k === 1 ? C.CR : C.YL); }
+  if (e.gob) ringP(e.x, e.y - 2, 9, C.YL, 2, G.time * 40, true);
   if (e.vr) {
     const sm = e.vr === 1 ? M.sparkle_gold : M.sparkle_void;
     const ph = (G.time * 3 + e.wob) % 1;
@@ -141,6 +143,7 @@ function drawHero() {
   const bobX = (H.st === H_RUN && H.dir === 0) ? Math.round(Math.sin(H.at * 12 * Math.PI / 3) * 1.5) * H.face : 0;
   if (!blink) sprA(m, H.at, H.x + bobX, H.y, flip, H.flash > 0 || (H.absorbT > 0 && (((G.time * 20) | 0) & 1)), true);
   if (H.shield > 0 && H.st !== H_DEAD) ringP(H.x, H.y - 8, 12, C.B3, 2, G.time * 30, true);
+  if (H.guardT > 0 && H.st !== H_DEAD) { ringP(H.x, H.y - 8, 15, C.B3, 1, G.time * 60, true); ringP(H.x, H.y - 8, 17, C.CR, 3, -G.time * 40, true); }
   if (H.rushT > 0 && Math.random() < 0.5) particle(H.x + rnd(-8, 8), H.y - rnd(0, 20), 0, -20, 0, 0.4, Math.random() < 0.5 ? C.YL : C.V2, 1);
   if (H.absorbT > 0) ringP(H.x, H.y - 8, 4 + H.absorbT * 30, C.V2, 1, G.time * 50, true);
 }
@@ -177,11 +180,6 @@ function drawWorld() {
   drawFloor();
   // hazards
   for (let i = 0; i < HAZ.length; i++) { const h = HAZ[i]; if (h.on) sprA(M.fx_fire, h.t + i * 0.1, h.x, h.y, false, false, true); }
-  // next-wave telegraph during breather
-  if (G.state === ST_WAVE_CLEAR && G.wc === 2) {
-    const n = Math.min(G.qLen, 10);
-    for (let i = 0; i < n; i++) { const q = G.queue[i]; sprA(M.telegraph, G.time + i * 0.2, q.x, q.y - 4, false, false, true); }
-  }
   // shadows
   for (let i = 0; i < ENEMIES.length; i++) {
     const e = ENEMIES[i];
@@ -189,12 +187,15 @@ function drawWorld() {
     spr(M[e.def.sh], 0, e.x, e.y + 1, false, false, true);
   }
   if (H.st !== H_DEAD || H.at < 0.5) spr(M.shadow_hero, 0, H.x, H.y + 1, false, false, true);
-  // orbs
+  // orbs (R7: graded spoils stand in a light pillar of their grade colour)
   for (let i = 0; i < ORBS.length; i++) {
     const o = ORBS[i]; if (!o.on) continue;
-    if (o.life - o.t < 3 && (((G.time * 10) | 0) & 1)) continue;
-    const m = o.k === 0 ? M.fx_coin : o.k === 1 ? M.fx_heal : o.k === 2 ? M.gem_core : o.k === 3 ? M.gem_gamble : M['mote_' + AB[o.ab].id];
+    if (o.life - o.t < 3 && !o.pull && (((G.time * 10) | 0) & 1)) continue;
+    if (o.k === 6 || o.k === 7) { drawLoot(o, i); continue; }
+    if (o.k === 8) { drawPieceOrb(o); continue; }
+    const m = o.k === 0 ? M.fx_coin : o.k === 1 ? M.fx_heal : o.k === 2 ? M.gem_core : o.k === 3 ? M.gem_gamble : o.k === 5 ? M.fx_star : M['mote_' + AB[o.ab].id];
     sprA(m, o.t + i * 0.1, o.x, o.y - o.z - (o.k === 4 ? 4 + Math.sin(G.time * 4) * 2 : 0), false, false, true);
+    if (o.k === 5) ringP(o.x, o.y - o.z - 3, 5, C.V2, 2, G.time * 40, true);
   }
   // rings beneath actors
   for (let i = 0; i < RINGS.length; i++) {
@@ -206,6 +207,7 @@ function drawWorld() {
   // actors (y-sorted)
   insertSort();
   for (let i = 0; i < sortN; i++) { const a = SORT[i]; if (a === H) drawHero(); else drawEnemy(a); }
+  drawMinions();
   drawAuras();
   // projectiles
   for (let i = 0; i < PROJ.length; i++) {
@@ -243,11 +245,14 @@ function drawWorld() {
     const n = NUMS[i]; if (!n.on) continue;
     const pop = n.t < 0.017 ? -1 : 0;
     v.globalAlpha = n.t < 0.25 ? 1 : Math.max(0, 1 - (n.t - 0.25) / 0.25);
-    text(n.s, n.x + camX, n.y + camY + pop, n.col, 1, 1);
+    text(n.s, n.x + camX, n.y + camY + pop, n.col, 1, n.sc || 1);
     v.globalAlpha = 1;
   }
+  // absorb combo counter over the hero
+  if (G.comboShow > 0 && G.combo >= 3) text('+' + G.combo, H.x + camX, H.y - 34 + camY, G.combo >= 13 ? 'y' : 'w', 1, 1);
   // vignette + tints
   v.drawImage(vignCv, 0, ARENA_TOP);
+  drawEdge();
   if (H.rushT > 0) {
     v.globalAlpha = 0.16 + 0.05 * Math.sin(G.time * 10);
     v.fillStyle = PAL[C.V1]; v.fillRect(0, ARENA_TOP, VW, ARENA_BOT - ARENA_TOP);
@@ -325,6 +330,7 @@ function render() {
   resetV();
   metaStateGuard();
   rectP(0, 0, VW, VH, C.K);
+  setBattleView(spritesReady && G.state !== ST_TITLE && G.state !== ST_FORGE && G.state !== ST_CODEX);
   if (!spritesReady) { present(); return; }
   if (G.state === ST_TITLE) drawTitleBg();
   else if (G.state === ST_FORGE) drawHubBg();
@@ -332,9 +338,10 @@ function render() {
     drawWorld();
     if (G.flash > 0) { v.globalAlpha = Math.min(G.flashFull ? 0.95 : 0.6, G.flash * 2); rectP(0, 0, VW, VH, G.flashCol); v.globalAlpha = 1; } else G.flashFull = false;
     if (G.state === ST_EVOLVE) drawEvolveFx();
-    else if ((G.state === ST_WAVE_CLEAR && G.wc === 1) || G.state === ST_DECIDE || G.state === ST_GAMEOVER) dimAll(0.5);
+    else if (G.state === ST_DECIDE || G.state === ST_GAMEOVER) dimAll(0.5);
+    else if (G.state === ST_EVENT) dimAll(0.35);
     resetV(); camX = 0; camY = 0;
-    if (G.state === ST_RUN || G.state === ST_WAVE_CLEAR) drawStick();
+    if (G.state === ST_RUN) drawStick();
   }
   resetV();
   drawDebug();
@@ -346,5 +353,51 @@ function present() {
   ctx.globalAlpha = 1;
   ctx.globalCompositeOperation = 'source-over';
   noSmooth(ctx);
-  ctx.drawImage(view, 0, 0, VW * SCALE, VH * SCALE);
+  if (BVIEW.on) ctx.drawImage(view, BVIEW.bx, BVIEW.by, BVIEW.bw, BVIEW.bh, 0, 0, BVIEW.bw * SCALE, BVIEW.bh * SCALE);
+  else ctx.drawImage(view, 0, 0, VW * SCALE, VH * SCALE);
+}
+
+/* ---------------- R7 world pieces ---------------- */
+// graded spoil: a light pillar of the grade colour, height by grade (mythic reaches the top of the screen)
+function drawLoot(o, i) {
+  const g = o.val | 0, G6 = GRADES[g], x = o.x + camX, y = o.y - o.z + camY;
+  const fl = ((G.time * 12 + i) | 0) & 1;
+  if (G6.h > 0) {
+    const h = Math.min(G6.h, y - BVIEW.by), w = g >= 4 ? 3 : g >= 3 ? 2 : 1;
+    v.globalAlpha = 0.35 + 0.15 * fl; rectP(x - w - 1, y - h, w * 2 + 2, h, G6.pc); v.globalAlpha = 0.85; rectP(x - (w >> 1), y - h, Math.max(1, w), h, C.CR); v.globalAlpha = 1;
+    if (g >= 4) ringP(o.x, o.y, 8 + Math.sin(G.time * 5) * 2, G6.pc, 1, G.time * 30, true);
+    if (g >= 2 && Math.random() < 0.2 * g) particle(o.x + rnd(-3, 3), o.y - rnd(0, h * 0.6), 0, -24, 0, 0.5, G6.pc, 1);
+  }
+  if (o.k === 7) { // chest
+    rectP(x - 5, y - 7, 10, 7, C.BR1); rectP(x - 5, y - 8, 10, 2, C.BR2); rectP(x - 1, y - 6, 2, 3, G6.pc);
+    rectP(x - 5, y - 8, 10, 1, C.K); rectP(x - 6, y - 7, 1, 7, C.K); rectP(x + 5, y - 7, 1, 7, C.K);
+  } else {
+    const m = g >= 3 ? M.gem_gamble : M.gem_core;
+    sprA(m, o.t + i * 0.1, o.x, o.y - o.z, false, false, true);
+  }
+}
+function drawPieceOrb(o) {
+  const y = o.y - o.z - 2 + Math.sin(G.time * 5) * 1.5;
+  ringP(o.x, y - 4, 7, C.B3, 1, G.time * 50, true);
+  const s = o.ab, m = M[SYM_SPR[s]];
+  if (m) { const f = m.frames[0]; v.drawImage(sheet, f[0], f[1], f[2], f[3], Math.round(o.x - 6 + camX), Math.round(y - 10 + camY), 12, 12); }
+}
+function drawMinions() {
+  const m = EM[2][0];
+  for (let i = 0; i < MINIONS.length; i++) {
+    const q = MINIONS[i]; if (!q.on) continue;
+    const left = q.life - q.t;
+    if (left < 1 && (((G.time * 12) | 0) & 1)) continue;
+    spr(M.shadow_s, 0, q.x, q.y + 1, false, false, true);
+    sprA(q.atk && q.at < 0.25 ? m.attack : m.run, q.atk ? q.at : G.time + i * 0.2, q.x, q.y, q.face < 0, false, true);
+    ringP(q.x, q.y, 6, C.G3, 2, G.time * 30 + i * 7, true);
+  }
+}
+// the arena edge (the zoomed window crops the side walls): a dark dithered frame + red pulse while an elite raid is warned
+function drawEdge() {
+  if (!BVIEW.on) return;
+  const x0 = BVIEW.bx, x1 = BVIEW.bx + BVIEW.bw, y1 = BVIEW.by + BVIEW.bh;
+  v.globalAlpha = 0.5; rectP(x0, BVIEW.by, 3, BVIEW.bh, C.K); rectP(x1 - 3, BVIEW.by, 3, BVIEW.bh, C.K); rectP(x0, y1 - 4, BVIEW.bw, 4, C.K); v.globalAlpha = 1;
+  if (G.raidT > 0 && (((G.time * 6) | 0) & 1)) { rectP(x0, BVIEW.by, BVIEW.bw, 2, C.R3); rectP(x0, y1 - 2, BVIEW.bw, 2, C.R3); rectP(x0, BVIEW.by, 2, BVIEW.bh, C.R3); rectP(x1 - 2, BVIEW.by, 2, BVIEW.bh, C.R3); }
+  if (G.feverT > 0) { const c = [C.R3, C.OR, C.YL, C.G3, C.B3, C.V2][((G.time * 10) | 0) % 6]; rectP(x0, BVIEW.by, BVIEW.bw, 1, c); rectP(x0, y1 - 1, BVIEW.bw, 1, c); rectP(x0, BVIEW.by, 1, BVIEW.bh, c); rectP(x1 - 1, BVIEW.by, 1, BVIEW.bh, c); }
 }

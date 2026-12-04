@@ -13,11 +13,23 @@ const C = {
   K: 0, D1: 1, D2: 2, D3: 3, P1: 4, P2: 5, P3: 6, L1: 7, L2: 8, CR: 9, R0: 10, R1: 11, R2: 12, R3: 13, OR: 14, YL: 15,
   V2: 16, V1: 17, G1: 18, G2: 19, G3: 20, B0: 21, B1: 22, B2: 23, B3: 24, BR0: 25, BR1: 26, BR2: 27, BR3: 28, M1: 29, PK: 30, SV: 31
 };
-// play field bounds (feet positions)
-const AR = { x0: 10, y0: 46, x1: 185, y1: 372 }; // R6: the canvas fills the screen (no console strip), so the arena runs to the bottom
-const HAR = { x0: AR.x0 + 8, y0: AR.y0 + 8, x1: AR.x1 - 8, y1: AR.y1 - 8 }; // hero is clamped 8px inside the arena
-const SAR = { x0: AR.x0 + 6, y0: AR.y0 + 4, x1: AR.x1 - 6, y1: AR.y1 - 10 }; // spawn rect: visible, above the console
+// play field bounds (feet positions). R7: the battle shows a zoomed window (top 66% of the screen,
+// 15% bigger sprites); the arena is recomputed from that window in resize() (layoutArena).
+const AR = { x0: 16, y0: 44, x1: 179, y1: 252 };
+const HAR = { x0: 24, y0: 52, x1: 171, y1: 244 };  // hero is clamped 8px inside the arena
+const SAR = { x0: 22, y0: 48, x1: 173, y1: 242 };  // spawn rect
 const ARENA_TOP = 24, ARENA_BOT = 422;
+const PANEL_FR = 0.34, BATTLE_ZOOM = 1.15;          // slot panel = bottom 34% of the screen
+// battle window into the 195x422 view buffer: source rect (bx,by,bw,bh) in virtual px
+const BVIEW = { on: false, bx: 13, by: 18, bw: 170, bh: 243, s: 2.3 };
+function layoutArena() {
+  AR.x0 = BVIEW.bx + 3; AR.x1 = BVIEW.bx + BVIEW.bw - 3;
+  AR.y0 = BVIEW.by + 26; AR.y1 = BVIEW.by + BVIEW.bh - 9;
+  HAR.x0 = AR.x0 + 8; HAR.y0 = AR.y0 + 8; HAR.x1 = AR.x1 - 8; HAR.y1 = AR.y1 - 8;
+  SAR.x0 = AR.x0 + 6; SAR.y0 = AR.y0 + 4; SAR.x1 = AR.x1 - 6; SAR.y1 = AR.y1 - 10;
+}
+function arenaCX() { return (AR.x0 + AR.x1) / 2; }
+function arenaCY() { return (AR.y0 + AR.y1) / 2; }
 
 const canvas = document.getElementById('c');
 const ctx = canvas.getContext('2d', { alpha: false });
@@ -35,16 +47,41 @@ function resize() {
   DPR = Math.max(1, window.devicePixelRatio || 1);
   const cw = window.innerWidth, ch = window.innerHeight;
   const s = Math.max(cw / VW, ch / VH);                // cover: no letterbox, the overflow is cropped evenly
-  SCALE = Math.max(1, Math.ceil(s * DPR - 0.01));      // integer backing scale (crisp pixels)
-  canvas.width = VW * SCALE;
-  canvas.height = VH * SCALE;
-  VIEWP.s = s; VIEWP.w = VW * s; VIEWP.h = VH * s;
-  VIEWP.ox = Math.round((cw - VIEWP.w) / 2); VIEWP.oy = Math.round((ch - VIEWP.h) / 2);
+  // battle window: same width basis zoomed 15%, height = the screen above the slot panel
+  // pick an integer device-pixel scale near the 15% zoom (crisp pixels on phones); DPR 1 keeps the exact zoom
+  let sb = s * BATTLE_ZOOM;
+  const kz = Math.round(sb * DPR);
+  if (kz >= s * DPR * 1.1 && kz <= s * DPR * 1.3) sb = kz / DPR;
+  else { const ku = Math.ceil(s * DPR * 1.1); if (ku <= s * DPR * 1.3) sb = ku / DPR; }
+  const arenaCss = ch * (1 - PANEL_FR);
+  BVIEW.s = sb;
+  BVIEW.bw = Math.min(VW, Math.ceil(cw / sb));
+  BVIEW.bx = Math.max(0, Math.round(VW / 2 - BVIEW.bw / 2));
+  BVIEW.bh = Math.min(VH - BVIEW.by, Math.ceil(arenaCss / sb));
+  layoutArena();
+  if (BVIEW.on) {
+    SCALE = Math.max(1, Math.ceil(sb * DPR - 0.001));
+    canvas.width = BVIEW.bw * SCALE; canvas.height = BVIEW.bh * SCALE;
+    VIEWP.s = sb; VIEWP.w = BVIEW.bw * sb; VIEWP.h = BVIEW.bh * sb;
+    VIEWP.ox = Math.round((cw - VIEWP.w) / 2); VIEWP.oy = 0;
+  } else {
+    SCALE = Math.max(1, Math.ceil(s * DPR - 0.01));      // integer backing scale (crisp pixels)
+    canvas.width = VW * SCALE; canvas.height = VH * SCALE;
+    VIEWP.s = s; VIEWP.w = VW * s; VIEWP.h = VH * s;
+    VIEWP.ox = Math.round((cw - VIEWP.w) / 2); VIEWP.oy = Math.round((ch - VIEWP.h) / 2);
+  }
   canvas.style.width = VIEWP.w + 'px';
   canvas.style.height = VIEWP.h + 'px';
   canvas.style.left = VIEWP.ox + 'px';
   canvas.style.top = VIEWP.oy + 'px';
   noSmooth(ctx);
+}
+function setBattleView(on) { if (BVIEW.on !== on) { BVIEW.on = on; resize(); } }
+// world (virtual) -> css px on screen
+function worldToScreen(x, y, out) {
+  if (BVIEW.on) { out[0] = VIEWP.ox + (x - BVIEW.bx) * VIEWP.s; out[1] = VIEWP.oy + (y - BVIEW.by) * VIEWP.s; }
+  else { out[0] = VIEWP.ox + x * VIEWP.s; out[1] = VIEWP.oy + y * VIEWP.s; }
+  return out;
 }
 
 /* ---------------- sprites ---------------- */
@@ -194,5 +231,6 @@ const input = {
 };
 // window px -> virtual px under the cover fit (offset + scale; works for the cropped edges too)
 function toView(e) {
-  return [(e.clientX - VIEWP.ox) / VIEWP.s, (e.clientY - VIEWP.oy) / VIEWP.s];
+  const ox = BVIEW.on ? BVIEW.bx : 0, oy = BVIEW.on ? BVIEW.by : 0;
+  return [(e.clientX - VIEWP.ox) / VIEWP.s + ox, (e.clientY - VIEWP.oy) / VIEWP.s + oy];
 }
