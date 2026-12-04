@@ -134,7 +134,7 @@ function flash(col, a) { G.flash = Math.max(G.flash, a || 0.25); G.flashCol = co
 
 /* ---------------- hero stats ---------------- */
 function heroDmgMult() {
-  return metaDmgMult() * (1 + 0.08 * H.cores[CO_ATK]) * (H.buffDmgT > 0 ? 1.2 : 1) * (H.rushT > 0 ? 2 : 1) * aiDmgMul() * rrDmg();
+  return metaDmgMult() * (1 + 0.08 * H.cores[CO_ATK]) * (H.buffDmgT > 0 ? 1.2 : 1) * (H.rushT > 0 ? 2 : 1) * aiDmgMul() * rrDmg() * gearDmg();
 }
 function critChance() { return 0.05 + 0.1 * H.cores[CO_CRIT] + (H.buffCritT > 0 ? 0.25 : 0); }
 function heroSpeed() { return H.def.spd * (1 + 0.15 * H.cores[CO_SWIFT]) * aiSpdMul() * rrSpd(); }
@@ -159,7 +159,7 @@ function resetRun() {
   G.deadT = 0; G.victory = false; G.victoryT = 0; G.bossDie = 0; G.flashFull = false; G.burst = 0; G.goT = 0; G.newBest = false; G.bossRef = null; G.echoT = 0;
   G.banner.t = 99; G.toast.t = 99; msgReset(); explReset(); G.focusT = 0; G.sres = null; G.breakT = 0; G.stats = newStats(); G.dmg.fill(0);
   G.waveT = 0; G.spawnAcc = 0; G.ct = 0; G.lastBoom = 0; G.lastTriT = 0; G.lastSpinT = -1; G.lastGSpin = -1; G.feverT = 0; G.feverAcc = 0; G.stormT = 0; G.stormN = 0; G.chainT = 0; G.healKillT = 0;
-  G.altarT = 0; G.riskT = 0; G.zoomT = 0; G.lootSlowT = 0; G.slowT = 0; G.pick = null; G.piece = null; G.pieceQ = 0; G.pieceNext.length = 0; G.ev = null;
+  G.altarT = 0; G.riskT = 0; G.zoomT = 0; G.lootSlowT = 0; G.slowT = 0; G.pick = null; G.piece = null; G.pieceQ = 0; G.pieceNext.length = 0; G.ev = null; partyReset(); gearReset(); clsReset(); G.clsPend = false;
   G.evOrder = shuffleEvents(); G.evIdx = 0; G.combo = 0; G.comboT = 0; G.gobPending = 0; G.raidT = 0; G.raidWarn = 0; G.lootShow = null; G.cards = []; G.triBig = null; G.multPop = 0; G.nearT = 0; G.reelHi = null;
   clearPool(MINIONS);
   H.x = 97; H.y = 200; H.cls = 'wanderer'; H.def = CLASSES.wanderer; H.mhp = H.def.hp; H.hp = H.mhp; H.shield = 0;
@@ -206,6 +206,7 @@ function startWave(w) {
   G.wave = clamp(w, 1, WAVE_COUNT);
   G.waveT = 0; G.pieceGiven = false; G.combatEv = false; G.waveSp = 0; G.waveN = WAVE_N[G.wave - 1]; G.breakT = 0; G.waveLeft = G.waveN; G.travel = false;
   if (G.wave === 2) explain('wave');
+  if (G.wave === 4 && !H.evolved) G.clsPend = true;   // R10-3: the class choice
   G.qLen = 0; G.qIdx = 0;
   if (W.boss) { const q = G.queue[G.qLen++]; q.t = T_BOSS; bossPoint(q); q.vr = 0; }
   if (W.el) for (let i = 0; i < W.el.length; i++) { const q = G.queue[G.qLen++]; q.t = W.el[i]; edgePoint(q); q.vr = 0; }
@@ -234,11 +235,11 @@ function spawnEnemy(t, x, y, vr) {
   if (G.riskT > 0 && !d.boss) hp *= 1.3;
   if (G.daily && G.daily.id === 0) hp *= 1.5;
   e.hp = e.mhp = Math.round(hp);
-  e.dmg = (d.boss ? d.dmg : d.dmg * waveDmgM(w)) * DEPTH_DMG[di];
+  e.dmg = (d.boss ? Math.max(d.dmg, BOSS_FR * H.mhp) : d.dmg * waveDmgM(w)) * DEPTH_DMG[di];   // R10-3: the tyrant's blow is a share of the hero's max HP (an HP stack does not trivialise it)
   e.spd = d.spd * waveSpdM(w) * (vr === 2 ? 0.85 : 1) * (di >= 2 ? 1.15 : 1);
   if (G.daily && G.daily.id === 1) e.dmg *= 1.3;
   if (G.daily && G.daily.id === 2) e.spd *= 1.25;
-  e.prac = false; e.fateA = false; e.bt = 0; e.enr = 0; e.dmg0 = e.dmg; e.stunT = 0; e.gob = false; e.gobT = 0;
+  e.prac = false; e.fateA = false; e.lastS = 0; e.tauntT = 0; e.bt = 0; e.enr = 0; e.dmg0 = e.dmg; e.stunT = 0; e.gob = false; e.gobT = 0;
   e.st = E_SPAWN; e.at = 0; e.cd = rnd(0.3, 1); e.struck = false; e.flash = 0; e.face = x < H.x ? 1 : -1;
   e.chest = 0; e.skip = 0;
   e.slowT = 0; e.auraCd.fill(0); e.dashHit = -1; e.wob = Math.random() * 6.28; e.pulse = 2.2; e.ph = 1;
@@ -259,6 +260,13 @@ function spawnEnemy(t, x, y, vr) {
 function damageEnemy(e, dmg, crit, kx, ky, melee) {
   if (!e.on || e.st === E_DIE || e.st === E_SPAWN) return false;
   dmg = fin(dmg, 0);
+  if (e.def.boss && dmg > 0) {   // R10-3: the tyrant takes at most BOSS_CAP of its HP per second at full rate (the rest at BOSS_OVER) — no 6 s kills
+    if (!(G.time - (e.capT || 0) < 1)) { e.capT = G.time; e.capD = 0; }
+    const room = Math.max(0, BOSS_CAP * e.mhp - e.capD);
+    if (dmg > room) dmg = room + Math.min((dmg - room) * BOSS_OVER, 0.02 * e.mhp);
+    if (e.lastS !== 2) dmg = Math.min(dmg, Math.max(0, e.hp - e.mhp * (BOSS_LAST_AT - 0.01)));   // the last stand cannot be skipped
+    e.capD += dmg;
+  }
   G.dmg[DSRC] += Math.min(dmg, Math.max(0, e.hp));
   e.hp -= dmg; e.flash = 0.05;
   if (e.gob && dmg > 0 && Math.random() < 0.6) orb(0, e.x, e.y - 4, Math.max(1, G.wave), 0);
@@ -304,6 +312,7 @@ function killEnemy(e) {
 function healHero(a, show) {
   if (H.st === H_DEAD) return;
   const before = H.hp;
+  if (G.wave >= WAVE_COUNT && G.bossRef) a *= BOSS_HEAL;   // R10-3: in the tyrant's room healing is halved (said on its banner)
   H.hp = Math.min(H.mhp, H.hp + fin(a, 0));
   if (show && H.hp - before >= 1) num(H.x, H.y - 24, H.hp - before, 'g', 1);
 }
@@ -312,12 +321,12 @@ function hurtHero(dmg, src, fx_, fy_) {
   if (H.st === H_DEAD || H.iT > 0 || H.dashT > 0 || H.guardT > 0 || G.state !== ST_RUN || tutHold() || G.bonusT > 0) return;
   dmg = fin(dmg, 0);
   const orig = dmg;
+  dmg *= mythicDmgTaken() * wardMul() * rrTaken() * gearTaken() * tensionMul(H.hp / H.mhp, G.wave);   // R10-3: multipliers first, then the shield
   if (H.shield > 0) {
     if (H.cls === 'warden') dmg *= 0.6;
     const ab = Math.min(H.shield, dmg); H.shield -= ab; dmg -= ab;
     if (ab > 0) numS(H.x, H.y - 28, '-' + Math.round(ab), 'w');
   }
-  dmg *= mythicDmgTaken() * wardMul() * rrTaken();
   G.lastHit = src && src.def ? (src.def.boss ? 'boss' : src.def.elite ? 'elite' : src.def.ranged ? 'ranged' : 'swarm') : (fx_ !== undefined ? 'ranged' : G.lastHit);
   if (dmg > 0) { G.noHitT = 0; aiOnHurt(); }
   H.hp -= dmg; H.iT = 0.6; H.flash = 0.08;
@@ -700,7 +709,9 @@ function updateEnemies(dtR) {
     if (e.cd > 0) e.cd -= dt;
     const d = e.def;
     let sp = e.spd * (e.slowT > 0 ? 0.55 : 1);
-    const dx = H.x - e.x, dy = H.y - e.y;
+    let tgx = H.x, tgy = H.y;                 // R10-3: a taunted elite chases the keeper
+    if (e.tauntT > 0) { e.tauntT -= dt; if (COMP.on) { tgx = COMP.x; tgy = COMP.y + 3; } }
+    const dx = tgx - e.x, dy = tgy - e.y;
     const dist = Math.sqrt(dx * dx + dy * dy) || 0.001;
     if (slowField && dist < 38) sp *= 0.55;
     // knockback integration
@@ -776,6 +787,26 @@ function updateBoss(e, dt, dx, dy, dist, sp) {
     e.ph = 2; e.tA = 1.2; e.m = EMB2; banner('폭군 2단계', 'r', '공격이 더 거세진다', 'o', 1.4, 'icon_kills', 3); sfx('boss'); shake(0.6); flash(C.R3, 0.35);
     summon(e, 4);
     // (R5) no free heal at phase 2: the comeback comes from LAST STAND / FATE ALIGNS / FATE HAND
+  }
+  // R10-3 the last stand: at 15% HP the tyrant telegraphs one blow nobody dodges — 30% of max HP and at least down to 22% (the brink) (a shield breaks
+  // on it and soaks a little), never lethal (it leaves at least 5%). Every clear passes through it: the finish is always close.
+  if (!e.lastS && e.hp > 0 && e.hp < e.mhp * BOSS_LAST_AT) {
+    e.lastS = 1; e.lastT = 1.4;
+    banner('폭군의 최후 발악', 'r', '체력을 벼랑 끝까지 몰아붙인다 · 보호막이 조금 덜어 준다', 'o', 1.4, 'icon_kills', 3); sfx('boss'); shake(0.5);
+  }
+  if (e.lastS === 1) {
+    e.lastT -= dt;
+    if (Math.random() < 0.6) particle(e.x + rnd(-14, 14), e.y - rnd(0, 30), 0, -40, 0, 0.5, C.R3, 2);
+    if (e.lastT <= 0) {
+      e.lastS = 2;
+      ring(e.x, e.y - 10, 6, 200, 0.7, C.R3, 0); flash(C.R3, 0.45); shake(1); sfx('thud');
+      if (H.st !== H_DEAD) {
+        let d = Math.max(BOSS_LAST * H.mhp, H.hp - BOSS_BRINK * H.mhp);   // to the brink: at most BOSS_BRINK of max HP is left (above the shield)
+        const ab = Math.min(H.shield, d, BOSS_SHIELD * H.mhp); H.shield = 0; d -= ab;   // the shield breaks, soaking at most BOSS_SHIELD
+        d = Math.min(d, Math.max(0, H.hp - H.mhp * 0.05));
+        if (d > 0) { H.hp -= d; H.flash = 0.12; num(H.x, H.y - 24, d, 'r', 2); G.lastHit = 'boss'; }
+      }
+    }
   }
   // R6 enrage: from 45 s, +10% attack every 5 s
   e.bt += dt;
@@ -989,7 +1020,11 @@ function startEvolve(r) {
     for (let s = 0; s < 4; s++) if (H.counts[s] > bc) { bc = H.counts[s]; best = s; }
     dom = best;
   }
-  const cls = CLASS_BY_SYM[dom];
+  evolveTo(CLASS_BY_SYM[dom]);
+}
+// R10-3: the class the player picked at wave 4 (the cut is the same as before)
+function evolveTo(cls) {
+  if (H.evolved || !CLASSES[cls]) return;
   H.evolved = true; H.charges = 3;
   G.evo.t = 0; G.evo.cls = cls;
   const old = H.cls;
@@ -1087,7 +1122,7 @@ function waveEnd() {
 function nextWave() {
   const w = G.wave;
   startWave(w + 1);
-  banner(G.wave + ' 웨이브', G.wave === WAVE_COUNT ? 'r' : 'y', G.wave === WAVE_COUNT ? '폭군이 깨어난다' : '적 ' + G.waveN + '마리', 'w', 1.2, undefined, 3);
+  banner(G.wave + ' 웨이브', G.wave === WAVE_COUNT ? 'r' : 'y', G.wave === WAVE_COUNT ? '폭군이 깨어난다 · 이 방에서는 회복 절반' : '적 ' + G.waveN + '마리', 'w', 1.2, undefined, 3);
   if (G.wave === WAVE_COUNT) { healHero(H.mhp * BOSS_REST_HEAL, true); }   // R10-2: forks / altars live on the map now (no stop events)
 }
 
@@ -1130,12 +1165,16 @@ function update(dt) {
   if (G.state === ST_GAMEOVER) { G.goT += dt; updateMisc(dt); updateOrbs(dt); return; }
   if (G.state === ST_EVOLVE) { updateEvolve(dt); updateMisc(dt); return; }
   if (G.state === ST_EVENT) { updateEvent(dt); updateMisc(dt); updateOrbs(dt); return; }
+  if (G.state === ST_CLASS) { clsUpdate(rdt); return; }
+  askUpdate(rdt); gearTick(rdt);
+  if (G.clsPend && G.state === ST_RUN && !TF.on && !EXPL.cur && !G.travel) { G.clsPend = false; if (clsOpen()) return; }
   if (G.hitstop > 0) { G.hitstop -= dt; return; }
   // RUN (G.ct = combat clock: the 30 s triple promise and boom gaps are measured in fighting time)
   G.ct += dt;
   tutUpdate(dt);
   aiUpdate(dt);
   compUpdate(dt, rdt);
+  partyUpdate(dt); partyTick(dt);
   brainUpdate(dt);
   gaugeAdd(GAUGE_TIME * dt);
   updateHero(dt);

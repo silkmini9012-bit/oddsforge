@@ -7,7 +7,7 @@ function rackMult() { return 1; }
 function powerValue() {
   const auraF = 1 + 0.25 * H.auras.length + (G.mythic >= 0 ? 0.8 : 0);
   const hpF = H.mhp / Math.max(1, heroMaxHpBase(H.cls));
-  return Math.round(metaPower() * (H.def.dmg / 10) * (1 + 0.08 * H.cores[CO_ATK]) * auraF * hpF);
+  return Math.round(metaPower() * (H.def.dmg / 10) * (1 + 0.08 * H.cores[CO_ATK]) * auraF * hpF * gearDmg());
 }
 function powerBump() { const p = powerValue(); if (G.powerShown && p > G.powerShown) { G.powerUpT = 1.5; G.powerFrom = G.powerShown; } G.powerShown = p; }
 

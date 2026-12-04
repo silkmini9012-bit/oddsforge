@@ -272,10 +272,11 @@ function uiSync() {
   show('title', st === ST_TITLE);
   if (st === ST_TITLE) setTxt($('snd'), 'snd', Snd.muted ? '소리 꺼짐' : '소리 켜짐');
   show('hub', st === ST_FORGE);
-  const battle = st === ST_RUN || st === ST_EVOLVE || st === ST_EVENT;
+  const battle = st === ST_RUN || st === ST_EVOLVE || st === ST_EVENT || st === ST_CLASS;
   show('hud', battle);
   show('evt', st === ST_EVENT);
   if (st === ST_EVENT) syncEvent();
+  syncParty(st);
   show('decide', st === ST_DECIDE);
   const pz = !!G.paused && (st === ST_RUN || st === ST_EVENT);
   if (pz && UI.pzKey !== UI.pauseView) { UI.pzKey = UI.pauseView; renderPause(); }
@@ -434,7 +435,7 @@ function syncPanel() {
   const mt = SLOT.mult > 1 ? '★ 다음 슬롯 위력 ×' + SLOT.mult.toFixed(1) : '';
   if (h.mult !== mt) { h.mult = mt; const el = $('mult'); el.textContent = mt; el.classList.toggle('on', !!mt); if (mt) { el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); } }
   const left = Math.max(1, PITY_N - SLOT.pity);
-  setTxt($('pity'), 'pity', SLOT.forceSym >= 0 || G.fateAlign > 0 ? '다음 슬롯 트리플 확정!' : '트리플 ' + Math.round(runTripleChance() * 100) + '%' + (left <= 2 ? ' · ' + left + '번 뒤 보장' : !H.evolved ? ' · ' + (3 - H.charges) + '번 더 터지면 전직' : ''));
+  setTxt($('pity'), 'pity', PARTY.hold ? '릴 고정 · 다음 스핀 방패 짝 확정' : SLOT.forceSym >= 0 || G.fateAlign > 0 ? '다음 슬롯 트리플 확정!' : '트리플 ' + Math.round(runTripleChance() * 100) + '%' + (left <= 2 ? ' · ' + left + '번 뒤 보장' : !H.evolved && G.wave < 4 ? ' · 4웨이브에서 전직' : ''));
   // R10 focus + the one-line read-out of the last spin
   const fo = G.focusT > 0;
   if (h.fo !== fo) { h.fo = fo; $('hud').classList.toggle('focus', fo); document.body.classList.toggle('focus', fo); }
@@ -528,6 +529,8 @@ function uiAction(a, v, el) {
   if (a === 'objact') { objAct(+v); return; }
   if (a === 'altar') { objAct(Math.floor(+v / 10), +v % 10); return; }
   if (a === 'fork') { forkPick(+v); return; }
+  if (a === 'ask') { askAnswer(+v, false); sfx('tick'); return; }
+  if (a === 'clspick') { clsPick(+v, false); return; }
   if (a === 'smith') { const o = OBJ.find(function (x) { return x.k === 'smith' && !x.used; }); if (o) smithBuy(o, +v); return; }
   if (a === 'ev') { eventChoose(+v, false); return; }
   if (a === 'fate') { fatePick(+v, false); return; }
@@ -680,7 +683,7 @@ function syncWorld() {
   const run = G.state === ST_RUN;
   const hud = $('hud'); if (!hud._wide) { hud._wide = true; hud.classList.add('wide'); }
   // prompt
-  const n = run && !TF.on ? WD.near : null, op = $('op');
+  const n = run && !TF.on && !ASK.cur ? WD.near : null, op = $('op');
   const k = n ? n.key : '';
   if (MMU.opKey !== k) {
     MMU.opKey = k;
@@ -723,3 +726,62 @@ function syncWorld() {
   c.fillStyle = '#ffd166'; c.fillRect(X(H.x) - 5, Y(H.y) - 5, 10, 10); c.strokeStyle = '#000'; c.lineWidth = 2; c.strokeRect(X(H.x) - 5, Y(H.y) - 5, 10, 10);
 }
 $('mm').addEventListener('pointerdown', function (e) { e.preventDefault(); e.stopPropagation(); MMU.big = 2.5; $('mm').classList.add('big'); sfx('tick'); });
+
+/* ---------------- R10-3: the keeper's question, the gear card, the class choice ---------------- */
+const PU = { ask: -1, gear: -1, cls: '', tm: '' };
+const CLS_CSS = { blademaster: '#ff6b6b', warden: '#4aa8ff', reaper: '#6ff2b0', starseer: '#c49bff' };
+function syncParty(st) {
+  // question
+  const A = st === ST_RUN && !G.paused ? ASK.cur : null, ak = $('ask');
+  const id = A ? ASK.id : -1;
+  if (PU.ask !== id) {
+    PU.ask = id;
+    if (A) {
+      ak.children[1].textContent = A.text;
+      const bs = ak.children[2].children;
+      for (let i = 0; i < 2; i++) { bs[i].children[0].textContent = A.opts[i].l; bs[i].children[1].textContent = A.opts[i].s; bs[i].classList.toggle('df', i === A.def); }
+      ak.children[0].children[0].textContent = A.kind === 'hold' ? '긴급' : '질문';
+    }
+    ak.classList.toggle('on', !!A);
+  }
+  if (A) { const w = (clamp(1 - ASK.t / ASK_TIME, 0, 1) * 100).toFixed(0) + '%'; if (PU.tm !== w) { PU.tm = w; ak.children[3].children[0].style.width = w; } }
+  // gear card
+  const gc = st === ST_RUN ? G.gearCard : null, ge = $('gearc');
+  const gid = gc ? gc.id : -1;
+  if (PU.gear !== gid) {
+    PU.gear = gid;
+    if (gc) {
+      const css = GRADES[gc.g].css;
+      ge.style.borderColor = css; ge.style.setProperty('--gc', css);
+      ge.children[0].textContent = GRADES[gc.g].n + ' 장비 착용 · 외형 변화'; ge.children[0].style.color = css;
+      ge.children[1].textContent = gc.name; ge.children[1].style.color = css;
+      let h = '';
+      for (const r of gc.rows) h += '<div class="r"><span>' + r[0] + '</span><span><span class="a">' + r[1] + '</span> → <span class="up">' + r[2] + '</span></span></div>';
+      ge.children[2].innerHTML = h;
+    }
+    ge.classList.toggle('on', !!gc);
+  }
+  // class choice
+  const ce = $('cls');
+  const ck = st === ST_CLASS && CLS.on ? CLS.opts.join('|') + CLS.rec : '';
+  if (PU.cls !== ck) { PU.cls = ck; if (ck) renderClass(); ce.classList.toggle('on', !!ck); }
+  if (ck) { const b = $('clstm'); if (b) b.style.width = (clamp(1 - CLS.t / 25, 0, 1) * 100).toFixed(0) + '%'; const c = $('clscap'); if (c) setTxt(c, 'clscap', Math.max(1, Math.ceil(25 - CLS.t)) + '초 뒤 추천 직업으로 자동 선택'); }
+}
+function renderClass() {
+  const hp = Math.round(H.hp / H.mhp * 100);
+  let h = '<div class="h1">전직 · 하나를 고르세요</div><div class="sub">지금 ' + CLASSES[H.cls].title + ' · 체력 ' + hp + '% · 폭군까지 ' + (WAVE_COUNT - G.wave) + '웨이브</div><div class="cards">';
+  CLS.opts.forEach(function (cls, i) {
+    const I = CLS_INFO[cls], css = CLS_CSS[cls];
+    h += '<div class="cc" style="--cc:' + css + '">' + (i === CLS.rec ? '<span class="rec">추천</span>' : '') +
+      '<div class="rl">' + I.role + ' · ' + I.tag + '</div><div class="nm">' + CLASSES[cls].title + '</div><div class="why">' + I.why + '</div><div class="st">';
+    for (const r of clsRows(cls)) {
+      const a = parseFloat(r[1]), b = parseFloat(r[2]), c = b > a ? 'up' : b < a ? 'dn' : '';
+      h += '<div><span>' + r[0] + '</span><span>' + r[1] + ' → <span class="' + c + '">' + r[2] + '</span></span></div>';
+    }
+    h += '</div><div class="sk">' + CLASS_LINES[cls].join(' · ') + '</div><button class="pick" data-a="clspick" data-v="' + i + '">' + CLASSES[cls].title + '(으)로 전직</button></div>';
+  });
+  const why = CLS.rec === 1 ? '체력이 ' + hp + '%로 낮습니다. 남은 길이 길어서 버티는 직업이 안전합니다.' : '체력이 넉넉합니다. 공격형으로 빨리 끝내면 덜 맞습니다.';
+  h += '</div><div class="vs">공격형은 적을 빨리 줄여 맞을 일을 없애고, ' + CLS_INFO[CLS.opts[1]].role + '은 맞아도 버팁니다. ' + why + '</div><div class="tm"><i id="clstm"></i></div><div class="sub" id="clscap"></div>';
+  $('cls').innerHTML = h;
+  UI.hud.clscap = null;
+}

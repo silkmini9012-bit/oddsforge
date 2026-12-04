@@ -162,7 +162,7 @@ function metaResetRun() {
   G.daily = G.dailyNext || null; G.dailyNext = null; G.newUnl = null; G.progLines = null;
   H.mhp = heroMaxHpBase(H.cls); H.hp = H.mhp;
 }
-function heroMaxHpBase(cls) { return CLASSES[cls].hp + 20 * (MS.life | 0); }
+function heroMaxHpBase(cls) { return CLASSES[cls].hp + 20 * (MS.life | 0) + gearHp(); }
 function bladeT() { return clamp(MS.blade | 0, 1, 5); }
 function heroArc() { return BLADE[bladeT()].arc + (CLASS_BONUS[H.cls] || [0, 0])[0]; }
 function heroRange() { return BLADE[bladeT()].range + (CLASS_BONUS[H.cls] || [0, 0])[1]; }

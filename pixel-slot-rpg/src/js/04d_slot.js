@@ -98,6 +98,7 @@ function trySpin(free) {
   const r = SLOT.res;
   const force = SLOT.forceSym >= 0 || G.fateAlign > 0 || SLOT.pity >= PITY_N;
   rollSpin(r, force, SLOT.forceSym);
+  if (partyHoldApply(r)) SLOT.held = 1; else SLOT.held = 0;   // R10-3: the keeper's reel hold
   if (force) SLOT.forced = SLOT.forceSym >= 0 ? 2 : 1; else SLOT.forced = 0;
   SLOT.forceSym = -1; G.fateAlign = 0;
   const fast = G.feverT > 0;
@@ -210,7 +211,6 @@ function applySpin(r, p) {
     tryFusion(a);
     DSRC = 1; tripleEffect(a, p); DSRC = 2;
     markBoom();
-    if (!H.evolved) { H.charges = Math.min(3, H.charges + 1); if (H.charges >= 3) startEvolve(r); }
     return;
   }
   SLOT.pity++;
@@ -509,6 +509,7 @@ function lootCard(g, n, e, ico, chest) {
 }
 function lootGet(g, x, y, chest) {
   lootReward(g);
+  if (g >= 3) gearGet(g, x, y);          // R10-3: a hero+ spoil is also a weapon or armour piece
   lootCard(g, LR.n, LR.e, LR.ico, chest);
   if (g >= 4) aiEmit('legendary', { grade: g });
   if (g >= 3) {

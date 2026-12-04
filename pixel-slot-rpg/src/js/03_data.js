@@ -31,9 +31,9 @@ const ET = [
   { id: 'skeleton', hp: 28, spd: 28, dmg: 10, r: 4.5, atkR: 12, atkCd: 1.3, gold: 2, sh: 'shadow_s', h: 14, deb: [C.L1, C.L2, C.CR] },
   { id: 'slime', hp: 24, spd: 23, dmg: 7, r: 5.4, atkR: 11, atkCd: 1.2, gold: 1, sh: 'shadow_m', h: 8, deb: [C.B1, C.B2, C.B3] },
   { id: 'wraith', hp: 20, spd: 32, dmg: 5, r: 4.5, atkR: 74, atkCd: 3.0, gold: 2, ranged: 1, sh: 'shadow_s', h: 14, deb: [C.P2, C.P3, C.B3] },
-  { id: 'elite_a', hp: 300, spd: 30, dmg: 17, r: 8, atkR: 20, atkCd: 2.3, gold: 12, elite: 1, sh: 'shadow_m', h: 20, deb: [C.R1, C.R2, C.SV] },
-  { id: 'elite_b', hp: 300, spd: 30, dmg: 17, r: 8, atkR: 20, atkCd: 2.3, gold: 12, elite: 1, sh: 'shadow_m', h: 20, deb: [C.B0, C.B1, C.SV] },
-  { id: 'boss', hp: 20000, spd: 24, dmg: 55, r: 14, atkR: 28, atkCd: 2.0, gold: 40, boss: 1, sh: 'shadow_xl', h: 34, deb: [C.D3, C.P1, C.OR] },
+  { id: 'elite_a', hp: 240, spd: 30, dmg: 13, r: 8, atkR: 20, atkCd: 2.3, gold: 12, elite: 1, sh: 'shadow_m', h: 20, deb: [C.R1, C.R2, C.SV] },
+  { id: 'elite_b', hp: 240, spd: 30, dmg: 13, r: 8, atkR: 20, atkCd: 2.3, gold: 12, elite: 1, sh: 'shadow_m', h: 20, deb: [C.B0, C.B1, C.SV] },
+  { id: 'boss', hp: 5000, spd: 24, dmg: 20, r: 14, atkR: 28, atkCd: 2.0, gold: 40, boss: 1, sh: 'shadow_xl', h: 34, deb: [C.D3, C.P1, C.OR] },
 ];
 const T_ELITE_A = 5, T_ELITE_B = 6, T_BOSS = 7;
 
@@ -82,13 +82,22 @@ const WAVES = [
 const WAVE_COUNT = WAVES.length;
 const WAVE_T = 20;                                   // seconds per wave
 // average enemy HP E(w) = 18 x 1.18^(w-1) (design 1-4); the slot unit U is that number
-function waveHpM(w) { return Math.pow(1.18, w - 1) * (1 + 0.09 * (w - 1)); }   // R7: enemies outgrow U by 9%/wave (U = unitHp)
+function waveHpM(w) { return Math.pow(1.18, w - 1) * (1 + HP_GROW * (w - 1)); }   // R7: enemies outgrow U by 9%/wave (U = unitHp)
 function unitHp(w) { return 18 * Math.pow(1.18, (w | 0) - 1); }
 function spawnRate(w) { return 0.75 + 0.1 * (w - 1); }   // R10: enemies per second (was 1.3 + 0.22/wave: too busy to follow)
 // R10: a wave is a fixed number of enemies (the HUD counts them down); clearing it gives a 3 s breather
 const WAVE_N = [8, 9, 10, 12, 14, 15, 18, 20, 22, 24, 26, 30];   // R10-2: gentler first rooms
 function waveCap(w) { return Math.min(14, 5 + w); }       // enemies on the field at once
 const WAVE_BREAK = 3;
-function waveDmgM(w) { return (1 + 0.2 * (w - 1)) * (w >= 7 ? 1.25 : 1) * (EARLY_DMG[w] || 1); } // R6: +18% from wave 7, softer first 4 waves
-const EARLY_DMG = [1, 0.42, 0.46, 0.5, 0.6, 0.7, 0.82];   // R10-2: waves 1-6 hit softer (a player who spins gets through)
+// R10-3 final balance: one smooth curve (the old one jumped x2 between waves 6 and 7 — the wall). Tuned by bot runs (tests/r10c_sim.js).
+const DMG_CURVE = [1, 0.42, 0.62, 0.75, 0.9, 1.06, 1.25, 1.44, 1.62, 1.74, 1.7, 1.65, 1.9];
+// the tension director: from wave 3, damage taken leans on the HP you have (full HP x1.45 · half x1.0 · 20% x0.75),
+// so a strong build still has to fight and a beaten one still has a chance — every run ends close
+// the tyrant: its blow = 15% of the hero's max HP · it takes at most 6% of its HP per second (bursts beyond that at 5%)
+// · healing is halved in its room · at 15% HP its last stand drives the hero to the brink (20% max HP; a shield soaks 10%)
+let BOSS_SHIELD = 0.1, BOSS_LAST_AT = 0.15, BOSS_BRINK = 0.2, BOSS_LAST = 0.3, BOSS_FR = 0.15, BOSS_CAP = 0.06, BOSS_OVER = 0.05, BOSS_HEAL = 0.5;
+let TENSION = [0.55, 0.9, 3, 1.45, 0.55, 0.9, 1.45];   // [base, slope, from wave, max] + the same three for the tyrant's room
+function tensionMul(hpR, w) { if (w < TENSION[2]) return 1; const b = w >= 12 ? 4 : 0; return clamp(TENSION[b] + TENSION[b + 1] * hpR, 0.75, TENSION[b === 4 ? 6 : 3]); }
+function waveDmgM(w) { return DMG_CURVE[clamp(w | 0, 1, 12)]; }
+let HP_GROW = 0.09;
 function waveSpdM(w) { return 1 + 0.02 * (w - 1); }

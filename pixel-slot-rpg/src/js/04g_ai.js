@@ -169,12 +169,14 @@ function compReset() {
   COMP.on = true; COMP.x = H.x - 14; COMP.y = H.y - 2; COMP.atkT = 1; COMP.beam.t = 0; COMP.rescued = false; COMP.tri = 0;
   COMP.jointT = 0; COMP.cutT = 0; COMP.saveT = 0; COMP.noHit = 0; COMP.streak = 0; COMP.bub.t = 0; COMP.said = {};
 }
+const CT_O = { x: 0, y: 0 };
 function compUpdate(dt, rdt) {
   if (!COMP.on) return;
   if (COMP.bub.t > 0) COMP.bub.t -= rdt;
   if (COMP.cutT > 0) COMP.cutT -= rdt;
-  const tx = H.x - H.face * 15, ty = H.y - 3;
-  COMP.x += (tx - COMP.x) * Math.min(1, dt * 4); COMP.y += (ty - COMP.y) * Math.min(1, dt * 4);
+  compTarget(CT_O); const tx = CT_O.x, ty = CT_O.y;
+  const fk = PARTY.scoutT > 0 || PARTY.tauntT > 0 ? 6 : 4;
+  COMP.x += (tx - COMP.x) * Math.min(1, dt * fk); COMP.y += (ty - COMP.y) * Math.min(1, dt * fk);
   COMP.face = H.x >= COMP.x ? 1 : -1;
   if (COMP.beam.t > 0) COMP.beam.t -= dt;
   if (H.st === H_DEAD || tutHold()) return;

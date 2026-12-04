@@ -143,7 +143,9 @@ function drawHero() {
   const flip = H.face < 0 && (H.dir === 0 || H.st === H_ATK || H.st === H_HURT || H.st === H_DEAD || H.st === H_IDLE);
   const blink = H.iT > 0 && H.dashT <= 0 && H.st !== H_DEAD && (((G.time * 16) | 0) & 1);
   const bobX = (H.st === H_RUN && H.dir === 0) ? Math.round(Math.sin(H.at * 12 * Math.PI / 3) * 1.5) * H.face : 0;
+  drawGear(false);
   if (!blink) sprA(m, H.at, H.x + bobX, H.y, flip, H.flash > 0 || (H.absorbT > 0 && (((G.time * 20) | 0) & 1)), true);
+  if (!blink) drawGear(true);
   if (H.shield > 0 && H.st !== H_DEAD) ringP(H.x, H.y - 8, 12, C.B3, 2, G.time * 30, true);
   if (H.guardT > 0 && H.st !== H_DEAD) { ringP(H.x, H.y - 8, 15, C.B3, 1, G.time * 60, true); ringP(H.x, H.y - 8, 17, C.CR, 3, -G.time * 40, true); }
   if (H.rushT > 0 && Math.random() < 0.5) particle(H.x + rnd(-8, 8), H.y - rnd(0, 20), 0, -20, 0, 0.4, Math.random() < 0.5 ? C.YL : C.V2, 1);
@@ -225,6 +227,7 @@ function drawWorld() {
   insertSort();
   for (let i = 0; i < sortN; i++) { const a = SORT[i]; if (a === H) drawHero(); else drawEnemy(a); }
   drawComp();
+  drawParty();
   drawMinions();
   drawAuras();
   // projectiles

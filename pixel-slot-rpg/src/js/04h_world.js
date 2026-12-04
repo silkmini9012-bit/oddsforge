@@ -45,7 +45,7 @@ const ZONE_KEYS = ['ruin', 'vault', 'shrine', 'spring', 'nest'];
 // wave -> tier (0 camp, odd = fork, 2/4/6 = zone room, 7 = the tyrant's room); TIER_END: that wave opens the path
 const TIER_OF = [0, 0, 0, 1, 2, 2, 3, 4, 4, 5, 6, 6, 7];
 const TIER_END = [0, 0, 1, 1, 0, 1, 1, 0, 1, 1, 0, 1, 0];
-const ROOM_HEAL = 0.2;
+let ROOM_HEAL = 0.2;
 const RT = { rooms: [], cors: [], walk: [], act: {}, node: 0, cur: 0, from: -1, pick: -1, start: { x: 300, y: 300 } };
 function shuf(a) { for (let i = a.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; const t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
 function rmk(kind, tier, x0, y0, w, h, extra) {
@@ -128,7 +128,7 @@ function walkFix(e) {
 }
 function roomAt(x, y) { for (const r of RT.rooms) if (x >= r.wx0 - 1 && x <= r.wx1 + 1 && y >= r.wy0 - 1 && y <= r.wy1 + 1) return r; return null; }
 function roomName(r) { return !r ? '' : r.kind === 'camp' ? '야영지' : r.kind === 'fork' ? '갈림길' : r.kind === 'boss' ? '폭군의 방' : ZONES[r.zone].n; }
-function zoneTag(r) { const z = ZONES[r.zone]; return z.n + ' · 정예 ' + Math.round(z.el * 100) + '%'; }
+function zoneTag(r) { const z = ZONES[r.zone]; return z.n + ' · 정예 ' + Math.round(z.el * 100) + '%' + (r.scouted && r.elPre !== undefined ? ' · 정찰: ' + (r.elPre ? '있음!' : '없음') : ''); }
 function zoneLong(r) { const z = ZONES[r.zone]; return z.n + ' · ' + z.odds + ' · 정예 ' + Math.round(z.el * 100) + '%'; }
 // a spawn point inside the hero's room: off-screen when the room allows it, never closer than 70
 function routePoint(q) {
@@ -159,6 +159,7 @@ function routeEnd(w) {
   const fork = r.kind === 'fork', gate = r.tier === 6;
   banner(w + ' 웨이브 클리어', 'g', r.zone === 'nest' ? '둥지 보상 · 등급 상자 · 체력 20% 회복' : fork ? '체력 20% 회복 · 두 문 중 하나를 고르세요' : gate ? '체력 20% 회복 · 폭군의 문이 열렸습니다' : '체력 20% 회복 · 길이 열렸습니다', 'w', 1.8, 'icon_star', 3);
   explain(fork ? 'fork' : 'path');
+  partyScout(r);                                  // R10-3: the keeper flies ahead and reports
   return true;
 }
 // fork: choose a door (tap on the prompt, or walk into its corridor). The other door shuts for good.
@@ -184,10 +185,10 @@ function enterRoom(r) {
   let el = false;
   if (r.kind === 'zone') {
     const z = ZONES[r.zone];
-    if (z.el > 0 && Math.random() < z.el) { const q = G.queue[G.qLen++]; q.t = Math.random() < 0.5 ? T_ELITE_A : T_ELITE_B; routePoint(q); q.vr = 0; el = true; }
+    if (r.elPre !== undefined ? r.elPre : z.el > 0 && Math.random() < z.el) { const q = G.queue[G.qLen++]; q.t = Math.random() < 0.5 ? T_ELITE_A : T_ELITE_B; routePoint(q); q.vr = 0; el = true; }
   }
   r.elRoll = el;
-  banner(w + ' 웨이브 · ' + roomName(r), w === WAVE_COUNT ? 'r' : 'y', w === WAVE_COUNT ? '폭군이 깨어난다' : '적 ' + G.waveN + '마리' + (r.kind === 'zone' ? ' · 정예 ' + (el ? '출현!' : '없음') : ''), 'w', 1.5, undefined, 3);
+  banner(w + ' 웨이브 · ' + roomName(r), w === WAVE_COUNT ? 'r' : 'y', w === WAVE_COUNT ? '폭군이 깨어난다 · 이 방에서는 회복 절반' : '적 ' + G.waveN + '마리' + (r.kind === 'zone' ? ' · 정예 ' + (el ? '출현!' : '없음') : ''), 'w', 1.5, undefined, 3);
   if (w === WAVE_COUNT) healHero(H.mhp * BOSS_REST_HEAL, true);
 }
 function routeTravel() {

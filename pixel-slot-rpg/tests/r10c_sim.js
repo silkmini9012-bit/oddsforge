@@ -1,0 +1,55 @@
+// R10-3 difficulty measurement: N bot runs on a fresh save (no forge upgrades), full route, class choice, the keeper's
+// questions answered. Reports: win rate, death waves, HP left at the clear. Usage: node tests/r10c_sim.js [N] [mode]
+const { chromium } = require('playwright');
+const path = require('path');
+const N = +(process.argv[2] || 16), MODE = process.argv[3] || 'play';
+const BOT = function (mode, seedMeta) {
+  const F = window.__ff, G = F.G, H = F.H; F.meta().tutDone = true; F.meta().explOff = true; if (seedMeta) Object.assign(F.meta(), seedMeta); F.start(true);
+  let pw = 0, hpBlow = -1, bHurt = 0, bHeal = 0, bPrev = -1, bShield = 0, minHp = 1, hpAt = [], asked = 0, hpWin = -1, bossT0 = -1, bossT = -1, bossMax = 0, bossHp = 0, bossTri = 0;
+  for (let i = 0; i < 60 * 900; i++) {
+    if (F.EXPL.cur) F.explClose();
+    if (G.state === 9 && G.ev) F.eventChoose(0, true);
+    if (G.state !== 1 && G.state !== 10 && G.state !== 9 && G.state !== 4) break;
+    if (F.ASK.cur) { const k = F.ASK.cur.kind; asked++; F.askAnswer(k === 'hold' ? 0 : H.hp / H.mhp < 0.4 ? 0 : 1); }
+    if (i % 6 === 0 && G.state === 1) {
+      let mx = 0, my = 0;
+      if (mode !== 'idle') {
+        if (F.SLOT.mom > 0 && !F.SLOT.spinning && F.SLOT.resolveT <= 0 && G.focusT <= 0) F.trySpin();
+        let ne = null, nd = 1e9, ax = 0, ay = 0;
+        for (const e of F.ENEMIES) { if (!e.on || e.st === 4) continue; const dx = H.x - e.x, dy = H.y - e.y, d = Math.hypot(dx, dy) || 1; if (d < nd) { nd = d; ne = e; } if (d < 24) { ax += dx / d / d; ay += dy / d / d; } }
+        // a decent player steps out of the tyrant's slam / charge wind-up and comes back after it
+        const bs = F.ENEMIES.find(e => e.on && e.def.boss && e.st !== 4);
+        const dodge = bs && (bs.st === 2 || bs.st === 6 || bs.st === 7) && Math.hypot(H.x - bs.x, H.y - bs.y) < 46;
+        if (dodge) { mx = H.x - bs.x + (bs.st === 7 ? bs.chy * 40 : 0); my = H.y - bs.y - (bs.st === 7 ? bs.chx * 40 : 0); }
+        else if (ax || ay) { mx = ax; my = ay; } else if (ne && nd > 20) { mx = ne.x - H.x; my = ne.y - H.y; }
+        else if (G.travel) { const g = F.routeGoal(); if (g) { mx = g.x - H.x; my = g.y - H.y; } }
+        else if (F.ORBS) { let no = null, od = 1e9; for (const o of F.ORBS) { if (!o.on) continue; const d = Math.hypot(o.x - H.x, o.y - H.y); if (d < od) { od = d; no = o; } } if (no && od < 120) { mx = no.x - H.x; my = no.y - H.y; } }
+      }
+      const l = Math.hypot(mx, my); F.input.mx = l ? mx / l : 0; F.input.my = l ? my / l : 0;
+    }
+    if (G.state === 1) { const r = H.hp / H.mhp; if (r < minHp) minHp = r; if (!hpAt[G.wave]) hpAt[G.wave] = Math.round(r * 100); }
+    F.update(F.STEP);
+    if (G.wave === 12 && bossT0 < 0 && F.ENEMIES.some(e => e.on && e.def.boss)) { bossT0 = G.time; bossTri = G.stats.triples; pw = F.power(); }
+    { const b = F.ENEMIES.find(e => e.on && e.def.boss && e.st !== 4); if (b && b.lastS === 2 && hpBlow < 0) hpBlow = Math.round(H.hp / H.mhp * 100); if (b) { bossMax = b.mhp || bossMax; bossHp = b.hp; } }
+    if (bossT0 >= 0 && bossT < 0) { if (bPrev >= 0) { const dh = H.hp - bPrev; if (dh < 0) bHurt -= dh; else bHeal += dh; } bPrev = H.hp; if (H.shield > bShield) bShield = H.shield; }
+    if (G.victoryT > 0 && bossT < 0) bossT = Math.round(G.time - bossT0);
+    if ((G.victory || G.victoryT > 0) && hpWin < 0) hpWin = Math.round(H.hp / H.mhp * 100);
+  }
+  const win = G.state === 7 || G.state === 8 || G.victory;
+  return { wave: G.wave, win: !!win, dead: G.state === 3 && !win, hp: win ? hpWin : 0, boss: hpAt[12] === undefined ? -1 : hpAt[12], min: Math.round(minHp * 100), t: Math.round(G.time), cls: H.cls, gear: G.gear ? G.gear.w + '/' + G.gear.a : '', asked, bossT, bossLeft: bossMax ? Math.round(bossHp / bossMax * 100) : -1, bossTri: G.stats.triples - bossTri, pw, hpBlow, bHurt: Math.round(bHurt), bHeal: Math.round(bHeal), mhp: Math.round(H.mhp), hpAt: hpAt.join(',') };
+};
+(async () => {
+  const browser = await chromium.launch();
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 });
+  const page = await ctx.newPage();
+  const errs = []; page.on('pageerror', e => errs.push(e.message));
+  await page.goto('file://' + path.resolve(__dirname, '..', 'index.html'));
+  await page.waitForFunction(() => window.__ff && window.__ff.META);
+  if (process.env.SETUP) await page.evaluate((c) => window.__ff.tune(c), process.env.SETUP);
+  const runs = [];
+  for (let i = 0; i < N; i++) { const r = await page.evaluate(BOT, MODE); runs.push(r); console.log(JSON.stringify(r)); }
+  const wins = runs.filter(r => r.win), hp = wins.map(r => r.hp).sort((a, b) => a - b);
+  const deaths = runs.filter(r => !r.win).map(r => r.wave).sort((a, b) => a - b);
+  console.log('SUMMARY mode=' + MODE + ' runs=' + N + ' wins=' + wins.length + ' (' + Math.round(wins.length / N * 100) + '%) winHP=' + JSON.stringify(hp) + ' median=' + (hp.length ? hp[hp.length >> 1] : '-') + ' deathWaves=' + JSON.stringify(deaths) + ' errs=' + errs.length);
+  await browser.close();
+})();
