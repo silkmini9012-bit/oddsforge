@@ -1,0 +1,55 @@
+/* ================================================================
+   R10-1: ONE message channel. A player reads one thing at a time.
+   banner / toast / companion bubble all go through this queue:
+   - one message on screen at a time (toast and bubble stay 2.4 s), 0.35 s gap between them
+   - at most 3 ordinary messages per 10 s (flavor only when fewer than 2); priority 3 (wave, boss, death) skips that limit
+   - priority 4 = direct answer to the player's own tap: replaces whatever is showing, right now
+   - stale low-priority lines are dropped instead of piling up (flavor 3 s, normal 7 s)
+   - nothing is shown while the tutorial box, a hint or an explanation card is up
+   Outside a battle (forge, title) everything shows immediately.
+   ================================================================ */
+const MSG = { q: [], cur: null, hist: [], gap: 0, shown: 0, dropped: 0 };
+const MSG_GAP = 0.35, MSG_TOAST = 2.4, MSG_PER10 = 3;
+function msgLive() { return G.state === ST_RUN || G.state === ST_EVENT || G.state === ST_EVOLVE; }
+function msgReset() { MSG.q.length = 0; MSG.cur = null; MSG.hist.length = 0; MSG.gap = 0; }
+function msgBusy() { return !!MSG.cur || !!HINT.cur || (TUT.on && G.state === ST_RUN) || !!EXPL.cur; }
+function msgPush(kind, prio, d) {
+  const key = kind + '|' + d.s + '|' + (d.sub || '');
+  if (!msgLive()) { msgShow({ kind: kind, prio: prio, d: d, key: key }); return; }
+  if (prio >= 4) { MSG.q = MSG.q.filter(function (m) { return m.key !== key; }); msgShow({ kind: kind, prio: prio, d: d, key: key }); return; }
+  if (MSG.cur && MSG.cur.key === key) return;
+  for (let i = 0; i < MSG.q.length; i++) if (MSG.q[i].key === key) return;
+  MSG.q.push({ kind: kind, prio: prio, d: d, key: key, age: 0 });
+  if (MSG.q.length > 5) {                     // too many waiting: drop the least important (oldest first)
+    let wi = 0; for (let i = 1; i < MSG.q.length; i++) if (MSG.q[i].prio < MSG.q[wi].prio) wi = i;
+    MSG.q.splice(wi, 1); MSG.dropped++;
+  }
+}
+function msgShow(m) {
+  const d = m.d;
+  if (m.kind === 'ban') { bannerNow(d.s, d.col, d.sub, d.scol, d.dur, d.icon); m.dur = G.banner.dur; G.toast.t = 99; COMP.bub.t = 0; }
+  else if (m.kind === 'toast') { toastNow(d.s, d.col, d.icon); m.dur = MSG_TOAST; G.banner.t = 99; COMP.bub.t = 0; }
+  else { COMP.bub.s = d.s; COMP.bub.mood = d.mood; COMP.bub.t = MSG_TOAST; COMP.bub.id++; m.dur = MSG_TOAST; G.banner.t = 99; G.toast.t = 99; }
+  m.t = 0;
+  if (msgLive()) { MSG.cur = m; MSG.shown++; if (m.prio < 3) MSG.hist.push(G.time); }
+}
+function msgUpdate(rdt) {
+  for (let i = MSG.hist.length - 1; i >= 0; i--) if (G.time - MSG.hist[i] > 10) MSG.hist.splice(i, 1);
+  for (let i = MSG.q.length - 1; i >= 0; i--) {
+    const m = MSG.q[i]; m.age += rdt;
+    if ((m.prio <= 1 && m.age > 3) || (m.prio === 2 && m.age > 7)) { MSG.q.splice(i, 1); MSG.dropped++; }
+  }
+  if (!msgLive()) { MSG.cur = null; return; }
+  if (MSG.cur) { MSG.cur.t += rdt; if (MSG.cur.t >= MSG.cur.dur) { MSG.cur = null; MSG.gap = MSG_GAP; } return; }
+  if (MSG.gap > 0) { MSG.gap -= rdt; return; }
+  if (msgBusy() || !MSG.q.length) return;
+  let bi = -1;
+  for (let i = 0; i < MSG.q.length; i++) {
+    const m = MSG.q[i];
+    if (m.prio < 3 && MSG.hist.length >= MSG_PER10) continue;
+    if (m.prio <= 1 && MSG.hist.length >= 2) continue;          // flavor (chatter, pickups) only into a quiet moment
+    if (bi < 0 || m.prio > MSG.q[bi].prio) bi = i;
+  }
+  if (bi < 0) return;
+  msgShow(MSG.q.splice(bi, 1)[0]);
+}

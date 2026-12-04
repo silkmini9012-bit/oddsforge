@@ -215,13 +215,16 @@ function renderDecide() {
 function renderPause() {
   let h;
   if (UI.pauseView === 1) {
-    h = '<div class="pmenu panel"><div class="h1">조작 · 가이드</div><div class="guide"><div class="cap">조작</div>';
-    for (let i = 0; i < TUT_STEPS.length; i++) h += '<div><b>' + (i + 1) + '</b>' + TUT_STEPS[i] + '</div>';
-    h += '<div class="cap">알아 두면 좋은 것</div>';
-    for (const x of HINTS) h += '<div><b>' + x.c + '</b>' + x.s + '</div>';
+    // R10: guide = controls + glossary of everything the player has met so far (unseen entries stay hidden)
+    h = '<div class="pmenu panel"><div class="h1">가이드 · 용어집</div><div class="guide"><div class="cap">게임 목표</div><div>몰려오는 적을 쓰러뜨리며 12웨이브를 버티고, 마지막 폭군을 잡으면 승리입니다. 영웅은 가까운 적을 저절로 약하게 공격하고, 진짜 힘은 아래 슬롯에서 나옵니다.</div><div class="cap">조작</div>';
+    for (let i = 0; i < TUT_STEPS.length; i++) h += '<div><b>' + (i + 1) + '</b>' + TUT_STEPS[i].replace(/<[^>]+>/g, '') + '</div>';
+    h += '<div class="cap">용어집</div>';
+    let hid = 0;
+    for (const k of EXPL_ORDER) { const E = EXPLS[k]; if (!explSeen(k)) { hid++; continue; } h += '<div><b>' + E.t + '</b>' + E.a + ' ' + E.b + '</div>'; }
+    if (hid) h += '<div style="color:#9a93a8">아직 만나지 않은 것 ' + hid + '개 · 처음 만나면 여기에 추가됩니다</div>';
     h += '</div><button class="btn gold" data-a="pback">닫기</button></div>';
   } else {
-    h = '<div class="pmenu panel"><div class="h1">일시정지</div><button class="btn gold" data-a="pcont">계속</button><button class="btn line" data-a="pguide">조작 · 가이드 다시 보기</button><button class="btn line" data-a="pforge">주조장으로</button><div class="cap">주조장으로 가면 이번 출정은 쓰러진 것으로 정산됩니다</div></div>';
+    h = '<div class="pmenu panel"><div class="h1">일시정지</div><button class="btn gold" data-a="pcont">계속</button><button class="btn line" data-a="pguide">가이드 · 용어집</button><button class="btn line" data-a="pforge">주조장으로</button><div class="cap">주조장으로 가면 이번 출정은 쓰러진 것으로 정산됩니다</div></div>';
   }
   $('pause').innerHTML = h;
 }
@@ -278,6 +281,14 @@ function uiSync() {
   if (pz && UI.pzKey !== UI.pauseView) { UI.pzKey = UI.pauseView; renderPause(); }
   if (!pz) UI.pzKey = -1;
   show('pause', pz);
+  // R10 first-time explanation card (the battle is stopped while it is up)
+  const ex = EXPL.cur;
+  if (UI.exK !== ex) {
+    UI.exK = ex;
+    if (ex) { const E = EXPLS[ex]; $('expl').innerHTML = '<div class="exc panel"><div class="k">' + (E.btn ? '안내' : '처음 보는 것') + '</div><div class="ei">' + sp(E.ico, 3) + '</div><div class="h1 c-y">' + E.t + '</div><div class="ea">' + E.a + '</div><div class="eb">' + E.b + '</div><button class="btn gold" data-a="explok">' + (E.btn || '알겠어요') + '</button><i class="et"></i></div>'; }
+  }
+  show('expl', !!ex);
+  if (ex) setSty($('expl').querySelector('.et'), 'ext', 'width', Math.round(100 - EXPL.t / explLimit() * 100) + '%');
   show('result', st === ST_GAMEOVER);
   const pu = st === ST_GAMEOVER && G.goT > 2.5 ? pendingUnlock() : null;
   if (pu && UI.unlId !== pu.id) { UI.unlId = pu.id; renderUnlock(pu); }
@@ -303,7 +314,7 @@ function syncHud() {
   setTxt($('hpt'), 'hpt', hp + '/' + H.mhp);
   const low = H.hp < H.mhp * 0.25;
   if (h.low !== low) { h.low = low; $('hpb').classList.toggle('low', low); }
-  setTxt($('wv'), 'wv', (G.depth > 1 ? '심연 ' + G.depth + '층 · ' : '') + G.wave + ' / ' + WAVE_COUNT + ' 웨이브');
+  setTxt($('wv'), 'wv', (G.depth > 1 ? '심연 ' + G.depth + '층 · ' : '') + G.wave + ' / ' + WAVE_COUNT + ' 웨이브' + (G.breakT > 0 ? ' · 숨 고르기' : TUT.on ? '' : ' · 남은 적 ' + (G.waveLeft | 0)));
   if (h.souls !== (G.souls | 0)) { h.souls = G.souls | 0; $('hsl').innerHTML = ICO.soul() + fmt(h.souls); }
   const p = powerValue();
   if (h.pw !== p) { const up = h.pw !== undefined && p > h.pw; h.pw = p; const el = $('hpw'); el.textContent = '전투력 ' + fmt(p); if (up) { el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); } }
@@ -318,6 +329,8 @@ function syncHud() {
   syncPanel();
   // tutorial line (the dash cooldown is drawn under the hero's feet now)
   const tu = TUT.on && G.state === ST_RUN;
+  const tsp = tu && TUT.step >= 2 && TUT.ok <= 0;
+  if (h.tsp !== tsp) { h.tsp = tsp; $('spin').classList.toggle('tut', tsp); }
   show('dim', tu);
   show('tut', tu);
   if (tu) {
@@ -333,7 +346,7 @@ function syncFx() {
     if (UI.banKey !== key) { UI.banKey = key; ban.children[0].textContent = b.s; ban.children[0].className = 'b1 c-' + (b.col || 'y'); ban.children[1].textContent = b.sub || ''; ban.classList.remove('on'); void ban.offsetWidth; }
   }
   if (ban._on !== bon) { ban._on = bon; ban.classList.toggle('on', bon); }
-  const t = G.toast, ton = t.t < 1.6 && !!t.s, te = $('toast');
+  const t = G.toast, ton = t.t < MSG_TOAST && !!t.s, te = $('toast');
   if (ton) { const key = t.s + '|' + t.id; if (UI.toastKey !== key) { UI.toastKey = key; te.textContent = t.s; te.className = 'c-' + (t.col || 'w'); te._on = false; void te.offsetWidth; } }
   if (te._on !== ton) { te._on = ton; te.classList.toggle('on', ton); }
   // one-line hint (3 s), above everything but never during the tutorial
@@ -418,10 +431,15 @@ function syncPanel() {
   const mm = maxMom(), mk = SLOT.mom + '/' + mm;
   if (h.moms !== mk) { h.moms = mk; let s = ''; for (let i = 0; i < mm; i++) s += '<i class="' + (i < SLOT.mom ? 'f' : '') + '"></i>'; $('moms').innerHTML = s; }
   if (h.bank !== SLOT.bank) { h.bank = SLOT.bank; const bs = $('bank').children; for (let i = 0; i < 5; i++) bs[i].classList.toggle('f', i < SLOT.bank); }
-  const mt = SLOT.mult > 1 ? '다음 스핀 배율 ' + SLOT.mult.toFixed(1) + '배' : '';
+  const mt = SLOT.mult > 1 ? '★ 다음 슬롯 위력 ×' + SLOT.mult.toFixed(1) : '';
   if (h.mult !== mt) { h.mult = mt; const el = $('mult'); el.textContent = mt; el.classList.toggle('on', !!mt); if (mt) { el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); } }
   const left = Math.max(1, PITY_N - SLOT.pity);
-  setTxt($('pity'), 'pity', '트리플 ' + Math.round(runTripleChance() * 100) + '% · ' + (SLOT.forceSym >= 0 || G.fateAlign > 0 ? '다음 확정' : '확정까지 ' + left + '회'));
+  setTxt($('pity'), 'pity', SLOT.forceSym >= 0 || G.fateAlign > 0 ? '다음 슬롯 트리플 확정!' : '트리플 ' + Math.round(runTripleChance() * 100) + '%' + (left <= 2 ? ' · ' + left + '번 뒤 보장' : !H.evolved ? ' · ' + (3 - H.charges) + '번 더 터지면 전직' : ''));
+  // R10 focus + the one-line read-out of the last spin
+  const fo = G.focusT > 0;
+  if (h.fo !== fo) { h.fo = fo; $('hud').classList.toggle('focus', fo); document.body.classList.toggle('focus', fo); }
+  const sr = G.sres && G.sres.t < 3.2 ? G.sres : null, srk = sr ? sr.id : 0;
+  if (h.srk !== srk) { h.srk = srk; $('hud').classList.toggle('sr', !!sr); const el = $('sres'); if (sr) { el.textContent = sr.s; el.className = 'k' + sr.k; void el.offsetWidth; el.classList.add('on'); } else el.className = ''; }
   // auto / manual: in auto the gauge spins by itself and the button only shows the stored spins
   const au = autoSpinOn();
   if (h.au !== au) { h.au = au; const a = $('auto'); a.classList.toggle('on', au); a.children[1].textContent = au ? '자동' : '수동'; }
@@ -502,6 +520,7 @@ function uiAction(a, v, el) {
   if (a === 'pause') { pauseOpen(); return; }
   if (a === 'pcont') { pauseClose(); return; }
   if (a === 'pguide') { UI.pauseView = 1; sfx('tick'); return; }
+  if (a === 'explok') { explClose(); sfx('tick'); return; }
   if (a === 'pback') { UI.pauseView = 0; sfx('tick'); return; }
   if (a === 'pforge') { pauseToForge(); return; }
   if (a === 'tutskip') { tutEnd(true); return; }
@@ -525,12 +544,12 @@ $('app').addEventListener('click', function (e) {
   uiAction(el.dataset.a, el.dataset.v, el);
 });
 // battle buttons react on press (no click delay), and never start the stick
-$('spin').addEventListener('pointerdown', function (e) { e.preventDefault(); e.stopPropagation(); sndInit(); if (autoSpinOn()) { toast('자동 회전 중 · 왼쪽 위 스위치로 수동 전환', 'd'); return; } input.spinPressed = 0.12; trySpin(); });
+$('spin').addEventListener('pointerdown', function (e) { e.preventDefault(); e.stopPropagation(); sndInit(); if (autoSpinOn()) { toast('자동 회전 중 · 왼쪽 스위치로 수동 전환', 'd', undefined, 4); return; } input.spinPressed = 0.12; trySpin(); });
 $('reels').addEventListener('pointerdown', function (e) {
   e.preventDefault(); e.stopPropagation(); sndInit();
   if (!autoSpinOn()) trySpin();     // manual mode: tapping the reels also spins
 });
-$('auto').addEventListener('pointerdown', function (e) { e.preventDefault(); e.stopPropagation(); sndInit(); setAutoSpin(!autoSpinOn()); sfx('tick'); toast(autoSpinOn() ? '자동 회전 · 게이지가 차면 저절로 돌아갑니다' : '수동 회전 · 돌리기 버튼으로 직접 돌립니다', 'c'); });
+$('auto').addEventListener('pointerdown', function (e) { e.preventDefault(); e.stopPropagation(); sndInit(); setAutoSpin(!autoSpinOn()); sfx('tick'); toast(autoSpinOn() ? '자동 회전 · 게이지가 차면 저절로 돌아갑니다' : '수동 회전 · 돌리기 버튼으로 직접 돌립니다', 'c', undefined, 4); });
 $('slotp').addEventListener('pointerdown', function (e) { e.stopPropagation(); });
 
 
@@ -580,6 +599,38 @@ function syncR9() {
     if (R9U.px[i] !== tr) { R9U.px[i] = tr; el.style.transform = tr; }
     if (!el._on) { el._on = true; el.style.display = 'block'; }
   }
+  syncArrows(run);
+}
+// R10: where is it? goblin / elites / boss get an arrow on the screen edge when off-screen; the goblin also gets a
+// countdown over its head when visible. Up to 4 markers.
+const ARW = { k: ['', '', '', ''], tr: ['', '', '', ''] };
+function syncArrows(run) {
+  const box = $('arw'), els = box.children, sp = $('slotp').getBoundingClientRect();
+  const x0 = 26, x1 = window.innerWidth - 26, y0 = 70, y1 = sp.top - 22, cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+  let n = 0;
+  for (let i = 0; i < ENEMIES.length && n < 4 && run && !TF.on; i++) {
+    const e = ENEMIES[i];
+    if (!e.on || e.st === E_DIE || !(e.gob || e.def.elite || e.def.boss)) continue;
+    worldToScreen(e.x, e.y - e.def.h * 0.6, _ws);
+    const inside = _ws[0] > x0 && _ws[0] < x1 && _ws[1] > y0 && _ws[1] < y1;
+    if (inside && !e.gob) continue;                          // visible elites / boss need no marker
+    const el = els[n++];
+    const txt = e.gob ? '고블린 ' + Math.max(0, Math.ceil(e.gobT)) + '초' : e.def.boss ? '폭군' : '정예';
+    const cls = e.gob ? 'aw g' : 'aw r';
+    let tx = _ws[0], ty = _ws[1] - 16, rot = 'none';
+    if (!inside) {
+      const dx = _ws[0] - cx, dy = _ws[1] - cy;
+      const s = Math.min(Math.abs((dx > 0 ? x1 - cx : x0 - cx) / (dx || 1e-6)), Math.abs((dy > 0 ? y1 - cy : y0 - cy) / (dy || 1e-6)));
+      tx = cx + dx * s; ty = cy + dy * s;
+      rot = 'rotate(' + Math.round(Math.atan2(dy, dx) * 57.3) + 'deg)';
+    }
+    const k = cls + '|' + txt + '|' + (inside ? 1 : 0);
+    if (ARW.k[n - 1] !== k) { ARW.k[n - 1] = k; el.className = cls + (inside ? ' in' : ''); el.children[1].textContent = txt; }
+    const tr = 'translate(' + Math.round(tx) + 'px,' + Math.round(ty) + 'px) translate(-50%,-50%)';
+    if (ARW.tr[n - 1] !== tr + rot) { ARW.tr[n - 1] = tr + rot; el.style.transform = tr; el.children[0].style.transform = rot; }
+    if (!el._on) { el._on = true; el.style.display = 'flex'; }
+  }
+  for (let i = n; i < 4; i++) { const el = els[i]; if (el._on) { el._on = false; el.style.display = 'none'; ARW.k[i] = ''; } }
 }
 
 /* ---------------- R9-2: minimap + one-line object prompt ---------------- */

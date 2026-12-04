@@ -98,7 +98,7 @@ function aiAct(c) {
   if (k === 'say') {
     const s = aiText(c.text, 24); if (!s) return aiLog(k, false, 'empty_text');
     const mood = AI_MOODS[c.mood] ? c.mood : 'calm';
-    COMP.bub.s = s; COMP.bub.mood = mood; COMP.bub.t = 2.4; COMP.bub.id++;
+    msgPush('bub', c.prio >= 1 && c.prio <= 3 ? c.prio | 0 : 1, { s: s, mood: mood });   // R10: chatter 1, reactions 2, rescue 3
     return aiLog(k, true);
   }
   if (k === 'hint') {
@@ -213,7 +213,7 @@ function compRescue() {
   G.slowT = Math.max(G.slowT || 0, 0.8);
   ring(H.x, H.y - 8, 4, 50, 0.5, C.OR, 0); areaDamage(H.x, H.y - 6, 40, 0.01, 180, false);
   flash(C.OR, 0.3); sfx('fate');
-  aiAct({ cmd: 'say', text: '내가 지켜 줄게!', mood: 'worry' });
+  aiAct({ cmd: 'say', text: '내가 지켜 줄게!', mood: 'worry', prio: 3 });
 }
 // game hooks
 function aiOnHurt() { COMP.noHit = Math.min(COMP.noHit, 0); if (COMP.noHit > 0) COMP.noHit = 0; }
@@ -239,7 +239,7 @@ const BRAIN_LINES = {
 function brainSay(key) {
   if (COMP.said[key] && G.time - COMP.said[key] < 12) return;
   COMP.said[key] = G.time;
-  const L = BRAIN_LINES[key]; FateAI.act({ cmd: 'say', text: L[0], mood: L[1] });
+  const L = BRAIN_LINES[key]; FateAI.act({ cmd: 'say', text: L[0], mood: L[1], prio: 2 });
 }
 function brainInit() {
   FateAI.on('lowhp', function () { if (BRAIN.on) FateAI.act({ cmd: 'rescue' }); });   // event-driven so a killing blow is caught

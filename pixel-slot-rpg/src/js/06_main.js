@@ -129,10 +129,11 @@ function frame(ts) {
     stickVector();
     if (input.spinPressed > 0) input.spinPressed -= STEP_MS / 1000;
     if (input.dashPressed > 0) input.dashPressed -= STEP_MS / 1000;
-    if (spritesReady && !G.paused) update(STEP_MS / 1000);
+    if (spritesReady && !G.paused && !EXPL.cur) update(STEP_MS / 1000);
     acc -= STEP_MS; steps++;
   }
   if (steps >= 3 * tb && acc > STEP_MS) acc = STEP_MS; // drop backlog (max 3 catch-up steps)
+  if (spritesReady) explFrame(d);
   musicTick();
   render();
   requestAnimationFrame(frame);
@@ -154,8 +155,8 @@ requestAnimationFrame(frame);
 window.__ff = {
   G: G, H: H, SLOT: SLOT, ENEMIES: ENEMIES, PARTS: PARTS, ORBS: ORBS, input: input, META: META,
   trySpin: trySpin, tryDash: tryDash, startWave: startWave, heroMeta: function () { const m = heroMeta(); return { name: Object.keys(META).find(function (k) { return META[k] === m; }), frame: animFrame(m, H.at) }; },
-  start: function (tut) { if (!tut) MS.tutDone = true; resetRun(); },   // tests skip the first-run tutorial unless asked
-  OBJ: OBJ, WD: WD, CAM: CAM, VIS: VIS, WORLD: WORLD, objAct: objAct, smithBuy: smithBuy, bonusEnter: bonusEnter, camSnap: camSnap, TUT: TUT, HINT: HINT, SW: SW, TF: TF, COMP: COMP, AI: AI, BRAIN: BRAIN, tfStart: tfStart, tfBlade: tfBlade, tfEvolve: tfEvolve, tfMythic: tfMythic, tfWake: tfWake, tfSkip: tfSkip, startEvolve: startEvolve, compJoint: compJoint, pauseOpen: pauseOpen, tutEnd: tutEnd, hint: hint,
+  start: function (tut) { if (!tut) MS.tutDone = true; if (MS.explOff === undefined) MS.explOff = true; resetRun(); },   // tests skip the first-run tutorial unless asked, and the first-time cards unless explOff is set false
+  MSG: MSG, EXPL: EXPL, EXPLS: EXPLS, explain: explain, explClose: explClose, msgPush: msgPush, OBJ: OBJ, WD: WD, CAM: CAM, VIS: VIS, WORLD: WORLD, objAct: objAct, smithBuy: smithBuy, bonusEnter: bonusEnter, camSnap: camSnap, TUT: TUT, HINT: HINT, SW: SW, TF: TF, COMP: COMP, AI: AI, BRAIN: BRAIN, tfStart: tfStart, tfBlade: tfBlade, tfEvolve: tfEvolve, tfMythic: tfMythic, tfWake: tfWake, tfSkip: tfSkip, startEvolve: startEvolve, compJoint: compJoint, pauseOpen: pauseOpen, tutEnd: tutEnd, hint: hint,
   spawnMany: function (n) {
     let c = 0;
     for (let i = 0; i < n; i++) { const e = spawnEnemy(i % 5, rnd(VIS.x0, VIS.x1), rnd(VIS.y0, Math.max(VIS.y0 + 20, VIS.y1 - 140)), 0); if (e) { e.st = E_MOVE; c++; } }

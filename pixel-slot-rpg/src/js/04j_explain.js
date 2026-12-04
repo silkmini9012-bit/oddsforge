@@ -1,0 +1,64 @@
+/* ================================================================
+   R10-1: first-time explanation cards + glossary.
+   The first time anything new shows up (a term, an enemy kind, an object, a slot result), the battle stops and one
+   card says what it is and what to do: title + 2 short lines + [알겠어요]. Each card once per save (MS.expl).
+   Cards wait while the tutorial runs or another card is open. Everything is in the pause menu glossary.
+   ================================================================ */
+const EXPLS = {
+  intro:   { ico: 'icon_star',  t: '운명의 주조장', a: '몰려오는 적을 쓰러뜨리며 12웨이브를 버티고, 마지막에 나오는 폭군을 잡으면 승리입니다.', b: '영웅은 가까운 적을 저절로 공격하지만 약합니다. 진짜 힘은 화면 아래 슬롯입니다.', btn: '시작하기' },
+  reels:   { ico: 'icon_star',  t: '슬롯 읽는 법', a: '그림 하나 = 기술 하나. 같은 그림 2개면 짝(더 강한 기술), 3개면 트리플(필살기)!', b: '방금 무엇이 나갔는지는 슬롯 바로 위에 한 줄로 적힙니다.', btn: '해 볼게요' },
+  spin:    { ico: 'icon_star',  t: '슬롯 = 나의 필살기', a: '게이지가 차면 아래 [돌리기]가 빛납니다. 누르세요.', b: '나온 그림 하나하나가 전장에서 기술로 터집니다.' },
+  pair:    { ico: 'icon_star',  t: '짝 · 같은 그림 2개', a: '두 칸이 합쳐져 더 강한 기술 하나가 됩니다.', b: '나머지 한 칸은 따로 자기 기술을 씁니다.' },
+  triple:  { ico: 'icon_star',  t: '트리플 · 같은 그림 3개', a: '화면 전체 필살기입니다. 확률은 슬롯 위 막대에 보입니다.', b: '트리플을 3번 터뜨리면 영웅이 전직합니다(더 강한 직업).' },
+  sword:   { ico: 'icon_atk',   t: '검', a: '가까운 적에게 칼날이 떨어집니다.', b: '짝: 앞으로 칼날 12개 · 트리플: 칼날 폭풍' },
+  shield:  { ico: 'icon_shield',   t: '방패', a: '보호막(파란 체력)을 얻고 주변을 밀쳐 냅니다.', b: '트리플: 3초 무적 + 모든 적 기절' },
+  skull:   { ico: 'icon_kills', t: '해골', a: '해골 병사가 나와 대신 싸웁니다.', b: '트리플: 해골 군단 + 체력 회복' },
+  star:    { ico: 'icon_star',  t: '별 = 다음 한 방 강화', a: '별이 나오면 다음 슬롯 한 번의 위력이 오릅니다.', b: '슬롯 위에 "다음 슬롯 위력 ×1.5"처럼 표시됩니다.' },
+  coin:    { ico: 'icon_gold',  t: '금화', a: '금화를 얻고 주변 전리품을 끌어당깁니다.', b: '트리플: 잭팟(금화 비 + 상자)' },
+  blank:   { ico: 'icon_fate',   t: '공백 = 운명 적립', a: '꽝 대신 슬롯 위 운명 칸(▮)이 하나 찹니다.', b: '5칸이 차면 다음 슬롯이 트리플로 확정됩니다.' },
+  fever:   { ico: 'icon_star',  t: '피버', a: '8초 동안 슬롯이 공짜로, 빠르게 계속 돌아갑니다.', b: '별 트리플로 시작됩니다.' },
+  goldv:   { ico: 'icon_gold',  t: '황금 변종', a: '금빛으로 반짝이는 적. 체력이 3배입니다.', b: '쓰러뜨리면 코어(이번 판 강화 부품)를 떨어뜨립니다.' },
+  voidv:   { ico: 'icon_kills', t: '공허 변종', a: '보랏빛 적. 가까이 있으면 2초마다 파동으로 때립니다.', b: '쓰러뜨리면 도박석을 떨어뜨립니다.' },
+  goblin:  { ico: 'icon_gold',  t: '황금 고블린', a: '보물을 든 고블린이 도망 다닙니다. 화면 끝 노란 화살표를 따라가세요.', b: '10초 안에 잡으면 상자와 금화. 놓치면 사라집니다.' },
+  elite:   { ico: 'icon_kills', t: '정예', a: '크고 강한 적입니다. 슬롯 짝이나 트리플로 노리세요.', b: '쓰러뜨리면 오라(이번 판 동안 계속 도는 공격)를 줍니다.' },
+  boss:    { ico: 'icon_kills', t: '폭군', a: '마지막 웨이브의 보스. 화면 위에 체력 막대가 생깁니다.', b: '오래 끌면 격노해서 강해집니다. 트리플을 아껴 두세요.' },
+  loot:    { ico: 'icon_gem',   t: '전리품 등급', a: '일반 < 고급 < 희귀 < 영웅 < 전설 < 신화', b: '빛기둥이 높을수록 좋은 것. 걸어가면 주워집니다.' },
+  gamble:  { ico: 'icon_gem',   t: '도박석', a: '줍는 순간 운을 시험합니다.', b: '당첨: 코어 또는 슬롯 2번 · 꽝: 체력 -15' },
+  core:    { ico: 'icon_gem',   t: '코어', a: '이번 판 동안 영웅을 강화하는 부품입니다.', b: '공격·치명타·속도 등. 판이 끝나면 사라집니다.' },
+  wave:    { ico: 'icon_kills', t: '웨이브', a: '화면 위 "남은 적"을 모두 쓰러뜨리면 웨이브 클리어.', b: '12웨이브 끝에 폭군이 나옵니다.' },
+  altar:   { ico: 'icon_heart', t: '피의 제단', a: '체력 25%를 바치면 3웨이브 동안 슬롯 피해가 2배.', b: '버튼을 눌러야만 바칩니다. 그냥 지나가도 됩니다.' },
+  stele:   { ico: 'icon_gem',   t: '고대 비석', a: '옆에 2초 서 있으면 해독됩니다.', b: '영혼과 도감 조각을 줍니다.' },
+  chest:   { ico: 'icon_gold',  t: '봉인된 보물상자', a: '건드리면 수호자 3마리가 깨어납니다.', b: '모두 쓰러뜨리면 등급 상자가 열립니다.' },
+  smith:   { ico: 'icon_mom',   t: '떠돌이 대장장이', a: '광석 50으로 이번 판 유물 1개를 삽니다(3개 중 선택).', b: '유물은 이번 판이 끝나면 사라집니다.' },
+  torch:   { ico: 'icon_star',  t: '횃불 퍼즐', a: '횃불 3개를 20초 안에 모두 밝히세요.', b: '성공하면 무언가가 열립니다.' },
+  fountain:{ ico: 'icon_heart', t: '버프 샘', a: '밟으면 한 번만 효과가 납니다.', b: '체력이 70% 미만이면 30% 회복, 아니면 8초 공격 +25%.' },
+  comp:    { ico: 'icon_star',  t: '등불지기 (동료)', a: '함께 싸우는 동료입니다. 근처의 숨은 곳을 찾아 알려 줍니다.', b: '위험할 때 한 번 구해 줍니다.' },
+};
+const EXPL_ORDER = ['wave', 'spin', 'reels', 'pair', 'triple', 'sword', 'shield', 'skull', 'star', 'coin', 'blank', 'fever', 'loot', 'core', 'gamble', 'goldv', 'voidv', 'goblin', 'elite', 'boss', 'comp', 'altar', 'stele', 'chest', 'smith', 'torch', 'fountain'];
+const EXPL = { cur: null, q: [], t: 0, n: 0 };
+const EXPL_AUTO = 9;          // a card closes by itself after 9 s (real time)
+function explSeen(id) { return !!(MS.expl && MS.expl[id]); }
+// returns true when the card is new (shown now or queued), false when it was already seen
+function explain(id) {
+  if (!EXPLS[id] || explSeen(id)) return false;
+  if (!MS.expl) MS.expl = {};
+  MS.expl[id] = 1; saveMeta();
+  if (G.daily || MS.explOff) return false;
+  if (EXPL.cur === id || EXPL.q.indexOf(id) >= 0) return true;
+  EXPL.q.push(id);
+  explPump();
+  return true;
+}
+function explMark(id) { if (!EXPLS[id] || explSeen(id)) return; if (!MS.expl) MS.expl = {}; MS.expl[id] = 1; saveMeta(); }
+function explCanShow() { return G.state === ST_RUN && !TUT.on && !G.paused && !TF.on && H.st !== H_DEAD; }
+function explPump() {
+  if (EXPL.cur || !EXPL.q.length || !explCanShow()) return;
+  EXPL.cur = EXPL.q.shift(); EXPL.t = 0; EXPL.n++;
+  input.stickId = -1; input.kx = input.ky = 0;   // the finger that was steering lets go
+  sfx('card');
+}
+function explForce(id) { explMark(id); if (EXPL.cur) EXPL.q.unshift(id); else { EXPL.cur = id; EXPL.t = 0; EXPL.n++; input.stickId = -1; input.kx = input.ky = 0; } }
+function explClose() { if (!EXPL.cur) return; EXPL.cur = null; EXPL.t = 0; explPump(); }
+function explLimit() { return EXPL.cur && EXPLS[EXPL.cur].btn ? 30 : EXPL_AUTO; }
+function explFrame(dms) { if (EXPL.cur) { EXPL.t += dms / 1000; if (EXPL.t >= explLimit()) explClose(); } else explPump(); }
+function explReset() { EXPL.cur = null; EXPL.q.length = 0; }

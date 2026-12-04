@@ -23,7 +23,7 @@ const latin = [];
 const grab = async (page, n) => { const t = await page.evaluate(() => document.body.innerText); const m = t.match(/[A-Za-z]+/g); if (m) latin.push(n + ':' + m.slice(0, 4).join('/')); };
 // put the hero next to an object (by kind) and snap the camera
 const goTo = (page, kind, dy) => page.evaluate(([k, dy]) => { const F = window.__ff, o = F.OBJ.find(o => o.k === k && !o.used); F.H.x = o.x; F.H.y = o.y + dy; F.camSnap(); return { x: o.x, y: o.y, id: o.id }; }, [kind, dy]);
-const quiet = (page) => page.evaluate(() => { const F = window.__ff; F.tfSkip(); F.TF.q.length = 0; F.H.evolved = true; F.COMP.bub.t = 0; for (const e of F.ENEMIES) e.on = false; F.G.qIdx = F.G.qLen; F.G.waveT = 0; F.BRAIN.discT = 99; });
+const quiet = (page) => page.evaluate(() => { const F = window.__ff; F.tfSkip(); F.TF.q.length = 0; F.H.evolved = true; F.COMP.bub.t = 0; F.MSG.q.length = 0; F.MSG.cur = null; F.MSG.hist.length = 0; for (const e of F.ENEMIES) e.on = false; F.G.qIdx = F.G.qLen; F.G.waveT = 0; F.BRAIN.discT = 99; });
 
 (async () => {
   const browser = await chromium.launch();
@@ -80,6 +80,8 @@ const quiet = (page) => page.evaluate(() => { const F = window.__ff; F.tfSkip();
   await quiet(page);
   const sg0 = await page.evaluate(() => window.__ff.G.souls);
   await goTo(page, 'stele', 6); await page.waitForTimeout(2400);
+  // R10: the keeper line waits its turn in the one message channel
+  await page.waitForFunction(() => /글씨/.test(window.__ff.COMP.bub.s), null, { timeout: 3500 }).catch(() => { });
   const sg = await page.evaluate(() => ({ souls: window.__ff.G.souls, frag: window.__ff.meta().frag, bub: window.__ff.COMP.bub.s }));
   ok('O2 고대 비석: 2 s read -> souls + codex fragment + keeper line', sg.souls > sg0 && sg.frag >= 1 && /글씨/.test(sg.bub), JSON.stringify(sg));
 

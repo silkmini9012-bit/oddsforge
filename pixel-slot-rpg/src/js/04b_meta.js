@@ -142,7 +142,7 @@ function codexPct() { return Math.round(codexCount() / CODEX_TOTAL * 100); }
 function codexAdd(k, label) {
   if (MS.codex[k]) return;
   MS.codex[k] = 1;
-  toast('도감 등록 · ' + label, 'c', 'icon_gem');
+  if (G.state === ST_FORGE || G.state === ST_CODEX) toast('도감 등록 · ' + label, 'c', 'icon_gem');   // R10: no codex toasts in battle (the result screen lists them)
   saveMeta();
 }
 function unlockHidden(id) {
@@ -222,7 +222,7 @@ function metaUpdateRun(dt) {
       G.pressWave = G.wave + G.depth * 100; G.noHitT = 0;
       const q = TMPQ; edgePoint(q);
       const e = spawnEnemy(Math.random() < 0.5 ? T_ELITE_A : T_ELITE_B, q.x, q.y, 0);
-      if (e) banner('압박 상승', 'r', '정예 합류', 'w', 1.2, 'icon_kills');
+      if (e) banner('압박 상승', 'r', '오래 안 맞아서 정예가 합류합니다', 'w', 1.6, 'icon_kills');
     }
     if (H.hp < H.mhp * 0.15) G.lowT += dt; else G.lowT = 0;
     G.ease = G.lowT >= 20;

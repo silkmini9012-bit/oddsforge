@@ -38,7 +38,7 @@ const ok = (n, pass, info) => { results.push(pass); console.log((pass ? 'PASS ' 
   ok('C3 camera and hero share one coordinate space (hero inside camera rect both times)', inView(a) && inView(b));
 
   // 2) hint + toast together
-  await page.evaluate(() => { const F = window.__ff; F.meta().hints = {}; F.HINT.cur = null; F.HINT.q.length = 0; F.hint('loot'); const T = F.G.toast; T.s = '도감 등록 · 고대 비석'; T.col = 'c'; T.t = 0; T.id = (T.id | 0) + 1; });
+  await page.evaluate(() => { const F = window.__ff; F.HINT.q.length = 0; F.HINT.cur = '웨이브가 끝나면 전장의 전리품이 자동으로 모입니다'; F.HINT.t = 3; F.HINT.id++;   /* R10: the channel never shows both on its own; force the overlap case */ const T = F.G.toast; T.s = '도감 등록 · 고대 비석'; T.col = 'c'; T.t = 0; T.id = (T.id | 0) + 1; });
   await page.waitForTimeout(250);
   const lay = await page.evaluate(() => { const h = document.querySelector('#hint div').getBoundingClientRect(), t = document.getElementById('toast').getBoundingClientRect(), hs = getComputedStyle(document.getElementById('hint')).display, ts = getComputedStyle(document.getElementById('toast')).display; return { hint: [Math.round(h.top), Math.round(h.bottom)], toast: [Math.round(t.top), Math.round(t.bottom)], hs, ts }; });
   await page.screenshot({ path: out + '/14_hint_toast.png' });

@@ -7,11 +7,13 @@
    - loot: 6 grades, light pillars, magnet + wave-end absorb, combo pitch
    - events: golden goblin / elite raid (in combat), crossroads / cursed altar / chest roulette (5 s auto)
    ================================================================ */
-const GAUGE_TIME = 9, GAUGE_HIT = 0.3, GAUGE_KILL = 1, GAUGE_ELITE = 50, GAUGE_GOB = 100, GAUGE_BLANK = 15;
-const PITY_N = 3, BOOM_WATCH = 22;
+const GAUGE_TIME = 10, GAUGE_HIT = 0.3, GAUGE_KILL = 3, GAUGE_ELITE = 50, GAUGE_GOB = 100, GAUGE_BLANK = 15;
+const PITY_N = 6, BOOM_WATCH = 1e9;   // R10: no timer-forced triples; a triple is guaranteed only after 6 misses in a row
 // R8: auto spin by default; one spin every ~6.5 s (mostly time-driven, so the rhythm is steady) that hits ~1.9x harder
-const GAUGE_K = 1, SPIN_POW = 2, FEVER_GAP = 1.3;
-function autoSpinOn() { return MS.autoSpin !== false; }
+const GAUGE_K = 1, SPIN_POW = 1.8, FEVER_GAP = 1.3;
+// R10: the slot is the player's own move -> manual by default (auto is an option the player turns on)
+function autoSpinOn() { return MS.autoSpin === true; }
+const FOCUS_SLOW = 0.3;   // the battle runs at 30% while the reels of a manual spin turn
 function setAutoSpin(on) { MS.autoSpin = !!on; saveMeta(); }
 const SLOT_BLADE = [1, 1, 1.1, 1.2, 1.32, 1.5];
 const CLASS_SYM = { blademaster: S_SWORD, warden: S_SHIELD, reaper: S_SKULL, starseer: S_STAR };
@@ -57,16 +59,17 @@ function slotMul(sym) {
   if (sym !== undefined && CLASS_SYM[H.cls] === sym) m *= 1.3;
   return m;
 }
+const BASIC_K = 0.8;   // R10: the sword swing only chips; the slot does the real work
 function basicMult() {
   const T = bladeT();
-  return Math.min(1.5, (1 + 0.1 * (T - 1)) * metaDmgMult() * (1 + 0.08 * H.cores[CO_ATK]) * (H.buffDmgT > 0 ? 1.2 : 1));
+  return BASIC_K * Math.min(1.5, (1 + 0.1 * (T - 1)) * metaDmgMult() * (1 + 0.08 * H.cores[CO_ATK]) * (H.buffDmgT > 0 ? 1.2 : 1));
 }
 function gaugeAdd(n) {
   if (G.state !== ST_RUN && G.state !== ST_EVOLVE) return;
   const mm = maxMom();
   if (SLOT.mom >= mm) { SLOT.gauge = 100; return; }
   SLOT.gauge += n * GAUGE_K * (G.daily && G.daily.id === 2 ? 1.3 : 1);
-  while (SLOT.gauge >= 100 && SLOT.mom < mm) { SLOT.gauge -= 100; SLOT.mom++; G.spinPop = 0.5; sfx('tick'); }
+  while (SLOT.gauge >= 100 && SLOT.mom < mm) { SLOT.gauge -= 100; SLOT.mom++; G.spinPop = 0.5; sfx('tick'); if (!autoSpinOn() && !TUT.on) explain('spin'); }
   if (SLOT.mom >= mm) SLOT.gauge = 100;
 }
 function markBoom() {
@@ -82,7 +85,7 @@ function trySpin(free) {
   if (G.state !== ST_RUN || H.st === H_DEAD) return false;
   if (SLOT.spinning || SLOT.resolveT > 0) return false;
   if (!free) {
-    if (SLOT.mom <= 0) { toast('스핀 게이지를 채우세요', 'r'); sfx('miss'); return false; }
+    if (SLOT.mom <= 0) { toast('게이지가 아직 안 찼습니다 · 적을 잡으면 빨리 찹니다', 'r', undefined, 4); sfx('miss'); return false; }
     const full = SLOT.mom >= maxMom();
     SLOT.mom--;
     if (full) SLOT.gauge = 0;
@@ -93,7 +96,7 @@ function trySpin(free) {
   if (!free && autoSpinOn() && (G.stats.gSpins | 0) >= 5) hint('auto');
   if (!free) { G.stats.gSpins = (G.stats.gSpins | 0) + 1; if (G.lastGSpin >= 0) G.stats.gGap = (G.stats.gGap || 0) + G.ct - G.lastGSpin; G.lastGSpin = G.ct; }
   const r = SLOT.res;
-  const force = SLOT.forceSym >= 0 || G.fateAlign > 0 || SLOT.pity >= PITY_N || (G.ct - G.lastTriT) >= BOOM_WATCH;
+  const force = SLOT.forceSym >= 0 || G.fateAlign > 0 || SLOT.pity >= PITY_N;
   rollSpin(r, force, SLOT.forceSym);
   if (force) SLOT.forced = SLOT.forceSym >= 0 ? 2 : 1; else SLOT.forced = 0;
   SLOT.forceSym = -1; G.fateAlign = 0;
@@ -108,7 +111,9 @@ function trySpin(free) {
     SLOT.lastCell[k] = Math.floor(SLOT.pos[k]);
     SLOT.dur[k] = fast ? 0.18 + k * 0.08 : 0.42 + k * 0.15 + (k === 2 && SLOT.near ? 0.6 : 0);
   }
-  SLOT.spinning = true; SLOT.t = 0;
+  SLOT.spinning = true; SLOT.t = 0; G.sres = null;
+  // R10 focus: a spin the player started slows the battle and dims it until the result lands
+  if (!free && G.feverT <= 0) G.focusT = Math.max(SLOT.dur[0], SLOT.dur[1], SLOT.dur[2]) + 0.35;
   sfx('spin');
   return true;
 }
@@ -150,8 +155,22 @@ function updateSlot(dt) {
   }
   // fate bank: 5 blanks -> choose a guaranteed triple
 }
+// R10: every spin is read out in one line right above the reels ("what did I just get")
+const SINGLE_DESC = ['가까운 적 5마리에 칼날', '보호막 + 주변 밀치기', '해골 병사 2', '다음 슬롯 위력 ↑', '금화 + 자석', '운명 칸 +1'];
+const PAIR_DESC = ['앞쪽으로 칼날 12개', '큰 보호막 + 넓은 충격파', '해골 병사 5', '다음 슬롯 위력 크게 ↑', '금화 많이', '운명 칸 +3'];
+const TRIPLE_DESC = ['2.4초 칼날 폭풍', '3초 무적 + 모든 적 기절', '해골 군단 + 회복', '8초 피버(공짜 슬롯)', '금화 비 + 상자', '운명 칸 가득 → 다음 트리플 확정'];
+function spinLine(r, p) {
+  const a = r[0], b = r[1], c = r[2];
+  const pw = p > 1.01 ? ' (위력 ×' + p.toFixed(1) + ')' : '';
+  if (a === b && b === c) return { s: '트리플! ' + TRIPLE_NAME[a] + ' · ' + TRIPLE_DESC[a] + pw, k: 3 };
+  let pair = -1, odd = -1;
+  if (a === b) { pair = a; odd = c; } else if (a === c) { pair = a; odd = b; } else if (b === c) { pair = b; odd = a; }
+  if (pair >= 0) return { s: '짝! ' + PAIR_NAME[pair] + '(' + PAIR_DESC[pair] + ') + ' + SINGLE_NAME[odd] + pw, k: 2 };
+  return { s: SINGLE_NAME[a] + ' · ' + SINGLE_NAME[b] + ' · ' + SINGLE_NAME[c] + pw, k: 1 };
+}
 function resolveSlot() {
   const r = SLOT.res, p = SLOT.mult * (G.feverT > 0 ? 1.5 : 1);
+  const ln = spinLine(r, p); G.sres = { s: ln.s, k: ln.k, t: 0, id: (G.sres ? G.sres.id : 0) + 1 };
   SLOT.mult = 1;
   applySpin(r, p);
   SLOT.glow = 0.7;
@@ -168,7 +187,19 @@ function schedule(sym, kind, f, reel, tg) {
   const tx = tg ? tg.x : H.x, ty = tg ? tg.y - 8 : H.y - 10;
   uiFly(sym, reel, tx, ty, kind === 'p');
 }
+// R10: one explanation card per spin at most (the most important unseen one); plain symbols are only marked in the glossary
+function explainSpin(r) {
+  const a = r[0], b = r[1], c = r[2], tri = a === b && b === c, pair = !tri && (a === b || a === c || b === c);
+  const ids = [];
+  if (tri) ids.push('triple'); else if (pair) ids.push('pair');
+  if (r.indexOf(S_STAR) >= 0) ids.push('star');
+  if (r.indexOf(5) >= 0) ids.push('blank');
+  for (const id of ids) if (!explSeen(id)) { explain(id); break; }
+  const nm = ['sword', 'shield', 'skull', 'star', 'coin', 'blank'];
+  for (let k = 0; k < 3; k++) if (r[k] <= 4 && r[k] !== S_STAR) explMark(nm[r[k]]);
+}
 function applySpin(r, p) {
+  explainSpin(r);
   const a = r[0], b = r[1], c = r[2];
   if (a === b && b === c) {
     SLOT.pity = 0; G.stats.triples++; G.stats.tripleT.push(G.ct); H.counts[a]++; G.stats.triMax = Math.max(G.stats.triMax || 0, G.ct - G.lastTriT); G.lastTriT = G.ct;
@@ -199,7 +230,7 @@ function applySpin(r, p) {
 }
 const PAIR_NAME = ['칼날 부채', '방벽 파동', '해골 분대', '별의 축복', '금화 주머니', '운명 적립 +3'];
 const TRIPLE_NAME = ['칼날 폭풍', '철벽', '망자의 군단', '피버', '잭팟', '공허의 눈'];
-const SINGLE_NAME = ['칼날 낙하', '방어막', '해골 병사', '배율', '금화', '운명 적립'];
+const SINGLE_NAME = ['칼날 낙하', '방어막', '해골 병사', '별 강화', '금화', '운명 적립'];
 // pick a target for the reel and send the symbol flying there
 function queueReel(sym, kind, f, reel) {
   let tg = null;
@@ -275,6 +306,7 @@ function tripleEffect(a, p) {
     summonMinions(12, 11); healHero(H.mhp * 0.1, true); G.chainT = 3; G.chainDmg = U * SM;
     ring(H.x, H.y - 6, 60, 4, 0.5, C.G3, 2);
   } else if (a === S_STAR) {
+    explain('fever');
     G.feverT = 8 + (G.mythic >= 0 && MYTHICS[G.mythic].id === 'starfall' ? 2 : 0); G.feverAcc = 0.5; G.stats.fevers++;
     H.rushT = 0; musicSet(true, true);
   } else if (a === S_COIN) {
@@ -444,8 +476,9 @@ function rollGrade(floor) {
 function dropLoot(x, y, floor, kind) {
   const g = rollGrade(floor);
   const o = orb(kind === 'chest' ? 7 : 6, x, y, g, 0);
+  if (g >= 1 && G.state === ST_RUN) explain('loot');
   if (o) { o.life = 60; o.vz = rnd(60, 90); }
-  if (g >= 1 && G.state === ST_RUN) hint('loot');
+  // R10: the loot explanation card replaces the old 'loot' hint
   return o;
 }
 // what a graded spoil gives (applied on pickup)
@@ -515,27 +548,27 @@ function magnetR() { return 90 / Math.max(1, BVIEW.s); }   // 90 css px
 // in combat: golden goblin (waves 2 and 8) and elite raid (waves 5 and 11), mid-wave
 function spawnGoblin() {
   const q = TMPQ; edgePoint(q);
-  const e = spawnEnemy(0, q.x, q.y, 1);
+  G.gobSpawn = true; const e = spawnEnemy(0, q.x, q.y, 1); G.gobSpawn = false;
   if (!e) return;
   e.gob = true; e.gobT = 10; e.hp = e.mhp = Math.round(unitU() * 8); e.spd = 46; e.dmg = 0;
-  banner('황금 고블린 난입!', 'y', '10초 안에 잡아라', 'w', 1.6, 'icon_gold');
+  if (!explain('goblin')) banner('황금 고블린 난입!', 'y', '화살표를 따라가 10초 안에 잡으세요', 'w', 1.8, 'icon_gold', 3);
   sfx('variant'); flash(C.YL, 0.25);
   markBoom(); G.stats.events++;
 }
-function raidWarn() { G.raidT = 3; G.raidWarn = 3; banner('정예 습격', 'r', '3초 뒤 정예 둘', 'w', 1.5, 'icon_kills'); sfx('boss'); markBoom(); G.stats.events++; }
+function raidWarn() { G.raidT = 3; G.raidWarn = 3; banner('정예 습격', 'r', '3초 뒤 정예 둘', 'w', 1.5, 'icon_kills', 3); sfx('boss'); markBoom(); G.stats.events++; }
 function raidSpawn() {
   for (let i = 0; i < 2; i++) { const q = TMPQ; edgePoint(q); spawnEnemy(i ? T_ELITE_B : T_ELITE_A, q.x, q.y, 0); }
   shake(0.5);
 }
 // stop events after waves 3/6/9: rotation without repeats
+// R10: the chest roulette is gone (it only made the player wait for a random result)
 const EVENTS = [
   { id: 'fork', n: '갈림길', d: '어느 길로 가겠습니까?' },
   { id: 'altar', n: '저주 제단', d: '피와 금으로 운명을 산다' },
-  { id: 'roul', n: '보물상자 룰렛', d: '룰렛을 멈춰 상자를 고르세요' },
 ];
-function shuffleEvents() { const a = [0, 1, 2]; for (let i = 2; i > 0; i--) { const j = rndi(0, i); const t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
+function shuffleEvents() { return Math.random() < 0.5 ? [0, 1] : [1, 0]; }
 function openEvent() {
-  const id = EVENTS[G.evOrder[G.evIdx % 3]].id; G.evIdx++;
+  const id = EVENTS[G.evOrder[G.evIdx % EVENTS.length]].id; G.evIdx++;
   G.ev = { id: id, t: 0, idle: 0, touched: false, done: false, res: null, spins: 0, roul: -1, rt: 0 };
   G.state = ST_EVENT; G.stats.events++; G.stats.prompts++;
   sfx('card');
@@ -564,7 +597,7 @@ function eventChoose(i, auto) {
   } else {
     if (i === 9) { E.done = true; E.closeT = 0.3; return true; }
     if (E.rt > 0) return false;
-    if (E.spins >= 1) { if (G.gold < 30) { toast('금화 30 필요', 'r'); return false; } G.gold -= 30; }
+    if (E.spins >= 1) { if (G.gold < 30) { toast('금화 30 필요', 'r', undefined, 4); return false; } G.gold -= 30; }
     E.spins++;
     E.roul = rndi(0, 7); E.rt = 1.2;
     countChoice();

@@ -88,6 +88,7 @@ function worldUpdate(dt) {
   if (T.t > 0) { T.t -= dt; if (T.t <= 0 && T.lit < 3) torchFail(); }
   for (const o of OBJ) {
     if (o.used && o.k !== 'chest') continue;
+    if (EXPLS[o.k] && !explSeen(o.k) && nearObj(o, 46) && explain(o.k)) continue;   // R10: first meeting explains it first
     if (o.k === 'altar' && nearObj(o, 24)) { WD.near = { key: 'altar' + o.id, s: '피의 제단 · 체력 25%를 바치면 3웨이브 동안 슬롯 피해 2배', b: [['objact', o.id, '체력 25% 바치기']] }; }
     else if (o.k === 'stele') {
       if (nearObj(o, 20)) {
@@ -124,7 +125,7 @@ function altarOffer(o) {
   if (!o || o.used || G.state !== ST_RUN) return false;
   o.used = true;
   H.hp = Math.max(1, H.hp - H.mhp * 0.25); G.altarT = 3 * WAVE_T;
-  banner('피의 제단', 'r', '3웨이브 동안 슬롯 피해 2배', 'w', 1.6, 'icon_heart');
+  banner('피의 제단', 'r', '3웨이브 동안 슬롯 피해 2배', 'w', 1.6, 'icon_heart', 4);
   flash(C.R2, 0.3); shake(0.4); sfx('hurt'); ring(o.x, o.y - 6, 4, 40, 0.5, C.R3, 0);
   burst(o.x, o.y - 8, 16, [C.R2, C.R3, C.OR], 60, 0.6);
   return true;
@@ -132,29 +133,29 @@ function altarOffer(o) {
 function steleRead(o) {
   o.used = true; o.t = 2;
   const s = 15 + 5 * G.wave; addSouls(s); MS.frag = (MS.frag | 0) + 1; saveMeta();
-  toast('비석 해독 · 영혼 +' + s + ' · 도감 조각 +1', 'p', 'icon_gem');
+  toast('비석 해독 · 영혼 +' + s + ' · 도감 조각 +1', 'p', 'icon_gem', 4);
   ring(o.x, o.y - 10, 4, 34, 0.45, C.V2, 0); sfx('rare');
-  FateAI.act({ cmd: 'say', text: '옛 글씨를 읽었어!', mood: 'wow' });
+  FateAI.act({ cmd: 'say', text: '옛 글씨를 읽었어!', mood: 'wow', prio: 2 });
 }
 function chestUnseal(o) {
   o.st = 1;
   for (let i = 0; i < 3; i++) { const a = i / 3 * 6.283 + 0.5, e = spawnEnemy(2, clamp(o.x + Math.cos(a) * 26, AR.x0, AR.x1), clamp(o.y + Math.sin(a) * 20, AR.y0, AR.y1), i === 0 ? 1 : 0); if (e) e.chest = o.id; }
-  banner('봉인 해제', 'y', '수호자 3기를 물리치면 열립니다', 'w', 1.4, 'icon_kills');
+  banner('봉인 해제', 'y', '수호자 3기를 물리치면 열립니다', 'w', 1.6, 'icon_kills', 4);
   sfx('boss'); shake(0.3);
 }
 function chestOpen(o) {
   o.st = 2; o.used = true;
   dropLoot(o.x, o.y + 6, rndi(2, 3), 'chest');
-  banner('보물상자 개방', 'y', '등급 상자가 나왔습니다', 'w', 1.2, 'icon_gold'); sfx('jackpot');
+  banner('보물상자 개방', 'y', '등급 상자가 나왔습니다', 'w', 1.4, 'icon_gold', 3); sfx('jackpot');
   burst(o.x, o.y - 6, 18, [C.YL, C.BR3, C.CR], 70, 0.6);
 }
 function smithBuy(o, i) {
   if (!o || o.used || G.state !== ST_RUN) return false;
-  if (MS.ore < SMITH_COST) { toast('광석이 부족합니다 · ' + SMITH_COST + ' 필요', 'd'); return false; }
+  if (MS.ore < SMITH_COST) { toast('광석이 부족합니다 · ' + SMITH_COST + ' 필요', 'd', undefined, 4); return false; }
   const r = RRELICS.find(function (x) { return x.id === o.opts[i | 0]; }); if (!r) return false;
   MS.ore -= SMITH_COST; saveMeta();
   G.rr[r.id] = 1; o.used = true;
-  banner(r.n, 'y', '런 한정 유물 · ' + r.d, 'w', 1.6, 'icon_mom'); sfx('buy'); powerBump();
+  banner(r.n, 'y', '이번 판 유물 · ' + r.d, 'w', 1.8, 'icon_mom', 4); sfx('buy'); powerBump();
   for (let k = 0; k < 10; k++) particle(o.x + rnd(-4, 4), o.y - 10, rnd(-50, 50), rnd(-80, -30), 160, 0.5, k & 1 ? C.OR : C.YL, 1);
   return true;
 }
@@ -167,18 +168,18 @@ function torchLight(o) {
     T.t = 0;
     let cx = 0, cy = 0, n = 0; for (const t of OBJ) if (t.k === 'torch') { cx += t.x; cy += t.y; n++; }
     const p = objAdd('portal', cx / n, cy / n);
-    banner('비밀 포탈', 'c', '보너스 방이 열렸습니다', 'w', 1.6, 'icon_star'); sfx('fate'); ring(p.x, p.y - 6, 4, 50, 0.6, C.B3, 0);
-  } else toast('횃불 ' + T.lit + ' / 3 · 20초 안에 모두 밝히세요', 'y');
+    banner('비밀 포탈', 'c', '보너스 방이 열렸습니다', 'w', 1.6, 'icon_star', 4); sfx('fate'); ring(p.x, p.y - 6, 4, 50, 0.6, C.B3, 0);
+  } else toast('횃불 ' + T.lit + ' / 3 · 20초 안에 모두 밝히세요', 'y', undefined, 4);
 }
 function torchFail() {
   const T = WD.torch; T.lit = 0; T.cd = 15;
   for (const o of OBJ) if (o.k === 'torch') o.used = false;
-  toast('횃불이 꺼졌습니다 · 15초 뒤 다시 도전', 'd'); sfx('miss');
+  toast('횃불이 꺼졌습니다 · 15초 뒤 다시 도전', 'd', undefined, 3); sfx('miss');
 }
 function fountainUse(o) {
   o.used = true;
-  if (H.hp < H.mhp * 0.7) { H.hp = Math.min(H.mhp, H.hp + H.mhp * 0.3); banner('버프 샘', 'g', '체력 30% 회복', 'w', 1.2, 'icon_heart'); sfx('buff'); }
-  else { AI.buf.atk = 8; banner('버프 샘', 'c', '8초 동안 공격 +25%', 'w', 1.2, 'icon_atk'); sfx('buff'); }
+  if (H.hp < H.mhp * 0.7) { H.hp = Math.min(H.mhp, H.hp + H.mhp * 0.3); banner('버프 샘', 'g', '체력 30% 회복', 'w', 1.4, 'icon_heart', 4); sfx('buff'); }
+  else { AI.buf.atk = 8; banner('버프 샘', 'c', '8초 동안 공격 +25%', 'w', 1.4, 'icon_atk', 4); sfx('buff'); }
   ring(o.x, o.y - 2, 4, 30, 0.45, C.B3, 0);
 }
 function bonusEnter(o) {
@@ -188,14 +189,14 @@ function bonusEnter(o) {
   H.x = (BR.x0 + BR.x1) / 2; H.y = BR.y1 - 12; camSnap();
   for (let i = 0; i < 14; i++) { const g = Math.random() < 0.12 ? 4 : Math.random() < 0.35 ? 3 : Math.random() < 0.6 ? 2 : 1; const l = dropLoot(rnd(BR.x0 + 8, BR.x1 - 8), rnd(BR.y0 + 8, BR.y1 - 40), g, 'loot'); if (l) { l.vx = 0; l.vy = 0; } }
   dropLoot((BR.x0 + BR.x1) / 2, BR.y0 + 14, 3, 'chest');
-  banner('보너스 방', 'c', '30초 동안 전리품을 모으세요', 'w', 1.6, 'icon_gold'); sfx('legend'); flash(C.B3, 0.3);
+  banner('보너스 방', 'c', '30초 동안 전리품을 모으세요', 'w', 1.8, 'icon_gold', 4); sfx('legend'); flash(C.B3, 0.3);
 }
 function bonusExit() {
   G.bonusT = 0;
   for (const o of ORBS) if (o.on && (o.k === 6 || o.k === 7) && o.x < BRW.x1 && o.y < BRW.y1) { o.pull = true; o.x = H.x; o.y = H.y; }  // leftovers come along
   const r = G.bonusRet || { x: arenaCX(), y: arenaCY() };
   H.x = r.x; H.y = r.y; camSnap();
-  toast('보너스 방을 나왔습니다', 'c'); flash(C.B3, 0.2);
+  toast('보너스 방을 나왔습니다', 'c', undefined, 3); flash(C.B3, 0.2);
 }
 function objAct(id) { const o = objById(id); if (o && o.k === 'altar') return altarOffer(o); return false; }
 

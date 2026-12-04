@@ -121,11 +121,14 @@ function orb(k, x, y, val, ab) {
   o.pull = false;
   return o;
 }
-function banner(s, col, sub, scol, dur, icon) {
+// R10: banner / toast go through the one message channel (04i_msg.js); prio 1 flavor, 2 normal, 3 key, 4 answer to a tap
+function banner(s, col, sub, scol, dur, icon, prio) { msgPush('ban', prio || 2, { s: s, col: col, sub: sub, scol: scol, dur: dur, icon: icon }); }
+function toast(s, col, icon, prio) { msgPush('toast', prio || 1, { s: s, col: col, icon: icon }); }
+function bannerNow(s, col, sub, scol, dur, icon) {
   const b = G.banner; b.s = s; b.col = col || 'y'; b.sub = sub || ''; b.scol = scol || 'w'; b.t = 0;
   b.dur = clamp(dur || 1.1, 1.0, 2.2); b.icon = icon || 'icon_star'; b.id = (b.id | 0) + 1;
 }
-function toast(s, col, icon) { G.toast.s = s; G.toast.col = col || 'p'; G.toast.t = 0; G.toast.icon = icon || 'icon_gem'; G.toast.id = (G.toast.id | 0) + 1; }
+function toastNow(s, col, icon) { G.toast.s = s; G.toast.col = col || 'p'; G.toast.t = 0; G.toast.icon = icon || 'icon_gem'; G.toast.id = (G.toast.id | 0) + 1; }
 function shake(a) { G.trauma = Math.min(1, G.trauma + a); }
 function flash(col, a) { G.flash = Math.max(G.flash, a || 0.25); G.flashCol = col; }
 
@@ -154,7 +157,7 @@ function resetRun() {
   clearPool(FX); clearPool(RINGS); clearPool(BOLTS); clearPool(HAZ); clearPool(GHOSTS);
   G.time = 0; G.wave = 1; G.kills = 0; G.gold = 0; G.score = 0; G.hitstop = 0; G.trauma = 0; G.flash = 0;
   G.deadT = 0; G.victory = false; G.victoryT = 0; G.bossDie = 0; G.flashFull = false; G.burst = 0; G.goT = 0; G.newBest = false; G.bossRef = null; G.echoT = 0;
-  G.banner.t = 99; G.toast.t = 99; G.stats = newStats(); G.dmg.fill(0);
+  G.banner.t = 99; G.toast.t = 99; msgReset(); explReset(); G.focusT = 0; G.sres = null; G.breakT = 0; G.stats = newStats(); G.dmg.fill(0);
   G.waveT = 0; G.spawnAcc = 0; G.ct = 0; G.lastBoom = 0; G.lastTriT = 0; G.lastSpinT = -1; G.lastGSpin = -1; G.feverT = 0; G.feverAcc = 0; G.stormT = 0; G.stormN = 0; G.chainT = 0; G.healKillT = 0;
   G.altarT = 0; G.riskT = 0; G.zoomT = 0; G.lootSlowT = 0; G.slowT = 0; G.pick = null; G.piece = null; G.pieceQ = 0; G.pieceNext.length = 0; G.ev = null;
   G.evOrder = shuffleEvents(); G.evIdx = 0; G.combo = 0; G.comboT = 0; G.gobPending = 0; G.raidT = 0; G.raidWarn = 0; G.lootShow = null; G.cards = []; G.triBig = null; G.multPop = 0; G.nearT = 0; G.reelHi = null;
@@ -212,11 +215,12 @@ function startWave(w) {
   const W = WAVES[w - 1];
   if (!W) { if (w > WAVE_COUNT) { G.wave = WAVE_COUNT; endRun(true); } return; }
   G.wave = clamp(w, 1, WAVE_COUNT);
-  G.waveT = 0; G.pieceGiven = false; G.combatEv = false;
+  G.waveT = 0; G.pieceGiven = false; G.combatEv = false; G.waveSp = 0; G.waveN = WAVE_N[G.wave - 1]; G.breakT = 0; G.waveLeft = G.waveN;
+  if (G.wave === 2) explain('wave');
   G.qLen = 0; G.qIdx = 0;
   if (W.boss) { const q = G.queue[G.qLen++]; q.t = T_BOSS; q.x = clamp(H.x, AR.x0 + 30, AR.x1 - 30); q.y = Math.max(AR.y0 + 24, VIS.y0 + 20); q.vr = 0; }
   if (W.el) for (let i = 0; i < W.el.length; i++) { const q = G.queue[G.qLen++]; q.t = W.el[i]; edgePoint(q); q.vr = 0; }
-  G.maxAlive = 40;
+  G.maxAlive = W.boss ? 12 : waveCap(G.wave);
   G.spawnT = 0.3;
   if (G.riskT > 0 && G.wave > G.riskW) { G.riskT--; G.riskW = G.wave; }
   if (W.boss) musicSet(true, true); else musicSet(true, G.feverT > 0);
@@ -228,7 +232,7 @@ function randomFoe() {
   for (let k = 0; k < 5; k++) { r -= W.w[k]; if (r < 0) return k; }
   return 0;
 }
-function randomVariant() { const vr = Math.random(), vc = (G.depth || 1) >= 3 ? 0.075 : 0.025; return vr < vc ? 1 : vr < vc * 2 ? 2 : 0; }
+function randomVariant() { if ((G.wave | 0) < 4 && (G.depth || 1) < 2) return 0; const vr = Math.random(), vc = (G.depth || 1) >= 3 ? 0.075 : 0.025; return vr < vc ? 1 : vr < vc * 2 ? 2 : 0; }
 
 function spawnEnemy(t, x, y, vr) {
   const e = grab(ENEMIES); if (!e) return null;
@@ -245,7 +249,7 @@ function spawnEnemy(t, x, y, vr) {
   e.spd = d.spd * waveSpdM(w) * (vr === 2 ? 0.85 : 1) * (di >= 2 ? 1.15 : 1);
   if (G.daily && G.daily.id === 1) e.dmg *= 1.3;
   if (G.daily && G.daily.id === 2) e.spd *= 1.25;
-  e.fateA = false; e.bt = 0; e.enr = 0; e.dmg0 = e.dmg; e.stunT = 0; e.gob = false; e.gobT = 0;
+  e.prac = false; e.fateA = false; e.bt = 0; e.enr = 0; e.dmg0 = e.dmg; e.stunT = 0; e.gob = false; e.gobT = 0;
   e.st = E_SPAWN; e.at = 0; e.cd = rnd(0.3, 1); e.struck = false; e.flash = 0; e.face = x < H.x ? 1 : -1;
   e.chest = 0; e.skip = 0;
   e.slowT = 0; e.auraCd.fill(0); e.dashHit = -1; e.wob = Math.random() * 6.28; e.pulse = 2.2; e.ph = 1;
@@ -253,11 +257,11 @@ function spawnEnemy(t, x, y, vr) {
   e.ab = t === T_ELITE_A ? [0, 2, 5][rndi(0, 2)] : t === T_ELITE_B ? [1, 3, 4][rndi(0, 2)] : rndi(0, 5);
   if (vr) {
     flash(vr === 1 ? C.YL : C.V2, 0.3);
-    toast(vr === 1 ? '황금 변종 출현!' : '공허 변종 출현!', vr === 1 ? 'y' : 'p');
+    if (!G.gobSpawn) explain(vr === 1 ? 'goldv' : 'voidv');   // the goblin explains itself, not as a golden variant
     sfx('variant');
   }
-  if (d.boss) { G.bossRef = e; banner(G.depth > 1 ? '깊은 폭군' : '심연의 폭군', 'r', G.depth > 1 ? '심연 ' + G.depth + '층' : '마지막 웨이브', 'w', 2); sfx('boss'); shake(0.5); aiEmit('boss', { phase: 'spawn' }); }
-  else if (d.elite) toast('정예 출현 · ' + AB[e.ab].name, 'o');
+  if (d.boss) { explain('boss'); G.bossRef = e; banner(G.depth > 1 ? '깊은 폭군' : '심연의 폭군', 'r', G.depth > 1 ? '심연 ' + G.depth + '층' : '마지막 웨이브', 'w', 2, undefined, 3); sfx('boss'); shake(0.5); aiEmit('boss', { phase: 'spawn' }); }
+  else if (d.elite) { if (!explain('elite')) toast('정예 출현 · 쓰러뜨리면 ' + AB[e.ab].name + ' 오라', 'o', undefined, 2); }
   return e;
 }
 
@@ -302,7 +306,7 @@ function killEnemy(e) {
   if (e.vr === 1 && !e.gob) orb(2, e.x, e.y - 2, 0, 0);
   if (e.vr === 2) orb(3, e.x, e.y - 2, 0, 0);
   if (d.elite) { const o = orb(4, e.x, e.y - 4, 0, e.ab); if (o) { o.vx *= 0.3; o.vy *= 0.3; } }
-  if (d.boss) { G.victoryT = 2.6; banner('폭군 격파', 'y', '귀환 또는 돌파', 'w', 2.4); }
+  if (d.boss) { G.victoryT = 2.6; banner('폭군 격파', 'y', '귀환 또는 돌파', 'w', 2.4, undefined, 3); }
   slotOnKill(e);
   if (H.cores[CO_VAMP] && G.vampPool > 0) { const hh = Math.min(G.vampPool, 2 * H.cores[CO_VAMP]); G.vampPool -= hh; healHero(hh, false); }
 }
@@ -345,7 +349,7 @@ function hurtHero(dmg, src, fx_, fy_) {
   if (H.hp <= 0 && tryFateIntervention()) return;
   if (H.hp <= 0) {
     H.hp = 0; H.st = H_DEAD; H.at = 0; G.deadT = 0;
-    banner('쓰러졌다', 'r', G.wave + ' 웨이브', 'w', 2);
+    banner('쓰러졌다', 'r', G.wave + ' 웨이브', 'w', 2, undefined, 4);
     shake(0.8);
   }
 }
@@ -685,7 +689,7 @@ function updateEnemies(dtR) {
     if (!d0boss(e) && !onScreen(e.x, e.y, 50)) { e.skip = ((e.skip | 0) + 1) % 3; if (e.skip) continue; dt *= 3; } else e.skip = 0;
     if (e.gob && e.st !== E_SPAWN) {
       e.gobT -= dt;
-      if (e.gobT <= 0) { e.on = false; burst(e.x, e.y - 6, 12, [C.YL, C.BR3], 60, 0.5); toast('황금 고블린이 도망쳤다', 'd'); continue; }
+      if (e.gobT <= 0) { e.on = false; burst(e.x, e.y - 6, 12, [C.YL, C.BR3], 60, 0.5); toast('황금 고블린이 도망쳤다', 'd', undefined, 2); continue; }
       // R7: the goblin laps the arena (so it stays catchable and on screen) and only bolts when the hero is close
       const fx_ = e.x - H.x, fy_ = e.y - H.y, fl = Math.sqrt(fx_ * fx_ + fy_ * fy_) || 1;
       const ga = G.time * 0.9 + e.id, tx = visCX() + Math.cos(ga) * (VIS.x1 - VIS.x0) * 0.36, ty = visCY() + Math.sin(ga) * (VIS.y1 - VIS.y0) * 0.34;
@@ -779,7 +783,7 @@ function updateEnemies(dtR) {
 function updateBoss(e, dt, dx, dy, dist, sp) {
   const d = e.def;
   if (e.ph === 1 && e.hp < e.mhp * 0.5) {
-    e.ph = 2; e.tA = 1.2; e.m = EMB2; banner('폭군 2단계', 'r', '주조장이 불탄다', 'o', 0.9, 'icon_kills'); sfx('boss'); shake(0.6); flash(C.R3, 0.35);
+    e.ph = 2; e.tA = 1.2; e.m = EMB2; banner('폭군 2단계', 'r', '공격이 더 거세진다', 'o', 1.4, 'icon_kills', 3); sfx('boss'); shake(0.6); flash(C.R3, 0.35);
     summon(e, 4);
     // (R5) no free heal at phase 2: the comeback comes from LAST STAND / FATE ALIGNS / FATE HAND
   }
@@ -787,7 +791,7 @@ function updateBoss(e, dt, dx, dy, dist, sp) {
   e.bt += dt;
   if (e.bt >= BOSS_ENRAGE_T) {
     const n = 1 + Math.floor((e.bt - BOSS_ENRAGE_T) / 5);
-    if (n !== e.enr) { e.enr = n; e.dmg = e.dmg0 * (1 + 0.1 * n); if (n === 1) { banner('격노', 'r', '폭군의 공격력이 오른다', 'o', 1.2, 'icon_kills'); sfx('boss'); flash(C.R2, 0.25); } }
+    if (n !== e.enr) { e.enr = n; e.dmg = e.dmg0 * (1 + 0.1 * n); if (n === 1) { banner('격노', 'r', '오래 끌수록 폭군이 강해진다', 'o', 1.4, 'icon_kills', 3); sfx('boss'); flash(C.R2, 0.25); } }
   }
   e.tA -= dt;
   if (e.st === E_MOVE) {
@@ -895,18 +899,19 @@ function collectOrb(o) {
     const g = o.val;
     G.gold += g; G.score += g + 5 * H.cores[CO_MIDAS] * g; sfxCombo(G.combo);
   } else if (o.k === 1) { healHero(o.val, true); sfx('buff'); }
-  else if (o.k === 2) { const c = randomCore(); if (c >= 0) { addCore(c); codexAdd('core_' + c, CORES[c].name); banner('희귀 코어', 'c', CORES[c].name, 'w', 1.3); } else { G.gold += 30; } sfx('card'); }
+  else if (o.k === 2) { explain('core'); const c = randomCore(); if (c >= 0) { addCore(c); codexAdd('core_' + c, CORES[c].name); banner('코어 획득 · ' + CORES[c].name, 'c', CORES[c].l.join(' '), 'w', 1.5); } else { G.gold += 30; } sfx('card'); }
   else if (o.k === 3) { // gamble core
+    explain('gamble');
     const r = Math.random();
-    if (r < 0.5) { const c = randomCore(); if (c >= 0) { addCore(c); banner('도박 성공', 'p', CORES[c].name, 'w', 1.3); } }
-    else if (r < 0.8) { gaugeAdd(200); banner('도박 성공', 'p', '스핀 +2', 'w', 1.3); }
-    else { H.hp = Math.max(1, H.hp - 15); banner('저주!', 'r', '체력 -15', 'r', 1.3); shake(0.3); }
+    if (r < 0.5) { const c = randomCore(); if (c >= 0) { addCore(c); banner('도박석 · 당첨', 'p', '코어 ' + CORES[c].name + ' · ' + CORES[c].l.join(' '), 'w', 1.6); } }
+    else if (r < 0.8) { gaugeAdd(200); banner('도박석 · 당첨', 'p', '슬롯을 2번 더 돌릴 수 있습니다', 'w', 1.6); }
+    else { H.hp = Math.max(1, H.hp - 15); banner('도박석 · 꽝', 'r', '체력 -15', 'r', 1.6); shake(0.3); }
     sfx('variant');
   } else if (o.k === 4) { // mote absorbed
     H.absorbT = 0.6; addAura(o.ab); sfx('absorb'); flash(C.V2, 0.2);
     ring(H.x, H.y - 7, 2, 30, 0.5, C.V2, 0);
     for (let i = 0; i < 16; i++) { const a = i / 16 * 6.28; particle(H.x + Math.cos(a) * 26, H.y - 7 + Math.sin(a) * 20, -Math.cos(a) * 50, -Math.sin(a) * 40, 0, 0.5, C.V2, 1); }
-  } else if (o.k === 5) { gaugeAdd(100); toast('피버 구슬 · 스핀 +1', 'p', 'icon_star'); sfx('variant'); }
+  } else if (o.k === 5) { gaugeAdd(100); toast('피버 구슬 · 슬롯 1번 더', 'p', 'icon_star'); sfx('variant'); }
   else if (o.k === 6) { lootGet(o.val, o.x, o.y); }
   else if (o.k === 7) { const g = Math.max(o.val, rollGrade(o.val)); lootGet(g, o.x, o.y, true); }
   else if (o.k === 8) { offerPiece(o.ab); }
@@ -1012,7 +1017,7 @@ function updateEvolve(dt) {
   if (H.at >= animLen(HM[H.cls].attack) + 0.15) H.at = 0;
   if (G.evo.t >= 1.2) {
     G.state = ST_RUN; H.st = H_IDLE; H.at = 0; H.iT = 1;
-    banner(CLASSES[H.cls].title, 'y', '전직 완료', 'w', 1.6);
+    banner(CLASSES[H.cls].title, 'y', '전직 완료', 'w', 1.6, undefined, 3);
     ring(H.x, H.y - 7, 4, 60, 0.5, C.YL, 0);
     areaDamage(H.x, H.y - 7, 60, H.def.dmg * 2 * heroDmgMult(), 200, false);
   }
@@ -1032,38 +1037,50 @@ function addCore(i) {
   H.cores[i]++;
   if (i === CO_MOM) SLOT.mom = Math.min(maxMom(), SLOT.mom + 1);
 }
-/* ---------------- waves (R7: continuous, 20 s each, no pause) ---------------- */
+/* ---------------- waves (R10: a fixed count of enemies per wave, then a 3 s breather) ---------------- */
+// enemies that count toward "남은 적": not the goblin, not chest guardians
+function waveFoesAlive() { let n = 0; for (let i = 0; i < ENEMIES.length; i++) { const e = ENEMIES[i]; if (e.on && e.st !== E_DIE && !e.gob && !e.chest && !e.def.boss) n++; } return n; }
 function updateWaves(dt) {
   if (G.state !== ST_RUN || tutHold() || G.bonusT > 0) return;
   const W = WAVES[G.wave - 1];
+  if (G.breakT > 0) {                              // breather between waves: nothing spawns
+    G.breakT -= dt;
+    if (G.breakT <= 0) nextWave();
+    return;
+  }
   // elites / boss of this wave
   if (G.qIdx < G.qLen) {
     G.spawnT -= dt;
     if (G.spawnT <= 0 && G.alive < G.maxAlive) { const q = G.queue[G.qIdx++]; spawnEnemy(q.t, q.x, q.y, q.vr); G.spawnT = 1.0; }
   }
-  // the stream of small enemies
-  const rate = W.boss ? 2.2 : spawnRate(G.wave) * (G.ease ? 0.85 : 1);
-  G.spawnAcc += dt * rate;
-  while (G.spawnAcc >= 1) {
-    G.spawnAcc -= 1;
-    if (G.alive >= G.maxAlive) { G.spawnAcc = Math.min(G.spawnAcc, 1); break; }
-    const q = TMPQ; edgePoint(q);
-    if (spawnEnemy(randomFoe(), q.x, q.y, randomVariant())) G.alive++;
+  // the stream of small enemies (stops once this wave's count has come out; the boss wave keeps a thin stream)
+  const rate = W.boss ? 0.9 : spawnRate(G.wave) * (G.ease ? 0.85 : 1);
+  if (W.boss || G.waveSp < G.waveN) {
+    G.spawnAcc += dt * rate;
+    while (G.spawnAcc >= 1) {
+      G.spawnAcc -= 1;
+      if (G.alive >= G.maxAlive) { G.spawnAcc = Math.min(G.spawnAcc, 1); break; }
+      const q = TMPQ; edgePoint(q);
+      if (spawnEnemy(randomFoe(), q.x, q.y, randomVariant())) { G.alive++; G.waveSp++; }
+    }
   }
   G.waveT += dt;
+  const alive = waveFoesAlive();
+  G.waveLeft = W.boss ? alive : Math.max(0, G.waveN - G.waveSp) + alive;
+  const half = G.waveSp >= G.waveN / 2;
   // mid-wave: a reel piece every wave + the combat event of this wave
-  if (!G.pieceGiven && G.waveT >= WAVE_T / 2) {
+  if (!G.pieceGiven && half) {
     G.pieceGiven = true;
     const o = orb(8, clamp(H.x + rnd(-20, 20), AR.x0 + 8, AR.x1 - 8), clamp(H.y - 16, AR.y0 + 8, AR.y1), 0, pieceSym());
     if (o) { o.life = 60; o.pull = true; o.vz = 80; }
   }
-  if (!G.combatEv && G.waveT >= WAVE_T / 2) {
+  if (!G.combatEv && half) {
     G.combatEv = true;
-    if (G.wave === 2 || G.wave === 8) spawnGoblin();
-    else if (G.wave === 5 || G.wave === 11) raidWarn();
+    if (G.wave === 4 || G.wave === 9) spawnGoblin();
+    else if (G.wave === 6 || G.wave === 11) raidWarn();
   }
   if (W.boss) return;                             // wave 12 ends when the tyrant falls (killEnemy -> victoryT)
-  if (G.waveT >= WAVE_T) waveEnd();
+  if (G.waveSp >= G.waveN && G.qIdx >= G.qLen && alive === 0) waveEnd();
 }
 function waveEnd() {
   const w = G.wave;
@@ -1072,8 +1089,13 @@ function waveEnd() {
   absorbAll();
   hint('absorb');
   sfx('wave');
+  G.breakT = WAVE_BREAK;
+  banner(w + ' 웨이브 클리어', 'g', w + 1 === WAVE_COUNT ? '다음은 폭군입니다 · 숨을 고르세요' : '3초 뒤 ' + (w + 1) + ' 웨이브', 'w', 1.6, 'icon_star', 3);
+}
+function nextWave() {
+  const w = G.wave;
   startWave(w + 1);
-  banner(G.wave + ' 웨이브', G.wave === WAVE_COUNT ? 'r' : 'y', G.wave === WAVE_COUNT ? '폭군이 깨어난다' : '', 'w', 1.0);
+  banner(G.wave + ' 웨이브', G.wave === WAVE_COUNT ? 'r' : 'y', G.wave === WAVE_COUNT ? '폭군이 깨어난다' : '적 ' + G.waveN + '마리', 'w', 1.2, undefined, 3);
   if (w % 3 === 0 && w < WAVE_COUNT) openEvent();
   else if (G.wave === WAVE_COUNT) { healHero(H.mhp * BOSS_REST_HEAL, true); }
 }
@@ -1095,6 +1117,7 @@ function endRun(victory) {
 function update(dt) {
   G.time += dt;
   const rdt = dt;
+  msgUpdate(rdt);
   hintUpdate(rdt);
   tfUpdate(rdt);
   if (tfSlow()) dt *= 0.3;
@@ -1102,6 +1125,9 @@ function update(dt) {
   metaStateGuard();
   if (G.slowT > 0) { G.slowT -= dt; dt *= 0.3; }
   else if (G.lootSlowT > 0) { G.lootSlowT -= dt; dt *= 0.5; }
+  const foc = G.focusT > 0;                 // R10 manual-spin focus: battle at 30%, the reels at full speed
+  if (foc) { G.focusT -= rdt; dt *= FOCUS_SLOW; }
+  if (G.sres) G.sres.t += rdt;
   for (let i = G.cards.length - 1; i >= 0; i--) { G.cards[i].t += rdt; if (G.cards[i].t > 1.2) G.cards.splice(i, 1); }
   if (G.triBig) { G.triBig.t += dt; if (G.triBig.t > 1.4) G.triBig = null; }
   if (G.spinPop > 0) G.spinPop -= dt;
@@ -1127,7 +1153,7 @@ function update(dt) {
   updateMinions(dt);
   updateProjectiles(dt);
   updateOrbs(dt);
-  updateSlot(dt);
+  updateSlot(foc ? rdt : dt);
   updateSlotFx(dt);
   updateMisc(dt);
   updateWaves(dt);

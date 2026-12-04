@@ -54,7 +54,8 @@ const nanCheck = () => {
     // play 60s with a simple input pattern (real touch drags + spins + dash)
     const st0 = await page.evaluate(() => window.__ff.G.state);
     let maxNaN = 0, playT = 0, lastT = 0, restarts = 0; const states = new Set();
-    const tick = async () => { const t = await page.evaluate(() => window.__ff.G.time); if (t >= lastT) playT += t - lastT; else { playT += t; restarts++; } lastT = t; };
+    // R10: a real first run shows first-time explanation cards; the player taps 알겠어요 like anyone would
+    const tick = async () => { await page.evaluate(() => { if (window.__ff.EXPL.cur) window.__ff.explClose(); }); const t = await page.evaluate(() => window.__ff.G.time); if (t >= lastT) playT += t - lastT; else { playT += t; restarts++; } lastT = t; };
     for (let s = 0; s < 12; s++) {
       const ang = s * 1.1;
       await page.mouse.move(box.x + 70, box.y + 500); await page.mouse.down();
@@ -224,16 +225,16 @@ const nanCheck = () => {
     // R8: auto spin is the default: 40 s of combat with no input spins by itself; manual mode never spins alone
     const au = await page.evaluate(() => {
       const F = window.__ff, G = F.G, o = {};
-      F.setAutoSpin(true); F.start(); F.god(true); o.def = F.autoSpin();
+      o.def = F.autoSpin(); F.setAutoSpin(true); F.start(); F.god(true);
       for (let i = 0; i < 40 * 60 && G.state === 1; i++) F.update(F.STEP);
       const S = F.stats(); o.spins = S.gSpins | 0; o.gap = +((S.gGap || 0) / Math.max(1, (S.gSpins | 0) - 1)).toFixed(2); o.prompts = S.prompts; o.ct = +G.ct.toFixed(1);
       F.setAutoSpin(false); F.start(); F.god(true);
       for (let i = 0; i < 30 * 60 && G.state === 1; i++) F.update(F.STEP);
       o.manualSpins = F.stats().spins; o.mom = F.SLOT.mom; o.spinAuto = document.getElementById('spin').className;
-      F.setAutoSpin(true);
       return o;
     });
-    ok('7e auto spin default: spins with no input every 5-8 s, manual mode waits', au.def === true && au.spins >= 4 && au.gap >= 5 && au.gap <= 8.5 && au.prompts === 0 && au.manualSpins === 0 && au.mom > 0, JSON.stringify(au));
+    // R10: the slot is the player's own move -> manual is the default; the auto option still spins every ~7-12 s
+    ok('7e manual spin default; the auto option spins with no input every 6-12 s; manual mode waits', au.def === false && au.spins >= 3 && au.gap >= 6 && au.gap <= 12 && au.prompts === 0 && au.manualSpins === 0 && au.mom > 0, JSON.stringify(au));
     ok('7d no console errors', page._errs.length === 0, page._errs.slice(0, 3).join(' | '));
     await page.context().close();
   }
