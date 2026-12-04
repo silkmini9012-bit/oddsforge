@@ -14,10 +14,10 @@ const C = {
   V2: 16, V1: 17, G1: 18, G2: 19, G3: 20, B0: 21, B1: 22, B2: 23, B3: 24, BR0: 25, BR1: 26, BR2: 27, BR3: 28, M1: 29, PK: 30, SV: 31
 };
 // play field bounds (feet positions)
-const AR = { x0: 10, y0: 46, x1: 185, y1: 322 };
+const AR = { x0: 10, y0: 46, x1: 185, y1: 372 }; // R6: the canvas fills the screen (no console strip), so the arena runs to the bottom
 const HAR = { x0: AR.x0 + 8, y0: AR.y0 + 8, x1: AR.x1 - 8, y1: AR.y1 - 8 }; // hero is clamped 8px inside the arena
 const SAR = { x0: AR.x0 + 6, y0: AR.y0 + 4, x1: AR.x1 - 6, y1: AR.y1 - 10 }; // spawn rect: visible, above the console
-const ARENA_TOP = 24, ARENA_BOT = 330;
+const ARENA_TOP = 24, ARENA_BOT = 422;
 
 const canvas = document.getElementById('c');
 const ctx = canvas.getContext('2d', { alpha: false });
@@ -25,40 +25,26 @@ const view = document.createElement('canvas');
 view.width = VW; view.height = VH;
 const v = view.getContext('2d');
 let SCALE = 1, DPR = 1;
-const koEl = document.getElementById('ko');
-const wrap = document.getElementById('wrap');
+// cover fit: css px per virtual px, and the canvas offset inside the window (may be negative = cropped)
+const VIEWP = { s: 1, ox: 0, oy: 0, w: 0, h: 0 };
 
 function noSmooth(c) { c.imageSmoothingEnabled = false; }
 noSmooth(v); noSmooth(ctx);
 
 function resize() {
   DPR = Math.max(1, window.devicePixelRatio || 1);
-  const cw = wrap.clientWidth || window.innerWidth;
-  const ch = wrap.clientHeight || window.innerHeight;
-  SCALE = Math.max(1, Math.floor(Math.min(cw * DPR / VW, ch * DPR / VH)));
+  const cw = window.innerWidth, ch = window.innerHeight;
+  const s = Math.max(cw / VW, ch / VH);                // cover: no letterbox, the overflow is cropped evenly
+  SCALE = Math.max(1, Math.ceil(s * DPR - 0.01));      // integer backing scale (crisp pixels)
   canvas.width = VW * SCALE;
   canvas.height = VH * SCALE;
-  canvas.style.width = (VW * SCALE / DPR) + 'px';
-  canvas.style.height = (VH * SCALE / DPR) + 'px';
+  VIEWP.s = s; VIEWP.w = VW * s; VIEWP.h = VH * s;
+  VIEWP.ox = Math.round((cw - VIEWP.w) / 2); VIEWP.oy = Math.round((ch - VIEWP.h) / 2);
+  canvas.style.width = VIEWP.w + 'px';
+  canvas.style.height = VIEWP.h + 'px';
+  canvas.style.left = VIEWP.ox + 'px';
+  canvas.style.top = VIEWP.oy + 'px';
   noSmooth(ctx);
-  placeKo();
-}
-function placeKo() {
-  const r = canvas.getBoundingClientRect();
-  koEl.style.left = r.left + 'px';
-  koEl.style.width = r.width + 'px';
-  koEl.dataset.top = r.top;
-  koEl.dataset.h = r.height;
-  koEl.style.fontSize = Math.max(10, Math.round(r.width / 195 * 7)) + 'px';
-}
-let koKey = '';
-function setKo(key, html, vy) {
-  if (koKey === key + vy) return;
-  koKey = key + vy;
-  koEl.innerHTML = html;
-  const top = +koEl.dataset.top || 0, h = +koEl.dataset.h || VH;
-  koEl.style.top = (top + h * vy / VH) + 'px';
-  koEl.style.display = html ? 'block' : 'none';
 }
 
 /* ---------------- sprites ---------------- */
@@ -206,7 +192,7 @@ const input = {
   stickId: -1, sx: 0, sy: 0, kx: 0, ky: 0, mx: 0, my: 0, active: false,
   keys: Object.create(null), spinPressed: 0, dashPressed: 0, lastTap: null
 };
+// window px -> virtual px under the cover fit (offset + scale; works for the cropped edges too)
 function toView(e) {
-  const r = canvas.getBoundingClientRect();
-  return [(e.clientX - r.left) / r.width * VW, (e.clientY - r.top) / r.height * VH];
+  return [(e.clientX - VIEWP.ox) / VIEWP.s, (e.clientY - VIEWP.oy) / VIEWP.s];
 }

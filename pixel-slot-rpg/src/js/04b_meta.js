@@ -1,91 +1,121 @@
 /* ================================================================
-   R4 meta: permanent save, forged reels, blade tiers, relics, codex,
-   extraction/descent, last stand, pressure, offline refinery, dummy room.
-   (numbers: META_DESIGN.md)
+   Meta (R6, save v2): permanent growth with four simple tracks
+   - 운명검 (blade tier 1..5), 생명 단련 (+20 max HP / lv), 수호 각인 (-8% dmg taken / lv)
+   - 유물 3종 (ore), 운명의 릴 3개 (one featured symbol + level per reel)
+   plus codex, extraction/descent, offline refinery.
    ================================================================ */
-const ST_FORGE = 5, ST_CODEX = 6, ST_DECIDE = 7, ST_DUMMY = 8;
-const META_KEY = 'fatefoundry.meta', META_V = 1;
+const ST_FORGE = 5, ST_CODEX = 6, ST_DECIDE = 7, ST_DUMMY = 8; // 6/8 are legacy: they fall back to the forge
+const META_KEY = 'fatefoundry.meta', META_V = 2;
 
 // ---- blade tiers (index = tier) ----
 const BLADE = [null,
-  { arc: 30, range: 20, hits: 1, proj: 0, hs: 0.05, kb: 18, col: C.L1, ring: 0 },
-  { arc: 45, range: 28, hits: 2, proj: 0, hs: 0.06, kb: 22, col: C.L1, ring: C.L1 },
-  { arc: 90, range: 38, hits: 3, proj: 1, hs: 0.07, kb: 28, col: C.YL, ring: C.YL },
-  { arc: 180, range: 48, hits: 5, proj: 3, hs: 0.08, kb: 34, col: C.OR, ring: C.OR },
-  { arc: 200, range: 58, hits: 8, proj: 5, hs: 0.05, kb: 40, col: C.V2, ring: C.V2 },
+  { arc: 30, range: 20, hits: 1, proj: 0, hs: 0.05, kb: 18, col: C.L1, ring: 0, d: '30° 참격 · 1명 타격' },
+  { arc: 45, range: 28, hits: 2, proj: 0, hs: 0.06, kb: 22, col: C.L1, ring: C.L1, d: '45° 참격 · 2명 타격' },
+  { arc: 90, range: 38, hits: 3, proj: 1, hs: 0.07, kb: 28, col: C.YL, ring: C.YL, d: '90° 참격 · 검기 1개' },
+  { arc: 180, range: 48, hits: 5, proj: 3, hs: 0.08, kb: 34, col: C.OR, ring: C.OR, d: '180° 참격 · 검기 3개' },
+  { arc: 200, range: 58, hits: 8, proj: 5, hs: 0.05, kb: 40, col: C.V2, ring: C.V2, d: '200° 참격 · 검기 5개' },
 ];
-const BLADE_COST = [0, 0, 150, 340, 1200, 3000];
-const BLADE_TCOL = ['w', 'w', 'w', 'y', 'o', 'p'];
+const BLADE_COST = [0, 0, 150, 340, 950, 3000];
 const CLASS_BONUS = { wanderer: [0, 0], blademaster: [30, 4], warden: [15, 1], reaper: [45, 3], starseer: [0, -1] };
 
-// ---- reels ----
-const CELL_UP = [0, 50, 120, 260, 520];      // cost to go from level L to L+1 (index L)
-const ENGRAVE_COST = 60, ADD_CELL = [300, 600];
-const MAX_CELLS = 8;
-function cellW(c) { return 1 + 0.35 * (c.l - 1); }
+// ---- body tracks (souls) ----
+const LIFE_COST = [40, 80, 140, 220, 320, 450, 600, 800];   // index = current level
+const WARD_COST = [80, 180, 340, 560, 850];
+const LIFE_MAX = LIFE_COST.length, WARD_MAX = WARD_COST.length;
+function wardMul() { return Math.pow(0.92, MS.ward | 0); }
 
-// ---- relics ----
+// ---- relics (ore) ----
 const RELICS = [
-  { id: 'whet', name: 'WHETSTONE', icon: 'icon_atk', max: 5, cost: [20, 45, 90, 180, 360], d: '+5% DMG' },
-  { id: 'heart', name: 'IRON HEART', icon: 'icon_heart', max: 5, cost: [20, 45, 90, 180, 360], d: '+10 MAX HP' },
-  { id: 'coil', name: 'SPRING COIL', icon: 'icon_mom', max: 2, cost: [40, 120], d: '+1 START SPIN' },
-  { id: 'sieve', name: 'SOUL SIEVE', icon: 'icon_gem', max: 3, cost: [30, 90, 270], d: '+10% KEPT DEEP' },
-  { id: 'fate', name: 'FATE HAND', icon: 'icon_star', max: 1, cost: [40], d: 'SURVIVE 1 DEATH' },
-  { id: 'socket', name: 'SOUL SOCKET', icon: 'icon_echo', max: 1, cost: [60], d: 'START W/ AURA' },
-  { id: 'gear', name: 'REFINERY', icon: 'icon_gold', max: 3, cost: [30, 90, 270], d: '+5 ORE/H +2H' },
+  { id: 'fate', name: '운명의 손', icon: 'icon_star', max: 3, cost: [40, 120, 300], d: ['한 번 쓰러져도 체력 1로 버틴다', '부활 시 체력 20%', '부활 시 체력 40%'] },
+  { id: 'breath', name: '마지막 숨결', icon: 'icon_heart', max: 3, cost: [30, 90, 240], d: ['체력 25% 아래 공격력 +20%', '체력 25% 아래 공격력 +35%', '체력 25% 아래 공격력 +50%'] },
+  { id: 'furnace', name: '제련의 화로', icon: 'icon_gold', max: 3, cost: [30, 90, 270], d: ['쉬는 동안 시간당 광석 15', '쉬는 동안 시간당 광석 20', '쉬는 동안 시간당 광석 25'] },
 ];
+const FATE_HP = [0, 0, 0.2, 0.4];
+const BREATH_DMG = [1, 1.2, 1.35, 1.5];
+
+// ---- fate reels: one featured symbol per reel, +6%p per level ----
+const REEL_SYMS = [0, 1, 2, 3, 4, 5];           // 검 방패 해골 별 금화 공백
+const REEL_SWAP = 60, REEL_UP = 120, REEL_MAX = 3;
+const FEAT_BASE = 0.25, FEAT_STEP = 0.06;
+const SYM_EFFECT = ['트리플: 칼날 폭풍 8방향', '트리플: 방어막과 충격파', '트리플: 흡수 폭발 · 체력 회복', '트리플: 전직 또는 운명 질주', '트리플: 영혼 대량 획득', '트리플: 작은 회복'];
+
 const DEPTH_HP = [1, 1, 2.2, 4.0, 7.0], DEPTH_DMG = [1, 1, 1.4, 1.8, 2.3];
-const DEPTH_MOD = ['', '', 'HASTED', 'VOLATILE', 'ABYSS'];
+const DEPTH_MOD = ['', '', '가속된 적', '폭발하는 적', '심연의 적'];
 function depthIdx(d) { return Math.min(4, d); }
 
 // ---- codex ----
-const FOE_NAMES = ['GOBLIN', 'BAT', 'SKELETON', 'SLIME', 'WRAITH'];
-const VAR_NAMES = ['', 'GOLD', 'VOID'];
+const FOE_NAMES = ['고블린', '박쥐', '해골 병사', '슬라임', '망령'];
+const FOE_DESC = ['가장 흔한 졸개', '빠르게 날아든다', '단단한 근접 병사', '느리지만 질기다', '멀리서 불덩이를 쏜다'];
+const VAR_NAMES = ['', '황금', '공허'];
+const VAR_DESC = ['', '체력 3배 · 희귀 코어를 떨군다', '맥동하며 도박 보석을 떨군다'];
 const CODEX = [];
-for (let t = 0; t < 5; t++) for (let v = 0; v < 3; v++) CODEX.push({ k: 'foe_' + t + '_' + v, g: 0, t: t, v: v, n: FOE_NAMES[t] + (v ? ' ' + VAR_NAMES[v] : '') });
-CODEX.push({ k: 'elite_5', g: 0, t: 5, v: 0, n: 'RED ELITE' }, { k: 'elite_6', g: 0, t: 6, v: 0, n: 'BLUE ELITE' });
-CODEX.push({ k: 'boss', g: 0, t: 7, v: 0, n: 'TYRANT' }, { k: 'boss_deep', g: 0, t: 7, v: 0, n: 'DEEP TYRANT', deep: 1 });
-for (let i = 0; i < 6; i++) CODEX.push({ k: 'aura_' + i, g: 1, i: i, n: AB[i].name });
-for (let i = 0; i < 8; i++) CODEX.push({ k: 'core_' + i, g: 2, i: i, n: CORES[i].name });
-for (let i = 0; i < 5; i++) CODEX.push({ k: 'cls_' + CLASS_IDS[i], g: 3, c: CLASS_IDS[i], n: CLASSES[CLASS_IDS[i]].title });
+for (let t = 0; t < 5; t++) for (let v = 0; v < 3; v++) CODEX.push({ k: 'foe_' + t + '_' + v, g: 0, t: t, v: v, n: (v ? VAR_NAMES[v] + ' ' : '') + FOE_NAMES[t], d: [FOE_DESC[t], v ? VAR_DESC[v] : '처치하면 영혼 1'] });
+CODEX.push({ k: 'elite_5', g: 0, t: 5, v: 0, n: '붉은 정예', d: ['불꽃·번개·공허 오라', '처치하면 오라를 떨군다'] }, { k: 'elite_6', g: 0, t: 6, v: 0, n: '푸른 정예', d: ['얼음·독·해골 오라', '처치하면 오라를 떨군다'] });
+CODEX.push({ k: 'boss', g: 0, t: 7, v: 0, n: '심연의 폭군', d: ['12웨이브의 지배자', '오래 끌면 격노한다'] }, { k: 'boss_deep', g: 0, t: 7, v: 0, n: '깊은 폭군', deep: 1, d: ['심연 2층 이하의 폭군', '쓰러뜨리면 히든 해금'] });
+for (let i = 0; i < 6; i++) CODEX.push({ k: 'aura_' + i, g: 1, i: i, n: AB[i].name, d: AB_DESC[i] });
+for (let i = 0; i < 8; i++) CODEX.push({ k: 'core_' + i, g: 2, i: i, n: CORES[i].name, d: CORES[i].l });
+for (let i = 0; i < 5; i++) CODEX.push({ k: 'cls_' + CLASS_IDS[i], g: 3, c: CLASS_IDS[i], n: CLASSES[CLASS_IDS[i]].title, d: i ? CLASS_LINES[CLASS_IDS[i]].slice(0, 2) : ['모든 여정의 시작', '트리플 3번이면 전직'] });
 const HIDDEN = [
-  { id: 'gild', n: 'GILDED HAND', base: 'wanderer', hint: ['FATE PAYS THOSE WHO', 'SPIN GOLD THRICE'], how: '3 COIN TRIPLES IN 1 RUN' },
-  { id: 'voidr', n: 'VOID REAPER', base: 'reaper', hint: ['A REAPER WHO', 'GOES DEEPER'], how: 'REACH DEPTH 2 AS REAPER' },
-  { id: 'breaker', n: 'TYRANT BREAKER', base: 'blademaster', hint: ['THE TYRANT HAS', 'A DEEPER FORM'], how: 'SLAY A DEPTH 2+ TYRANT' },
+  { id: 'gild', n: '황금손', base: 'wanderer', hint: '한 판에 금화 트리플 세 번', d: ['금화 트리플 세 번으로 해금', '운명이 금빛으로 갚는다'] },
+  { id: 'voidr', n: '공허 사신', base: 'reaper', hint: '사신으로 더 깊이 내려가라', d: ['사신으로 심연 2층 도달', '공허를 걷는 낫'] },
+  { id: 'breaker', n: '폭군 파괴자', base: 'blademaster', hint: '폭군에게는 더 깊은 모습이 있다', d: ['심연 2층 폭군 처치', '폭군을 끝내는 자'] },
 ];
 const CODEX_TOTAL = CODEX.length + HIDDEN.length;
 
-function defaultReel() { const r = []; for (let s = 0; s < 6; s++) r.push({ s: s, l: 1 }); return r; }
 function defaultMeta() {
   return {
-    v: META_V, souls: 0, ore: 0, blade: 1,
-    reels: [defaultReel(), defaultReel(), defaultReel()],
-    relics: { whet: 0, heart: 0, coil: 0, sieve: 0, fate: 0, socket: 0, gear: 0 },
-    equip: -1, codex: {}, hidden: { gild: 0, voidr: 0, breaker: 0 },
-    dummy: { dps: 0, kills: 0, tier: 0 },
-    stats: { runs: 0, clears: 0, extracts: 0, deepest: 1, earned: 0 },
+    v: META_V, souls: 0, ore: 0, blade: 1, life: 0, ward: 0,
+    relics: { fate: 0, breath: 0, furnace: 0 },
+    reels: [{ s: 0, l: 0 }, { s: 0, l: 0 }, { s: 0, l: 0 }],
+    codex: {}, hidden: { gild: 0, voidr: 0, breaker: 0 }, mythic: {},
+    stats: { runs: 0, clears: 0, extracts: 0, deepest: 1, earned: 0, bestWave: 0 },
     lastSeen: 0,
   };
 }
-function validMeta(m) {
-  if (!m || typeof m !== 'object' || !Array.isArray(m.reels) || m.reels.length !== 3) return false;
-  for (const r of m.reels) { if (!Array.isArray(r) || r.length < 1 || r.length > MAX_CELLS) return false; for (const c of r) if (!c || !(c.s >= 0 && c.s < 8) || !(c.l >= 1 && c.l <= 5)) return false; }
+const V1_RELIC_COST = { whet: [20, 45, 90, 180, 360], heart: [20, 45, 90, 180, 360], coil: [40, 120], sieve: [30, 90, 270], socket: [60] };
+function oreSpent(id, lv) { let n = 0; const c = V1_RELIC_COST[id] || []; for (let i = 0; i < lv && i < c.length; i++) n += c[i]; return n; }
+// v1 (R4/R5: cell reels, 7 relics) -> v2. Nothing paid for is lost: removed relics are refunded as ore,
+// iron heart becomes 생명 단련, each v1 reel becomes its strongest symbol with a level from its upgrades.
+function migrateV1(raw, m) {
+  const r = raw.relics || {};
+  const heart = clamp(r.heart | 0, 0, 5);
+  m.life = Math.min(LIFE_MAX, Math.ceil(heart / 2));
+  m.relics.fate = clamp(r.fate | 0, 0, 1);
+  m.relics.furnace = clamp(r.gear | 0, 0, 3);
+  m.ore += oreSpent('whet', r.whet | 0) + oreSpent('coil', r.coil | 0) + oreSpent('sieve', r.sieve | 0) + oreSpent('socket', r.socket | 0) + (heart % 2 ? 20 : 0);
+  if (Array.isArray(raw.reels) && raw.reels.length === 3) {
+    m.reels = raw.reels.map(function (reel) {
+      const w = [0, 0, 0, 0, 0, 0], ups = [0, 0, 0, 0, 0, 0];
+      if (Array.isArray(reel)) for (const c of reel) { if (!c || !(c.s >= 0 && c.s < 5)) continue; const l = clamp(c.l | 0, 1, 5); w[c.s] += 1 + 0.35 * (l - 1); ups[c.s] += l - 1; }
+      let best = 0; for (let s = 1; s < 5; s++) if (w[s] > w[best]) best = s;
+      return { s: best, l: Math.min(REEL_MAX, ups[best]) };
+    });
+  }
+}
+function validReels(r) {
+  if (!Array.isArray(r) || r.length !== 3) return false;
+  for (const c of r) if (!c || typeof c !== 'object' || Array.isArray(c) || !(c.s >= 0 && c.s <= 5) || !(c.l >= 0 && c.l <= REEL_MAX)) return false;
   return true;
 }
 function migrateMeta(raw) {
   const d = defaultMeta();
-  if (!raw || typeof raw !== 'object') return d;
-  // v0 had no meta object: nothing to carry except the best record (kept under its own key)
-  if (!raw.v) return d;
+  if (!raw || typeof raw !== 'object' || !raw.v) return d;   // v0 had no meta object
   const m = Object.assign(d, raw);
-  m.relics = Object.assign(defaultMeta().relics, raw.relics || {});
+  m.relics = defaultMeta().relics;
   m.hidden = Object.assign(defaultMeta().hidden, raw.hidden || {});
   m.stats = Object.assign(defaultMeta().stats, raw.stats || {});
-  m.dummy = Object.assign(defaultMeta().dummy, raw.dummy || {});
   m.codex = raw.codex && typeof raw.codex === 'object' ? raw.codex : {};
+  m.mythic = raw.mythic && typeof raw.mythic === 'object' ? raw.mythic : {};
   m.souls = Math.max(0, fin(+m.souls, 0) | 0); m.ore = Math.max(0, fin(+m.ore, 0) | 0);
   m.blade = clamp(m.blade | 0, 1, 5);
-  if (!validMeta(m)) m.reels = defaultMeta().reels;
+  if (raw.v === 1) { m.life = 0; m.ward = 0; m.reels = defaultMeta().reels; migrateV1(raw, m); }
+  else {
+    const r = raw.relics || {};
+    for (const R of RELICS) m.relics[R.id] = clamp(r[R.id] | 0, 0, R.max);
+    m.life = clamp(m.life | 0, 0, LIFE_MAX); m.ward = clamp(m.ward | 0, 0, WARD_MAX);
+    if (!validReels(m.reels)) m.reels = defaultMeta().reels;
+  }
+  delete m.equip; delete m.dummy;
   m.v = META_V;
   return m;
 }
@@ -102,151 +132,99 @@ function codexPct() { return Math.round(codexCount() / CODEX_TOTAL * 100); }
 function codexAdd(k, label) {
   if (MS.codex[k]) return;
   MS.codex[k] = 1;
-  if (G.state !== ST_DUMMY) toast('CODEX + ' + label, 'c', 'icon_gem');
+  toast('도감 등록 · ' + label, 'c', 'icon_gem');
   saveMeta();
 }
 function unlockHidden(id) {
   if (MS.hidden[id]) return;
   MS.hidden[id] = 1;
   const h = HIDDEN.find(function (x) { return x.id === id; });
-  banner('HIDDEN UNLOCKED', 'p', h.n, 'y', 2.2, 'icon_star');
+  banner('히든 해금', 'p', h.n, 'y', 2.2, 'icon_star');
   sfx('evolve');
   saveMeta();
 }
 
 /* ---------------- run-side state ---------------- */
-// G.depth, G.souls (unbanked), G.oreRun, G.fateUsed, G.fateAlign, G.slowT, G.noHitT, G.lowT, G.pressT, G.lastHit, G.coinTriples
 function metaResetRun() {
   G.depth = 1; G.souls = 0; G.oreRun = 0; G.fateUsed = false; G.fateAlign = 0; G.slowT = 0;
   G.noHitT = 0; G.lowT = 0; G.ease = false; G.pressWave = 0; G.lastHit = 'swarm'; G.coinTriples = 0; G.heartT = 0;
-  G.descended = false; G.summary = null; G.extracted = false; G.dec = null; G.clearHp = -1;
-  H.mhp = H.def.hp + 10 * MS.relics.heart; H.hp = H.mhp;
-  SLOT.mom = 3 + MS.relics.coil;
-  if (MS.relics.socket && MS.equip >= 0 && codexHas('aura_' + MS.equip)) { addAura(MS.equip); }
+  G.descended = false; G.summary = null; G.extracted = false; G.dec = null; G.clearHp = -1; G.prevBest = MS.stats.bestWave | 0;
+  H.mhp = heroMaxHpBase(H.cls); H.hp = H.mhp;
+  SLOT.mom = 3;
 }
-function heroMaxHpBase(cls) { return CLASSES[cls].hp + 10 * MS.relics.heart; }
+function heroMaxHpBase(cls) { return CLASSES[cls].hp + 20 * (MS.life | 0); }
 function bladeT() { return clamp(MS.blade | 0, 1, 5); }
 function heroArc() { return BLADE[bladeT()].arc + (CLASS_BONUS[H.cls] || [0, 0])[0]; }
 function heroRange() { return BLADE[bladeT()].range + (CLASS_BONUS[H.cls] || [0, 0])[1]; }
-function metaDmgMult() {
-  return (1 + 0.05 * MS.relics.whet) * (lastStand() ? 1.2 : 1);
-}
+function metaDmgMult() { return lastStand() ? BREATH_DMG[MS.relics.breath | 0] : 1; }
 function lastStand() { return H.hp > 0 && H.hp < H.mhp * 0.25 && (G.state === ST_RUN || G.state === ST_WAVE_CLEAR); }
 function soulMul() { return Math.pow(2, G.depth - 1); }
 function addSouls(n) { G.souls += n; }
 
 // called from killEnemy
 function metaOnKill(e) {
-  if (G.state === ST_DUMMY) return;
   const d = e.def;
-  let s = d.boss ? 60 : d.elite ? 15 : e.vr ? 8 : 1;
+  const s = d.boss ? 60 : d.elite ? 20 : e.vr ? 10 : 2;
   addSouls(s * soulMul());
   if (d.elite) G.oreRun += 2;
   if (d.boss) G.oreRun += 15 * G.depth;
   if (d.boss) {
     G.clearHp = H.hp / H.mhp;
-    codexAdd('boss', 'TYRANT');
-    if (G.depth >= 2) { codexAdd('boss_deep', 'DEEP TYRANT'); unlockHidden('breaker'); }
-  } else if (d.elite) codexAdd('elite_' + e.t, e.t === T_ELITE_A ? 'RED ELITE' : 'BLUE ELITE');
-  else codexAdd('foe_' + e.t + '_' + e.vr, FOE_NAMES[e.t] + (e.vr ? ' ' + VAR_NAMES[e.vr] : ''));
+    codexAdd('boss', '심연의 폭군');
+    if (G.depth >= 2) { codexAdd('boss_deep', '깊은 폭군'); unlockHidden('breaker'); }
+  } else if (d.elite) codexAdd('elite_' + e.t, e.t === T_ELITE_A ? '붉은 정예' : '푸른 정예');
+  else codexAdd('foe_' + e.t + '_' + e.vr, (e.vr ? VAR_NAMES[e.vr] + ' ' : '') + FOE_NAMES[e.t]);
 }
 
-/* ---------------- forged slot ---------------- */
-function reelTot(k) { let t = 0; const r = MS.reels[k]; for (let i = 0; i < r.length; i++) t += cellW(r[i]); return t; }
-function rollCell(k) {
-  const r = MS.reels[k]; let x = Math.random() * reelTot(k);
-  for (let i = 0; i < r.length; i++) { x -= cellW(r[i]); if (x < 0) return i; }
-  return r.length - 1;
-}
-function cellOf(k, s) { // weighted pick among cells showing symbol s, -1 if none
-  const r = MS.reels[k]; let t = 0;
-  for (let i = 0; i < r.length; i++) if (r[i].s === s) t += cellW(r[i]);
-  if (t <= 0) return -1;
-  let x = Math.random() * t;
-  for (let i = 0; i < r.length; i++) if (r[i].s === s) { x -= cellW(r[i]); if (x < 0) return i; }
-  return -1;
-}
-function commonSyms() { const out = []; for (let s = 0; s < 5; s++) if (cellOf(0, s) >= 0 && cellOf(1, s) >= 0 && cellOf(2, s) >= 0) out.push(s); return out; }
-// fills SLOT.res (symbols) and SLOT.cl (levels of the cells that produced them)
+/* ---------------- fate reels ---------------- */
+function reelP(k, s) { const R = MS.reels[k]; const f = FEAT_BASE + FEAT_STEP * R.l; return s === R.s ? f : (1 - f) / 5; }
+function rollReel(k) { let x = Math.random(); for (let s = 0; s < 6; s++) { x -= reelP(k, s); if (x < 0) return s; } return 5; }
+const COPY1 = 0.3, COPY2 = 0.25;   // reels lean toward matching (luck-first slot)
+// fills SLOT.res; forceTriple picks the symbol most featured on the reels
 function metaRoll(forceTriple) {
-  const r = SLOT.res, cl = SLOT.cl, cells = [0, 0, 0];
+  const r = SLOT.res;
   if (forceTriple) {
-    const cs = commonSyms();
-    if (cs.length) {
-      const s = cs[(Math.random() * cs.length) | 0];
-      for (let k = 0; k < 3; k++) { cells[k] = cellOf(k, s); }
-    } else forceTriple = false;
+    let best = 0, bw = -1;
+    for (let s = 0; s < 5; s++) { const w = reelP(0, s) * reelP(1, s) * reelP(2, s) * (0.6 + Math.random() * 0.8); if (w > bw) { bw = w; best = s; } }
+    r[0] = r[1] = r[2] = best;
+    return;
   }
-  if (!forceTriple) {
-    cells[0] = rollCell(0);
-    const s0 = MS.reels[0][cells[0]].s;
-    let c1 = Math.random() < 0.34 ? cellOf(1, s0) : -1; if (c1 < 0) c1 = rollCell(1);
-    cells[1] = c1;
-    const s1 = MS.reels[1][c1].s;
-    let c2 = -1;
-    if (s0 === s1) { if (Math.random() < 0.3) c2 = cellOf(2, s0); }
-    else if (Math.random() < 0.2) c2 = cellOf(2, Math.random() < 0.5 ? s0 : s1);
-    if (c2 < 0) c2 = rollCell(2);
-    cells[2] = c2;
-  }
-  for (let k = 0; k < 3; k++) { const c = MS.reels[k][cells[k]]; r[k] = c.s; cl[k] = c.l; }
+  r[0] = rollReel(0);
+  r[1] = Math.random() < COPY1 ? r[0] : rollReel(1);
+  r[2] = (r[0] === r[1] && Math.random() < COPY2) ? r[0] : rollReel(2);
 }
-function slotLevelMul(r) { // effect bonus from the levels of the matching cells
-  const a = r[0], b = r[1], c = r[2], cl = SLOT.cl;
-  let sum = 0, n = 0;
-  for (let k = 0; k < 3; k++) { const s = r[k]; if ((s === a) + (s === b) + (s === c) >= 2) { sum += cl[k]; n++; } }
-  return n ? 1 + 0.08 * (sum / n - 1) : 1;
+// exact chance of a non-blank triple per spin (pity excluded)
+function tripleChance() {
+  let t = 0;
+  for (let s = 0; s < 5; s++) t += reelP(0, s) * (COPY1 + (1 - COPY1) * reelP(1, s)) * (COPY2 + (1 - COPY2) * reelP(2, s));
+  return t;
 }
-// exact odds by enumerating the reel model (pity excluded)
-function oddsTable() {
-  const p = [new Float64Array(8), new Float64Array(8), new Float64Array(8)], has = [[], [], []];
-  for (let k = 0; k < 3; k++) { const t = reelTot(k); for (const c of MS.reels[k]) { p[k][c.s] += cellW(c) / t; has[k][c.s] = true; } }
-  const tri = new Float64Array(8); let any = 0;
-  for (let s0 = 0; s0 < 8; s0++) {
-    if (!p[0][s0]) continue;
-    for (let s1 = 0; s1 < 8; s1++) {
-      const q1 = (has[1][s0] ? (s1 === s0 ? 0.34 : 0) + 0.66 * p[1][s1] : p[1][s1]);
-      if (!q1) continue;
-      const s2 = s0;
-      let q2;
-      if (s0 === s1) q2 = has[2][s0] ? 0.3 + 0.7 * p[2][s2] : p[2][s2];
-      else continue;
-      tri[s0] += p[0][s0] * q1 * q2;
-    }
-  }
-  for (let s = 0; s < 8; s++) any += tri[s];
-  return { tri: tri, any: any, p: p };
-}
+function oddsTable() { return { any: tripleChance() }; }
 
 /* ---------------- last stand / pressure / fate ---------------- */
 function metaUpdateRun(dt) {
-  // weapon glow by tier (hand sparks)
   const T = bladeT();
   if (T >= 2 && H.st !== H_DEAD) { G.glowAcc = (G.glowAcc || 0) + dt * (T - 1) * 2; while (G.glowAcc >= 1) { G.glowAcc -= 1; particle(H.x + H.face * 5 + rnd(-2, 2), H.y - 9 + rnd(-2, 2), rnd(-6, 6), rnd(-18, -6), 0, 0.4, BLADE[T].col, 1); } }
-  // last stand heartbeat
   if (lastStand()) { G.heartT -= dt; if (G.heartT <= 0) { G.heartT = 0.8; sfx('heart'); } } else G.heartT = 0;
-  // pressure: 45 s without a hit -> one elite joins (once per wave)
   if (G.state === ST_RUN && H.st !== H_DEAD) {
     G.noHitT += dt;
     if (G.noHitT >= 45 && G.pressWave !== G.wave + G.depth * 100 && G.wave < WAVE_COUNT) {
       G.pressWave = G.wave + G.depth * 100; G.noHitT = 0;
       const q = TMPQ; edgePoint(q);
       const e = spawnEnemy(Math.random() < 0.5 ? T_ELITE_A : T_ELITE_B, q.x, q.y, 0);
-      if (e) banner('PRESSURE RISES', 'r', 'AN ELITE JOINS', 'w', 1.2, 'icon_kills');
+      if (e) banner('압박 상승', 'r', '정예 합류', 'w', 1.2, 'icon_kills');
     }
     if (H.hp < H.mhp * 0.15) G.lowT += dt; else G.lowT = 0;
     G.ease = G.lowT >= 20;
   }
 }
 const TMPQ = { t: 0, x: 0, y: 0, vr: 0 };
-function pressure01() { return clamp(G.noHitT / 45, 0, 1); }
-// returns true when the lethal hit was negated
 function tryFateIntervention() {
   if (!MS.relics.fate || G.fateUsed) return false;
   G.fateUsed = true;
-  H.hp = 1; H.iT = 1.6; G.slowT = 1.5;
+  H.hp = Math.max(1, Math.round(H.mhp * FATE_HP[MS.relics.fate])); H.iT = 1.6; G.slowT = 1.5;
   G.flashFull = true; flash(C.CR, 0.7); shake(0.9); sfx('fate');
-  banner('FATE INTERVENES', 'y', 'ONE MORE CHANCE', 'w', 1.6, 'icon_star');
+  banner('운명 개입', 'y', '한 번 더', 'w', 1.6, 'icon_star');
   ring(H.x, H.y - 6, 4, 120, 0.6, C.CR, 0);
   for (let i = 0; i < ENEMIES.length; i++) {
     const e = ENEMIES[i]; if (!e.on || e.st === E_DIE) continue;
@@ -258,49 +236,62 @@ function tryFateIntervention() {
 }
 function metaOnBossHit(e) {
   if (e.def.boss && !e.fateA && e.hp > 0 && e.hp <= e.mhp * 0.2) {
-    e.fateA = true; G.fateAlign = 1;
-    banner('FATE ALIGNS', 'y', 'NEXT SPIN = TRIPLE', 'w', 1.4, 'icon_star');
+    e.fateA = true; G.fateAlign = 1; if (!SLOT.spinning) prepNext();
+    banner('운명 정렬', 'y', '다음 스핀은 트리플', 'w', 1.4, 'icon_star');
     if (SLOT.mom <= 0) SLOT.mom = 1;
   }
 }
 
+/* ---------------- combat power (전투력) ---------------- */
+const BLADE_OFF = [0, 1, 1.6, 2.6, 4.2, 6.5];
+function metaPowerOf(m) {
+  const off = BLADE_OFF[clamp(m.blade | 0, 1, 5)] * (1 + 0.08 * (m.relics.breath | 0));
+  const def = (100 + 20 * (m.life | 0)) / 100 / Math.pow(0.92, m.ward | 0) * (1 + 0.06 * (m.relics.fate | 0));
+  return Math.round(100 * off * def);
+}
+function metaPower() { return metaPowerOf(MS); }
+
 /* ---------------- run end: death summary / extraction / descent ---------------- */
 function needTier(w) { return G.depth >= 2 ? 4 : w >= 10 ? 4 : w >= 7 ? 3 : w >= 4 ? 2 : 1; }
+// one line: "6웨이브 정예 — 운명검 3단계나 방패 트리플이 필요했습니다."
 function deathAdvice() {
   const w = G.wave, nt = needTier(w), t = bladeT();
-  const who = G.lastHit === 'boss' ? 'TYRANT' : G.lastHit === 'elite' ? 'ELITE' : G.lastHit === 'ranged' ? 'WRAITH FIRE' : 'THE SWARM';
-  const l1 = 'W' + w + (G.depth > 1 ? ' D' + G.depth : '') + ' ' + who + ' GOT YOU';
-  if (t < nt && t < 5) return { l1: l1, l2: 'NEED BLADE T' + (t + 1), cost: BLADE_COST[t + 1], cur: 'S' };
-  if (G.lastHit === 'elite' || G.lastHit === 'boss') {
-    if (!MS.relics.fate) return { l1: l1, l2: 'NEED FATE HAND RELIC', cost: RELICS[4].cost[0], cur: 'O' };
-    if (MS.relics.heart < 5) return { l1: l1, l2: 'NEED IRON HEART ' + (MS.relics.heart + 1), cost: RELICS[1].cost[MS.relics.heart], cur: 'O' };
-    return { l1: l1, l2: 'ENGRAVE SHIELD CELLS', cost: ENGRAVE_COST, cur: 'S' };
-  }
-  if (G.lastHit === 'ranged') return { l1: l1, l2: 'DASH THE SKULLS: SHIELD CELLS', cost: ENGRAVE_COST, cur: 'S' };
-  if (t < 5) return { l1: l1, l2: 'NEED WIDER ARC: BLADE T' + (t + 1), cost: BLADE_COST[t + 1], cur: 'S' };
-  return { l1: l1, l2: 'UPGRADE SWORD CELLS', cost: CELL_UP[1], cur: 'S' };
+  const who = G.lastHit === 'boss' ? '폭군' : G.lastHit === 'elite' ? '정예' : G.lastHit === 'ranged' ? '망령의 불덩이' : '몰려드는 적';
+  const head = w + '웨이브 ' + who;
+  let need, tab = 1;
+  if (t < nt && t < 5) need = '운명검 ' + (t + 1) + '단계나 방패 트리플이';
+  else if (G.lastHit === 'elite' || G.lastHit === 'boss') {
+    if (!MS.relics.fate) need = '운명의 손 유물이나 해골 트리플이';
+    else if (MS.life < LIFE_MAX) need = '생명 단련 ' + (MS.life + 1) + '단계나 해골 트리플이';
+    else need = '수호 각인이나 방패 트리플이';
+  } else if (G.lastHit === 'ranged') need = (MS.ward < WARD_MAX ? '수호 각인 ' + (MS.ward + 1) + '단계나 ' : '') + '대시 회피가';
+  else if (t < 5) need = '운명검 ' + (t + 1) + '단계나 검 트리플이';
+  else { need = '검 릴 강화가'; tab = 2; }
+  return { head: head, need: need, text: head + ' — ' + need + ' 필요했습니다.', tab: tab };
 }
 function bankRun(extracted) {
   let kept;
   if (extracted) kept = Math.round(G.souls * (1 + 0.1 * G.depth));
   else if (!G.descended) kept = G.souls;                               // the shallows are safe
-  else kept = Math.round(G.souls * Math.min(0.55, 0.25 + 0.1 * MS.relics.sieve));
+  else kept = Math.round(G.souls * 0.35);
   const ore = G.oreRun;
   MS.souls += kept; MS.ore += ore;
   MS.stats.runs++; MS.stats.earned += kept;
   if (extracted) { MS.stats.extracts++; MS.stats.clears++; }
   MS.stats.deepest = Math.max(MS.stats.deepest, G.depth);
+  const reach = G.wave + (G.depth - 1) * WAVE_COUNT;
+  const newRec = reach > (MS.stats.bestWave | 0);
+  if (newRec) MS.stats.bestWave = reach;
   if (G.coinTriples >= 3) unlockHidden('gild');
-  G.summary = { earned: G.souls, kept: kept, lost: G.souls - kept, ore: ore, adv: extracted ? null : deathAdvice() };
+  G.summary = { earned: G.souls, kept: kept, lost: G.souls - kept, ore: ore, newRec: newRec, adv: extracted ? null : deathAdvice() };
   saveMeta();
 }
 function openDecide() {
   G.state = ST_DECIDE; G.decT = 0; if (!(G.clearHp >= 0)) G.clearHp = H.hp / H.mhp;
   clearPool(PROJ);
   const bank = Math.round(G.souls * (1 + 0.1 * G.depth));
-  const keep = Math.round(G.souls * Math.min(0.55, 0.25 + 0.1 * MS.relics.sieve));
-  const est = Math.round((G.souls + 900 * Math.pow(2, G.depth)) * (1 + 0.1 * (G.depth + 1)));
-  G.dec = { bank: bank, keep: keep, est: est };
+  const keep = Math.round(G.souls * 0.35);
+  G.dec = { bank: bank, keep: keep };
   musicSet(true, false);
 }
 function doExtract() {
@@ -322,15 +313,15 @@ function doDescend() {
   healHero(H.mhp * 0.5, true);
   startWave(8);
   G.state = ST_RUN; G.spawnT = 2;
-  banner('DEPTH ' + G.depth, 'r', DEPTH_MOD[depthIdx(G.depth)] + ' FOES', 'w', 1.8, 'icon_kills');
+  banner('심연 ' + G.depth + '층', 'r', DEPTH_MOD[depthIdx(G.depth)], 'w', 1.8, 'icon_kills');
   sfx('boss'); shake(0.5);
   saveMeta();
   return true;
 }
 
 /* ---------------- offline refinery ---------------- */
-function refineRate() { return 10 + 5 * MS.relics.gear; }
-function refineCapH() { return 10 + 2 * MS.relics.gear; }
+function refineRate() { return 10 + 5 * MS.relics.furnace; }
+function refineCapH() { return 10 + 2 * MS.relics.furnace; }
 function computeOffline(now) {
   if (!MS.lastSeen) return null;
   const ms = Math.max(0, now - MS.lastSeen);
@@ -342,114 +333,105 @@ function computeOffline(now) {
 G.offline = computeOffline(Date.now());
 function claimOffline() {
   if (!G.offline) return false;
-  MS.ore += G.offline.ore; G.claimT = 1.2; G.claimN = G.offline.ore;
+  MS.ore += G.offline.ore;
+  toast('광석 +' + G.offline.ore + ' 수령', 'y', 'icon_gold');
   G.offline = null; sfx('coin'); sfx('buy');
-  saveMeta();
+  saveMeta(); uiDirty();
   return true;
 }
-setInterval(function () { if (G.state !== ST_TITLE || !G.offline) { MS.lastSeen = Date.now(); lsSet(META_KEY, MS); } }, 30000);
+setInterval(function () { if (!G.offline) { MS.lastSeen = Date.now(); lsSet(META_KEY, MS); } }, 30000);
 window.addEventListener('pagehide', function () { if (!G.offline) saveMeta(); });
 document.addEventListener('visibilitychange', function () { if (document.hidden && !G.offline) saveMeta(); });
 
-/* ---------------- forge actions ---------------- */
-const FG = { sel: [0, 0], relic: -1, msg: '', msgCol: 'w', msgT: 0, tryHint: 0, view: 0 };
-function forgeMsg(s, col) { FG.msg = s; FG.msgCol = col || 'w'; FG.msgT = 2; }
-function spend(cur, n) {
-  if (cur === 'S') { if (MS.souls < n) { forgeMsg('NEED ' + n + ' SOULS', 'r'); sfx('miss'); return false; } MS.souls -= n; }
-  else { if (MS.ore < n) { forgeMsg('NEED ' + n + ' ORE', 'r'); sfx('miss'); return false; } MS.ore -= n; }
-  sfx('buy'); return true;
+/* ---------------- upgrades (탭2 강화 / 탭3 운명의 릴) ---------------- */
+// every option: {id, name, lv, max, cost, cur ('S' souls / 'O' ore), apply()}
+function upOptions() {
+  const o = [];
+  const t = bladeT();
+  o.push({ id: 'blade', name: '운명검', lv: t, max: 5, cost: t < 5 ? BLADE_COST[t + 1] : 0, cur: 'S', apply: function () { MS.blade = t + 1; } });
+  o.push({ id: 'life', name: '생명', lv: MS.life, max: LIFE_MAX, cost: LIFE_COST[MS.life] || 0, cur: 'S', apply: function () { MS.life++; } });
+  o.push({ id: 'ward', name: '수호', lv: MS.ward, max: WARD_MAX, cost: WARD_COST[MS.ward] || 0, cur: 'S', apply: function () { MS.ward++; } });
+  for (const R of RELICS) { const lv = MS.relics[R.id]; o.push({ id: R.id, name: R.name, lv: lv, max: R.max, cost: R.cost[lv] || 0, cur: 'O', apply: function () { MS.relics[R.id] = lv + 1; } }); }
+  return o;
 }
-function forgeUpgradeCell() {
-  const c = MS.reels[FG.sel[0]][FG.sel[1]]; if (!c) return false;
-  if (c.l >= 5) { forgeMsg('CELL AT MAX LEVEL', 'd'); return false; }
-  if (!spend('S', CELL_UP[c.l])) return false;
-  c.l++; forgeMsg(SYM_NAMES[c.s] + ' CELL L' + c.l, 'y'); saveMeta(); return true;
+function canPay(op) { return op.lv < op.max && (op.cur === 'S' ? MS.souls : MS.ore) >= op.cost; }
+function pay(op) { if (op.cur === 'S') MS.souls -= op.cost; else MS.ore -= op.cost; }
+// value of a purchase: combat power gained per soul (ore counts 3 souls); relics without power get a floor
+function upValue(op) {
+  const m = JSON.parse(JSON.stringify(MS)); const save = MS; MS = m; op.apply(); const p1 = metaPowerOf(m); MS = save;
+  const gain = Math.max(p1 - metaPower(), op.id === 'furnace' ? 8 : 4);
+  return gain / (op.cost * (op.cur === 'O' ? 3 : 1));
 }
-function forgeEngrave(s) {
-  const c = MS.reels[FG.sel[0]][FG.sel[1]]; if (!c) return false;
-  if (c.s === s) { forgeMsg('ALREADY ' + SYM_NAMES[s], 'd'); return false; }
-  if (!spend('S', ENGRAVE_COST)) return false;
-  c.s = s; c.l = 1; forgeMsg('ENGRAVED ' + SYM_NAMES[s], 'y'); saveMeta(); return true;
+function upgradeLabel(op, before) {
+  if (op.id === 'blade') return '운명검 ' + (before + 1) + '단계';
+  if (op.id === 'life') return '생명 단련 ' + (before + 1) + '단계';
+  if (op.id === 'ward') return '수호 각인 ' + (before + 1) + '단계';
+  return op.name + ' ' + (before + 1) + '단계';
 }
-function forgeAddCell(k) {
-  const r = MS.reels[k]; if (r.length >= MAX_CELLS) return false;
-  if (!spend('S', ADD_CELL[r.length - 6])) return false;
-  r.push({ s: 5, l: 1 }); FG.sel = [k, r.length - 1]; forgeMsg('NEW CELL: ENGRAVE IT', 'y'); saveMeta(); return true;
+function buyUpgrade(id, quiet) {
+  const op = upOptions().find(function (x) { return x.id === id; });
+  if (!op) return false;
+  if (op.lv >= op.max) { if (!quiet) toast('이미 최고 단계', 'd'); return false; }
+  if (!canPay(op)) { if (!quiet) { toast((op.cur === 'S' ? '영혼 ' : '광석 ') + (op.cost - (op.cur === 'S' ? MS.souls : MS.ore)) + ' 부족', 'r'); sfx('miss'); } return false; }
+  const before = op.lv;
+  pay(op); op.apply(); saveMeta(); sfx('buy');
+  if (!quiet) { toast(upgradeLabel(op, before) + '!', 'y', 'icon_star'); uiFlash(id); }
+  uiDirty();
+  return { id: id, from: before, to: before + 1 };
 }
-function forgeBlade() {
-  const t = bladeT(); if (t >= 5) { forgeMsg('BLADE AT T5', 'd'); return false; }
-  if (!spend('S', BLADE_COST[t + 1])) return false;
-  MS.blade = t + 1; FG.tryHint = 1; forgeMsg('BLADE T' + MS.blade + '! TRY TRAINING', 'y'); flash(BLADE[MS.blade].col, 0.3); saveMeta(); return true;
+function bestUpgrade() {
+  let best = null, bv = -1;
+  for (const op of upOptions()) { if (!canPay(op)) continue; const v = upValue(op); if (v > bv) { bv = v; best = op; } }
+  return best;
 }
-function forgeRelic(i) {
-  const R = RELICS[i], lv = MS.relics[R.id];
-  if (lv >= R.max) { forgeMsg(R.name + ' MAXED', 'd'); return false; }
-  if (!spend('O', R.cost[lv])) return false;
-  MS.relics[R.id] = lv + 1; forgeMsg(R.name + ' ' + (lv + 1), 'y'); saveMeta(); return true;
+function buyBest() { // [한 번에 강화]
+  const op = bestUpgrade();
+  if (!op) { toast('살 수 있는 강화가 없습니다', 'd'); sfx('miss'); return false; }
+  return buyUpgrade(op.id);
 }
-function cycleEquip() {
-  const got = []; for (let i = 0; i < 6; i++) if (codexHas('aura_' + i)) got.push(i);
-  if (!got.length) { forgeMsg('ABSORB AN AURA FIRST', 'd'); return; }
-  const at = got.indexOf(MS.equip);
-  MS.equip = at < 0 ? got[0] : at + 1 < got.length ? got[at + 1] : -1;
-  forgeMsg(MS.equip < 0 ? 'SOCKET EMPTY' : 'SOCKET: ' + AB[MS.equip].name, 'c'); saveMeta();
+const UP_SHORT = { blade: '운명검', life: '생명', ward: '수호', fate: '운명의 손', breath: '숨결', furnace: '화로' };
+function buyAll() { // [전부 강화]
+  const from = {}, to = {};
+  for (let guard = 0; guard < 60; guard++) {
+    const op = bestUpgrade(); if (!op) break;
+    const r = buyUpgrade(op.id, true); if (!r) break;
+    if (!(r.id in from)) from[r.id] = r.from;
+    to[r.id] = r.to;
+  }
+  const keys = Object.keys(to);
+  if (!keys.length) { toast('살 수 있는 강화가 없습니다', 'd'); sfx('miss'); return ''; }
+  const s = keys.map(function (k) { return UP_SHORT[k] + ' ' + from[k] + '→' + to[k]; }).join(', ');
+  toast(s, 'y', 'icon_star'); uiFlash('all');
+  return s;
 }
-function enterForge() {
-  setKo('', '', 0);
-  G.state = ST_FORGE; FG.relic = -1;
-  clearPool(ENEMIES); clearPool(PROJ); clearPool(PARTS); clearPool(NUMS); clearPool(ORBS); clearPool(FX); clearPool(RINGS);
-  musicSet(false, false);
+function reelSwap(k, s) {
+  const R = MS.reels[k]; if (!R || !(s >= 0 && s <= 5)) return false;
+  if (R.s === s) return true;
+  if (MS.souls < REEL_SWAP) { toast('영혼 ' + (REEL_SWAP - MS.souls) + ' 부족', 'r'); sfx('miss'); return false; }
+  MS.souls -= REEL_SWAP; R.s = s; saveMeta(); sfx('buy');
+  toast((k + 1) + '번 릴 · ' + SYM_NAMES[s] + ' 각인', 'y', 'icon_star'); uiDirty();
+  return true;
 }
-function startRunFromForge() { resetRun(); }
-function nextGoal() {
-  for (const h of HIDDEN) if (!MS.hidden[h.id]) return h;
-  return null;
+function reelUp(k) {
+  const R = MS.reels[k]; if (!R) return false;
+  if (R.l >= REEL_MAX) { toast('이미 최고 단계', 'd'); return false; }
+  if (MS.souls < REEL_UP) { toast('영혼 ' + (REEL_UP - MS.souls) + ' 부족', 'r'); sfx('miss'); return false; }
+  MS.souls -= REEL_UP; R.l++; saveMeta(); sfx('buy');
+  toast((k + 1) + '번 릴 ' + SYM_NAMES[R.s] + ' 확률 ' + Math.round(reelP(k, R.s) * 100) + '%', 'y', 'icon_star'); uiDirty();
+  return true;
 }
 
-/* ---------------- training dummy room ---------------- */
-const DUMMY_POS = [[70, 186], [84, 180], [98, 178], [112, 180], [126, 186], [76, 198], [90, 194], [104, 194], [118, 198], [97, 208]];
-function enterDummy() {
-  clearPool(ENEMIES); clearPool(PROJ); clearPool(PARTS); clearPool(NUMS); clearPool(FX); clearPool(RINGS); clearPool(ORBS);
-  H.cls = 'wanderer'; H.def = CLASSES.wanderer; H.mhp = heroMaxHpBase('wanderer'); H.hp = H.mhp;
-  H.x = 97; H.y = 236; H.st = H_IDLE; H.at = 0; H.atkCd = 0.3; H.iT = 0; H.dashT = 0; H.face = 1; H.dir = 2;
-  H.auras.length = 0; H.auraLv.fill(0); H.cores.fill(0); H.buffDmgT = 0; H.buffCritT = 0; H.rushT = 0; H.evolved = false;
-  G.wave = 1; G.depth = 1;
-  G.dum = { t: 0, dmg: 0, best: 0, swing: 0, before: { dps: MS.dummy.dps, kills: MS.dummy.kills, tier: MS.dummy.tier }, done: false };
-  for (let i = 0; i < DUMMY_POS.length; i++) spawnDummy(i);
-  G.state = ST_DUMMY;
+function enterForge() {
+  G.state = ST_FORGE;
+  clearPool(ENEMIES); clearPool(PROJ); clearPool(PARTS); clearPool(NUMS); clearPool(ORBS); clearPool(FX); clearPool(RINGS);
+  musicSet(false, false);
+  uiDirty();
 }
-function spawnDummy(i) {
-  const e = spawnEnemy(0, DUMMY_POS[i][0], DUMMY_POS[i][1], 0);
-  if (!e) return;
-  e.hp = e.mhp = Math.round(ET[0].hp * waveHpM(3)); e.st = E_MOVE; e.face = 1; e.dummy = i; e.spd = 0;
-}
-function updateDummy(dt) {
-  const D = G.dum;
-  if (!D.done) {
-    D.t += dt;
-    input.mx = 0; input.my = 0;
-    updateHero(dt);
-    updateProjectiles(dt);
-    if (D.t >= 5) {
-      D.done = true;
-      const dps = Math.round(D.dmg / 5);
-      MS.dummy = { dps: dps, kills: D.best, tier: bladeT() };
-      FG.tryHint = 0; saveMeta();
-    }
-  }
-  for (let i = 0; i < ENEMIES.length; i++) {
-    const e = ENEMIES[i]; if (!e.on) continue;
-    if (e.flash > 0) e.flash -= dt;
-    e.kx *= 0.8; e.ky *= 0.8; e.at += dt;
-    if (e.st === E_DIE && e.at > 0.35) { const k = e.dummy; e.on = false; if (!D.done) spawnDummy(k); }
-    else if (e.st === E_HURT && e.at > 0.15) { e.st = E_MOVE; e.at = 0; }
-  }
-  updateMisc(dt);
-}
+function startRunFromForge() { resetRun(); }
 
 // states entered without their data (forced from the console / a stale save) fall back to the forge
 function metaStateGuard() {
-  if ((G.state === ST_DECIDE && !G.dec) || (G.state === ST_DUMMY && (!G.dum || !G.dum.before))) enterForge();
+  if ((G.state === ST_DECIDE && !G.dec) || G.state === ST_DUMMY || G.state === ST_CODEX) enterForge();
   else if (G.state === ST_EVOLVE && (!G.evo || !CLASSES[G.evo.cls])) G.state = ST_RUN;
-  else if (G.state === ST_WAVE_CLEAR && G.wc === 1 && (!G.rack || !SHOP.offers)) { if (!G.rack) G.rack = []; }
+  else if (G.state === ST_GAMEOVER && !G.summary && !G.victory) { G.summary = { earned: G.souls | 0, kept: G.souls | 0, lost: 0, ore: 0, newRec: false, adv: deathAdvice() }; }
 }

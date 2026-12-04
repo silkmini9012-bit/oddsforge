@@ -1,31 +1,18 @@
 /* ================================================================
    Main: input wiring (registered once), fixed-timestep loop, boot
    ================================================================ */
-function hitBtn(b, x, y) { const dx = x - b.x, dy = y - b.y; return dx * dx + dy * dy <= b.r * b.r; }
-
+// canvas input = the movement stick only (left 70%); every button is a DOM element (05b_ui.js)
 function onDown(e) {
-  if (e.cancelable) e.preventDefault();
   sndInit();
-  const p = toView(e), x = p[0], y = p[1];
-  if (hitBtn(BTN_MUTE, x, y)) { setMute(!Snd.muted); return; }
+  if (e.target !== canvas) return;
+  if (e.cancelable) e.preventDefault();
   if (!spritesReady) return;
-  if (G.state === ST_TITLE) { if (G.offline) { claimOffline(); return; } if (MS.stats.runs > 0) enterForge(); else resetRun(); return; }
-  if (G.state === ST_GAMEOVER) { if (G.goT > 1) enterForge(); return; }
-  if (G.state === ST_FORGE) { forgeTap(x, y); return; }
-  if (G.state === ST_CODEX) { codexTap(x, y); return; }
-  if (G.state === ST_DECIDE) { decideTap(x, y); return; }
-  if (G.state === ST_DUMMY) { dummyTap(x, y); return; }
-  if (G.state === ST_WAVE_CLEAR && G.wc === 1) {
-    if (shopTap(x, y)) return;
-    for (let i = 0; i < 3; i++) { const cx = 6 + i * 62; if (x >= cx && x < cx + 58 && y >= 118 && y < 212) { pickCard(i); return; } }
-    return;
-  }
   if (G.state !== ST_RUN && G.state !== ST_WAVE_CLEAR) return;
-  if (hitBtn(BTN_SPIN, x, y)) { input.spinPressed = 0.12; trySpin(); return; }
-  if (hitBtn(BTN_DASH, x, y)) { input.dashPressed = 0.12; tryDash(); return; }
-  if (x < VW * 0.7 && input.stickId < 0) {
+  if (G.state === ST_WAVE_CLEAR && G.wc === 1) return;
+  const p = toView(e), x = p[0], y = p[1];
+  if ((e.clientX < window.innerWidth * 0.7) && input.stickId < 0) {
     input.stickId = e.pointerId; input.sx = x; input.sy = y; input.kx = 0; input.ky = 0;
-    try { canvas.setPointerCapture && e.target === canvas && canvas.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+    try { canvas.setPointerCapture && canvas.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
   }
 }
 function onMove(e) {
@@ -63,9 +50,11 @@ function onKey(e) {
   sndInit();
   if (e.code === 'KeyM') { setMute(!Snd.muted); return; }
   if (!spritesReady) return;
-  if (G.state === ST_TITLE && (e.code === 'Enter' || e.code === 'Space')) { if (G.offline) claimOffline(); else if (MS.stats.runs > 0) enterForge(); else resetRun(); return; }
+  if (G.state === ST_TITLE && (e.code === 'Enter' || e.code === 'Space')) { titleTap(); return; }
   if (G.state === ST_FORGE && (e.code === 'Enter' || e.code === 'Space')) { startRunFromForge(); return; }
   if (G.state === ST_GAMEOVER && G.goT > 1 && (e.code === 'Enter' || e.code === 'Space')) { enterForge(); return; }
+  if (G.state === ST_DECIDE && e.code === 'Digit1') { doExtract(); return; }
+  if (G.state === ST_DECIDE && e.code === 'Digit2') { doDescend(); return; }
   if (G.state === ST_WAVE_CLEAR && G.wc === 1 && (e.code === 'Digit1' || e.code === 'Digit2' || e.code === 'Digit3')) { pickCard(+e.code.slice(5) - 1); return; }
   if (e.code === 'Space') { input.spinPressed = 0.12; trySpin(); e.preventDefault(); }
   if (e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'KeyJ') { input.dashPressed = 0.12; tryDash(); }
@@ -80,7 +69,7 @@ window.addEventListener('keydown', onKey);
 window.addEventListener('keyup', onKey);
 window.addEventListener('resize', resize);
 window.addEventListener('orientationchange', function () { setTimeout(resize, 120); });
-document.addEventListener('touchmove', function (e) { if (e.cancelable) e.preventDefault(); }, { passive: false });
+document.addEventListener('touchmove', function (e) { if (e.cancelable && !(e.target.closest && e.target.closest('.cxGrid'))) e.preventDefault(); }, { passive: false });
 document.addEventListener('gesturestart', function (e) { e.preventDefault(); });
 document.addEventListener('contextmenu', function (e) { e.preventDefault(); });
 document.addEventListener('visibilitychange', function () { if (!document.hidden) sndResume(); });
@@ -132,10 +121,11 @@ window.__ff = {
   },
   fps: function () { return fpsEMA; },
   meta: function () { return MS; }, setMeta: function (m) { MS = migrateMeta(m); saveMeta(); }, reloadMeta: function () { MS = loadMeta(); },
-  update: update, STEP: STEP_MS / 1000, enterForge: enterForge, enterDummy: enterDummy, doExtract: doExtract, doDescend: doDescend, openDecide: openDecide, codexPct: codexPct, oddsTable: oddsTable, claimOffline: claimOffline,
-  shop: { buy: shopBuy, reroll: shopReroll, move: rackMove, sell: rackSell, sel: function (i) { SHOP.rsel = i; }, offers: function () { return SHOP.offers; } }, rackValue: function (r) { return rackValue(r); }, SIGILS: SIGILS, fuse: fuse, power: powerValue,
-  forge: { blade: forgeBlade, up: forgeUpgradeCell, engrave: forgeEngrave, relic: forgeRelic, sel: function (k, i) { FG.sel = [k, i]; }, addCell: forgeAddCell },
-  gfx: { view: view, render: render, scale: function () { return SCALE; }, VW: VW, VH: VH, ARENA_TOP: ARENA_TOP, ARENA_BOT: ARENA_BOT },
+  update: update, STEP: STEP_MS / 1000, enterForge: enterForge, doExtract: doExtract, doDescend: doDescend, openDecide: openDecide, codexPct: codexPct, oddsTable: oddsTable, claimOffline: claimOffline,
+  fuse: fuse, power: powerValue, metaPower: metaPower, tripleChance: tripleChance,
+  forge: { buy: buyUpgrade, best: buyBest, all: buyAll, options: function () { return upOptions().map(function (o) { return { id: o.id, lv: o.lv, max: o.max, cost: o.cost, cur: o.cur }; }); }, reelSwap: reelSwap, reelUp: reelUp },
+  ui: UI, tab: function (i) { UI.tab = i; UI.sheet = -1; UI.cx = -1; uiDirty(); }, sheet: function (k) { UI.sheet = k; uiDirty(); },
+  gfx: { view: view, render: render, scale: function () { return SCALE; }, viewport: VIEWP, VW: VW, VH: VH, ARENA_TOP: ARENA_TOP, ARENA_BOT: ARENA_BOT },
   sound: function () { return { started: Snd.started, state: Snd.ctx ? Snd.ctx.state : 'none', muted: Snd.muted }; },
   god: function (on) { H.mhp = on ? 1e6 : H.def.hp; H.hp = H.mhp; },
 };
