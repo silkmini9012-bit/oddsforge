@@ -221,6 +221,7 @@ function drawWorld() {
   // actors (y-sorted)
   insertSort();
   for (let i = 0; i < sortN; i++) { const a = SORT[i]; if (a === H) drawHero(); else drawEnemy(a); }
+  drawComp();
   drawMinions();
   drawAuras();
   // projectiles
@@ -351,6 +352,7 @@ function render() {
   else {
     drawWorld();
     if (G.flash > 0) { v.globalAlpha = Math.min(G.flashFull ? 0.95 : 0.6, G.flash * 2); rectP(0, 0, VW, VH, G.flashCol); v.globalAlpha = 1; } else G.flashFull = false;
+    drawTf();
     if (G.state === ST_EVOLVE) drawEvolveFx();
     else if (G.state === ST_DECIDE || G.state === ST_GAMEOVER) dimAll(0.5);
     else if (G.state === ST_EVENT) dimAll(0.35);

@@ -11,7 +11,7 @@ function onDown(e) {
   const p = toView(e), x = p[0], y = p[1];
   if (input.stickId < 0) {
     input.stickId = e.pointerId; input.sx = x; input.sy = y; input.kx = 0; input.ky = 0;
-    SW.cx = e.clientX; SW.cy = e.clientY; SW.pts.length = 0; SW.pts.push([performance.now(), e.clientX, e.clientY]);
+    SW.cx = e.clientX; SW.cy = e.clientY; SW.armed = true; SW.pts.length = 0; SW.pts.push([performance.now(), e.clientX, e.clientY]);
     try { canvas.setPointerCapture && canvas.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
   }
 }
@@ -25,20 +25,42 @@ function onMove(e) {
   input.kx = dx; input.ky = dy;
   swipeCheck(e.clientX, e.clientY);
 }
-// R8 swipe dash: while the stick is held, a flick that leaves the 34 px core and covers >= 40 css px
-// within 90 ms (>= 450 px/s) dashes that way at once; the stick keeps steering afterwards
-const SW = { pts: [], cx: 0, cy: 0, R0: 34, D: 40, WIN: 90, V: 450, n: 0 };
+// R8c swipe dash (stick-circle rule): inside the stick circle (dist <= R, the knob's travel radius) the finger only
+// steers — no speed, turn or spin there ever dashes. A dash fires only while the finger is OUTSIDE the circle:
+// (a) a fast flick from inside out across the rim, or (b) a fast flick while already moving outside it.
+// "Fast" = >= 450 css px/s over >= 32 px within the last ~90 ms, in that direction. One dash per burst: re-armed
+// only after the finger slows below 250 px/s (or rests). Cooldown 1.4 s; the stick keeps steering.
+const SW = { pts: [], cx: 0, cy: 0, D: 32, WIN: 90, V: 450, RE: 250, armed: true, n: 0, fx: 0 };
+function stickRcss() { return 16 * VIEWP.s; }
 function swipeCheck(x, y) {
   const t = performance.now(), P = SW.pts;
-  // after a rest no move events arrive: the flick starts one frame before its first event
-  if (P.length && t - P[P.length - 1][0] > 50) { const q = P[P.length - 1]; P.length = 0; P.push([t - 16, q[1], q[2]]); }
+  if (P.length && t - P[P.length - 1][0] > 50) { const q = P[P.length - 1]; P.length = 0; P.push([t - 16, q[1], q[2]]); SW.armed = true; }
   P.push([t, x, y]);
   while (P.length > 2 && t - P[1][0] >= SW.WIN) P.shift();
   if (t - P[0][0] > SW.WIN) P.shift();
-  const ox = x - SW.cx, oy = y - SW.cy;
-  if (ox * ox + oy * oy < SW.R0 * SW.R0 || !P.length) return;
-  const a = P[0], dx = x - a[1], dy = y - a[2], dt = (t - a[0]) / 1000, d = Math.sqrt(dx * dx + dy * dy);
-  if (d >= SW.D && dt > 0 && d / dt >= SW.V && tryDash(dx, dy)) { SW.n++; G.swipeDash = (G.swipeDash | 0) + 1; P.length = 0; P.push([t, x, y]); }
+  if (P.length < 2) return;
+  const a = P[0], dx = x - a[1], dy = y - a[2], dt = (t - a[0]) / 1000, d = Math.sqrt(dx * dx + dy * dy), vel = dt > 0 ? d / dt : 0;
+  if (!SW.armed) { if (vel < SW.RE) SW.armed = true; return; }
+  const ox = x - SW.cx, oy = y - SW.cy, R = stickRcss();
+  if (ox * ox + oy * oy <= R * R) return;           // inside the circle: pure movement
+  if (d >= SW.D && vel >= SW.V && tryDash(dx, dy)) {
+    SW.n++; SW.armed = false; G.swipeDash = (G.swipeDash | 0) + 1;
+    swipeFx(x, y, dx / d, dy / d);
+  }
+}
+function swipeFx(x, y, ux, uy) {
+  const box = document.getElementById('jfx'); if (!box) return;
+  const ang = Math.atan2(uy, ux) * 180 / Math.PI;
+  const r = document.createElement('div'); r.className = 'jring'; r.style.transform = 'translate(' + Math.round(x) + 'px,' + Math.round(y) + 'px)';
+  let ar = '<div class="ar" style="transform:rotate(' + ang.toFixed(1) + 'deg)">';
+  ar += '<b style="left:22px"></b><i style="left:14px;width:14px;transform:translateY(-7px)"></i><i class="c" style="left:10px;width:18px"></i><i style="left:14px;width:14px;transform:translateY(7px)"></i>';
+  r.innerHTML = '<div class="r1"></div><div class="r2"></div>' + ar + '</div>';
+  // edge streak: where the ray from the touch point leaves the screen (inset 10 px)
+  const W = window.innerWidth, Hh = window.innerHeight, tx = ux > 0 ? (W - 10 - x) / ux : ux < 0 ? (10 - x) / ux : 1e9, ty = uy > 0 ? (Hh - 10 - y) / uy : uy < 0 ? (10 - y) / uy : 1e9, k = Math.min(tx, ty);
+  const e = document.createElement('div'); e.className = 'jedge';
+  e.style.transform = 'translate(' + Math.round(x + ux * k - ux * 24) + 'px,' + Math.round(y + uy * k - uy * 24) + 'px) rotate(' + ang.toFixed(1) + 'deg)';
+  box.appendChild(r); box.appendChild(e); SW.fx++;
+  setTimeout(function () { r.remove(); e.remove(); }, 400);
 }
 function onUp(e) {
   if (e.pointerId === input.stickId) { input.stickId = -1; input.kx = 0; input.ky = 0; }
@@ -133,7 +155,7 @@ window.__ff = {
   G: G, H: H, SLOT: SLOT, ENEMIES: ENEMIES, PARTS: PARTS, ORBS: ORBS, input: input, META: META,
   trySpin: trySpin, tryDash: tryDash, startWave: startWave, heroMeta: function () { const m = heroMeta(); return { name: Object.keys(META).find(function (k) { return META[k] === m; }), frame: animFrame(m, H.at) }; },
   start: function (tut) { if (!tut) MS.tutDone = true; resetRun(); },   // tests skip the first-run tutorial unless asked
-  TUT: TUT, HINT: HINT, SW: SW, pauseOpen: pauseOpen, tutEnd: tutEnd, hint: hint,
+  TUT: TUT, HINT: HINT, SW: SW, TF: TF, COMP: COMP, AI: AI, BRAIN: BRAIN, tfStart: tfStart, tfBlade: tfBlade, tfEvolve: tfEvolve, tfMythic: tfMythic, tfWake: tfWake, tfSkip: tfSkip, startEvolve: startEvolve, compJoint: compJoint, pauseOpen: pauseOpen, tutEnd: tutEnd, hint: hint,
   spawnMany: function (n) {
     let c = 0;
     for (let i = 0; i < n; i++) { const e = spawnEnemy(i % 5, rnd(AR.x0, AR.x1), rnd(AR.y0, AR.y1 - 140), 0); if (e) { e.st = E_MOVE; c++; } }

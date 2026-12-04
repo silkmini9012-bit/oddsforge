@@ -288,6 +288,48 @@ background:radial-gradient(ellipse 55% 38% at 50% 64%,rgba(122,92,255,.22),trans
 .res .btn{height:56px}
 .ov .h1{text-shadow:0 2px 0 #000,0 0 10px #000}
 @media (max-height:700px){.stage{height:30vh;min-height:0;padding-bottom:10px}.stage .floor{margin-bottom:6px}.rec{padding:7px 6px}.rec b{font-size:18px}}
+
+/* R9 transformation cut (DOM part), badge, companion bubble/cut-in, pins; R8b stick-ring swipe fx */
+#app.tfon #gl,#app.tfon #pinl,#app.tfon #lcards,#app.tfon #ban,#app.tfon #toast,#app.tfon #hint,#app.tfon #mult,#app.tfon #cbub,#app.tfon #tfb{visibility:hidden}
+#tfl{z-index:40;pointer-events:auto;align-items:center}
+#tfl .tt{margin-top:calc(70px + var(--sat));font-size:22px;font-weight:900;color:var(--au);text-shadow:0 2px 0 #000,0 0 12px rgba(255,209,102,.6);opacity:0;transition:opacity .15s}
+#tfl .tt.on{opacity:1}
+#tfl .tc{position:absolute;left:12px;right:12px;bottom:calc(max(15dvh,104px) + 14px);display:none;padding:10px 12px;border-radius:14px;background:rgba(16,14,22,.96);border:1.5px solid var(--au);box-shadow:0 4px 0 #000;animation:tfin .18s ease-out}
+#tfl .tc.on{display:block}
+@keyframes tfin{from{transform:translateY(14px);opacity:0}to{transform:none;opacity:1}}
+#tfl .tc .hd2{display:grid;grid-template-columns:1fr 26px 1fr;font-size:12px;font-weight:900;color:#a89bb5;text-align:center;margin-bottom:4px}
+#tfl .tc .rw{display:grid;grid-template-columns:72px 1fr 18px 1fr;align-items:center;font-size:13px;font-weight:800;color:#fff;padding:2px 0;border-top:1px solid rgba(255,255,255,.06)}
+#tfl .tc .rw em{font-style:normal;color:#a89bb5;font-size:12px}
+#tfl .tc .rw .a{color:#a89bb5;text-align:center}
+#tfl .tc .rw .b{color:var(--au);text-align:center;font-weight:900}
+#tfl .tc .rw i{font-style:normal;color:var(--au);text-align:center}
+#tfl .tc .ln{margin-top:6px;font-size:12.5px;font-weight:800;color:#8ee6ff;text-align:center}
+#tfl .ts{position:absolute;bottom:calc(max(15dvh,104px) + 2px);font-size:11px;font-weight:700;color:#a89bb5}
+#tfb{position:absolute;left:50%;top:calc(104px + var(--sat));transform:translateX(-50%);display:none;padding:5px 12px;border-radius:12px;background:rgba(16,14,22,.92);border:1.5px solid var(--au);font-size:13px;font-weight:900;color:var(--au);white-space:nowrap;box-shadow:0 3px 0 #000;pointer-events:none}
+#tfb.on{display:block;animation:tfin .2s ease-out}
+#cbub{position:absolute;left:0;top:0;display:none;align-items:center;gap:4px;padding:3px 8px 3px 4px;border-radius:10px;background:#f2e8d5;color:#16131c;font-size:12px;font-weight:900;white-space:nowrap;box-shadow:0 2px 0 #000;pointer-events:none;will-change:transform}
+#cbub:after{content:'';position:absolute;left:50%;bottom:-5px;margin-left:-5px;border:5px solid transparent;border-bottom:0;border-top-color:#f2e8d5}
+#cbub .spr{flex:none}
+#pinl{position:absolute;inset:0;pointer-events:none}
+#pinl div{position:absolute;left:0;top:0;display:none;padding:1px 6px;border-radius:7px;border:1.5px solid #8ee6ff;background:rgba(11,10,15,.88);font-size:11px;font-weight:900;color:#8ee6ff;white-space:nowrap}
+#cutin{position:absolute;left:0;right:0;top:38%;height:74px;display:none;align-items:center;gap:12px;padding:0 18px;background:linear-gradient(90deg,rgba(255,138,91,.0),rgba(16,14,22,.96) 18%,rgba(16,14,22,.96) 82%,rgba(255,138,91,0));border-top:2px solid #ff8a5b;border-bottom:2px solid #ff8a5b;pointer-events:none}
+#cutin.on{display:flex;animation:cin .8s ease-out both}
+@keyframes cin{0%{transform:translateX(-100%)}18%{transform:none}82%{transform:none;opacity:1}100%{transform:translateX(30%);opacity:0}}
+#cutin .pt{flex:none;width:52px;height:52px;border-radius:50%;background:radial-gradient(circle at 50% 45%,#ffd166 0,#ff8a5b 30%,#4a33b8 62%,#16131c 64%);border:2px solid #ffd166;box-shadow:0 0 16px #ff8a5b}
+#cutin b{display:block;font-size:13px;color:#ff8a5b}
+#cutin span{display:block;font-size:20px;font-weight:900;color:#fff}
+#jfx{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.jring{position:absolute;left:0;top:0;width:0;height:0}
+.jring .r1,.jring .r2{position:absolute;left:-14px;top:-14px;width:28px;height:28px;border-radius:50%;border:3px solid #8ee6ff;animation:jr .35s ease-out forwards}
+.jring .r2{border-color:#ffd166;border-width:2px;animation-delay:.05s;opacity:0}
+@keyframes jr{0%{transform:scale(.4);opacity:1}100%{transform:scale(2.6);opacity:0}}
+.jring .ar{position:absolute;left:0;top:0;transform-origin:0 0}
+.jring .ar i{position:absolute;top:-1.5px;height:3px;border-radius:2px;background:#ffd166;box-shadow:0 0 6px #ffd166;animation:js .35s ease-out forwards}
+.jring .ar i.c{background:#8ee6ff;box-shadow:0 0 6px #8ee6ff}
+.jring .ar b{position:absolute;top:-8px;width:0;height:0;border:8px solid transparent;border-right:0;border-left:12px solid #ffd166;animation:js .35s ease-out forwards}
+@keyframes js{0%{transform:translateX(0);opacity:1}100%{transform:translateX(36px);opacity:0}}
+.jedge{position:absolute;left:0;top:0;width:46px;height:6px;margin:-3px 0 0 -23px;border-radius:3px;background:linear-gradient(90deg,rgba(142,230,255,0),#8ee6ff 60%,#ffd166);animation:je .35s ease-out forwards}
+@keyframes je{0%{opacity:.95}100%{opacity:0}}
 </style>
 </head>
 <body>
@@ -306,6 +348,10 @@ background:radial-gradient(ellipse 55% 38% at 50% 64%,rgba(122,92,255,.22),trans
     <div class="tr"><div class="sl num" id="hsl"></div><div class="pw num" id="hpw"></div></div>
     <div class="boss" id="boss"><div class="t"><span>심연의 폭군</span><em id="enr"></em></div><div class="bar"><i id="bossf"></i></div></div>
     <div id="gl"></div>
+    <div id="pinl"><div></div><div></div><div></div></div>
+    <div id="cbub"><span class="mo"></span><span class="tx"></span></div>
+    <div id="tfb"></div>
+    <div id="jfx"></div>
     <div id="slotp">
       <div id="mult" class="num"></div>
       <div id="trib"><b></b><small></small></div>
@@ -327,7 +373,8 @@ background:radial-gradient(ellipse 55% 38% at 50% 64%,rgba(122,92,255,.22),trans
   <div id="unl" class="ly ov" data-a="unlclose"></div>
   <div id="decide" class="ly ov"></div>
   <div id="result" class="ly ov"></div>
-  <div id="fx" class="ly on"><div class="fly"></div><div class="fly"></div><div class="fly"></div><div class="fly"></div><div class="fly"></div><div class="fly"></div><div id="ban"><div class="b1"></div><div class="b2"></div></div><div id="toast"></div><div id="hint"><div></div></div></div>
+  <div id="fx" class="ly on"><div class="fly"></div><div class="fly"></div><div class="fly"></div><div class="fly"></div><div class="fly"></div><div class="fly"></div><div id="ban"><div class="b1"></div><div class="b2"></div></div><div id="toast"></div><div id="hint"><div></div></div><div id="cutin"><div class="pt"></div><div><b>등불지기</b><span></span></div></div></div>
+  <div id="tfl" class="ly" data-a="tfskip"><div class="tt"></div><div class="tc"></div><div class="ts">화면을 누르면 건너뜁니다</div></div>
 </div>
 <script>
 const SHEET_SRC = "__SPRITES_PNG__";

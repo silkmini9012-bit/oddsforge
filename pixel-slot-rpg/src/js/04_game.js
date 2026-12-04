@@ -131,10 +131,10 @@ function flash(col, a) { G.flash = Math.max(G.flash, a || 0.25); G.flashCol = co
 
 /* ---------------- hero stats ---------------- */
 function heroDmgMult() {
-  return metaDmgMult() * (1 + 0.08 * H.cores[CO_ATK]) * (H.buffDmgT > 0 ? 1.2 : 1) * (H.rushT > 0 ? 2 : 1);
+  return metaDmgMult() * (1 + 0.08 * H.cores[CO_ATK]) * (H.buffDmgT > 0 ? 1.2 : 1) * (H.rushT > 0 ? 2 : 1) * aiDmgMul();
 }
 function critChance() { return 0.05 + 0.1 * H.cores[CO_CRIT] + (H.buffCritT > 0 ? 0.25 : 0); }
-function heroSpeed() { return H.def.spd * (1 + 0.15 * H.cores[CO_SWIFT]); }
+function heroSpeed() { return H.def.spd * (1 + 0.15 * H.cores[CO_SWIFT]) * aiSpdMul(); }
 function enemyTimeScale() { return H.rushT > 0 ? 0.6 : 1; }
 
 const BOSS_ENRAGE_T = 45, BOSS_POW_EXP = 0.15, BOSS_REST_HEAL = 0.05;
@@ -182,6 +182,7 @@ function resetRun() {
   musicSet(true, false);
   powerBump();
   tutStart();
+  aiReset(); tfReset(); tfQueueMeta();
 }
 
 function rollSym() {
@@ -253,7 +254,7 @@ function spawnEnemy(t, x, y, vr) {
     toast(vr === 1 ? '황금 변종 출현!' : '공허 변종 출현!', vr === 1 ? 'y' : 'p');
     sfx('variant');
   }
-  if (d.boss) { G.bossRef = e; banner(G.depth > 1 ? '깊은 폭군' : '심연의 폭군', 'r', G.depth > 1 ? '심연 ' + G.depth + '층' : '마지막 웨이브', 'w', 2); sfx('boss'); shake(0.5); }
+  if (d.boss) { G.bossRef = e; banner(G.depth > 1 ? '깊은 폭군' : '심연의 폭군', 'r', G.depth > 1 ? '심연 ' + G.depth + '층' : '마지막 웨이브', 'w', 2); sfx('boss'); shake(0.5); aiEmit('boss', { phase: 'spawn' }); }
   else if (d.elite) toast('정예 출현 · ' + AB[e.ab].name, 'o');
   return e;
 }
@@ -285,7 +286,7 @@ function killEnemy(e) {
   const ns = d.boss ? 30 : d.elite ? 10 : rndi(4, 6);
   for (let s = 0; s < ns; s++) { const a = Math.random() * 6.283, sp = rnd(30, 80); particle(e.x, hy, Math.cos(a) * sp, Math.sin(a) * sp - 40, 220, rnd(0.35, 0.6), d.deb[s % 3], 2); }
   particle(e.x, hy - 2, rnd(-4, 4), -22, -6, 0.9, e.vr === 2 ? C.PK : C.B3, 2); // soul wisp
-  if (d.boss) { G.bossDie = 0.0001; }
+  if (d.boss) { G.bossDie = 0.0001; aiEmit('boss', { phase: 'kill' }); }
   metaOnKill(e);
   sfx('kill');
   G.kills++;
@@ -321,7 +322,7 @@ function hurtHero(dmg, src, fx_, fy_) {
   }
   dmg *= mythicDmgTaken() * wardMul();
   G.lastHit = src && src.def ? (src.def.boss ? 'boss' : src.def.elite ? 'elite' : src.def.ranged ? 'ranged' : 'swarm') : (fx_ !== undefined ? 'ranged' : G.lastHit);
-  if (dmg > 0) G.noHitT = 0;
+  if (dmg > 0) { G.noHitT = 0; aiOnHurt(); }
   H.hp -= dmg; H.iT = 0.6; H.flash = 0.08;
   { // 3px recoil away from the source
     const sx = src ? src.x : fx_, sy = src ? src.y : fy_;
@@ -337,6 +338,7 @@ function hurtHero(dmg, src, fx_, fy_) {
     const dx = src.x - H.x, dy = src.y - H.y, l = Math.sqrt(dx * dx + dy * dy) || 1;
     damageEnemy(src, orig * 0.6 * heroDmgMult(), false, dx / l * 80, dy / l * 80, false);
   }
+  if (H.hp <= H.mhp * 0.2 && aiLowHp()) return;     // R9: the lantern keeper's one rescue
   if (H.hp <= 0 && tryFateIntervention()) return;
   if (H.hp <= 0) {
     H.hp = 0; H.st = H_DEAD; H.at = 0; G.deadT = 0;
@@ -987,10 +989,14 @@ function startEvolve(r) {
   const cls = CLASS_BY_SYM[dom];
   H.evolved = true; H.charges = 3;
   G.evo.t = 0; G.evo.cls = cls;
+  const old = H.cls;
   setClass(cls);
-  H.st = H_ATK; H.at = 0; H.struck = true;
-  G.state = ST_EVOLVE;
-  sfx('evolve'); flash(C.CR, 0.4);
+  // R9: the transformation cut (1.8 s, game at 0.3x) replaces the frozen evolve screen
+  tfStart(tfEvolve(old, cls, function () {
+    H.iT = Math.max(H.iT, 1);
+    ring(H.x, H.y - 7, 4, 60, 0.5, C.YL, 0);
+    areaDamage(H.x, H.y - 7, 60, H.def.dmg * 2 * heroDmgMult(), 200, false);
+  }));
 }
 function updateEvolve(dt) {
   G.evo.t += dt;
@@ -1082,6 +1088,8 @@ function update(dt) {
   G.time += dt;
   const rdt = dt;
   hintUpdate(rdt);
+  tfUpdate(rdt);
+  if (tfSlow()) dt *= 0.3;
   updateSlotTitleFx(dt);
   metaStateGuard();
   if (G.slowT > 0) { G.slowT -= dt; dt *= 0.3; }
@@ -1100,6 +1108,9 @@ function update(dt) {
   // RUN (G.ct = combat clock: the 30 s triple promise and boom gaps are measured in fighting time)
   G.ct += dt;
   tutUpdate(dt);
+  aiUpdate(dt);
+  compUpdate(dt, rdt);
+  brainUpdate(dt);
   gaugeAdd(GAUGE_TIME * dt);
   updateHero(dt);
   updateEnemies(dt);

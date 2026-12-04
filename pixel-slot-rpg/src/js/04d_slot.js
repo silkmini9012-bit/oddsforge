@@ -53,7 +53,7 @@ function rollSpin(r, force, sym) {
 /* ---------------- numbers ---------------- */
 function unitU() { return unitHp(G.wave) * DEPTH_HP[depthIdx(G.depth || 1)]; }
 function slotMul(sym) {
-  let m = SPIN_POW * SLOT_BLADE[bladeT()] * metaDmgMult() * (1 + 0.08 * H.cores[CO_ATK]) * (G.altarT > 0 ? 2 : 1);
+  let m = SPIN_POW * wakeMul() * SLOT_BLADE[bladeT()] * metaDmgMult() * (1 + 0.08 * H.cores[CO_ATK]) * (G.altarT > 0 ? 2 : 1);
   if (sym !== undefined && CLASS_SYM[H.cls] === sym) m *= 1.3;
   return m;
 }
@@ -172,6 +172,7 @@ function applySpin(r, p) {
   const a = r[0], b = r[1], c = r[2];
   if (a === b && b === c) {
     SLOT.pity = 0; G.stats.triples++; G.stats.tripleT.push(G.ct); H.counts[a]++; G.stats.triMax = Math.max(G.stats.triMax || 0, G.ct - G.lastTriT); G.lastTriT = G.ct;
+    aiOnSpin(true, a);
     if (a === S_COIN) G.coinTriples++;
     if (a === S_SKULL) G.stats.skullT++;
     G.triT = 8;
@@ -182,6 +183,7 @@ function applySpin(r, p) {
     return;
   }
   SLOT.pity++;
+  aiOnSpin(false, -1);
   let pair = -1, odd = -1, oddK = -1;
   if (a === b) { pair = a; odd = c; oddK = 2; } else if (a === c) { pair = a; odd = b; oddK = 1; } else if (b === c) { pair = b; odd = a; oddK = 0; }
   if (pair >= 0) {
@@ -475,6 +477,7 @@ function lootCard(g, n, e, ico, chest) {
 function lootGet(g, x, y, chest) {
   lootReward(g);
   lootCard(g, LR.n, LR.e, LR.ico, chest);
+  if (g >= 4) aiEmit('legendary', { grade: g });
   if (g >= 3) {
     markBoom();
     sfx(g >= 5 ? 'myth' : g >= 4 ? 'legend' : 'hero');

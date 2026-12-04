@@ -292,6 +292,7 @@ function uiSync() {
   }
   if (battle) syncHud();
   syncFx();
+  syncR9();
 }
 function syncHud() {
   const h = UI.hud;
@@ -496,6 +497,7 @@ function uiAction(a, v, el) {
   if (a === 'pback') { UI.pauseView = 0; sfx('tick'); return; }
   if (a === 'pforge') { pauseToForge(); return; }
   if (a === 'tutskip') { tutEnd(true); return; }
+  if (a === 'tfskip') { tfSkip(); return; }
   if (a === 'ev') { eventChoose(+v, false); return; }
   if (a === 'fate') { fatePick(+v, false); return; }
   if (a === 'chest') { chestPull(); return; }
@@ -521,3 +523,51 @@ $('reels').addEventListener('pointerdown', function (e) {
 $('auto').addEventListener('pointerdown', function (e) { e.preventDefault(); e.stopPropagation(); sndInit(); setAutoSpin(!autoSpinOn()); sfx('tick'); toast(autoSpinOn() ? '자동 회전 · 게이지가 차면 저절로 돌아갑니다' : '수동 회전 · 돌리기 버튼으로 직접 돌립니다', 'c'); });
 $('slotp').addEventListener('pointerdown', function (e) { e.stopPropagation(); });
 
+
+/* ---------------- R9: transformation card, badge, companion bubble / cut-in, discovery pin labels ---------------- */
+const R9U = { tfId: -1, tt: false, tc: false, bid: -1, bub: -1, cut: false, pk: ['', '', ''], px: ['', '', ''] };
+function tfCardHtml(d) {
+  let h = '<div class="hd2"><span>이전</span><span></span><span>이후</span></div>';
+  for (const r of d.rows) h += '<div class="rw"><em>' + r[0] + '</em><span class="a">' + r[1] + '</span><i>→</i><span class="b">' + r[2] + '</span></div>';
+  return h + '<div class="ln">' + d.line + '</div>';
+}
+function syncR9() {
+  const run = G.state === ST_RUN;
+  // transformation overlay (tap = skip)
+  show('tfl', TF.on);
+  if (R9U.app !== TF.on) { R9U.app = TF.on; $('app').classList.toggle('tfon', TF.on); }
+  if (TF.on) {
+    const el = $('tfl');
+    if (R9U.tfId !== TF.id) { R9U.tfId = TF.id; el.children[0].textContent = TF.d.title; el.children[1].innerHTML = tfCardHtml(TF.d); R9U.tt = R9U.tc = null; }
+    const tt = TF.t >= 0.25, tc = TF.t >= 1.3;
+    if (R9U.tt !== tt) { R9U.tt = tt; el.children[0].classList.toggle('on', tt); }
+    if (R9U.tc !== tc) { R9U.tc = tc; el.children[1].classList.toggle('on', tc); }
+  }
+  const bon = run && !TF.on && TF.badgeT > 0 && !!TF.badge, b = $('tfb');
+  if (bon && R9U.bid !== TF.bid) { R9U.bid = TF.bid; b.textContent = TF.badge; b.classList.remove('on'); void b.offsetWidth; }
+  if (b._on !== bon) { b._on = bon; b.classList.toggle('on', bon); }
+  // companion bubble, tracked over the keeper's head
+  const cb = $('cbub'), con = run && COMP.on && COMP.bub.t > 0 && !TF.on;
+  if (con) {
+    if (R9U.bub !== COMP.bub.id) { R9U.bub = COMP.bub.id; cb.children[0].innerHTML = sp(AI_MOODS[COMP.bub.mood] || 'icon_gem', 1, 0, 'sm'); cb.children[1].textContent = COMP.bub.s; }
+    worldToScreen(COMP.x, COMP.y - 26, _ws);
+    const lw = window.innerWidth;
+    cb.style.transform = 'translate(' + Math.round(clamp(_ws[0], 70, lw - 70)) + 'px,' + Math.round(_ws[1]) + 'px) translate(-50%,-100%)';
+  }
+  if (cb._on !== con) { cb._on = con; cb.style.display = con ? 'flex' : 'none'; }
+  // rescue cut-in (0.8 s)
+  const cut = COMP.cutT > 0 && run, ce = $('cutin');
+  if (cut && !R9U.cut) ce.children[1].children[1].textContent = COMP.bub.s || '내가 지켜 줄게!';
+  if (R9U.cut !== cut) { R9U.cut = cut; ce.classList.toggle('on', cut); }
+  // discovery pin labels
+  const pl = $('pinl').children;
+  for (let i = 0; i < 3; i++) {
+    const p = run ? AI.pins[i] : null, el = pl[i];
+    if (!p) { if (el._on) { el._on = false; el.style.display = 'none'; } continue; }
+    if (R9U.pk[i] !== p.label) { R9U.pk[i] = p.label; el.textContent = p.label; }
+    worldToScreen(p.x, p.y - 14, _ws);
+    const tr = 'translate(' + Math.round(clamp(_ws[0], 50, window.innerWidth - 50)) + 'px,' + Math.round(_ws[1]) + 'px) translate(-50%,-100%)';
+    if (R9U.px[i] !== tr) { R9U.px[i] = tr; el.style.transform = tr; }
+    if (!el._on) { el._on = true; el.style.display = 'block'; }
+  }
+}

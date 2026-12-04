@@ -322,10 +322,10 @@ const UNLOCKS = [
   { id: 'forge', n: '각인석 합성', c: '트리플 누적', need: 40, cur: function () { return MS.prog.triples | 0; }, ico: 'icon_mom' },
   { id: 'rush', n: '보스 러시', c: '폭군 처치', need: 1, cur: function () { return MS.prog.bossKills | 0; }, ico: 'icon_kills' },
   { id: 'toad', n: '소환수 · 황금 두꺼비', c: '금화 트리플 누적', need: 15, cur: function () { return MS.prog.coinT | 0; }, ico: 'icon_gold' },
-  { id: 'wake1', n: '릴 각성 1', c: '트리플 누적', need: 60, cur: function () { return MS.prog.triples | 0; }, ico: 'icon_star' },
+  { id: 'wake1', n: '릴 각성 1', c: '트리플 누적', need: 60, cur: function () { return MS.prog.triples | 0; }, ico: 'icon_star', ready: true, d: '모든 릴 효과 +10% · 변신 연출과 함께 각성' },
   { id: 'abyss', n: '무한 심연', c: '폭군 처치', need: 3, cur: function () { return MS.prog.bossKills | 0; }, ico: 'icon_kills' },
   { id: 'spirit', n: '소환수 · 별의 정령', c: '피버 누적', need: 10, cur: function () { return MS.prog.fevers | 0; }, ico: 'icon_star' },
-  { id: 'wake2', n: '릴 각성 2', c: '트리플 누적', need: 150, cur: function () { return MS.prog.triples | 0; }, ico: 'icon_star' },
+  { id: 'wake2', n: '릴 각성 2', c: '트리플 누적', need: 150, cur: function () { return MS.prog.triples | 0; }, ico: 'icon_star', ready: true, d: '모든 릴 효과 +10% 추가 · 2단계 각성' },
 ];
 function nextUnlock() {
   let best = null, bp = -1;
@@ -510,7 +510,7 @@ function reelUp(k) {
 
 function enterForge() {
   restoreRandom();
-  G.state = ST_FORGE; G.paused = false; TUT.on = false;
+  G.state = ST_FORGE; G.paused = false; TUT.on = false; tfReset(); COMP.on = false;
   clearPool(ENEMIES); clearPool(PROJ); clearPool(PARTS); clearPool(NUMS); clearPool(ORBS); clearPool(FX); clearPool(RINGS);
   musicSet(false, false);
   uiDirty();
