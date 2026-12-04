@@ -6,6 +6,7 @@ const TUT_STEPS = [
   '화면을 드래그하면 그 방향으로 움직입니다',
   '빠르게 튕기면 그 방향으로 회피합니다',
   '가만히 있어도 슬롯이 차서 저절로 돕니다. 트리플이 터지면 화면이 터집니다',
+  '동료가 알려 준 곳으로 가 보세요',
 ];
 const HINTS = [
   { id: 'loot', s: '등급이 높을수록 빛기둥이 높습니다 · 다가가면 자동으로 들어옵니다', c: '첫 고급 이상 득템' },
@@ -13,7 +14,7 @@ const HINTS = [
   { id: 'auto', s: '자동 회전 중 · 왼쪽 스위치로 직접 돌릴 수 있습니다', c: '자동 스핀 5회 후' },
   { id: 'decide', s: '귀환은 안전 정산, 돌파는 보상 2배 대신 쓰러지면 미정산 35%만 남습니다', c: '폭군 격파 후' },
 ];
-const TUT = { on: false, step: 0, t: 0, ok: 0, x0: 0, y0: 0, dash0: 0, tri0: 0 };
+const TUT = { on: false, step: 0, t: 0, ok: 0, x0: 0, y0: 0, dash0: 0, tri0: 0, pin0: 0 };
 const HINT = { q: [], cur: null, t: 0, id: 0 };
 
 /* ---------------- tutorial ---------------- */
@@ -26,20 +27,30 @@ function tutStart() {
 function tutStep(i) {
   TUT.step = i; TUT.t = 0; TUT.x0 = H.x; TUT.y0 = H.y; TUT.dash0 = G.swipeDash | 0; TUT.tri0 = G.stats.triples;
   if (i === 2) SLOT.gauge = Math.max(SLOT.gauge, 55);    // the first auto spin lands inside the 6 s of step 3
+  if (i === 3) { TUT.pin0 = AI.pinHit; tutPin(); }
 }
 function tutUpdate(dt) {
   if (!TUT.on) return;
   if (TUT.ok > 0) {                                       // "좋아요!" for 0.8 s, then the next step
     TUT.ok -= dt;
-    if (TUT.ok <= 0) { if (TUT.step >= 2) tutEnd(false); else tutStep(TUT.step + 1); }
+    if (TUT.ok <= 0) { if (TUT.step >= TUT_STEPS.length - 1) tutEnd(false); else tutStep(TUT.step + 1); }
     return;
   }
   TUT.t += dt;
   let pass = false;
   if (TUT.step === 0) { const dx = H.x - TUT.x0, dy = H.y - TUT.y0; pass = Math.sqrt(dx * dx + dy * dy) * VIEWP.s >= 40; }
   else if (TUT.step === 1) pass = (G.swipeDash | 0) > TUT.dash0;
-  else pass = TUT.t >= 6 || G.stats.triples > TUT.tri0;
+  else if (TUT.step === 2) pass = TUT.t >= 6 || G.stats.triples > TUT.tri0;
+  else { pass = AI.pinHit > TUT.pin0; if (!pass && !AI.pins.length) tutPin(); }
   if (pass) { TUT.ok = 0.8; sfx('buy'); }
+}
+// step 4: the keeper pins the nearest unused object (re-pinned if the 8 s pin runs out)
+function tutPin() {
+  let best = null, bd = 1e9;
+  for (const o of OBJ) { if (o.used || o.k === 'portal') continue; const d = Math.hypot(o.x - H.x, o.y - H.y); if (d < bd) { bd = d; best = o; } }
+  if (!best) { AI.pinHit++; return; }
+  FateAI.act({ cmd: 'pin', x: best.x, y: best.y, label: OBJ_PIN[best.k] });
+  FateAI.act({ cmd: 'say', text: '이쪽으로 와 봐!', mood: 'cheer' });
 }
 function tutEnd(skipped) {
   if (!TUT.on) return;

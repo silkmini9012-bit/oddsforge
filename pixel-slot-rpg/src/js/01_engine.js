@@ -15,22 +15,43 @@ const C = {
 };
 // play field bounds (feet positions). R7/R8: the battle shows a zoomed window (everything above the slim slot bar,
 // 15% bigger sprites); the arena is recomputed from that window in resize() (layoutArena).
-const AR = { x0: 16, y0: 44, x1: 179, y1: 252 };
-const HAR = { x0: 24, y0: 52, x1: 171, y1: 244 };  // hero is clamped 8px inside the arena
-const SAR = { x0: 22, y0: 48, x1: 173, y1: 242 };  // spawn rect
+// R9-2: a 3x3 world (585x1266 = 3x the 195x422 view). AR/HAR = world feet bounds; the camera (CAM = world
+// position of the battle window's top-left) follows the hero; VIS = the visible feet rect; SAR = the spawn ring
+// just outside the screen (clamped to the world).
+const WORLD = { w: 585, h: 1266, cw: 195, ch: 422 };
+const AR = { x0: 16, y0: 40, x1: 569, y1: 1250 };
+const HAR = { x0: 24, y0: 48, x1: 561, y1: 1242 };  // hero is clamped 8px inside the world
+const SAR = { x0: 22, y0: 48, x1: 173, y1: 242 };  // spawn ring (recomputed every frame)
+const CAM = { x: 0, y: 0, tx: 0, ty: 0 };
+const VIS = { x0: 16, y0: 44, x1: 179, y1: 252 };
 const ARENA_TOP = 24, ARENA_BOT = 422;
 const PANEL_FR = 0.15, PANEL_MIN = 104, BATTLE_ZOOM = 1.15;   // R8 slim slot bar = bottom 15% (min 104 css px)
 function panelPx(ch) { return Math.max(ch * PANEL_FR, PANEL_MIN); }
 // battle window into the 195x422 view buffer: source rect (bx,by,bw,bh) in virtual px
 const BVIEW = { on: false, bx: 13, by: 18, bw: 170, bh: 243, s: 2.3 };
-function layoutArena() {
-  AR.x0 = BVIEW.bx + 3; AR.x1 = BVIEW.bx + BVIEW.bw - 3;
-  AR.y0 = BVIEW.by + 26; AR.y1 = BVIEW.by + BVIEW.bh - 9;
-  HAR.x0 = AR.x0 + 8; HAR.y0 = AR.y0 + 8; HAR.x1 = AR.x1 - 8; HAR.y1 = AR.y1 - 8;
-  SAR.x0 = AR.x0 + 6; SAR.y0 = AR.y0 + 4; SAR.x1 = AR.x1 - 6; SAR.y1 = AR.y1 - 10;
+function layoutArena() { visUpdate(); }
+function visUpdate() {
+  VIS.x0 = CAM.x + 3; VIS.x1 = CAM.x + BVIEW.bw - 3; VIS.y0 = CAM.y + 26; VIS.y1 = CAM.y + BVIEW.bh - 9;
+  SAR.x0 = Math.max(AR.x0 + 4, VIS.x0 - 22); SAR.x1 = Math.min(AR.x1 - 4, VIS.x1 + 22);
+  SAR.y0 = Math.max(AR.y0 + 4, VIS.y0 - 24); SAR.y1 = Math.min(AR.y1 - 4, VIS.y1 + 24);
 }
-function arenaCX() { return (AR.x0 + AR.x1) / 2; }
-function arenaCY() { return (AR.y0 + AR.y1) / 2; }
+// camera: follows the hero with a 0.12 s lag, clamped to the world
+function camTarget() {
+  CAM.tx = clamp(H.x - BVIEW.bw / 2, 0, WORLD.w - BVIEW.bw);
+  CAM.ty = clamp(H.y - BVIEW.bh * 0.55, 0, WORLD.h - BVIEW.bh);
+}
+function camSnap() { camTarget(); CAM.x = CAM.tx; CAM.y = CAM.ty; visUpdate(); }
+function camUpdate(dt) {
+  camTarget();
+  const k = 1 - Math.exp(-dt / 0.12);
+  CAM.x += (CAM.tx - CAM.x) * k; CAM.y += (CAM.ty - CAM.y) * k;
+  visUpdate();
+}
+function arenaCX() { return WORLD.cw * 1.5; }     // the centre cell = the start arena
+function arenaCY() { return WORLD.ch * 1.5; }
+function visCX() { return (VIS.x0 + VIS.x1) / 2; }
+function visCY() { return (VIS.y0 + VIS.y1) / 2; }
+function onScreen(x, y, m) { return x > CAM.x - m && x < CAM.x + BVIEW.bw + m && y > CAM.y - m && y < CAM.y + BVIEW.bh + m; }
 
 const canvas = document.getElementById('c');
 const ctx = canvas.getContext('2d', { alpha: false });
@@ -80,7 +101,7 @@ function resize() {
 function setBattleView(on) { if (BVIEW.on !== on) { BVIEW.on = on; resize(); } }
 // world (virtual) -> css px on screen
 function worldToScreen(x, y, out) {
-  if (BVIEW.on) { out[0] = VIEWP.ox + (x - BVIEW.bx) * VIEWP.s; out[1] = VIEWP.oy + (y - BVIEW.by) * VIEWP.s; }
+  if (BVIEW.on) { out[0] = VIEWP.ox + (x - Math.round(CAM.x)) * VIEWP.s; out[1] = VIEWP.oy + (y - Math.round(CAM.y)) * VIEWP.s; }
   else { out[0] = VIEWP.ox + x * VIEWP.s; out[1] = VIEWP.oy + y * VIEWP.s; }
   return out;
 }

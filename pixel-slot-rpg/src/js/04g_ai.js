@@ -25,7 +25,7 @@
    ================================================================ */
 const AI_EVENTS = ['legendary', 'lowhp', 'boss', 'jackpot', 'triple3', 'survive', 'nohit', 'transform'];
 const AI_MOODS = { joy: 'icon_heart', cheer: 'icon_star', worry: 'icon_shield', calm: 'icon_gem', wow: 'icon_gold' };
-const AI = { subs: {}, evq: [], log: [], buf: { atk: 0, speed: 0, regen: 0 }, pins: [], spawnCd: 0, rewardCd: 0, nAct: 0, debug: false };
+const AI = { subs: {}, evq: [], log: [], buf: { atk: 0, speed: 0, regen: 0 }, pins: [], spawnCd: 0, rewardCd: 0, nAct: 0, debug: false, pinHit: 0 };
 
 function aiLog(cmd, ok, err) {
   const e = { t: +G.time.toFixed(2), cmd: cmd, ok: ok }; if (err) e.err = err;
@@ -48,7 +48,12 @@ function aiUpdate(dt) {
   if (AI.rewardCd > 0) AI.rewardCd -= dt;
   for (const k in AI.buf) if (AI.buf[k] > 0) AI.buf[k] -= dt;
   if (AI.buf.regen > 0 && H.st !== H_DEAD) H.hp = Math.min(H.mhp, H.hp + H.mhp * 0.03 * dt);
-  for (let i = AI.pins.length - 1; i >= 0; i--) { AI.pins[i].t -= dt; if (AI.pins[i].t <= 0) AI.pins.splice(i, 1); }
+  for (let i = AI.pins.length - 1; i >= 0; i--) {
+    const p = AI.pins[i], dx = p.x - H.x, dy = p.y - H.y;
+    p.t -= dt;
+    if (dx * dx + dy * dy < 22 * 22) { AI.pins.splice(i, 1); AI.pinHit++; sfx('ding'); continue; }   // the hero reached it
+    if (p.t <= 0) AI.pins.splice(i, 1);
+  }
 }
 function aiDmgMul() { return AI.buf.atk > 0 ? 1.25 : 1; }
 function aiSpdMul() { return AI.buf.speed > 0 ? 1.3 : 1; }
@@ -68,6 +73,7 @@ function aiRead() {
     const dx = o.x - hx, dy = o.y - hy;
     ob.push({ kind: o.k === 7 ? 'chest' : 'loot', grade: o.val | 0, x: Math.round(o.x), y: Math.round(o.y), dist: Math.round(Math.sqrt(dx * dx + dy * dy)) });
   }
+  for (const w of worldObjects(hx, hy)) ob.push(w);    // R9-2: altars, steles, chests, smith, torches, fountains, portal
   ob.sort(function (a, b) { return a.dist - b.dist; });
   const b = G.bossRef && G.bossRef.on && G.bossRef.st !== E_DIE ? G.bossRef : null;
   const SN = { 0: 'title', 1: 'run', 3: 'gameover', 4: 'evolve', 5: 'forge', 7: 'decide', 9: 'event' };
@@ -79,7 +85,7 @@ function aiRead() {
     build: { class: H.cls, blade: bladeT(), wake: wakeLv(), mythic: G.mythic >= 0 ? MYTHICS[G.mythic].id : null, cores: Array.from(H.cores), auras: Array.from(H.auraLv), reels: MS.reels.map(function (r) { return { sym: r.s, lv: r.l }; }), relics: Object.assign({}, MS.relics) },
     enemies: en.slice(0, 8), enemyCount: cnt,
     boss: b ? { hpPct: +(b.hp / (b.mhp || 1)).toFixed(3), x: Math.round(b.x), y: Math.round(b.y), dist: Math.round(Math.hypot(b.x - hx, b.y - hy)) } : null,
-    objects: ob.slice(0, 8), pins: AI.pins.map(function (p) { return { x: p.x, y: p.y, label: p.label, t: +p.t.toFixed(1) }; }),
+    objects: ob.slice(0, 12), pins: AI.pins.map(function (p) { return { x: p.x, y: p.y, label: p.label, t: +p.t.toFixed(1) }; }),
     events: AI.evq.map(function (e) { return { t: e.t, type: e.type, data: e.data }; }),
     companion: { x: Math.round(COMP.x), y: Math.round(COMP.y), rescueReady: !COMP.rescued, jointReady: COMP.tri >= 3, triples: COMP.tri, bubble: COMP.bub.t > 0 ? COMP.bub.s : '' },
   };
@@ -115,8 +121,8 @@ function aiAct(c) {
   if (k === 'spawn') {
     if (AI.spawnCd > 0) return aiLog(k, false, 'cooldown');
     const n = c.n | 0;
-    if (c.kind === 'swarm' && n >= 1 && n <= 8) { for (let i = 0; i < n; i++) { const e = spawnEnemy(i % 5, rnd(AR.x0, AR.x1), rnd(AR.y0, AR.y0 + 30), 0); if (e) e.st = E_MOVE; } }
-    else if (c.kind === 'elite' && n >= 1 && n <= 2) { for (let i = 0; i < n; i++) spawnEnemy(i ? T_ELITE_B : T_ELITE_A, rnd(AR.x0 + 20, AR.x1 - 20), AR.y0 + 16, 0); }
+    if (c.kind === 'swarm' && n >= 1 && n <= 8) { for (let i = 0; i < n; i++) { const e = spawnEnemy(i % 5, rnd(VIS.x0, VIS.x1), rnd(VIS.y0, VIS.y0 + 30), 0); if (e) e.st = E_MOVE; } }
+    else if (c.kind === 'elite' && n >= 1 && n <= 2) { for (let i = 0; i < n; i++) spawnEnemy(i ? T_ELITE_B : T_ELITE_A, rnd(VIS.x0 + 20, VIS.x1 - 20), VIS.y0 + 16, 0); }
     else if (c.kind === 'goblin' && n === 1) spawnGoblin();
     else return aiLog(k, false, 'bad_args');
     AI.spawnCd = 10; return aiLog(k, true);
@@ -127,6 +133,7 @@ function aiAct(c) {
     if (!s) return aiLog(k, false, 'empty_text');
     if (AI.pins.length >= 3) AI.pins.shift();
     AI.pins.push({ x: Math.round(x), y: Math.round(y), label: s, t: 8, id: (AI.nAct) });
+    for (const o of OBJ) if (Math.abs(o.x - x) < 3 && Math.abs(o.y - y) < 3) o.found = true;   // a pinned object counts as discovered
     sfx('ding'); return aiLog(k, true);
   }
   if (k === 'buff') {
@@ -224,7 +231,7 @@ function aiOnSpin(triple, sym) {
 }
 
 /* ---------------- the built-in brain: read() every 0.5 s, act() only ---------------- */
-const BRAIN = { t: 0, pinT: 0, on: true };
+const BRAIN = { t: 0, pinT: 0, on: true, discT: 0 };
 const BRAIN_LINES = {
   legendary: ['전설이다! 대박!', 'wow'], bosskill: ['폭군을 쓰러뜨렸다!', 'cheer'], bossspawn: ['폭군이다, 조심해!', 'worry'],
   survive: ['휴, 살았다!', 'joy'], jackpot: ['금화가 쏟아진다!', 'wow'], triple3: ['세 번 연속이야!', 'cheer'], nohit: ['한 대도 안 맞네!', 'joy'],
@@ -245,14 +252,20 @@ function brainInit() {
 }
 function brainUpdate(dt) {
   if (!BRAIN.on || G.state !== ST_RUN) return;
-  BRAIN.t -= dt; if (BRAIN.pinT > 0) BRAIN.pinT -= dt;
+  BRAIN.t -= dt; if (BRAIN.pinT > 0) BRAIN.pinT -= dt; if (BRAIN.discT > 0) BRAIN.discT -= dt;
   if (BRAIN.t > 0) return;
   BRAIN.t = 0.5;
   const s = FateAI.read();
   if (s.hero.hpPct <= 0.2 && s.companion.rescueReady) FateAI.act({ cmd: 'rescue' });
   if (s.companion.jointReady && (s.enemyCount >= 4 || s.boss)) FateAI.act({ cmd: 'joint', skillId: 'lantern_strike' });
+  // R9-2 discovery: an unused, undiscovered object within 200 of the keeper -> pin it + a line (one per 3 s)
+  if (BRAIN.discT <= 0 && !TUT.on) {
+    let best = null, bd = 1e9;
+    for (const o of s.objects) { if (!o.name || o.used || o.found) continue; const d = Math.hypot(o.x - s.companion.x, o.y - s.companion.y); if (d <= 200 && d < bd) { bd = d; best = o; } }
+    if (best) { FateAI.act({ cmd: 'pin', x: best.x, y: best.y, label: OBJ_PIN[best.kind] }); FateAI.act({ cmd: 'say', text: OBJ_LINE[best.kind], mood: 'cheer' }); BRAIN.discT = 3; }
+  }
   if (BRAIN.pinT <= 0) { // discovery pin: a rare+ spoil the hero has walked away from
-    const o = s.objects.find(function (o) { return o.grade >= 2 && o.dist > 45; });
+    const o = s.objects.find(function (o) { return !o.name && o.grade >= 2 && o.dist > 45; });
     if (o && !s.pins.some(function (p) { return p.x === o.x && p.y === o.y; })) { FateAI.act({ cmd: 'pin', x: o.x, y: o.y, label: GRADES[o.grade].n + ' 전리품' }); BRAIN.pinT = 6; }
   }
 }

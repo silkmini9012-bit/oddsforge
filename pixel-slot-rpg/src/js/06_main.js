@@ -155,10 +155,10 @@ window.__ff = {
   G: G, H: H, SLOT: SLOT, ENEMIES: ENEMIES, PARTS: PARTS, ORBS: ORBS, input: input, META: META,
   trySpin: trySpin, tryDash: tryDash, startWave: startWave, heroMeta: function () { const m = heroMeta(); return { name: Object.keys(META).find(function (k) { return META[k] === m; }), frame: animFrame(m, H.at) }; },
   start: function (tut) { if (!tut) MS.tutDone = true; resetRun(); },   // tests skip the first-run tutorial unless asked
-  TUT: TUT, HINT: HINT, SW: SW, TF: TF, COMP: COMP, AI: AI, BRAIN: BRAIN, tfStart: tfStart, tfBlade: tfBlade, tfEvolve: tfEvolve, tfMythic: tfMythic, tfWake: tfWake, tfSkip: tfSkip, startEvolve: startEvolve, compJoint: compJoint, pauseOpen: pauseOpen, tutEnd: tutEnd, hint: hint,
+  OBJ: OBJ, WD: WD, CAM: CAM, VIS: VIS, WORLD: WORLD, objAct: objAct, smithBuy: smithBuy, bonusEnter: bonusEnter, camSnap: camSnap, TUT: TUT, HINT: HINT, SW: SW, TF: TF, COMP: COMP, AI: AI, BRAIN: BRAIN, tfStart: tfStart, tfBlade: tfBlade, tfEvolve: tfEvolve, tfMythic: tfMythic, tfWake: tfWake, tfSkip: tfSkip, startEvolve: startEvolve, compJoint: compJoint, pauseOpen: pauseOpen, tutEnd: tutEnd, hint: hint,
   spawnMany: function (n) {
     let c = 0;
-    for (let i = 0; i < n; i++) { const e = spawnEnemy(i % 5, rnd(AR.x0, AR.x1), rnd(AR.y0, AR.y1 - 140), 0); if (e) { e.st = E_MOVE; c++; } }
+    for (let i = 0; i < n; i++) { const e = spawnEnemy(i % 5, rnd(VIS.x0, VIS.x1), rnd(VIS.y0, Math.max(VIS.y0 + 20, VIS.y1 - 140)), 0); if (e) { e.st = E_MOVE; c++; } }
     return c;
   },
   fps: function () { return fpsEMA; },

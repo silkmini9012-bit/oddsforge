@@ -69,6 +69,18 @@ const dashState = (page) => page.evaluate(() => { const F = window.__ff; return 
     ok('A4 a second flick inside the cooldown does nothing', again.sw === 1, JSON.stringify(again));
     ok('T3 step 2 shows the swipe line and passes on the flick', s2a.step === 1 && /튕기면/.test(s2a.txt), JSON.stringify(s2a));
     // step 3: within 6 s (or the first triple) the tutorial ends and is saved
+    // step 4 (R9-2): walk to the place the keeper pinned, with real drags
+    await page.waitForFunction(() => window.__ff.TUT.step === 3 && window.__ff.TUT.ok <= 0, null, { timeout: 9000 }).catch(() => { });
+    const s4 = await page.evaluate(() => ({ step: window.__ff.TUT.step, txt: document.getElementById('tut').innerText, pins: window.__ff.AI.pins.length, bub: window.__ff.COMP.bub.s }));
+    await page.screenshot({ path: out + '/5c_tut_step4.png' }); await grab(page, 'tut4');
+    for (let i = 0; i < 16; i++) {
+      const v = await page.evaluate(() => { const F = window.__ff, p = F.AI.pins[0]; if (!F.TUT.on || F.TUT.ok > 0) return null; if (!p) return [0, 0]; const dx = p.x - F.H.x, dy = p.y - F.H.y, l = Math.hypot(dx, dy) || 1; return [dx / l, dy / l]; });
+      if (!v) break;
+      await page.mouse.move(195, 420); await page.mouse.down(); await page.waitForTimeout(60);
+      await page.mouse.move(195 + v[0] * 10, 420 + v[1] * 10); await page.waitForTimeout(16); await page.mouse.move(195 + v[0] * 24, 420 + v[1] * 24);
+      await page.waitForTimeout(450); await page.mouse.up();
+    }
+    ok('T3b step 4 shows the keeper line + pin, passes when the hero reaches it', s4.step === 3 && /동료가 알려 준 곳/.test(s4.txt) && /4 \/ 4/.test(s4.txt) && s4.pins >= 1, JSON.stringify(s4));
     await page.waitForFunction(() => !window.__ff.TUT.on, null, { timeout: 9000 }).catch(() => { });
     const s3 = await page.evaluate(() => { const F = window.__ff; return { on: F.TUT.on, done: F.meta().tutDone, saved: JSON.parse(localStorage.getItem('fatefoundry.meta') || '{}').tutDone, spins: F.stats().spins, dim: document.getElementById('dim').classList.contains('on') }; });
     ok('T4 step 3 ends the tutorial; tutDone saved; dim off', !s3.on && s3.done === true && s3.saved === true && !s3.dim, JSON.stringify(s3));
@@ -89,7 +101,7 @@ const dashState = (page) => page.evaluate(() => { const F = window.__ff; return 
     await page.click('[data-a=pcont]'); await page.waitForTimeout(300);
     const resumed = await page.evaluate(() => ({ paused: window.__ff.G.paused, st: window.__ff.G.state }));
     ok('T6 pause freezes the game; menu has 계속 / 다시 보기 / 주조장으로', t0 === t1 && /계속/.test(menu) && /다시 보기/.test(menu) && /주조장으로/.test(menu) && !resumed.paused && resumed.st === 1, JSON.stringify({ t0, t1, resumed }));
-    ok('T7 guide lists the 3 steps + 4 hints + 닫기', /드래그하면/.test(guide) && /튕기면/.test(guide) && /저절로/.test(guide) && /빛기둥/.test(guide) && /자동으로 모입니다/.test(guide) && /왼쪽 스위치/.test(guide) && /귀환은/.test(guide) && /닫기/.test(guide), guide.replace(/\n/g, ' / ').slice(0, 160));
+    ok('T7 guide lists the 4 steps + 4 hints + 닫기', /동료가 알려 준 곳/.test(guide) && /드래그하면/.test(guide) && /튕기면/.test(guide) && /저절로/.test(guide) && /빛기둥/.test(guide) && /자동으로 모입니다/.test(guide) && /왼쪽 스위치/.test(guide) && /귀환은/.test(guide) && /닫기/.test(guide), guide.replace(/\n/g, ' / ').slice(0, 160));
     await page.click('#pauseb'); await page.waitForTimeout(150); await page.click('[data-a=pforge]'); await page.waitForTimeout(300);
     const forge = await page.evaluate(() => ({ st: window.__ff.G.state, paused: window.__ff.G.paused, runs: window.__ff.meta().stats.runs }));
     ok('T8 pause -> 주조장으로 ends the run and opens the forge', forge.st === 5 && !forge.paused && forge.runs === 1, JSON.stringify(forge));

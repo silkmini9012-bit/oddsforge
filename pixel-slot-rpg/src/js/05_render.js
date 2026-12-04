@@ -84,6 +84,7 @@ function drawFloor() {
 }
 
 function drawEnemy(e) {
+  if (!onScreen(e.x, e.y, 40)) return;   // R9-2 culling
   const d = e.def, m = e.m;
   if (e.st === E_SPAWN) {
     sprA(M.telegraph, e.at, e.x, e.y - 4, false, false, true);
@@ -189,21 +190,22 @@ function insertSort() {
 
 function drawWorld() {
   const s = G.trauma * G.trauma * 4;
-  camX = s > 0.3 ? Math.round(rnd(-s, s)) : 0;
-  camY = s > 0.3 ? Math.round(rnd(-s, s)) : 0;
-  drawFloor();
+  camX = (s > 0.3 ? Math.round(rnd(-s, s)) : 0) + (BVIEW.on ? BVIEW.bx - Math.round(CAM.x) : 0);   // R9-2 camera
+  camY = (s > 0.3 ? Math.round(rnd(-s, s)) : 0) + (BVIEW.on ? BVIEW.by - Math.round(CAM.y) : 0);
+  if (BVIEW.on && WD.built) drawWorldFloor(); else drawFloor();
   // hazards
   for (let i = 0; i < HAZ.length; i++) { const h = HAZ[i]; if (h.on) sprA(M.fx_fire, h.t + i * 0.1, h.x, h.y, false, false, true); }
   // shadows
   for (let i = 0; i < ENEMIES.length; i++) {
     const e = ENEMIES[i];
-    if (!e.on || e.st === E_SPAWN || (e.st === E_DIE && e.at > 0.3)) continue;
+    if (!e.on || e.st === E_SPAWN || (e.st === E_DIE && e.at > 0.3) || !onScreen(e.x, e.y, 30)) continue;
     spr(M[e.def.sh], 0, e.x, e.y + 1, false, false, true);
   }
   if (H.st !== H_DEAD || H.at < 0.5) spr(M.shadow_hero, 0, H.x, H.y + 1, false, false, true);
   // orbs (R7: graded spoils stand in a light pillar of their grade colour)
   for (let i = 0; i < ORBS.length; i++) {
     const o = ORBS[i]; if (!o.on) continue;
+    if (!onScreen(o.x, o.y, 40) && !(o.k === 6 && o.val >= 4)) continue;
     if (o.life - o.t < 3 && !o.pull && (((G.time * 10) | 0) & 1)) continue;
     if (o.k === 6 || o.k === 7) { drawLoot(o, i); continue; }
     if (o.k === 8) { drawPieceOrb(o); continue; }
@@ -218,6 +220,7 @@ function drawWorld() {
     ringP(r.x, r.y, rr, r.col, 1, r.t * 60, true);
     if (rr > 6) ringP(r.x, r.y, rr - 2, r.col === C.B3 ? C.B2 : r.col === C.G3 ? C.G2 : C.CR, 2, r.t * 60, true);
   }
+  drawObjects();
   // actors (y-sorted)
   insertSort();
   for (let i = 0; i < sortN; i++) { const a = SORT[i]; if (a === H) drawHero(); else drawEnemy(a); }

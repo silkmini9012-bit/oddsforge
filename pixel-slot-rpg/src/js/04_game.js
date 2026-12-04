@@ -131,10 +131,10 @@ function flash(col, a) { G.flash = Math.max(G.flash, a || 0.25); G.flashCol = co
 
 /* ---------------- hero stats ---------------- */
 function heroDmgMult() {
-  return metaDmgMult() * (1 + 0.08 * H.cores[CO_ATK]) * (H.buffDmgT > 0 ? 1.2 : 1) * (H.rushT > 0 ? 2 : 1) * aiDmgMul();
+  return metaDmgMult() * (1 + 0.08 * H.cores[CO_ATK]) * (H.buffDmgT > 0 ? 1.2 : 1) * (H.rushT > 0 ? 2 : 1) * aiDmgMul() * rrDmg();
 }
 function critChance() { return 0.05 + 0.1 * H.cores[CO_CRIT] + (H.buffCritT > 0 ? 0.25 : 0); }
-function heroSpeed() { return H.def.spd * (1 + 0.15 * H.cores[CO_SWIFT]) * aiSpdMul(); }
+function heroSpeed() { return H.def.spd * (1 + 0.15 * H.cores[CO_SWIFT]) * aiSpdMul() * rrSpd(); }
 function enemyTimeScale() { return H.rushT > 0 ? 0.6 : 1; }
 
 const BOSS_ENRAGE_T = 45, BOSS_POW_EXP = 0.15, BOSS_REST_HEAL = 0.05;
@@ -175,7 +175,7 @@ function resetRun() {
   }
   rollSpin(SLOT.res, false, -1);
   SLOT.mom = 1;                                   // start with one spin in hand
-  H.x = arenaCX(); H.y = arenaCY() + 20;
+  H.x = arenaCX(); H.y = arenaCY() + 20; camSnap();
   codexAdd('cls_wanderer', '떠돌이');
   startWave(1);
   G.state = ST_RUN; G.paused = false; G.swipeDash = 0; G.dashReadyT = 0;
@@ -183,6 +183,7 @@ function resetRun() {
   powerBump();
   tutStart();
   aiReset(); tfReset(); tfQueueMeta();
+  worldReset();
 }
 
 function rollSym() {
@@ -213,7 +214,7 @@ function startWave(w) {
   G.wave = clamp(w, 1, WAVE_COUNT);
   G.waveT = 0; G.pieceGiven = false; G.combatEv = false;
   G.qLen = 0; G.qIdx = 0;
-  if (W.boss) { const q = G.queue[G.qLen++]; q.t = T_BOSS; q.x = arenaCX(); q.y = AR.y0 + 24; q.vr = 0; }
+  if (W.boss) { const q = G.queue[G.qLen++]; q.t = T_BOSS; q.x = clamp(H.x, AR.x0 + 30, AR.x1 - 30); q.y = Math.max(AR.y0 + 24, VIS.y0 + 20); q.vr = 0; }
   if (W.el) for (let i = 0; i < W.el.length; i++) { const q = G.queue[G.qLen++]; q.t = W.el[i]; edgePoint(q); q.vr = 0; }
   G.maxAlive = 40;
   G.spawnT = 0.3;
@@ -246,6 +247,7 @@ function spawnEnemy(t, x, y, vr) {
   if (G.daily && G.daily.id === 2) e.spd *= 1.25;
   e.fateA = false; e.bt = 0; e.enr = 0; e.dmg0 = e.dmg; e.stunT = 0; e.gob = false; e.gobT = 0;
   e.st = E_SPAWN; e.at = 0; e.cd = rnd(0.3, 1); e.struck = false; e.flash = 0; e.face = x < H.x ? 1 : -1;
+  e.chest = 0; e.skip = 0;
   e.slowT = 0; e.auraCd.fill(0); e.dashHit = -1; e.wob = Math.random() * 6.28; e.pulse = 2.2; e.ph = 1;
   e.tA = d.boss ? 5 : 0; e.tB = 0; e.hitHero = false; e.spark = 0;
   e.ab = t === T_ELITE_A ? [0, 2, 5][rndi(0, 2)] : t === T_ELITE_B ? [1, 3, 4][rndi(0, 2)] : rndi(0, 5);
@@ -287,6 +289,7 @@ function killEnemy(e) {
   for (let s = 0; s < ns; s++) { const a = Math.random() * 6.283, sp = rnd(30, 80); particle(e.x, hy, Math.cos(a) * sp, Math.sin(a) * sp - 40, 220, rnd(0.35, 0.6), d.deb[s % 3], 2); }
   particle(e.x, hy - 2, rnd(-4, 4), -22, -6, 0.9, e.vr === 2 ? C.PK : C.B3, 2); // soul wisp
   if (d.boss) { G.bossDie = 0.0001; aiEmit('boss', { phase: 'kill' }); }
+  if (G.rr && G.rr.leech && H.st !== H_DEAD) H.hp = Math.min(H.mhp, H.hp + H.mhp * 0.01);
   metaOnKill(e);
   sfx('kill');
   G.kills++;
@@ -312,7 +315,7 @@ function healHero(a, show) {
 }
 
 function hurtHero(dmg, src, fx_, fy_) {
-  if (H.st === H_DEAD || H.iT > 0 || H.dashT > 0 || H.guardT > 0 || G.state !== ST_RUN || tutHold()) return;
+  if (H.st === H_DEAD || H.iT > 0 || H.dashT > 0 || H.guardT > 0 || G.state !== ST_RUN || tutHold() || G.bonusT > 0) return;
   dmg = fin(dmg, 0);
   const orig = dmg;
   if (H.shield > 0) {
@@ -320,7 +323,7 @@ function hurtHero(dmg, src, fx_, fy_) {
     const ab = Math.min(H.shield, dmg); H.shield -= ab; dmg -= ab;
     if (ab > 0) numS(H.x, H.y - 28, '-' + Math.round(ab), 'w');
   }
-  dmg *= mythicDmgTaken() * wardMul();
+  dmg *= mythicDmgTaken() * wardMul() * rrTaken();
   G.lastHit = src && src.def ? (src.def.boss ? 'boss' : src.def.elite ? 'elite' : src.def.ranged ? 'ranged' : 'swarm') : (fx_ !== undefined ? 'ranged' : G.lastHit);
   if (dmg > 0) { G.noHitT = 0; aiOnHurt(); }
   H.hp -= dmg; H.iT = 0.6; H.flash = 0.08;
@@ -496,6 +499,7 @@ function updateHero(dt) {
     H.x += mx * sp * dt; H.y += my * sp * dt;
   }
   H.x = clamp(fin(H.x, arenaCX()), HAR.x0, HAR.x1); H.y = clamp(fin(H.y, arenaCY()), HAR.y0, HAR.y1);
+  roomBlock(H, true);
 
   // facing / direction for 8-dir animation
   if (H.st !== H_ATK && H.moving) {
@@ -661,6 +665,7 @@ function shootEnemy(x, y, ang, spd, dmg, m) {
   p.k = 2; p.x = x; p.y = y; p.vx = Math.cos(ang) * spd; p.vy = Math.sin(ang) * spd; p.t = 0; p.life = 3; p.dmg = dmg; p.m = m; p.hn = 0; p.tgt = null;
 }
 
+function d0boss(e) { return e.def.boss || e === G.bossRef; }
 function updateEnemies(dtR) {
   const ts = enemyTimeScale();
   let alive = 0;
@@ -669,19 +674,21 @@ function updateEnemies(dtR) {
     const e = ENEMIES[i];
     if (!e.on) continue;
     if (e.flash > 0) e.flash -= dtR;
-    const dt = dtR * ts;
+    let dt = dtR * ts;
     e.at += dt;
     if (e.st === E_DIE) {
       if (e.at >= animLen(e.m.death) + 0.25) { e.on = false; if (e === G.bossRef) G.bossRef = null; }
       continue;
     }
     alive++;
+    // R9-2: off-screen enemies update every 3rd frame (with 3x dt)
+    if (!d0boss(e) && !onScreen(e.x, e.y, 50)) { e.skip = ((e.skip | 0) + 1) % 3; if (e.skip) continue; dt *= 3; } else e.skip = 0;
     if (e.gob && e.st !== E_SPAWN) {
       e.gobT -= dt;
       if (e.gobT <= 0) { e.on = false; burst(e.x, e.y - 6, 12, [C.YL, C.BR3], 60, 0.5); toast('황금 고블린이 도망쳤다', 'd'); continue; }
       // R7: the goblin laps the arena (so it stays catchable and on screen) and only bolts when the hero is close
       const fx_ = e.x - H.x, fy_ = e.y - H.y, fl = Math.sqrt(fx_ * fx_ + fy_ * fy_) || 1;
-      const ga = G.time * 0.9 + e.id, tx = arenaCX() + Math.cos(ga) * (AR.x1 - AR.x0) * 0.36, ty = arenaCY() + Math.sin(ga) * (AR.y1 - AR.y0) * 0.34;
+      const ga = G.time * 0.9 + e.id, tx = visCX() + Math.cos(ga) * (VIS.x1 - VIS.x0) * 0.36, ty = visCY() + Math.sin(ga) * (VIS.y1 - VIS.y0) * 0.34;
       let mx = (tx - e.x) / 30, my = (ty - e.y) / 30;
       if (fl < 40) { mx += fx_ / fl * (40 - fl) / 14; my += fy_ / fl * (40 - fl) / 14; }
       if (e.x < AR.x0 + 12) mx += 1; if (e.x > AR.x1 - 12) mx -= 1; if (e.y < AR.y0 + 12) my += 1; if (e.y > AR.y1 - 12) my -= 1;
@@ -748,6 +755,7 @@ function updateEnemies(dtR) {
       if (e.at >= 0.14) { e.st = E_MOVE; e.at = 0; }
     }
     e.x = clamp(fin(e.x, arenaCX()), AR.x0 - 4, AR.x1 + 4); e.y = clamp(fin(e.y, arenaCY()), AR.y0 - 6, AR.y1 + 4);
+    roomBlock(e, false);
   }
   // separation (O(n^2), n<=64)
   for (let i = 0; i < ENEMIES.length; i++) {
@@ -1026,7 +1034,7 @@ function addCore(i) {
 }
 /* ---------------- waves (R7: continuous, 20 s each, no pause) ---------------- */
 function updateWaves(dt) {
-  if (G.state !== ST_RUN || tutHold()) return;
+  if (G.state !== ST_RUN || tutHold() || G.bonusT > 0) return;
   const W = WAVES[G.wave - 1];
   // elites / boss of this wave
   if (G.qIdx < G.qLen) {
@@ -1100,6 +1108,7 @@ function update(dt) {
   if (G.powerUpT > 0) G.powerUpT -= dt;
   if (G.lineT > 0) G.lineT -= dt;
   if (G.state === ST_TITLE || G.state === ST_FORGE || G.state === ST_CODEX) { updateMisc(dt); return; }
+  camUpdate(rdt);
   if (G.state === ST_DECIDE) { G.decT += dt; updateMisc(dt); updateOrbs(dt); return; }
   if (G.state === ST_GAMEOVER) { G.goT += dt; updateMisc(dt); updateOrbs(dt); return; }
   if (G.state === ST_EVOLVE) { updateEvolve(dt); updateMisc(dt); return; }
@@ -1113,7 +1122,8 @@ function update(dt) {
   brainUpdate(dt);
   gaugeAdd(GAUGE_TIME * dt);
   updateHero(dt);
-  updateEnemies(dt);
+  worldUpdate(dt);
+  if (!(G.bonusT > 0)) updateEnemies(dt);
   updateMinions(dt);
   updateProjectiles(dt);
   updateOrbs(dt);

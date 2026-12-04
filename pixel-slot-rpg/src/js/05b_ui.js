@@ -216,7 +216,7 @@ function renderPause() {
   let h;
   if (UI.pauseView === 1) {
     h = '<div class="pmenu panel"><div class="h1">조작 · 가이드</div><div class="guide"><div class="cap">조작</div>';
-    for (let i = 0; i < 3; i++) h += '<div><b>' + (i + 1) + '</b>' + TUT_STEPS[i] + '</div>';
+    for (let i = 0; i < TUT_STEPS.length; i++) h += '<div><b>' + (i + 1) + '</b>' + TUT_STEPS[i] + '</div>';
     h += '<div class="cap">알아 두면 좋은 것</div>';
     for (const x of HINTS) h += '<div><b>' + x.c + '</b>' + x.s + '</div>';
     h += '</div><button class="btn gold" data-a="pback">닫기</button></div>';
@@ -293,6 +293,7 @@ function uiSync() {
   if (battle) syncHud();
   syncFx();
   syncR9();
+  syncWorld();
 }
 function syncHud() {
   const h = UI.hud;
@@ -321,7 +322,7 @@ function syncHud() {
   show('tut', tu);
   if (tu) {
     const ok = TUT.ok > 0, k = TUT.step + (ok ? 'k' : '');
-    if (h.tutk !== k) { h.tutk = k; $('tutn').textContent = (TUT.step + 1) + ' / 3'; $('tutq').textContent = ok ? '좋아요!' : TUT_STEPS[TUT.step]; $('tut').classList.toggle('ok', ok); }
+    if (h.tutk !== k) { h.tutk = k; $('tutn').textContent = (TUT.step + 1) + ' / ' + TUT_STEPS.length; $('tutq').textContent = ok ? '좋아요!' : TUT_STEPS[TUT.step]; $('tut').classList.toggle('ok', ok); }
   }
 }
 function syncFx() {
@@ -498,6 +499,8 @@ function uiAction(a, v, el) {
   if (a === 'pforge') { pauseToForge(); return; }
   if (a === 'tutskip') { tutEnd(true); return; }
   if (a === 'tfskip') { tfSkip(); return; }
+  if (a === 'objact') { objAct(+v); return; }
+  if (a === 'smith') { const o = OBJ.find(function (x) { return x.k === 'smith' && !x.used; }); if (o) smithBuy(o, +v); return; }
   if (a === 'ev') { eventChoose(+v, false); return; }
   if (a === 'fate') { fatePick(+v, false); return; }
   if (a === 'chest') { chestPull(); return; }
@@ -571,3 +574,40 @@ function syncR9() {
     if (!el._on) { el._on = true; el.style.display = 'block'; }
   }
 }
+
+/* ---------------- R9-2: minimap + one-line object prompt ---------------- */
+const MMU = { n: 0, ctx: null, big: 0, opKey: '' };
+function syncWorld() {
+  const run = G.state === ST_RUN;
+  const hud = $('hud'); if (!hud._wide) { hud._wide = true; hud.classList.add('wide'); }
+  // prompt
+  const n = run && !TF.on ? WD.near : null, op = $('op');
+  const k = n ? n.key : '';
+  if (MMU.opKey !== k) {
+    MMU.opKey = k;
+    if (n) {
+      op.children[0].textContent = n.s;
+      let h = ''; if (n.b) for (const b of n.b) h += '<button data-a="' + b[0] + '" data-v="' + b[1] + '"' + (b[0] === 'objact' ? ' class="red"' : '') + '>' + b[2] + '</button>';
+      op.children[1].innerHTML = h;
+    }
+    op.classList.toggle('on', !!n);
+  }
+  // minimap, redrawn every 3rd frame
+  if (MMU.big > 0) { MMU.big -= lastFrameMs / 1000; if (MMU.big <= 0) $('mm').classList.remove('big'); }
+  if (!run || (MMU.n++ % 3)) return;
+  const c = MMU.ctx || (MMU.ctx = $('mm').children[0].getContext('2d'));
+  const S = 152, sx = S / WORLD.w, sy = S / WORLD.h;
+  c.clearRect(0, 0, S, S);
+  c.fillStyle = 'rgba(255,255,255,.07)';
+  for (let i = 1; i < 3; i++) { c.fillRect(i * S / 3, 0, 1, S); c.fillRect(0, i * S / 3, S, 1); }
+  c.fillStyle = 'rgba(0,0,0,.6)'; c.fillRect(BRW.x0 * sx, BRW.y0 * sy, (BRW.x1 - BRW.x0) * sx, (BRW.y1 - BRW.y0) * sy);
+  c.strokeStyle = 'rgba(242,232,213,.45)'; c.lineWidth = 2; c.strokeRect(CAM.x * sx, CAM.y * sy, BVIEW.bw * sx, BVIEW.bh * sy);
+  for (const o of OBJ) { if (o.k === 'portal' && o.used) continue; c.globalAlpha = o.used ? 0.35 : 1; c.fillStyle = OBJ_CSS[o.k]; c.fillRect(o.x * sx - 4, o.y * sy - 4, 8, 8); }
+  c.globalAlpha = 1;
+  c.fillStyle = '#ff5050';
+  for (const e of ENEMIES) { if (!e.on || e.st === E_DIE) continue; if (e.def.boss) { c.fillRect(e.x * sx - 6, e.y * sy - 6, 12, 12); continue; } c.fillRect(e.x * sx - 2, e.y * sy - 2, 4, 4); }
+  if (COMP.on) { c.fillStyle = '#8ee6ff'; c.fillRect(COMP.x * sx - 3, COMP.y * sy - 3, 6, 6); }
+  c.fillStyle = '#ffe14d'; for (const p of AI.pins) { c.beginPath(); c.moveTo(p.x * sx, p.y * sy + 2); c.lineTo(p.x * sx - 6, p.y * sy - 10); c.lineTo(p.x * sx + 6, p.y * sy - 10); c.fill(); }
+  c.fillStyle = '#ffd166'; c.fillRect(H.x * sx - 5, H.y * sy - 5, 10, 10); c.strokeStyle = '#000'; c.lineWidth = 2; c.strokeRect(H.x * sx - 5, H.y * sy - 5, 10, 10);
+}
+$('mm').addEventListener('pointerdown', function (e) { e.preventDefault(); e.stopPropagation(); MMU.big = 2.5; $('mm').classList.add('big'); sfx('tick'); });

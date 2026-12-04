@@ -132,7 +132,7 @@ background:radial-gradient(ellipse 55% 38% at 50% 64%,rgba(122,92,255,.22),trans
 #tut .q{flex:1;min-width:0;font-size:13px;font-weight:800;color:#fff;line-height:1.3}
 #tut.ok{border-color:var(--mi)}#tut.ok .q{color:var(--mi);font-size:16px;font-weight:900}#tut.ok .st{background:var(--mi)}
 #tutskip{flex:none;height:28px;padding:0 10px;border-radius:9px;border:1px solid var(--ln);background:#0b0a0f;font-size:12px;font-weight:800;color:var(--dm)}
-#hint{position:absolute;left:10px;right:10px;top:calc(60px + var(--sat));display:none;justify-content:center;pointer-events:none}
+#hint{position:absolute;left:10px;right:92px;top:calc(60px + var(--sat));display:none;justify-content:center;pointer-events:none}
 #hint.on{display:flex;animation:ban .2s ease-out}
 #hint div{max-width:100%;box-sizing:border-box;padding:8px 12px;border-radius:12px;background:rgba(16,14,22,.95);border:1.5px solid #8ee6ff;font-size:13px;font-weight:800;color:#fff;line-height:1.35;text-align:center;box-shadow:0 3px 0 #000}
 #hint div b{color:#8ee6ff;margin-right:6px}
@@ -305,7 +305,7 @@ background:radial-gradient(ellipse 55% 38% at 50% 64%,rgba(122,92,255,.22),trans
 #tfl .tc .rw i{font-style:normal;color:var(--au);text-align:center}
 #tfl .tc .ln{margin-top:6px;font-size:12.5px;font-weight:800;color:#8ee6ff;text-align:center}
 #tfl .ts{position:absolute;bottom:calc(max(15dvh,104px) + 2px);font-size:11px;font-weight:700;color:#a89bb5}
-#tfb{position:absolute;left:50%;top:calc(104px + var(--sat));transform:translateX(-50%);display:none;padding:5px 12px;border-radius:12px;background:rgba(16,14,22,.92);border:1.5px solid var(--au);font-size:13px;font-weight:900;color:var(--au);white-space:nowrap;box-shadow:0 3px 0 #000;pointer-events:none}
+#tfb{position:absolute;left:50%;top:calc(146px + var(--sat));transform:translateX(-50%);display:none;padding:5px 12px;border-radius:12px;background:rgba(16,14,22,.92);border:1.5px solid var(--au);font-size:13px;font-weight:900;color:var(--au);white-space:nowrap;box-shadow:0 3px 0 #000;pointer-events:none}
 #tfb.on{display:block;animation:tfin .2s ease-out}
 #cbub{position:absolute;left:0;top:0;display:none;align-items:center;gap:4px;padding:3px 8px 3px 4px;border-radius:10px;background:#f2e8d5;color:#16131c;font-size:12px;font-weight:900;white-space:nowrap;box-shadow:0 2px 0 #000;pointer-events:none;will-change:transform}
 #cbub:after{content:'';position:absolute;left:50%;bottom:-5px;margin-left:-5px;border:5px solid transparent;border-bottom:0;border-top-color:#f2e8d5}
@@ -330,6 +330,18 @@ background:radial-gradient(ellipse 55% 38% at 50% 64%,rgba(122,92,255,.22),trans
 @keyframes js{0%{transform:translateX(0);opacity:1}100%{transform:translateX(36px);opacity:0}}
 .jedge{position:absolute;left:0;top:0;width:46px;height:6px;margin:-3px 0 0 -23px;border-radius:3px;background:linear-gradient(90deg,rgba(142,230,255,0),#8ee6ff 60%,#ffd166);animation:je .35s ease-out forwards}
 @keyframes je{0%{opacity:.95}100%{opacity:0}}
+
+/* R9-2 minimap (tap = 3x for 2.5 s) and the one-line object prompt */
+#mm{box-sizing:border-box;pointer-events:auto;position:absolute;right:8px;top:calc(60px + var(--sat));width:76px;height:76px;border-radius:8px;border:1.5px solid rgba(168,155,181,.55);background:rgba(11,10,15,.55);transform-origin:100% 0;transition:transform .18s;z-index:3;overflow:hidden}
+#mm.big{transform:scale(3)}
+#mm canvas{width:100%;height:100%;display:block;image-rendering:pixelated}
+#op{position:absolute;left:10px;right:10px;bottom:calc(max(15dvh,104px) + 66px);display:none;flex-direction:column;align-items:center;gap:5px;pointer-events:none}
+#op.on{display:flex}
+#op .s{max-width:100%;box-sizing:border-box;padding:6px 11px;border-radius:11px;background:rgba(16,14,22,.94);border:1.5px solid var(--au);font-size:12.5px;font-weight:800;color:#fff;text-align:center;line-height:1.3;box-shadow:0 3px 0 #000}
+#op .bs{display:flex;gap:5px;flex-wrap:wrap;justify-content:center}
+#op button{pointer-events:auto;min-height:38px;padding:4px 10px;border-radius:10px;border:1.5px solid var(--au);background:linear-gradient(#3a2d14,#2a1f0d);color:var(--au);font-size:12px;font-weight:900;box-shadow:0 2px 0 #000}
+#op button.red{border-color:#ff6b6b;color:#ffd7d7;background:linear-gradient(#4a1418,#2e0c0f)}
+#hud.wide #tut,#hud.wide #hint{right:92px}
 </style>
 </head>
 <body>
@@ -351,6 +363,8 @@ background:radial-gradient(ellipse 55% 38% at 50% 64%,rgba(122,92,255,.22),trans
     <div id="pinl"><div></div><div></div><div></div></div>
     <div id="cbub"><span class="mo"></span><span class="tx"></span></div>
     <div id="tfb"></div>
+    <div id="mm"><canvas width="152" height="152"></canvas></div>
+    <div id="op"><div class="s"></div><div class="bs"></div></div>
     <div id="jfx"></div>
     <div id="slotp">
       <div id="mult" class="num"></div>
@@ -399,22 +413,43 @@ const C = {
 };
 // play field bounds (feet positions). R7/R8: the battle shows a zoomed window (everything above the slim slot bar,
 // 15% bigger sprites); the arena is recomputed from that window in resize() (layoutArena).
-const AR = { x0: 16, y0: 44, x1: 179, y1: 252 };
-const HAR = { x0: 24, y0: 52, x1: 171, y1: 244 };  // hero is clamped 8px inside the arena
-const SAR = { x0: 22, y0: 48, x1: 173, y1: 242 };  // spawn rect
+// R9-2: a 3x3 world (585x1266 = 3x the 195x422 view). AR/HAR = world feet bounds; the camera (CAM = world
+// position of the battle window's top-left) follows the hero; VIS = the visible feet rect; SAR = the spawn ring
+// just outside the screen (clamped to the world).
+const WORLD = { w: 585, h: 1266, cw: 195, ch: 422 };
+const AR = { x0: 16, y0: 40, x1: 569, y1: 1250 };
+const HAR = { x0: 24, y0: 48, x1: 561, y1: 1242 };  // hero is clamped 8px inside the world
+const SAR = { x0: 22, y0: 48, x1: 173, y1: 242 };  // spawn ring (recomputed every frame)
+const CAM = { x: 0, y: 0, tx: 0, ty: 0 };
+const VIS = { x0: 16, y0: 44, x1: 179, y1: 252 };
 const ARENA_TOP = 24, ARENA_BOT = 422;
 const PANEL_FR = 0.15, PANEL_MIN = 104, BATTLE_ZOOM = 1.15;   // R8 slim slot bar = bottom 15% (min 104 css px)
 function panelPx(ch) { return Math.max(ch * PANEL_FR, PANEL_MIN); }
 // battle window into the 195x422 view buffer: source rect (bx,by,bw,bh) in virtual px
 const BVIEW = { on: false, bx: 13, by: 18, bw: 170, bh: 243, s: 2.3 };
-function layoutArena() {
-  AR.x0 = BVIEW.bx + 3; AR.x1 = BVIEW.bx + BVIEW.bw - 3;
-  AR.y0 = BVIEW.by + 26; AR.y1 = BVIEW.by + BVIEW.bh - 9;
-  HAR.x0 = AR.x0 + 8; HAR.y0 = AR.y0 + 8; HAR.x1 = AR.x1 - 8; HAR.y1 = AR.y1 - 8;
-  SAR.x0 = AR.x0 + 6; SAR.y0 = AR.y0 + 4; SAR.x1 = AR.x1 - 6; SAR.y1 = AR.y1 - 10;
+function layoutArena() { visUpdate(); }
+function visUpdate() {
+  VIS.x0 = CAM.x + 3; VIS.x1 = CAM.x + BVIEW.bw - 3; VIS.y0 = CAM.y + 26; VIS.y1 = CAM.y + BVIEW.bh - 9;
+  SAR.x0 = Math.max(AR.x0 + 4, VIS.x0 - 22); SAR.x1 = Math.min(AR.x1 - 4, VIS.x1 + 22);
+  SAR.y0 = Math.max(AR.y0 + 4, VIS.y0 - 24); SAR.y1 = Math.min(AR.y1 - 4, VIS.y1 + 24);
 }
-function arenaCX() { return (AR.x0 + AR.x1) / 2; }
-function arenaCY() { return (AR.y0 + AR.y1) / 2; }
+// camera: follows the hero with a 0.12 s lag, clamped to the world
+function camTarget() {
+  CAM.tx = clamp(H.x - BVIEW.bw / 2, 0, WORLD.w - BVIEW.bw);
+  CAM.ty = clamp(H.y - BVIEW.bh * 0.55, 0, WORLD.h - BVIEW.bh);
+}
+function camSnap() { camTarget(); CAM.x = CAM.tx; CAM.y = CAM.ty; visUpdate(); }
+function camUpdate(dt) {
+  camTarget();
+  const k = 1 - Math.exp(-dt / 0.12);
+  CAM.x += (CAM.tx - CAM.x) * k; CAM.y += (CAM.ty - CAM.y) * k;
+  visUpdate();
+}
+function arenaCX() { return WORLD.cw * 1.5; }     // the centre cell = the start arena
+function arenaCY() { return WORLD.ch * 1.5; }
+function visCX() { return (VIS.x0 + VIS.x1) / 2; }
+function visCY() { return (VIS.y0 + VIS.y1) / 2; }
+function onScreen(x, y, m) { return x > CAM.x - m && x < CAM.x + BVIEW.bw + m && y > CAM.y - m && y < CAM.y + BVIEW.bh + m; }
 
 const canvas = document.getElementById('c');
 const ctx = canvas.getContext('2d', { alpha: false });
@@ -464,7 +499,7 @@ function resize() {
 function setBattleView(on) { if (BVIEW.on !== on) { BVIEW.on = on; resize(); } }
 // world (virtual) -> css px on screen
 function worldToScreen(x, y, out) {
-  if (BVIEW.on) { out[0] = VIEWP.ox + (x - BVIEW.bx) * VIEWP.s; out[1] = VIEWP.oy + (y - BVIEW.by) * VIEWP.s; }
+  if (BVIEW.on) { out[0] = VIEWP.ox + (x - Math.round(CAM.x)) * VIEWP.s; out[1] = VIEWP.oy + (y - Math.round(CAM.y)) * VIEWP.s; }
   else { out[0] = VIEWP.ox + x * VIEWP.s; out[1] = VIEWP.oy + y * VIEWP.s; }
   return out;
 }
@@ -1034,10 +1069,10 @@ function flash(col, a) { G.flash = Math.max(G.flash, a || 0.25); G.flashCol = co
 
 /* ---------------- hero stats ---------------- */
 function heroDmgMult() {
-  return metaDmgMult() * (1 + 0.08 * H.cores[CO_ATK]) * (H.buffDmgT > 0 ? 1.2 : 1) * (H.rushT > 0 ? 2 : 1) * aiDmgMul();
+  return metaDmgMult() * (1 + 0.08 * H.cores[CO_ATK]) * (H.buffDmgT > 0 ? 1.2 : 1) * (H.rushT > 0 ? 2 : 1) * aiDmgMul() * rrDmg();
 }
 function critChance() { return 0.05 + 0.1 * H.cores[CO_CRIT] + (H.buffCritT > 0 ? 0.25 : 0); }
-function heroSpeed() { return H.def.spd * (1 + 0.15 * H.cores[CO_SWIFT]) * aiSpdMul(); }
+function heroSpeed() { return H.def.spd * (1 + 0.15 * H.cores[CO_SWIFT]) * aiSpdMul() * rrSpd(); }
 function enemyTimeScale() { return H.rushT > 0 ? 0.6 : 1; }
 
 const BOSS_ENRAGE_T = 45, BOSS_POW_EXP = 0.15, BOSS_REST_HEAL = 0.05;
@@ -1078,7 +1113,7 @@ function resetRun() {
   }
   rollSpin(SLOT.res, false, -1);
   SLOT.mom = 1;                                   // start with one spin in hand
-  H.x = arenaCX(); H.y = arenaCY() + 20;
+  H.x = arenaCX(); H.y = arenaCY() + 20; camSnap();
   codexAdd('cls_wanderer', '떠돌이');
   startWave(1);
   G.state = ST_RUN; G.paused = false; G.swipeDash = 0; G.dashReadyT = 0;
@@ -1086,6 +1121,7 @@ function resetRun() {
   powerBump();
   tutStart();
   aiReset(); tfReset(); tfQueueMeta();
+  worldReset();
 }
 
 function rollSym() {
@@ -1116,7 +1152,7 @@ function startWave(w) {
   G.wave = clamp(w, 1, WAVE_COUNT);
   G.waveT = 0; G.pieceGiven = false; G.combatEv = false;
   G.qLen = 0; G.qIdx = 0;
-  if (W.boss) { const q = G.queue[G.qLen++]; q.t = T_BOSS; q.x = arenaCX(); q.y = AR.y0 + 24; q.vr = 0; }
+  if (W.boss) { const q = G.queue[G.qLen++]; q.t = T_BOSS; q.x = clamp(H.x, AR.x0 + 30, AR.x1 - 30); q.y = Math.max(AR.y0 + 24, VIS.y0 + 20); q.vr = 0; }
   if (W.el) for (let i = 0; i < W.el.length; i++) { const q = G.queue[G.qLen++]; q.t = W.el[i]; edgePoint(q); q.vr = 0; }
   G.maxAlive = 40;
   G.spawnT = 0.3;
@@ -1149,6 +1185,7 @@ function spawnEnemy(t, x, y, vr) {
   if (G.daily && G.daily.id === 2) e.spd *= 1.25;
   e.fateA = false; e.bt = 0; e.enr = 0; e.dmg0 = e.dmg; e.stunT = 0; e.gob = false; e.gobT = 0;
   e.st = E_SPAWN; e.at = 0; e.cd = rnd(0.3, 1); e.struck = false; e.flash = 0; e.face = x < H.x ? 1 : -1;
+  e.chest = 0; e.skip = 0;
   e.slowT = 0; e.auraCd.fill(0); e.dashHit = -1; e.wob = Math.random() * 6.28; e.pulse = 2.2; e.ph = 1;
   e.tA = d.boss ? 5 : 0; e.tB = 0; e.hitHero = false; e.spark = 0;
   e.ab = t === T_ELITE_A ? [0, 2, 5][rndi(0, 2)] : t === T_ELITE_B ? [1, 3, 4][rndi(0, 2)] : rndi(0, 5);
@@ -1190,6 +1227,7 @@ function killEnemy(e) {
   for (let s = 0; s < ns; s++) { const a = Math.random() * 6.283, sp = rnd(30, 80); particle(e.x, hy, Math.cos(a) * sp, Math.sin(a) * sp - 40, 220, rnd(0.35, 0.6), d.deb[s % 3], 2); }
   particle(e.x, hy - 2, rnd(-4, 4), -22, -6, 0.9, e.vr === 2 ? C.PK : C.B3, 2); // soul wisp
   if (d.boss) { G.bossDie = 0.0001; aiEmit('boss', { phase: 'kill' }); }
+  if (G.rr && G.rr.leech && H.st !== H_DEAD) H.hp = Math.min(H.mhp, H.hp + H.mhp * 0.01);
   metaOnKill(e);
   sfx('kill');
   G.kills++;
@@ -1215,7 +1253,7 @@ function healHero(a, show) {
 }
 
 function hurtHero(dmg, src, fx_, fy_) {
-  if (H.st === H_DEAD || H.iT > 0 || H.dashT > 0 || H.guardT > 0 || G.state !== ST_RUN || tutHold()) return;
+  if (H.st === H_DEAD || H.iT > 0 || H.dashT > 0 || H.guardT > 0 || G.state !== ST_RUN || tutHold() || G.bonusT > 0) return;
   dmg = fin(dmg, 0);
   const orig = dmg;
   if (H.shield > 0) {
@@ -1223,7 +1261,7 @@ function hurtHero(dmg, src, fx_, fy_) {
     const ab = Math.min(H.shield, dmg); H.shield -= ab; dmg -= ab;
     if (ab > 0) numS(H.x, H.y - 28, '-' + Math.round(ab), 'w');
   }
-  dmg *= mythicDmgTaken() * wardMul();
+  dmg *= mythicDmgTaken() * wardMul() * rrTaken();
   G.lastHit = src && src.def ? (src.def.boss ? 'boss' : src.def.elite ? 'elite' : src.def.ranged ? 'ranged' : 'swarm') : (fx_ !== undefined ? 'ranged' : G.lastHit);
   if (dmg > 0) { G.noHitT = 0; aiOnHurt(); }
   H.hp -= dmg; H.iT = 0.6; H.flash = 0.08;
@@ -1399,6 +1437,7 @@ function updateHero(dt) {
     H.x += mx * sp * dt; H.y += my * sp * dt;
   }
   H.x = clamp(fin(H.x, arenaCX()), HAR.x0, HAR.x1); H.y = clamp(fin(H.y, arenaCY()), HAR.y0, HAR.y1);
+  roomBlock(H, true);
 
   // facing / direction for 8-dir animation
   if (H.st !== H_ATK && H.moving) {
@@ -1564,6 +1603,7 @@ function shootEnemy(x, y, ang, spd, dmg, m) {
   p.k = 2; p.x = x; p.y = y; p.vx = Math.cos(ang) * spd; p.vy = Math.sin(ang) * spd; p.t = 0; p.life = 3; p.dmg = dmg; p.m = m; p.hn = 0; p.tgt = null;
 }
 
+function d0boss(e) { return e.def.boss || e === G.bossRef; }
 function updateEnemies(dtR) {
   const ts = enemyTimeScale();
   let alive = 0;
@@ -1572,19 +1612,21 @@ function updateEnemies(dtR) {
     const e = ENEMIES[i];
     if (!e.on) continue;
     if (e.flash > 0) e.flash -= dtR;
-    const dt = dtR * ts;
+    let dt = dtR * ts;
     e.at += dt;
     if (e.st === E_DIE) {
       if (e.at >= animLen(e.m.death) + 0.25) { e.on = false; if (e === G.bossRef) G.bossRef = null; }
       continue;
     }
     alive++;
+    // R9-2: off-screen enemies update every 3rd frame (with 3x dt)
+    if (!d0boss(e) && !onScreen(e.x, e.y, 50)) { e.skip = ((e.skip | 0) + 1) % 3; if (e.skip) continue; dt *= 3; } else e.skip = 0;
     if (e.gob && e.st !== E_SPAWN) {
       e.gobT -= dt;
       if (e.gobT <= 0) { e.on = false; burst(e.x, e.y - 6, 12, [C.YL, C.BR3], 60, 0.5); toast('황금 고블린이 도망쳤다', 'd'); continue; }
       // R7: the goblin laps the arena (so it stays catchable and on screen) and only bolts when the hero is close
       const fx_ = e.x - H.x, fy_ = e.y - H.y, fl = Math.sqrt(fx_ * fx_ + fy_ * fy_) || 1;
-      const ga = G.time * 0.9 + e.id, tx = arenaCX() + Math.cos(ga) * (AR.x1 - AR.x0) * 0.36, ty = arenaCY() + Math.sin(ga) * (AR.y1 - AR.y0) * 0.34;
+      const ga = G.time * 0.9 + e.id, tx = visCX() + Math.cos(ga) * (VIS.x1 - VIS.x0) * 0.36, ty = visCY() + Math.sin(ga) * (VIS.y1 - VIS.y0) * 0.34;
       let mx = (tx - e.x) / 30, my = (ty - e.y) / 30;
       if (fl < 40) { mx += fx_ / fl * (40 - fl) / 14; my += fy_ / fl * (40 - fl) / 14; }
       if (e.x < AR.x0 + 12) mx += 1; if (e.x > AR.x1 - 12) mx -= 1; if (e.y < AR.y0 + 12) my += 1; if (e.y > AR.y1 - 12) my -= 1;
@@ -1651,6 +1693,7 @@ function updateEnemies(dtR) {
       if (e.at >= 0.14) { e.st = E_MOVE; e.at = 0; }
     }
     e.x = clamp(fin(e.x, arenaCX()), AR.x0 - 4, AR.x1 + 4); e.y = clamp(fin(e.y, arenaCY()), AR.y0 - 6, AR.y1 + 4);
+    roomBlock(e, false);
   }
   // separation (O(n^2), n<=64)
   for (let i = 0; i < ENEMIES.length; i++) {
@@ -1929,7 +1972,7 @@ function addCore(i) {
 }
 /* ---------------- waves (R7: continuous, 20 s each, no pause) ---------------- */
 function updateWaves(dt) {
-  if (G.state !== ST_RUN || tutHold()) return;
+  if (G.state !== ST_RUN || tutHold() || G.bonusT > 0) return;
   const W = WAVES[G.wave - 1];
   // elites / boss of this wave
   if (G.qIdx < G.qLen) {
@@ -2003,6 +2046,7 @@ function update(dt) {
   if (G.powerUpT > 0) G.powerUpT -= dt;
   if (G.lineT > 0) G.lineT -= dt;
   if (G.state === ST_TITLE || G.state === ST_FORGE || G.state === ST_CODEX) { updateMisc(dt); return; }
+  camUpdate(rdt);
   if (G.state === ST_DECIDE) { G.decT += dt; updateMisc(dt); updateOrbs(dt); return; }
   if (G.state === ST_GAMEOVER) { G.goT += dt; updateMisc(dt); updateOrbs(dt); return; }
   if (G.state === ST_EVOLVE) { updateEvolve(dt); updateMisc(dt); return; }
@@ -2016,7 +2060,8 @@ function update(dt) {
   brainUpdate(dt);
   gaugeAdd(GAUGE_TIME * dt);
   updateHero(dt);
-  updateEnemies(dt);
+  worldUpdate(dt);
+  if (!(G.bonusT > 0)) updateEnemies(dt);
   updateMinions(dt);
   updateProjectiles(dt);
   updateOrbs(dt);
@@ -2712,7 +2757,7 @@ function rollSpin(r, force, sym) {
 /* ---------------- numbers ---------------- */
 function unitU() { return unitHp(G.wave) * DEPTH_HP[depthIdx(G.depth || 1)]; }
 function slotMul(sym) {
-  let m = SPIN_POW * wakeMul() * SLOT_BLADE[bladeT()] * metaDmgMult() * (1 + 0.08 * H.cores[CO_ATK]) * (G.altarT > 0 ? 2 : 1);
+  let m = SPIN_POW * wakeMul() * rrSlot() * SLOT_BLADE[bladeT()] * metaDmgMult() * (1 + 0.08 * H.cores[CO_ATK]) * (G.altarT > 0 ? 2 : 1);
   if (sym !== undefined && CLASS_SYM[H.cls] === sym) m *= 1.3;
   return m;
 }
@@ -3260,6 +3305,7 @@ const TUT_STEPS = [
   '화면을 드래그하면 그 방향으로 움직입니다',
   '빠르게 튕기면 그 방향으로 회피합니다',
   '가만히 있어도 슬롯이 차서 저절로 돕니다. 트리플이 터지면 화면이 터집니다',
+  '동료가 알려 준 곳으로 가 보세요',
 ];
 const HINTS = [
   { id: 'loot', s: '등급이 높을수록 빛기둥이 높습니다 · 다가가면 자동으로 들어옵니다', c: '첫 고급 이상 득템' },
@@ -3267,7 +3313,7 @@ const HINTS = [
   { id: 'auto', s: '자동 회전 중 · 왼쪽 스위치로 직접 돌릴 수 있습니다', c: '자동 스핀 5회 후' },
   { id: 'decide', s: '귀환은 안전 정산, 돌파는 보상 2배 대신 쓰러지면 미정산 35%만 남습니다', c: '폭군 격파 후' },
 ];
-const TUT = { on: false, step: 0, t: 0, ok: 0, x0: 0, y0: 0, dash0: 0, tri0: 0 };
+const TUT = { on: false, step: 0, t: 0, ok: 0, x0: 0, y0: 0, dash0: 0, tri0: 0, pin0: 0 };
 const HINT = { q: [], cur: null, t: 0, id: 0 };
 
 /* ---------------- tutorial ---------------- */
@@ -3280,20 +3326,30 @@ function tutStart() {
 function tutStep(i) {
   TUT.step = i; TUT.t = 0; TUT.x0 = H.x; TUT.y0 = H.y; TUT.dash0 = G.swipeDash | 0; TUT.tri0 = G.stats.triples;
   if (i === 2) SLOT.gauge = Math.max(SLOT.gauge, 55);    // the first auto spin lands inside the 6 s of step 3
+  if (i === 3) { TUT.pin0 = AI.pinHit; tutPin(); }
 }
 function tutUpdate(dt) {
   if (!TUT.on) return;
   if (TUT.ok > 0) {                                       // "좋아요!" for 0.8 s, then the next step
     TUT.ok -= dt;
-    if (TUT.ok <= 0) { if (TUT.step >= 2) tutEnd(false); else tutStep(TUT.step + 1); }
+    if (TUT.ok <= 0) { if (TUT.step >= TUT_STEPS.length - 1) tutEnd(false); else tutStep(TUT.step + 1); }
     return;
   }
   TUT.t += dt;
   let pass = false;
   if (TUT.step === 0) { const dx = H.x - TUT.x0, dy = H.y - TUT.y0; pass = Math.sqrt(dx * dx + dy * dy) * VIEWP.s >= 40; }
   else if (TUT.step === 1) pass = (G.swipeDash | 0) > TUT.dash0;
-  else pass = TUT.t >= 6 || G.stats.triples > TUT.tri0;
+  else if (TUT.step === 2) pass = TUT.t >= 6 || G.stats.triples > TUT.tri0;
+  else { pass = AI.pinHit > TUT.pin0; if (!pass && !AI.pins.length) tutPin(); }
   if (pass) { TUT.ok = 0.8; sfx('buy'); }
+}
+// step 4: the keeper pins the nearest unused object (re-pinned if the 8 s pin runs out)
+function tutPin() {
+  let best = null, bd = 1e9;
+  for (const o of OBJ) { if (o.used || o.k === 'portal') continue; const d = Math.hypot(o.x - H.x, o.y - H.y); if (d < bd) { bd = d; best = o; } }
+  if (!best) { AI.pinHit++; return; }
+  FateAI.act({ cmd: 'pin', x: best.x, y: best.y, label: OBJ_PIN[best.k] });
+  FateAI.act({ cmd: 'say', text: '이쪽으로 와 봐!', mood: 'cheer' });
 }
 function tutEnd(skipped) {
   if (!TUT.on) return;
@@ -3498,7 +3554,7 @@ function drawTf() {
    ================================================================ */
 const AI_EVENTS = ['legendary', 'lowhp', 'boss', 'jackpot', 'triple3', 'survive', 'nohit', 'transform'];
 const AI_MOODS = { joy: 'icon_heart', cheer: 'icon_star', worry: 'icon_shield', calm: 'icon_gem', wow: 'icon_gold' };
-const AI = { subs: {}, evq: [], log: [], buf: { atk: 0, speed: 0, regen: 0 }, pins: [], spawnCd: 0, rewardCd: 0, nAct: 0, debug: false };
+const AI = { subs: {}, evq: [], log: [], buf: { atk: 0, speed: 0, regen: 0 }, pins: [], spawnCd: 0, rewardCd: 0, nAct: 0, debug: false, pinHit: 0 };
 
 function aiLog(cmd, ok, err) {
   const e = { t: +G.time.toFixed(2), cmd: cmd, ok: ok }; if (err) e.err = err;
@@ -3521,7 +3577,12 @@ function aiUpdate(dt) {
   if (AI.rewardCd > 0) AI.rewardCd -= dt;
   for (const k in AI.buf) if (AI.buf[k] > 0) AI.buf[k] -= dt;
   if (AI.buf.regen > 0 && H.st !== H_DEAD) H.hp = Math.min(H.mhp, H.hp + H.mhp * 0.03 * dt);
-  for (let i = AI.pins.length - 1; i >= 0; i--) { AI.pins[i].t -= dt; if (AI.pins[i].t <= 0) AI.pins.splice(i, 1); }
+  for (let i = AI.pins.length - 1; i >= 0; i--) {
+    const p = AI.pins[i], dx = p.x - H.x, dy = p.y - H.y;
+    p.t -= dt;
+    if (dx * dx + dy * dy < 22 * 22) { AI.pins.splice(i, 1); AI.pinHit++; sfx('ding'); continue; }   // the hero reached it
+    if (p.t <= 0) AI.pins.splice(i, 1);
+  }
 }
 function aiDmgMul() { return AI.buf.atk > 0 ? 1.25 : 1; }
 function aiSpdMul() { return AI.buf.speed > 0 ? 1.3 : 1; }
@@ -3541,6 +3602,7 @@ function aiRead() {
     const dx = o.x - hx, dy = o.y - hy;
     ob.push({ kind: o.k === 7 ? 'chest' : 'loot', grade: o.val | 0, x: Math.round(o.x), y: Math.round(o.y), dist: Math.round(Math.sqrt(dx * dx + dy * dy)) });
   }
+  for (const w of worldObjects(hx, hy)) ob.push(w);    // R9-2: altars, steles, chests, smith, torches, fountains, portal
   ob.sort(function (a, b) { return a.dist - b.dist; });
   const b = G.bossRef && G.bossRef.on && G.bossRef.st !== E_DIE ? G.bossRef : null;
   const SN = { 0: 'title', 1: 'run', 3: 'gameover', 4: 'evolve', 5: 'forge', 7: 'decide', 9: 'event' };
@@ -3552,7 +3614,7 @@ function aiRead() {
     build: { class: H.cls, blade: bladeT(), wake: wakeLv(), mythic: G.mythic >= 0 ? MYTHICS[G.mythic].id : null, cores: Array.from(H.cores), auras: Array.from(H.auraLv), reels: MS.reels.map(function (r) { return { sym: r.s, lv: r.l }; }), relics: Object.assign({}, MS.relics) },
     enemies: en.slice(0, 8), enemyCount: cnt,
     boss: b ? { hpPct: +(b.hp / (b.mhp || 1)).toFixed(3), x: Math.round(b.x), y: Math.round(b.y), dist: Math.round(Math.hypot(b.x - hx, b.y - hy)) } : null,
-    objects: ob.slice(0, 8), pins: AI.pins.map(function (p) { return { x: p.x, y: p.y, label: p.label, t: +p.t.toFixed(1) }; }),
+    objects: ob.slice(0, 12), pins: AI.pins.map(function (p) { return { x: p.x, y: p.y, label: p.label, t: +p.t.toFixed(1) }; }),
     events: AI.evq.map(function (e) { return { t: e.t, type: e.type, data: e.data }; }),
     companion: { x: Math.round(COMP.x), y: Math.round(COMP.y), rescueReady: !COMP.rescued, jointReady: COMP.tri >= 3, triples: COMP.tri, bubble: COMP.bub.t > 0 ? COMP.bub.s : '' },
   };
@@ -3588,8 +3650,8 @@ function aiAct(c) {
   if (k === 'spawn') {
     if (AI.spawnCd > 0) return aiLog(k, false, 'cooldown');
     const n = c.n | 0;
-    if (c.kind === 'swarm' && n >= 1 && n <= 8) { for (let i = 0; i < n; i++) { const e = spawnEnemy(i % 5, rnd(AR.x0, AR.x1), rnd(AR.y0, AR.y0 + 30), 0); if (e) e.st = E_MOVE; } }
-    else if (c.kind === 'elite' && n >= 1 && n <= 2) { for (let i = 0; i < n; i++) spawnEnemy(i ? T_ELITE_B : T_ELITE_A, rnd(AR.x0 + 20, AR.x1 - 20), AR.y0 + 16, 0); }
+    if (c.kind === 'swarm' && n >= 1 && n <= 8) { for (let i = 0; i < n; i++) { const e = spawnEnemy(i % 5, rnd(VIS.x0, VIS.x1), rnd(VIS.y0, VIS.y0 + 30), 0); if (e) e.st = E_MOVE; } }
+    else if (c.kind === 'elite' && n >= 1 && n <= 2) { for (let i = 0; i < n; i++) spawnEnemy(i ? T_ELITE_B : T_ELITE_A, rnd(VIS.x0 + 20, VIS.x1 - 20), VIS.y0 + 16, 0); }
     else if (c.kind === 'goblin' && n === 1) spawnGoblin();
     else return aiLog(k, false, 'bad_args');
     AI.spawnCd = 10; return aiLog(k, true);
@@ -3600,6 +3662,7 @@ function aiAct(c) {
     if (!s) return aiLog(k, false, 'empty_text');
     if (AI.pins.length >= 3) AI.pins.shift();
     AI.pins.push({ x: Math.round(x), y: Math.round(y), label: s, t: 8, id: (AI.nAct) });
+    for (const o of OBJ) if (Math.abs(o.x - x) < 3 && Math.abs(o.y - y) < 3) o.found = true;   // a pinned object counts as discovered
     sfx('ding'); return aiLog(k, true);
   }
   if (k === 'buff') {
@@ -3697,7 +3760,7 @@ function aiOnSpin(triple, sym) {
 }
 
 /* ---------------- the built-in brain: read() every 0.5 s, act() only ---------------- */
-const BRAIN = { t: 0, pinT: 0, on: true };
+const BRAIN = { t: 0, pinT: 0, on: true, discT: 0 };
 const BRAIN_LINES = {
   legendary: ['전설이다! 대박!', 'wow'], bosskill: ['폭군을 쓰러뜨렸다!', 'cheer'], bossspawn: ['폭군이다, 조심해!', 'worry'],
   survive: ['휴, 살았다!', 'joy'], jackpot: ['금화가 쏟아진다!', 'wow'], triple3: ['세 번 연속이야!', 'cheer'], nohit: ['한 대도 안 맞네!', 'joy'],
@@ -3718,14 +3781,20 @@ function brainInit() {
 }
 function brainUpdate(dt) {
   if (!BRAIN.on || G.state !== ST_RUN) return;
-  BRAIN.t -= dt; if (BRAIN.pinT > 0) BRAIN.pinT -= dt;
+  BRAIN.t -= dt; if (BRAIN.pinT > 0) BRAIN.pinT -= dt; if (BRAIN.discT > 0) BRAIN.discT -= dt;
   if (BRAIN.t > 0) return;
   BRAIN.t = 0.5;
   const s = FateAI.read();
   if (s.hero.hpPct <= 0.2 && s.companion.rescueReady) FateAI.act({ cmd: 'rescue' });
   if (s.companion.jointReady && (s.enemyCount >= 4 || s.boss)) FateAI.act({ cmd: 'joint', skillId: 'lantern_strike' });
+  // R9-2 discovery: an unused, undiscovered object within 200 of the keeper -> pin it + a line (one per 3 s)
+  if (BRAIN.discT <= 0 && !TUT.on) {
+    let best = null, bd = 1e9;
+    for (const o of s.objects) { if (!o.name || o.used || o.found) continue; const d = Math.hypot(o.x - s.companion.x, o.y - s.companion.y); if (d <= 200 && d < bd) { bd = d; best = o; } }
+    if (best) { FateAI.act({ cmd: 'pin', x: best.x, y: best.y, label: OBJ_PIN[best.kind] }); FateAI.act({ cmd: 'say', text: OBJ_LINE[best.kind], mood: 'cheer' }); BRAIN.discT = 3; }
+  }
   if (BRAIN.pinT <= 0) { // discovery pin: a rare+ spoil the hero has walked away from
-    const o = s.objects.find(function (o) { return o.grade >= 2 && o.dist > 45; });
+    const o = s.objects.find(function (o) { return !o.name && o.grade >= 2 && o.dist > 45; });
     if (o && !s.pins.some(function (p) { return p.x === o.x && p.y === o.y; })) { FateAI.act({ cmd: 'pin', x: o.x, y: o.y, label: GRADES[o.grade].n + ' 전리품' }); BRAIN.pinT = 6; }
   }
 }
@@ -3748,6 +3817,299 @@ function drawComp() {
   if (COMP.beam.t > 0) lineP(lx + f, ly + 1, COMP.beam.x + camX, COMP.beam.y + camY, C.YL, false);
   if (COMP.jointT > 0.45) lineP(lx + f, ly + 1, H.x + camX, H.y - 10 + camY, ((G.time * 30) | 0) & 1 ? C.CR : C.YL, false);
   for (const p of AI.pins) { const px = Math.round(p.x + camX), py = Math.round(p.y + camY) - 2 - Math.round(Math.abs(Math.sin(G.time * 5)) * 3); rectP(px - 2, py - 8, 5, 5, C.B3); rectP(px - 1, py - 7, 3, 3, C.CR); rectP(px, py - 3, 1, 3, C.B3); ringP(p.x, p.y, 6, C.B3, 2, G.time * 40, true); }
+}
+
+/* ================================================================
+   R9-2: the wide battlefield — 3x3 cells of 195x422 (world 585x1266).
+   Centre cell = the start arena. Outer zones: north = altar, west = steles, east = chests, south = fountains.
+   Top-right corner = the torch puzzle, top-left corner = the walled bonus room (reached only by the secret portal).
+   Interactive objects (9 on the map; the torch puzzle counts as one): no modal in battle — touch, a timed stand,
+   or one tap on the one-line prompt. All of them are on the minimap and in FateAI.read().objects.
+   ================================================================ */
+const OBJ = [];
+const OBJ_NAME = { altar: '피의 제단', stele: '고대 비석', chest: '봉인된 보물상자', smith: '떠돌이 대장장이', torch: '횃불', fountain: '버프 샘', portal: '비밀 포탈' };
+const OBJ_PIN = { altar: '피의 제단', stele: '고대 비석', chest: '보물상자', smith: '대장장이', torch: '횃불 퍼즐', fountain: '버프 샘', portal: '비밀 포탈' };
+const OBJ_LINE = { altar: '저기 제단이 있어!', stele: '비석이 보여!', chest: '보물상자 발견!', smith: '대장장이가 있네!', torch: '횃불을 밝혀 봐!', fountain: '샘을 찾았어!', portal: '포탈이 열렸어!' };
+const OBJ_CSS = { altar: '#ff6b6b', stele: '#a68cff', chest: '#ffd166', smith: '#ff8a5b', torch: '#ffb347', fountain: '#4aa8ff', portal: '#8ee6ff' };
+// the walled bonus room in the top-left cell (feet rect) and its walls
+const BR = { x0: 36, y0: 76, x1: 164, y1: 236 }, BRW = { x0: 26, y0: 56, x1: 174, y1: 252 };
+// run-only relics sold by the wandering smith (ore 50, pick 1 of 3, auto after 5 s)
+const RRELICS = [
+  { id: 'ember', n: '불씨 칼날', d: '공격 +20%' },
+  { id: 'gale', n: '질풍 장화', d: '이동 속도 +15%' },
+  { id: 'leech', n: '흡혈 반지', d: '처치 시 체력 1% 회복' },
+  { id: 'coin', n: '운명 동전', d: '슬롯 피해 +15%' },
+  { id: 'plate', n: '두꺼운 갑옷', d: '받는 피해 -15%' },
+];
+const SMITH_COST = 50;
+function rrDmg() { return G.rr && G.rr.ember ? 1.2 : 1; }
+function rrSpd() { return G.rr && G.rr.gale ? 1.15 : 1; }
+function rrSlot() { return G.rr && G.rr.coin ? 1.15 : 1; }
+function rrTaken() { return G.rr && G.rr.plate ? 0.85 : 1; }
+
+const WD = { built: false, cv: null, torch: { t: 0, cd: 0, lit: 0 }, near: null, nearKey: '', id: 1 };
+
+/* ---------------- placement ---------------- */
+function objAdd(k, x, y, extra) {
+  const o = Object.assign({ id: WD.id++, k: k, x: Math.round(x), y: Math.round(y), used: false, found: false, st: 0, t: 0 }, extra || {});
+  OBJ.push(o); return o;
+}
+function objFree(x, y, minD) {
+  for (const o of OBJ) { const dx = o.x - x, dy = o.y - y; if (dx * dx + dy * dy < minD * minD) return false; }
+  const hx = arenaCX() - x, hy = arenaCY() + 20 - y;
+  return hx * hx + hy * hy > 60 * 60;
+}
+function objPlaceAt(k, cx, cy, j, extra) {
+  for (let i = 0; i < 30; i++) { const x = cx + rnd(-j, j), y = cy + rnd(-j, j); if (objFree(x, y, 44)) return objAdd(k, x, y, extra); }
+  return objAdd(k, cx, cy, extra);
+}
+function pick3() { const a = RRELICS.map(function (r) { return r.id; }); for (let i = a.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; const t = a[i]; a[i] = a[j]; a[j] = t; } return a.slice(0, 3); }
+function objPlace() {
+  OBJ.length = 0; WD.id = 1;
+  const cw = WORLD.cw, ch = WORLD.ch;
+  objAdd('smith', cw * 1.5, ch * 1.5 - 58, { opts: pick3() });             // just above the start: the tutorial pin
+  objPlaceAt('altar', cw * 1.5, ch * 0.5 + 10, 26);
+  objPlaceAt('stele', cw * 0.5, ch * 1.5 - 60, 22); objPlaceAt('stele', cw * 0.5 + 10, ch * 1.5 + 70, 22);
+  objPlaceAt('chest', cw * 2.5, ch * 1.5 - 60, 22); objPlaceAt('chest', cw * 2.5 - 10, ch * 1.5 + 70, 22);
+  objPlaceAt('fountain', cw * 1.5 - 50, ch * 2.5 - 20, 20); objPlaceAt('fountain', cw * 1.5 + 50, ch * 2.5 + 60, 20);
+  objAdd('torch', cw * 2.2, ch * 0.33); objAdd('torch', cw * 2.78, ch * 0.4); objAdd('torch', cw * 2.5, ch * 0.68);
+}
+function worldReset() {
+  if (!WD.built) buildWorldFloor();
+  objPlace();
+  G.bonusT = 0; G.bonusRet = null; G.rr = {}; WD.near = null; WD.nearKey = '';
+  WD.torch.t = 0; WD.torch.cd = 0; WD.torch.lit = 0;
+  camSnap();
+}
+
+/* ---------------- collisions with the bonus room walls ---------------- */
+function roomBlock(e, hero) {
+  if (hero && G.bonusT > 0) { e.x = clamp(e.x, BR.x0, BR.x1); e.y = clamp(e.y, BR.y0, BR.y1); return; }
+  const p = 5;
+  if (e.x > BRW.x0 - p && e.x < BRW.x1 + p && e.y > BRW.y0 - p && e.y < BRW.y1 + p) {
+    const dl = e.x - (BRW.x0 - p), dr = BRW.x1 + p - e.x, dt = e.y - (BRW.y0 - p), db = BRW.y1 + p - e.y, m = Math.min(dl, dr, dt, db);
+    if (m === dr) e.x = BRW.x1 + p; else if (m === db) e.y = BRW.y1 + p; else if (m === dl) e.x = BRW.x0 - p; else e.y = BRW.y0 - p;
+  }
+}
+
+/* ---------------- per-frame ---------------- */
+function nearObj(o, r) { const dx = o.x - H.x, dy = o.y - H.y; return dx * dx + dy * dy < r * r; }
+function worldUpdate(dt) {
+  WD.near = null;
+  if (H.st === H_DEAD) return;
+  if (G.bonusT > 0) {
+    G.bonusT -= dt;
+    let left = 0; for (const o of ORBS) if (o.on && (o.k === 6 || o.k === 7) && o.x < BRW.x1 && o.y < BRW.y1) left++;
+    WD.near = { key: 'bonus' + Math.ceil(G.bonusT), s: '보너스 방 · 남은 시간 ' + Math.ceil(G.bonusT) + '초 · 전리품 ' + left + '개' };
+    if (G.bonusT <= 0 || (left === 0 && G.bonusT < 27)) bonusExit();
+    return;
+  }
+  const T = WD.torch;
+  if (T.cd > 0) { T.cd -= dt; if (T.cd <= 0) toast('횃불을 다시 밝힐 수 있습니다', 'c'); }
+  if (T.t > 0) { T.t -= dt; if (T.t <= 0 && T.lit < 3) torchFail(); }
+  for (const o of OBJ) {
+    if (o.used && o.k !== 'chest') continue;
+    if (o.k === 'altar' && nearObj(o, 24)) { WD.near = { key: 'altar' + o.id, s: '피의 제단 · 체력 25%를 바치면 3웨이브 동안 슬롯 피해 2배', b: [['objact', o.id, '체력 25% 바치기']] }; }
+    else if (o.k === 'stele') {
+      if (nearObj(o, 20)) {
+        o.t += dt;
+        WD.near = { key: 'stele' + o.id + '_' + Math.ceil((2 - o.t) * 10), s: '고대 비석 해독 중 · ' + Math.max(0, 2 - o.t).toFixed(1) + '초' };
+        if (o.t >= 2) steleRead(o);
+      } else if (o.t > 0) o.t = Math.max(0, o.t - dt * 2);
+    } else if (o.k === 'chest') {
+      if (o.st === 0 && nearObj(o, 18)) chestUnseal(o);
+      else if (o.st === 1) {
+        let n = 0; for (const e of ENEMIES) if (e.on && e.chest === o.id && e.st !== E_DIE) n++;
+        if (nearObj(o, 70)) WD.near = { key: 'chest' + o.id + '_' + n, s: '봉인된 보물상자 · 수호자 ' + n + '기를 물리치면 열립니다' };
+        if (n === 0) chestOpen(o);
+      }
+    } else if (o.k === 'smith' && nearObj(o, 26)) {
+      const can = MS.ore >= SMITH_COST;
+      if (can) o.t += dt; else o.t = 0;
+      const b = o.opts.map(function (id, i) { const r = RRELICS.find(function (x) { return x.id === id; }); return ['smith', i, r.n + ' · ' + r.d]; });
+      WD.near = { key: 'smith' + o.id + (can ? Math.ceil(5 - o.t) : 'x'), s: '떠돌이 대장장이 · 광석 ' + SMITH_COST + ' · 런 한정 유물 ' + (can ? '· ' + Math.max(1, Math.ceil(5 - o.t)) + '초 뒤 자동' : '· 광석이 부족합니다 (보유 ' + (MS.ore | 0) + ')'), b: b, smith: true };
+      if (can && o.t >= 5) smithBuy(o, 0);
+    } else if (o.k === 'smith') o.t = 0;
+    else if (o.k === 'torch' && T.cd <= 0 && !o.used && nearObj(o, 16)) torchLight(o);
+    else if (o.k === 'fountain' && nearObj(o, 15)) fountainUse(o);
+    else if (o.k === 'portal' && nearObj(o, 14)) bonusEnter(o);
+  }
+  if (!WD.near && (T.t > 0 || T.cd > 0) && OBJ.some(function (o) { return o.k === 'torch' && nearObj(o, 120); })) {
+    WD.near = T.cd > 0 ? { key: 'tcd' + Math.ceil(T.cd), s: '횃불이 꺼졌습니다 · ' + Math.ceil(T.cd) + '초 뒤 다시' } : { key: 'tt' + T.lit + Math.ceil(T.t), s: '횃불 ' + T.lit + ' / 3 · 남은 시간 ' + Math.ceil(T.t) + '초' };
+  }
+}
+
+/* ---------------- object actions ---------------- */
+function objById(id) { return OBJ.find(function (o) { return o.id === +id; }); }
+function altarOffer(o) {
+  if (!o || o.used || G.state !== ST_RUN) return false;
+  o.used = true;
+  H.hp = Math.max(1, H.hp - H.mhp * 0.25); G.altarT = 3 * WAVE_T;
+  banner('피의 제단', 'r', '3웨이브 동안 슬롯 피해 2배', 'w', 1.6, 'icon_heart');
+  flash(C.R2, 0.3); shake(0.4); sfx('hurt'); ring(o.x, o.y - 6, 4, 40, 0.5, C.R3, 0);
+  burst(o.x, o.y - 8, 16, [C.R2, C.R3, C.OR], 60, 0.6);
+  return true;
+}
+function steleRead(o) {
+  o.used = true; o.t = 2;
+  const s = 15 + 5 * G.wave; addSouls(s); MS.frag = (MS.frag | 0) + 1; saveMeta();
+  toast('비석 해독 · 영혼 +' + s + ' · 도감 조각 +1', 'p', 'icon_gem');
+  ring(o.x, o.y - 10, 4, 34, 0.45, C.V2, 0); sfx('rare');
+  FateAI.act({ cmd: 'say', text: '옛 글씨를 읽었어!', mood: 'wow' });
+}
+function chestUnseal(o) {
+  o.st = 1;
+  for (let i = 0; i < 3; i++) { const a = i / 3 * 6.283 + 0.5, e = spawnEnemy(2, clamp(o.x + Math.cos(a) * 26, AR.x0, AR.x1), clamp(o.y + Math.sin(a) * 20, AR.y0, AR.y1), i === 0 ? 1 : 0); if (e) e.chest = o.id; }
+  banner('봉인 해제', 'y', '수호자 3기를 물리치면 열립니다', 'w', 1.4, 'icon_kills');
+  sfx('boss'); shake(0.3);
+}
+function chestOpen(o) {
+  o.st = 2; o.used = true;
+  dropLoot(o.x, o.y + 6, rndi(2, 3), 'chest');
+  banner('보물상자 개방', 'y', '등급 상자가 나왔습니다', 'w', 1.2, 'icon_gold'); sfx('jackpot');
+  burst(o.x, o.y - 6, 18, [C.YL, C.BR3, C.CR], 70, 0.6);
+}
+function smithBuy(o, i) {
+  if (!o || o.used || G.state !== ST_RUN) return false;
+  if (MS.ore < SMITH_COST) { toast('광석이 부족합니다 · ' + SMITH_COST + ' 필요', 'd'); return false; }
+  const r = RRELICS.find(function (x) { return x.id === o.opts[i | 0]; }); if (!r) return false;
+  MS.ore -= SMITH_COST; saveMeta();
+  G.rr[r.id] = 1; o.used = true;
+  banner(r.n, 'y', '런 한정 유물 · ' + r.d, 'w', 1.6, 'icon_mom'); sfx('buy'); powerBump();
+  for (let k = 0; k < 10; k++) particle(o.x + rnd(-4, 4), o.y - 10, rnd(-50, 50), rnd(-80, -30), 160, 0.5, k & 1 ? C.OR : C.YL, 1);
+  return true;
+}
+function torchLight(o) {
+  const T = WD.torch;
+  o.used = true; T.lit++; sfx('ding');
+  burst(o.x, o.y - 14, 8, [C.OR, C.YL], 40, 0.4);
+  if (T.lit === 1) T.t = 20;
+  if (T.lit >= 3) {
+    T.t = 0;
+    let cx = 0, cy = 0, n = 0; for (const t of OBJ) if (t.k === 'torch') { cx += t.x; cy += t.y; n++; }
+    const p = objAdd('portal', cx / n, cy / n);
+    banner('비밀 포탈', 'c', '보너스 방이 열렸습니다', 'w', 1.6, 'icon_star'); sfx('fate'); ring(p.x, p.y - 6, 4, 50, 0.6, C.B3, 0);
+  } else toast('횃불 ' + T.lit + ' / 3 · 20초 안에 모두 밝히세요', 'y');
+}
+function torchFail() {
+  const T = WD.torch; T.lit = 0; T.cd = 15;
+  for (const o of OBJ) if (o.k === 'torch') o.used = false;
+  toast('횃불이 꺼졌습니다 · 15초 뒤 다시 도전', 'd'); sfx('miss');
+}
+function fountainUse(o) {
+  o.used = true;
+  if (H.hp < H.mhp * 0.7) { H.hp = Math.min(H.mhp, H.hp + H.mhp * 0.3); banner('버프 샘', 'g', '체력 30% 회복', 'w', 1.2, 'icon_heart'); sfx('buff'); }
+  else { AI.buf.atk = 8; banner('버프 샘', 'c', '8초 동안 공격 +25%', 'w', 1.2, 'icon_atk'); sfx('buff'); }
+  ring(o.x, o.y - 2, 4, 30, 0.45, C.B3, 0);
+}
+function bonusEnter(o) {
+  o.used = true;
+  G.bonusRet = { x: o.x, y: o.y + 22 };
+  G.bonusT = 30;
+  H.x = (BR.x0 + BR.x1) / 2; H.y = BR.y1 - 12; camSnap();
+  for (let i = 0; i < 14; i++) { const g = Math.random() < 0.12 ? 4 : Math.random() < 0.35 ? 3 : Math.random() < 0.6 ? 2 : 1; const l = dropLoot(rnd(BR.x0 + 8, BR.x1 - 8), rnd(BR.y0 + 8, BR.y1 - 40), g, 'loot'); if (l) { l.vx = 0; l.vy = 0; } }
+  dropLoot((BR.x0 + BR.x1) / 2, BR.y0 + 14, 3, 'chest');
+  banner('보너스 방', 'c', '30초 동안 전리품을 모으세요', 'w', 1.6, 'icon_gold'); sfx('legend'); flash(C.B3, 0.3);
+}
+function bonusExit() {
+  G.bonusT = 0;
+  for (const o of ORBS) if (o.on && (o.k === 6 || o.k === 7) && o.x < BRW.x1 && o.y < BRW.y1) { o.pull = true; o.x = H.x; o.y = H.y; }  // leftovers come along
+  const r = G.bonusRet || { x: arenaCX(), y: arenaCY() };
+  H.x = r.x; H.y = r.y; camSnap();
+  toast('보너스 방을 나왔습니다', 'c'); flash(C.B3, 0.2);
+}
+function objAct(id) { const o = objById(id); if (o && o.k === 'altar') return altarOffer(o); return false; }
+
+/* ---------------- FateAI view of the world objects ---------------- */
+function worldObjects(hx, hy) {
+  const r = [];
+  for (const o of OBJ) {
+    if (o.k === 'portal' && o.used) continue;
+    const dx = o.x - hx, dy = o.y - hy;
+    r.push({ kind: o.k, name: OBJ_NAME[o.k], used: !!o.used, found: !!o.found, x: o.x, y: o.y, dist: Math.round(Math.sqrt(dx * dx + dy * dy)), id: o.id });
+  }
+  return r;
+}
+
+/* ---------------- floor (pre-rendered once) ---------------- */
+function buildWorldFloor() {
+  const W = WORLD.w, Hh = WORLD.h, cv = document.createElement('canvas'); cv.width = W; cv.height = Hh;
+  const f = cv.getContext('2d'); noSmooth(f);
+  const T = ['tile_0', 'tile_1', 'tile_2', 'tile_3'];
+  let seed = 11;
+  function hr() { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }
+  for (let ty = 0; ty * 16 < Hh; ty++) for (let tx = 0; tx * 16 < W; tx++) {
+    const r = hr(), name = ty === 0 ? 'tile_wall' : r < 0.05 ? 'tile_crack_0' : r < 0.09 ? 'tile_crack_1' : T[(r * 997 | 0) % 4];
+    const fr = META[name].frames[0]; f.drawImage(sheet, fr[0], fr[1], 16, 16, tx * 16, ty * 16 + (ty === 0 ? 0 : 2), 16, 16);
+  }
+  const P = function (ci, x, y, w, h) { f.fillStyle = PAL[ci]; f.fillRect(x, y, w, h); };
+  P(C.K, 0, 18, W, 1); P(C.D1, 0, 19, W, 2); P(C.D1, 0, 0, 6, Hh); P(C.D1, W - 6, 0, 6, Hh); P(C.D3, 6, 18, 1, Hh); P(C.D3, W - 7, 18, 1, Hh); P(C.D1, 0, Hh - 6, W, 6);
+  // zone runes (dithered rings) and dotted paths from the centre
+  const ring_ = function (cx, cy, r, c1, c2) { for (let a = 0; a < 360; a += 3) { const x = cx + Math.cos(a * Math.PI / 180) * r, y = cy + Math.sin(a * Math.PI / 180) * r * 0.8; P((a / 3) % 4 === 0 ? c1 : c2, Math.round(x), Math.round(y), 1, 1); } };
+  const cw = WORLD.cw, ch = WORLD.ch, mx = cw * 1.5, my = ch * 1.5;
+  ring_(mx, my, 46, C.P1, C.D3); ring_(mx, my, 30, C.D3, C.D2);
+  ring_(mx, ch * 0.5 + 10, 40, C.R1, C.D3); ring_(cw * 0.5, my, 40, C.V1, C.D3); ring_(cw * 2.5, my, 40, C.BR1, C.D3); ring_(mx, ch * 2.5 + 20, 40, C.B1, C.D3); ring_(cw * 2.5, ch * 0.47, 44, C.BR1, C.D2);
+  const path = function (x0, y0, x1, y1) { const n = Math.hypot(x1 - x0, y1 - y0) / 6; for (let i = 0; i < n; i++) { const u = i / n; P(i & 1 ? C.D3 : C.P1, Math.round(x0 + (x1 - x0) * u), Math.round(y0 + (y1 - y0) * u), 2, 1); } };
+  path(mx, my - 50, mx, ch * 0.5 + 50); path(mx - 50, my, cw * 0.5 + 44, my); path(mx + 50, my, cw * 2.5 - 44, my); path(mx, my + 50, mx, ch * 2.5 - 20); path(mx + 40, my - 40, cw * 2.5 - 30, ch * 0.47 + 40);
+  // scattered bones
+  const bones = META.prop_bones.frames[0];
+  for (let i = 0; i < 26; i++) { const x = (hr() * (W - 40) + 20) | 0, y = (hr() * (Hh - 60) + 40) | 0; if (x < BRW.x1 + 8 && y < BRW.y1 + 8) continue; f.drawImage(sheet, bones[0], bones[1], 16, 16, x, y, 16, 16); }
+  // the bonus room: walls with a sealed rune door, a richer floor inside
+  P(C.D2, BRW.x0 + 4, BRW.y0 + 4, BRW.x1 - BRW.x0 - 8, BRW.y1 - BRW.y0 - 8);
+  for (let y = BRW.y0 + 6; y < BRW.y1 - 6; y += 8) for (let x = BRW.x0 + 6; x < BRW.x1 - 6; x += 8) P(((x + y) >> 3) & 1 ? C.D3 : C.P1, x, y, 7, 7);
+  P(C.K, BRW.x0, BRW.y0, BRW.x1 - BRW.x0, 4); P(C.K, BRW.x0, BRW.y1 - 4, BRW.x1 - BRW.x0, 4); P(C.K, BRW.x0, BRW.y0, 4, BRW.y1 - BRW.y0); P(C.K, BRW.x1 - 4, BRW.y0, 4, BRW.y1 - BRW.y0);
+  P(C.P2, BRW.x0, BRW.y0 + 4, BRW.x1 - BRW.x0, 1); P(C.P2, BRW.x0 + 4, BRW.y1 - 1, BRW.x1 - BRW.x0 - 8, 1);
+  const dx = (BRW.x0 + BRW.x1) / 2 - 10; P(C.V1, dx, BRW.y1 - 4, 20, 4); P(C.B3, dx + 9, BRW.y1 - 4, 2, 4);
+  ring_((BR.x0 + BR.x1) / 2, (BR.y0 + BR.y1) / 2, 38, C.YL, C.BR1);
+  WD.cv = cv; WD.built = true;
+}
+function drawWorldFloor() {
+  const sx = Math.max(0, -camX), sy = Math.max(0, -camY), w = Math.min(VW - Math.max(0, camX), WORLD.w - sx), h = Math.min(VH - Math.max(0, camY), WORLD.h - sy);
+  if (w > 0 && h > 0) v.drawImage(WD.cv, sx, sy, w, h, sx + camX, sy + camY, w, h);
+  const fl = ((G.time * 8) | 0) & 1, ox = WORLD.cw, oy = WORLD.ch;
+  for (let i = 0; i < BRAZ.length; i++) v.drawImage(glowCv[fl], BRAZ[i][0] + ox - 24 + camX, BRAZ[i][1] + oy - 22 + camY);
+  for (let i = 0; i < PROPS.length; i++) { const p = PROPS[i]; sprA(M[p.k], G.time + i * 0.3, p.x + ox, p.y + oy, false, false, true); }
+}
+
+/* ---------------- objects (canvas) ---------------- */
+function drawObjects() {
+  for (const o of OBJ) {
+    if (!onScreen(o.x, o.y, 30)) continue;
+    const x = Math.round(o.x + camX), y = Math.round(o.y + camY), t = G.time, fl = ((t * 8 + o.id) | 0) & 1;
+    spr(M.shadow_m, 0, o.x, o.y + 1, false, false, true);
+    if (o.k === 'altar') {
+      rectP(x - 8, y - 9, 16, 9, o.used ? C.D3 : C.P2); rectP(x - 9, y - 11, 18, 3, o.used ? C.P1 : C.P3); rectP(x - 8, y - 9, 16, 1, C.K);
+      if (!o.used) { rectP(x - 6, y - 12, 12, 1, C.R2); rectP(x - 2, y - 8, 1, 4, C.R2); rectP(x + 3, y - 8, 1, 3, C.R2); rectP(x - 1, y - 16 - fl, 2, 4, fl ? C.OR : C.YL); rectP(x - 2, y - 13, 4, 1, C.R3); }
+    } else if (o.k === 'stele') {
+      rectP(x - 4, y - 20, 9, 20, o.used ? C.D3 : C.P1); rectP(x - 3, y - 22, 7, 2, o.used ? C.D3 : C.P1); rectP(x - 4, y - 20, 1, 20, C.K);
+      const gc = o.used ? C.P2 : (fl ? C.V2 : C.V1);
+      rectP(x - 1, y - 18, 3, 1, gc); rectP(x - 2, y - 15, 2, 1, gc); rectP(x + 1, y - 13, 2, 1, gc); rectP(x - 1, y - 10, 3, 1, gc); rectP(x, y - 7, 1, 2, gc);
+      if (!o.used && o.t > 0) { const n = Math.round(o.t / 2 * 24); for (let i = 0; i < n; i++) { const a = -Math.PI / 2 + i / 24 * 6.283; rectP(x + Math.cos(a) * 12, y - 10 + Math.sin(a) * 12, 1, 1, C.V2); } }
+    } else if (o.k === 'chest') {
+      const open = o.st === 2;
+      rectP(x - 7, y - 9, 14, 9, C.BR1); rectP(x - 7, y - (open ? 14 : 11), 14, 3, C.BR2); rectP(x - 1, y - 7, 2, 3, open ? C.YL : C.SV);
+      rectP(x - 7, y - 11, 14, 1, C.K); rectP(x - 8, y - 9, 1, 9, C.K); rectP(x + 7, y - 9, 1, 9, C.K);
+      if (o.st === 0) { rectP(x - 7, y - 6, 14, 1, C.SV); rectP(x - 3, y - 11, 1, 11, C.SV); rectP(x + 3, y - 11, 1, 11, C.SV); }
+      if (o.st === 1) ringP(o.x, o.y - 4, 12 + Math.sin(t * 6) * 2, C.R3, 2, t * 60, true);
+      if (open) for (let i = 0; i < 2; i++) rectP(x - 4 + rnd(0, 8), y - 16 - rnd(0, 6), 1, 1, C.YL);
+    } else if (o.k === 'smith') {
+      rectP(x - 7, y - 5, 14, 3, C.D3); rectP(x - 4, y - 2, 8, 2, C.D3); rectP(x - 8, y - 6, 16, 1, C.P2);   // anvil
+      const hx = x + 10, hy = y - 2;
+      rectP(hx - 3, hy - 12, 7, 10, C.BR1); rectP(hx - 2, hy - 15, 5, 4, C.OR); rectP(hx - 2, hy - 11, 5, 6, C.BR0); rectP(hx - 1, hy - 14, 1, 1, C.K); rectP(hx + 1, hy - 14, 1, 1, C.K);
+      const sw = ((t * 3) | 0) & 1; rectP(hx - 5 - (sw ? 2 : 0), hy - (sw ? 12 : 8), 2, 6, C.SV);
+      if (sw && !o.used) for (let i = 0; i < 2; i++) rectP(x - 4 + rnd(0, 6), y - 8 - rnd(0, 6), 1, 1, C.YL);
+    } else if (o.k === 'torch') {
+      rectP(x - 1, y - 14, 2, 14, C.BR1); rectP(x - 3, y - 16, 6, 2, C.D3);
+      if (o.used) sprA(M.fx_fire, t + o.id * 0.2, o.x, o.y - 16, false, false, true); else rectP(x - 1, y - 17, 2, 1, C.P1);
+    } else if (o.k === 'portal') {
+      if (o.used) continue;
+      for (let k = 0; k < 3; k++) ringP(o.x, o.y - 8, 6 + k * 3 + Math.sin(t * 4 + k) * 1.5, k & 1 ? C.V2 : C.B3, 1, t * (60 + k * 30), true);
+      rectP(x - 1, y - 9, 2, 2, C.CR);
+    } else if (o.k === 'fountain') {
+      rectP(x - 9, y - 4, 18, 5, C.P2); rectP(x - 8, y - 5, 16, 1, C.P3); rectP(x - 7, y - 4, 14, 3, o.used ? C.D3 : (fl ? C.B2 : C.B3));
+      if (!o.used) { rectP(x - 1, y - 10, 2, 6, C.B3); rectP(x - 1, y - 12 - fl, 2, 2, C.B4 || C.CR); }
+    }
+  }
 }
 
 /* ================================================================
@@ -3836,6 +4198,7 @@ function drawFloor() {
 }
 
 function drawEnemy(e) {
+  if (!onScreen(e.x, e.y, 40)) return;   // R9-2 culling
   const d = e.def, m = e.m;
   if (e.st === E_SPAWN) {
     sprA(M.telegraph, e.at, e.x, e.y - 4, false, false, true);
@@ -3941,21 +4304,22 @@ function insertSort() {
 
 function drawWorld() {
   const s = G.trauma * G.trauma * 4;
-  camX = s > 0.3 ? Math.round(rnd(-s, s)) : 0;
-  camY = s > 0.3 ? Math.round(rnd(-s, s)) : 0;
-  drawFloor();
+  camX = (s > 0.3 ? Math.round(rnd(-s, s)) : 0) + (BVIEW.on ? BVIEW.bx - Math.round(CAM.x) : 0);   // R9-2 camera
+  camY = (s > 0.3 ? Math.round(rnd(-s, s)) : 0) + (BVIEW.on ? BVIEW.by - Math.round(CAM.y) : 0);
+  if (BVIEW.on && WD.built) drawWorldFloor(); else drawFloor();
   // hazards
   for (let i = 0; i < HAZ.length; i++) { const h = HAZ[i]; if (h.on) sprA(M.fx_fire, h.t + i * 0.1, h.x, h.y, false, false, true); }
   // shadows
   for (let i = 0; i < ENEMIES.length; i++) {
     const e = ENEMIES[i];
-    if (!e.on || e.st === E_SPAWN || (e.st === E_DIE && e.at > 0.3)) continue;
+    if (!e.on || e.st === E_SPAWN || (e.st === E_DIE && e.at > 0.3) || !onScreen(e.x, e.y, 30)) continue;
     spr(M[e.def.sh], 0, e.x, e.y + 1, false, false, true);
   }
   if (H.st !== H_DEAD || H.at < 0.5) spr(M.shadow_hero, 0, H.x, H.y + 1, false, false, true);
   // orbs (R7: graded spoils stand in a light pillar of their grade colour)
   for (let i = 0; i < ORBS.length; i++) {
     const o = ORBS[i]; if (!o.on) continue;
+    if (!onScreen(o.x, o.y, 40) && !(o.k === 6 && o.val >= 4)) continue;
     if (o.life - o.t < 3 && !o.pull && (((G.time * 10) | 0) & 1)) continue;
     if (o.k === 6 || o.k === 7) { drawLoot(o, i); continue; }
     if (o.k === 8) { drawPieceOrb(o); continue; }
@@ -3970,6 +4334,7 @@ function drawWorld() {
     ringP(r.x, r.y, rr, r.col, 1, r.t * 60, true);
     if (rr > 6) ringP(r.x, r.y, rr - 2, r.col === C.B3 ? C.B2 : r.col === C.G3 ? C.G2 : C.CR, 2, r.t * 60, true);
   }
+  drawObjects();
   // actors (y-sorted)
   insertSort();
   for (let i = 0; i < sortN; i++) { const a = SORT[i]; if (a === H) drawHero(); else drawEnemy(a); }
@@ -4388,7 +4753,7 @@ function renderPause() {
   let h;
   if (UI.pauseView === 1) {
     h = '<div class="pmenu panel"><div class="h1">조작 · 가이드</div><div class="guide"><div class="cap">조작</div>';
-    for (let i = 0; i < 3; i++) h += '<div><b>' + (i + 1) + '</b>' + TUT_STEPS[i] + '</div>';
+    for (let i = 0; i < TUT_STEPS.length; i++) h += '<div><b>' + (i + 1) + '</b>' + TUT_STEPS[i] + '</div>';
     h += '<div class="cap">알아 두면 좋은 것</div>';
     for (const x of HINTS) h += '<div><b>' + x.c + '</b>' + x.s + '</div>';
     h += '</div><button class="btn gold" data-a="pback">닫기</button></div>';
@@ -4465,6 +4830,7 @@ function uiSync() {
   if (battle) syncHud();
   syncFx();
   syncR9();
+  syncWorld();
 }
 function syncHud() {
   const h = UI.hud;
@@ -4493,7 +4859,7 @@ function syncHud() {
   show('tut', tu);
   if (tu) {
     const ok = TUT.ok > 0, k = TUT.step + (ok ? 'k' : '');
-    if (h.tutk !== k) { h.tutk = k; $('tutn').textContent = (TUT.step + 1) + ' / 3'; $('tutq').textContent = ok ? '좋아요!' : TUT_STEPS[TUT.step]; $('tut').classList.toggle('ok', ok); }
+    if (h.tutk !== k) { h.tutk = k; $('tutn').textContent = (TUT.step + 1) + ' / ' + TUT_STEPS.length; $('tutq').textContent = ok ? '좋아요!' : TUT_STEPS[TUT.step]; $('tut').classList.toggle('ok', ok); }
   }
 }
 function syncFx() {
@@ -4670,6 +5036,8 @@ function uiAction(a, v, el) {
   if (a === 'pforge') { pauseToForge(); return; }
   if (a === 'tutskip') { tutEnd(true); return; }
   if (a === 'tfskip') { tfSkip(); return; }
+  if (a === 'objact') { objAct(+v); return; }
+  if (a === 'smith') { const o = OBJ.find(function (x) { return x.k === 'smith' && !x.used; }); if (o) smithBuy(o, +v); return; }
   if (a === 'ev') { eventChoose(+v, false); return; }
   if (a === 'fate') { fatePick(+v, false); return; }
   if (a === 'chest') { chestPull(); return; }
@@ -4743,6 +5111,43 @@ function syncR9() {
     if (!el._on) { el._on = true; el.style.display = 'block'; }
   }
 }
+
+/* ---------------- R9-2: minimap + one-line object prompt ---------------- */
+const MMU = { n: 0, ctx: null, big: 0, opKey: '' };
+function syncWorld() {
+  const run = G.state === ST_RUN;
+  const hud = $('hud'); if (!hud._wide) { hud._wide = true; hud.classList.add('wide'); }
+  // prompt
+  const n = run && !TF.on ? WD.near : null, op = $('op');
+  const k = n ? n.key : '';
+  if (MMU.opKey !== k) {
+    MMU.opKey = k;
+    if (n) {
+      op.children[0].textContent = n.s;
+      let h = ''; if (n.b) for (const b of n.b) h += '<button data-a="' + b[0] + '" data-v="' + b[1] + '"' + (b[0] === 'objact' ? ' class="red"' : '') + '>' + b[2] + '</button>';
+      op.children[1].innerHTML = h;
+    }
+    op.classList.toggle('on', !!n);
+  }
+  // minimap, redrawn every 3rd frame
+  if (MMU.big > 0) { MMU.big -= lastFrameMs / 1000; if (MMU.big <= 0) $('mm').classList.remove('big'); }
+  if (!run || (MMU.n++ % 3)) return;
+  const c = MMU.ctx || (MMU.ctx = $('mm').children[0].getContext('2d'));
+  const S = 152, sx = S / WORLD.w, sy = S / WORLD.h;
+  c.clearRect(0, 0, S, S);
+  c.fillStyle = 'rgba(255,255,255,.07)';
+  for (let i = 1; i < 3; i++) { c.fillRect(i * S / 3, 0, 1, S); c.fillRect(0, i * S / 3, S, 1); }
+  c.fillStyle = 'rgba(0,0,0,.6)'; c.fillRect(BRW.x0 * sx, BRW.y0 * sy, (BRW.x1 - BRW.x0) * sx, (BRW.y1 - BRW.y0) * sy);
+  c.strokeStyle = 'rgba(242,232,213,.45)'; c.lineWidth = 2; c.strokeRect(CAM.x * sx, CAM.y * sy, BVIEW.bw * sx, BVIEW.bh * sy);
+  for (const o of OBJ) { if (o.k === 'portal' && o.used) continue; c.globalAlpha = o.used ? 0.35 : 1; c.fillStyle = OBJ_CSS[o.k]; c.fillRect(o.x * sx - 4, o.y * sy - 4, 8, 8); }
+  c.globalAlpha = 1;
+  c.fillStyle = '#ff5050';
+  for (const e of ENEMIES) { if (!e.on || e.st === E_DIE) continue; if (e.def.boss) { c.fillRect(e.x * sx - 6, e.y * sy - 6, 12, 12); continue; } c.fillRect(e.x * sx - 2, e.y * sy - 2, 4, 4); }
+  if (COMP.on) { c.fillStyle = '#8ee6ff'; c.fillRect(COMP.x * sx - 3, COMP.y * sy - 3, 6, 6); }
+  c.fillStyle = '#ffe14d'; for (const p of AI.pins) { c.beginPath(); c.moveTo(p.x * sx, p.y * sy + 2); c.lineTo(p.x * sx - 6, p.y * sy - 10); c.lineTo(p.x * sx + 6, p.y * sy - 10); c.fill(); }
+  c.fillStyle = '#ffd166'; c.fillRect(H.x * sx - 5, H.y * sy - 5, 10, 10); c.strokeStyle = '#000'; c.lineWidth = 2; c.strokeRect(H.x * sx - 5, H.y * sy - 5, 10, 10);
+}
+$('mm').addEventListener('pointerdown', function (e) { e.preventDefault(); e.stopPropagation(); MMU.big = 2.5; $('mm').classList.add('big'); sfx('tick'); });
 
 /* ================================================================
    Main: input wiring (registered once), fixed-timestep loop, boot
@@ -4901,10 +5306,10 @@ window.__ff = {
   G: G, H: H, SLOT: SLOT, ENEMIES: ENEMIES, PARTS: PARTS, ORBS: ORBS, input: input, META: META,
   trySpin: trySpin, tryDash: tryDash, startWave: startWave, heroMeta: function () { const m = heroMeta(); return { name: Object.keys(META).find(function (k) { return META[k] === m; }), frame: animFrame(m, H.at) }; },
   start: function (tut) { if (!tut) MS.tutDone = true; resetRun(); },   // tests skip the first-run tutorial unless asked
-  TUT: TUT, HINT: HINT, SW: SW, TF: TF, COMP: COMP, AI: AI, BRAIN: BRAIN, tfStart: tfStart, tfBlade: tfBlade, tfEvolve: tfEvolve, tfMythic: tfMythic, tfWake: tfWake, tfSkip: tfSkip, startEvolve: startEvolve, compJoint: compJoint, pauseOpen: pauseOpen, tutEnd: tutEnd, hint: hint,
+  OBJ: OBJ, WD: WD, CAM: CAM, VIS: VIS, WORLD: WORLD, objAct: objAct, smithBuy: smithBuy, bonusEnter: bonusEnter, camSnap: camSnap, TUT: TUT, HINT: HINT, SW: SW, TF: TF, COMP: COMP, AI: AI, BRAIN: BRAIN, tfStart: tfStart, tfBlade: tfBlade, tfEvolve: tfEvolve, tfMythic: tfMythic, tfWake: tfWake, tfSkip: tfSkip, startEvolve: startEvolve, compJoint: compJoint, pauseOpen: pauseOpen, tutEnd: tutEnd, hint: hint,
   spawnMany: function (n) {
     let c = 0;
-    for (let i = 0; i < n; i++) { const e = spawnEnemy(i % 5, rnd(AR.x0, AR.x1), rnd(AR.y0, AR.y1 - 140), 0); if (e) { e.st = E_MOVE; c++; } }
+    for (let i = 0; i < n; i++) { const e = spawnEnemy(i % 5, rnd(VIS.x0, VIS.x1), rnd(VIS.y0, Math.max(VIS.y0 + 20, VIS.y1 - 140)), 0); if (e) { e.st = E_MOVE; c++; } }
     return c;
   },
   fps: function () { return fpsEMA; },

@@ -368,7 +368,7 @@ const nanCheck = () => {
     for (let t = 0; t < 5; t++) { await page.evaluate(t => window.__ff.tab(t), t); await page.waitForTimeout(120); await grab('tab' + t); }
     await page.evaluate(() => { const F = window.__ff; F.start(); F.god(true); F.offerPiece(2); });
     await page.waitForTimeout(400); await grab('battle');
-    await page.evaluate(() => { const F = window.__ff, A = F.AR; F.SLOT.bank = 5; F.checkBank(); F.dropLoot(F.H.x, F.H.y, 4, 'loot'); const o = F.dropLoot(A.x0 + 30, A.y0 + 40, 2, 'chest'); if (o) o.t = -99; });
+    await page.evaluate(() => { const F = window.__ff, A = F.VIS; F.SLOT.bank = 5; F.checkBank(); F.dropLoot(F.H.x, F.H.y, 4, 'loot'); const o = F.dropLoot(A.x0 + 30, A.y0 + 40, 2, 'chest'); if (o) o.t = -99; });
     await page.waitForTimeout(1500); await grab('loot');
     for (let k = 0; k < 3; k++) { await page.evaluate(() => { const F = window.__ff; F.G.ev = null; F.G.state = 1; F.openEvent(); }); await page.waitForTimeout(150); await grab('event' + k); }
     await page.evaluate(() => { const F = window.__ff; F.G.ev = null; F.G.state = 1; F.H.hp = 1; F.H.iT = 0; F.god(false); F.H.hp = 1; F.spawnMany(12); });
@@ -411,7 +411,7 @@ const nanCheck = () => {
     await page.evaluate(() => { const F = window.__ff; F.start(); F.god(true); F.spawnMany(10); });
     await page.waitForTimeout(500);
     const r = await page.evaluate(() => {
-      const F = window.__ff, A = F.AR, p = document.getElementById('slotp').getBoundingClientRect();
+      const F = window.__ff, A = F.VIS, p = document.getElementById('slotp').getBoundingClientRect();
       const reels = [...document.querySelectorAll('.reel')].map(e => { const b = e.getBoundingClientRect(); return [Math.round(b.width), Math.round(b.height)]; });
       const lo = F.worldToScreen(A.x0, A.y1), hi = F.worldToScreen(A.x1, A.y0), hero = F.worldToScreen(F.H.x, F.H.y);
       const sp = document.getElementById('spin').getBoundingClientRect();
