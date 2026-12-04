@@ -42,7 +42,7 @@ const G = {
   toast: { s: '', col: 'p', t: 0, icon: 'icon_gem' }, bossDie: 0, flashFull: false, burst: 0, deadT: 0, victory: false, victoryT: 0, goT: 0, debug: false,
   eid: 1, dashId: 1, alive: 0, best: lsGet('fatefoundry.best', null), newBest: false, bossRef: null,
   echoT: 0, echo: new Int8Array(3), stats: null, waveT: 0, spawnAcc: 0, lastBoom: 0, lastSpinT: -1,
-  dmg: new Float64Array(3), feverT: 0, feverAcc: 0, stormT: 0, chainT: 0, healKillT: 0, altarT: 0, riskT: 0, zoomT: 0, lootSlowT: 0,
+  dmg: new Float64Array(3), feverT: 0, feverAcc: 0, stormT: 0, chainT: 0, healKillT: 0, altarT: 0, riskT: 0, zoomT: 0, lootSlowT: 0, cards: [],
   pick: null, piece: null, pieceQ: 0, pieceNext: [], ev: null, evOrder: [0, 1, 2], evIdx: 0, absorbT: 0, combo: 0, comboT: 0
 };
 function newStats() { return { spins: 0, triples: 0, pairs: 0, jackpots: 0, tripleT: [], boomMax: 0, boomGaps: [], spinGap: 0, choices: 0, prompts: 0, pieces: 0, events: 0, evClosed: 0, fevers: 0, skullT: 0, loot: [0, 0, 0, 0, 0, 0] }; }
@@ -155,9 +155,9 @@ function resetRun() {
   G.time = 0; G.wave = 1; G.kills = 0; G.gold = 0; G.score = 0; G.hitstop = 0; G.trauma = 0; G.flash = 0;
   G.deadT = 0; G.victory = false; G.victoryT = 0; G.bossDie = 0; G.flashFull = false; G.burst = 0; G.goT = 0; G.newBest = false; G.bossRef = null; G.echoT = 0;
   G.banner.t = 99; G.toast.t = 99; G.stats = newStats(); G.dmg.fill(0);
-  G.waveT = 0; G.spawnAcc = 0; G.ct = 0; G.lastBoom = 0; G.lastTriT = 0; G.lastSpinT = -1; G.feverT = 0; G.feverAcc = 0; G.stormT = 0; G.stormN = 0; G.chainT = 0; G.healKillT = 0;
+  G.waveT = 0; G.spawnAcc = 0; G.ct = 0; G.lastBoom = 0; G.lastTriT = 0; G.lastSpinT = -1; G.lastGSpin = -1; G.feverT = 0; G.feverAcc = 0; G.stormT = 0; G.stormN = 0; G.chainT = 0; G.healKillT = 0;
   G.altarT = 0; G.riskT = 0; G.zoomT = 0; G.lootSlowT = 0; G.slowT = 0; G.pick = null; G.piece = null; G.pieceQ = 0; G.pieceNext.length = 0; G.ev = null;
-  G.evOrder = shuffleEvents(); G.evIdx = 0; G.combo = 0; G.comboT = 0; G.gobPending = 0; G.raidT = 0; G.raidWarn = 0; G.lootShow = null; G.triBig = null; G.multPop = 0; G.nearT = 0; G.reelHi = null;
+  G.evOrder = shuffleEvents(); G.evIdx = 0; G.combo = 0; G.comboT = 0; G.gobPending = 0; G.raidT = 0; G.raidWarn = 0; G.lootShow = null; G.cards = []; G.triBig = null; G.multPop = 0; G.nearT = 0; G.reelHi = null;
   clearPool(MINIONS);
   H.x = 97; H.y = 200; H.cls = 'wanderer'; H.def = CLASSES.wanderer; H.mhp = H.def.hp; H.hp = H.mhp; H.shield = 0;
   H.face = 1; H.dir = 0; H.st = H_IDLE; H.at = 0; H.atkCd = 0.4; H.iT = 0; H.flash = 0; H.dashT = 0; H.dashCd = 0;
@@ -894,7 +894,7 @@ function collectOrb(o) {
     for (let i = 0; i < 16; i++) { const a = i / 16 * 6.28; particle(H.x + Math.cos(a) * 26, H.y - 7 + Math.sin(a) * 20, -Math.cos(a) * 50, -Math.sin(a) * 40, 0, 0.5, C.V2, 1); }
   } else if (o.k === 5) { gaugeAdd(100); toast('피버 구슬 · 스핀 +1', 'p', 'icon_star'); sfx('variant'); }
   else if (o.k === 6) { lootGet(o.val, o.x, o.y); }
-  else if (o.k === 7) { const g = Math.max(o.val, rollGrade(o.val)); toast(GRADES[g].n + ' 상자 열림', GRADES[g].c, 'icon_gem'); lootGet(g, o.x, o.y); }
+  else if (o.k === 7) { const g = Math.max(o.val, rollGrade(o.val)); lootGet(g, o.x, o.y, true); }
   else if (o.k === 8) { offerPiece(o.ab); }
   if (G.combo >= 3) G.comboShow = 0.6;
 }
@@ -1075,11 +1075,12 @@ function endRun(victory) {
 
 function update(dt) {
   G.time += dt;
+  const rdt = dt;
   updateSlotTitleFx(dt);
   metaStateGuard();
   if (G.slowT > 0) { G.slowT -= dt; dt *= 0.3; }
   else if (G.lootSlowT > 0) { G.lootSlowT -= dt; dt *= 0.5; }
-  if (G.lootShow) { G.lootShow.t += dt; if (G.lootShow.t > 3.2) G.lootShow = null; }
+  for (let i = G.cards.length - 1; i >= 0; i--) { G.cards[i].t += rdt; if (G.cards[i].t > 1.2) G.cards.splice(i, 1); }
   if (G.triBig) { G.triBig.t += dt; if (G.triBig.t > 1.4) G.triBig = null; }
   if (G.spinPop > 0) G.spinPop -= dt;
   if (G.powerUpT > 0) G.powerUpT -= dt;

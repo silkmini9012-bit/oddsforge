@@ -11,6 +11,7 @@
 html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:var(--bg);overscroll-behavior:none}
 body{position:fixed;inset:0;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;
 font-family:system-ui,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;color:var(--tx);word-break:keep-all}
+#cvw{position:absolute;inset:0;overflow:hidden}
 #c{position:absolute;display:block;image-rendering:pixelated;image-rendering:crisp-edges;touch-action:none}
 #app{position:absolute;inset:0;pointer-events:none;overflow:hidden}
 button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
@@ -138,70 +139,79 @@ background:radial-gradient(ellipse 55% 38% at 50% 64%,rgba(122,92,255,.22),trans
 .boss .t em.on{display:inline-block;animation:pulse .6s infinite}
 .boss .bar{margin-top:4px;height:7px;background:rgba(11,10,15,.85)}
 .boss .bar i{background:linear-gradient(90deg,var(--bl),#ff8a5b)}
-#dash{pointer-events:auto;position:absolute;right:12px;bottom:calc(34% + 12px);width:68px;height:68px;border-radius:50%;border:3px solid #8ee6ff;background:rgba(13,42,74,.78);display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:900;color:#8ee6ff;box-sizing:border-box;touch-action:none;overflow:hidden;box-shadow:0 3px 0 #000}
+#dash{pointer-events:auto;position:absolute;right:12px;bottom:calc(var(--pb) + 16px);width:68px;height:68px;border-radius:50%;border:3px solid #8ee6ff;background:rgba(13,42,74,.78);display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:900;color:#8ee6ff;box-sizing:border-box;touch-action:none;overflow:hidden;box-shadow:0 3px 0 #000;transition:bottom .18s}
+#hud.big #dash{bottom:calc(var(--pb) + 86px)}
 #dash .cd{position:absolute;inset:0;border-radius:50%}
 #dash span{position:relative}
 #dash.off{border-color:var(--ln);color:var(--dm)}
-/* ---------- R7 slot panel (bottom 34%) ---------- */
-#slotp{pointer-events:auto;position:absolute;left:0;right:0;bottom:0;height:34%;box-sizing:border-box;padding:7px 10px calc(8px + var(--sab));background:linear-gradient(#211b2b,#120f17 60%);border-top:2px solid #4a3d66;display:flex;flex-direction:column;gap:6px;touch-action:none;transition:border-color .2s}
+/* ---------- R8 slim slot bar (bottom 15%, min 104px); grows for a triple then returns ---------- */
+#hud{--pb:max(15dvh,104px)}
+#slotp{pointer-events:auto;position:absolute;left:0;right:0;bottom:0;height:var(--pb);box-sizing:border-box;padding:4px 8px calc(6px + var(--sab));background:linear-gradient(#211b2b,#120f17 60%);border-top:2px solid #4a3d66;display:flex;flex-direction:column;justify-content:flex-end;gap:5px;touch-action:none;transition:height .18s ease-out,border-color .2s}
+#hud.big #slotp{height:calc(var(--pb) + 70px);border-top-color:var(--au);box-shadow:0 -6px 24px rgba(255,209,102,.45)}
 #slotp.fev{animation:fev .5s linear infinite}
 @keyframes fev{0%{border-top-color:#ff6b6b}33%{border-top-color:#ffd166}66%{border-top-color:#6ff2b0}100%{border-top-color:#7a5cff}}
-.sp-top{flex:none;display:flex;align-items:center;gap:8px;height:18px}
-.bank{display:flex;gap:2px;align-items:center;font-size:11px;font-weight:800;color:#c9b8ff}
-.bank i{width:6px;height:11px;border-radius:2px;background:var(--ln);margin-left:1px}.bank i.f{background:#a68cff;box-shadow:0 0 4px #a68cff}
-.gzb{flex:1;height:10px;border-radius:5px;background:#0b0a0f;border:1px solid var(--ln);overflow:hidden}
+.sp-top{flex:none;display:flex;align-items:center;gap:7px;height:22px}
+#auto{flex:none;height:22px;padding:0 9px 0 6px;border-radius:11px;border:1.5px solid var(--ln);background:#0b0a0f;display:flex;align-items:center;gap:5px;font-size:12px;font-weight:900;color:var(--dm)}
+#auto i{width:20px;height:11px;border-radius:6px;background:var(--ln);position:relative}
+#auto i::after{content:'';position:absolute;left:1px;top:1px;width:9px;height:9px;border-radius:50%;background:#8d84a0;transition:left .15s}
+#auto.on{border-color:var(--mi);color:var(--mi)}#auto.on i{background:#1f6b4a}#auto.on i::after{left:10px;background:var(--mi)}
+.bank{flex:none;display:flex;gap:2px;align-items:center;font-size:11px;font-weight:800;color:#c9b8ff}
+.bank i{width:5px;height:11px;border-radius:2px;background:var(--ln);margin-left:1px}.bank i.f{background:#a68cff;box-shadow:0 0 4px #a68cff}
+.gzb{flex:1;min-width:0;position:relative;height:16px;border-radius:8px;background:#0b0a0f;border:1px solid var(--ln);overflow:hidden}
 .gzb i{display:block;height:100%;width:0;background:linear-gradient(90deg,#b8860b,#ffd166)}
-.moms{display:flex;gap:3px}.moms i{width:13px;height:13px;border-radius:50%;border:2px solid var(--ln);box-sizing:border-box}.moms i.f{background:var(--au);border-color:#fff6;box-shadow:0 0 6px rgba(255,209,102,.8)}
-.reels{flex:1;min-height:90px;display:grid;grid-template-columns:repeat(3,1fr);gap:7px;position:relative}
-.reel{position:relative;border-radius:12px;background:#08070b;border:2px solid #3a3150;overflow:hidden;box-shadow:inset 0 8px 10px rgba(0,0,0,.8),inset 0 -8px 10px rgba(0,0,0,.8);transition:border-color .15s}
+.gzb span{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:10.5px;font-weight:900;color:#fff;text-shadow:0 1px 0 #000,0 0 3px #000;white-space:nowrap}
+.moms{flex:none;display:flex;gap:3px}.moms i{width:12px;height:12px;border-radius:50%;border:2px solid var(--ln);box-sizing:border-box}.moms i.f{background:var(--au);border-color:#fff6;box-shadow:0 0 6px rgba(255,209,102,.8)}
+.sp-row{flex:none;display:flex;gap:6px;height:clamp(64px,calc(var(--pb) - 46px),72px)}
+.reels{flex:1;min-width:0;display:grid;grid-template-columns:repeat(3,1fr);gap:6px;position:relative}
+.reel{position:relative;border-radius:10px;background:#08070b;border:2px solid #3a3150;overflow:hidden;box-shadow:inset 0 6px 8px rgba(0,0,0,.8),inset 0 -6px 8px rgba(0,0,0,.8);transition:border-color .15s}
 .strip{position:absolute;left:0;right:0;top:0;will-change:transform}
-.sc{display:flex;align-items:center;justify-content:center;box-sizing:border-box;padding-top:16px}
-.lbl{position:absolute;left:2px;right:2px;top:4px;height:20px;line-height:20px;text-align:center;font-size:13px;font-weight:900;color:#fff;text-shadow:0 1px 0 #000,0 0 4px #000,0 0 2px #000;white-space:nowrap;overflow:hidden;z-index:2}
+.sc{display:flex;align-items:flex-start;justify-content:center;box-sizing:border-box;padding-top:25px}
+.rh{position:absolute;left:0;right:0;top:0;z-index:2;padding:2px 2px 1px;text-align:center;background:linear-gradient(rgba(8,7,11,.96),rgba(8,7,11,.75));pointer-events:none}
+.rh b{display:block;font-size:12.5px;font-weight:900;color:#fff;line-height:13px}
+.rh span{display:block;font-size:10px;font-weight:800;color:var(--au);line-height:11px;white-space:nowrap;overflow:hidden;letter-spacing:-.03em}
+.lbl{position:absolute;left:3px;right:3px;bottom:2px;height:14px;line-height:14px;border-radius:5px;background:rgba(11,10,15,.8);text-align:center;font-size:10.5px;font-weight:900;color:#fff;white-space:nowrap;overflow:hidden;z-index:2}
 .lbl:empty{display:none}
 .reel.hit{border-color:var(--au);box-shadow:inset 0 0 18px rgba(255,209,102,.35),0 0 10px rgba(255,209,102,.4)}
 .reel.hit .lbl{color:var(--au)}
 .reel.tri{border-color:#fff;box-shadow:inset 0 0 24px rgba(255,255,255,.45),0 0 16px rgba(255,209,102,.9)}
 .reel.near{border-color:#ff7b7b;animation:near .15s linear infinite}
 @keyframes near{50%{border-color:var(--au)}}
-.reel.pick{border-color:#8ee6ff;animation:pickp .7s ease-in-out infinite}
-.reel.pick .lbl{color:#8ee6ff}
-@keyframes pickp{50%{box-shadow:inset 0 0 18px rgba(142,230,255,.5),0 0 12px rgba(142,230,255,.7)}}
 .reel.hi{border-color:#8ee6ff;box-shadow:0 0 16px rgba(142,230,255,.9)}
-#trib{position:absolute;left:-4px;right:-4px;top:50%;transform:translateY(-50%);z-index:4;display:none;text-align:center;pointer-events:none}
-#trib.on{display:block;animation:tribi .35s cubic-bezier(.2,1.6,.4,1)}
-#trib b{display:inline-block;padding:4px 16px;border-radius:12px;background:rgba(11,10,15,.82);border:2px solid var(--au);font-size:26px;font-weight:900;color:var(--au);text-shadow:0 2px 0 #3a0d12,0 0 12px rgba(255,209,102,.8)}
+#trib{position:absolute;left:8px;right:8px;top:8px;z-index:4;display:none;text-align:center;pointer-events:none}
+#hud.big #trib{display:block;animation:tribi .35s cubic-bezier(.2,1.6,.4,1)}
+#trib b{display:inline-block;padding:2px 16px;border-radius:12px;background:rgba(11,10,15,.82);border:2px solid var(--au);font-size:26px;font-weight:900;color:var(--au);text-shadow:0 2px 0 #3a0d12,0 0 12px rgba(255,209,102,.8)}
 #trib small{display:block;font-size:12px;font-weight:800;color:#fff;margin-top:2px;text-shadow:0 1px 0 #000}
-@keyframes tribi{from{transform:translateY(-50%) scale(2.2);opacity:0}to{transform:translateY(-50%) scale(1);opacity:1}}
-.sp-bot{flex:none;display:flex;align-items:stretch;gap:8px;height:54px}
-.inf{flex:none;width:58px;display:flex;flex-direction:column;align-items:center;justify-content:center;border-radius:10px;background:rgba(11,10,15,.6);border:1px solid var(--ln)}
-.inf b{font-size:16px;font-weight:900;color:var(--au);line-height:1.1}
-.inf span{font-size:10.5px;font-weight:700;color:var(--dm)}
-#spin{flex:1;position:relative;border-radius:14px;background:linear-gradient(#ffe08f,#ffd166 45%,#e0a43a);color:#2a1a08;box-shadow:0 4px 0 #8a5a20,inset 0 -2px 0 rgba(0,0,0,.15);font-size:21px;font-weight:900;display:flex;align-items:center;justify-content:center;gap:8px;touch-action:none}
-#spin .ct{min-width:28px;height:28px;padding:0 4px;box-sizing:border-box;border-radius:14px;background:#2a1a08;color:var(--au);font-size:15px;display:flex;align-items:center;justify-content:center}
-#spin.off{filter:grayscale(.85) brightness(.6);box-shadow:0 4px 0 #000}
+@keyframes tribi{from{transform:scale(2.2);opacity:0}to{transform:scale(1);opacity:1}}
+#spin{flex:none;width:62px;position:relative;border-radius:12px;background:linear-gradient(#ffe08f,#ffd166 45%,#e0a43a);color:#2a1a08;box-shadow:0 3px 0 #8a5a20,inset 0 -2px 0 rgba(0,0,0,.15);font-size:15px;font-weight:900;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;touch-action:none;padding:0}
+#spin .ct{min-width:24px;height:22px;padding:0 4px;box-sizing:border-box;border-radius:11px;background:#2a1a08;color:var(--au);font-size:13px;display:flex;align-items:center;justify-content:center}
+#spin.off{filter:grayscale(.85) brightness(.6);box-shadow:0 3px 0 #000}
+#spin.auto{background:#15121c;color:var(--mi);box-shadow:0 3px 0 #000;border:1.5px solid #1f6b4a;filter:none}
+#spin.auto .ct{background:#0b0a0f;color:var(--au)}
 #spin.ready{animation:glow 1.1s ease-in-out infinite}
 #spin.pop .ct{animation:pop .5s}
 #spin:active{transform:translateY(3px);box-shadow:0 1px 0 #8a5a20}
-@keyframes glow{50%{box-shadow:0 4px 0 #8a5a20,0 0 22px rgba(255,209,102,.85)}}
-#mult{position:absolute;left:50%;top:-13px;transform:translateX(-50%);padding:2px 10px;border-radius:999px;background:#0d2a1e;border:1.5px solid var(--mi);color:var(--mi);font-size:12px;font-weight:900;display:none;white-space:nowrap}
+@keyframes glow{50%{box-shadow:0 3px 0 #8a5a20,0 0 22px rgba(255,209,102,.85)}}
+#mult{position:absolute;left:50%;top:-13px;transform:translateX(-50%);padding:2px 10px;border-radius:999px;background:#0d2a1e;border:1.5px solid var(--mi);color:var(--mi);font-size:12px;font-weight:900;display:none;white-space:nowrap;z-index:5}
 #mult.on{display:block}#mult.pop{animation:pop .5s}
-/* prompts that sit just above the panel (never pause the battle) */
-.ask{pointer-events:auto;position:absolute;left:8px;right:90px;display:none;flex-direction:column;gap:5px;padding:7px 10px 8px;border-radius:12px;background:rgba(16,14,22,.94);border:1.5px solid #8ee6ff;box-shadow:0 3px 0 #000}
-.ask.on{display:flex;animation:ban .2s ease-out}
-.ask .q{display:flex;align-items:center;gap:8px;font-size:13.5px;font-weight:800;color:#fff}
-.ask .q b{color:#8ee6ff}
-.ask .tbar{height:4px;border-radius:2px;background:#0b0a0f;overflow:hidden}.ask .tbar i{display:block;height:100%;background:#8ee6ff}
-#pc{bottom:calc(34% + 8px)}
-#fp{bottom:calc(34% + 8px);border-color:var(--au)}
-#fp .q b{color:var(--au)}#fp .tbar i{background:var(--au)}
-#fp.both{bottom:calc(34% + 84px)}
-.fps{display:grid;grid-template-columns:repeat(5,1fr);gap:5px}
-.fps button{height:52px;border-radius:10px;background:#0b0a0f;border:1.5px solid var(--ln);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;font-size:11.5px;font-weight:800}
-.fps button:active{transform:translateY(2px);border-color:var(--au)}
+/* R8 loot: floor name labels (grade colour + icon + name) and pickup cards above the bar */
+#gl{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+#gl div{position:absolute;left:0;top:0;display:none;align-items:center;gap:3px;padding:1px 6px 1px 3px;border-radius:7px;border:1.5px solid;background:rgba(11,10,15,.86);font-size:11px;font-weight:900;color:#fff;white-space:nowrap;will-change:transform}
+#gl div b{font-weight:900}
+#lcards{position:absolute;left:8px;right:92px;bottom:calc(var(--pb) + 18px);display:flex;gap:6px;pointer-events:none;transition:bottom .18s}
+#hud.big #lcards{bottom:calc(var(--pb) + 88px)}
+.lcd{flex:0 1 auto;max-width:100%;min-width:0;display:flex;align-items:center;gap:5px;padding:4px 7px 4px 4px;border-radius:10px;border:2px solid;background:rgba(11,10,15,.92);box-shadow:0 3px 0 #000;animation:lcdi .2s ease-out}
+.lcd .ic{flex:none;width:26px;height:26px;overflow:hidden;border-radius:6px;background:#0b0a0f;display:flex;align-items:center;justify-content:center}
+.lcd .ic .sm{transform:scale(.75);flex:none}
+.lcd .tx{min-width:0;display:flex;flex-direction:column}
+.lcd .nm{font-size:12.5px;letter-spacing:-.03em;font-weight:900;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lcd .nm b{margin-right:3px}
+.lcd .ef{font-size:10.5px;letter-spacing:-.03em;font-weight:700;color:#cfc6dd;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lcd:first-child:nth-last-child(2),.lcd:last-child:nth-child(2){flex:1 1 0;max-width:calc(50% - 3px)}
+@keyframes lcdi{from{transform:translateY(8px);opacity:0}to{transform:none;opacity:1}}
 /* flying symbols (reel -> target) */
 .fly{position:absolute;left:0;top:0;display:none;pointer-events:none;z-index:15;filter:drop-shadow(0 0 4px rgba(255,209,102,.9))}
 /* event overlay (arena area) */
-#evt{pointer-events:auto;position:absolute;left:0;right:0;top:0;height:66%;display:none;align-items:center;justify-content:center;padding:0 14px;box-sizing:border-box}
+#evt{pointer-events:auto;position:absolute;left:0;right:0;top:0;bottom:var(--pb);display:none;align-items:center;justify-content:center;padding:0 14px;box-sizing:border-box}
 #evt.on{display:flex}
 .evb{width:100%;max-width:340px;display:flex;flex-direction:column;gap:10px;padding:16px 14px 12px;box-sizing:border-box;background:rgba(22,19,28,.96);text-align:center;animation:ban .25s ease-out}
 .evb .h1{font-size:24px;color:var(--au)}
@@ -214,12 +224,6 @@ background:radial-gradient(ellipse 55% 38% at 50% 64%,rgba(122,92,255,.22),trans
 .wheel span.on{background:#3a3020;border-color:#fff;box-shadow:0 0 12px rgba(255,209,102,.9)}
 .evb .two{margin-top:0;grid-template-columns:1fr 1fr}
 /* loot presentation (hero+) */
-#lootc{position:absolute;left:0;right:0;top:20%;display:none;justify-content:center;pointer-events:none;z-index:12}
-#lootc.on{display:flex}
-#lootc .lc{min-width:200px;padding:12px 22px 14px;border-radius:16px;background:rgba(11,10,15,.9);border:3px solid;text-align:center;animation:tribi2 .4s cubic-bezier(.2,1.6,.4,1)}
-#lootc .g{font-size:30px;font-weight:900;text-shadow:0 2px 0 #000,0 0 18px currentColor}
-#lootc .n{font-size:15px;font-weight:800;color:#fff;margin-top:4px}
-#lootc .lc.m5{animation:tribi2 .4s cubic-bezier(.2,1.6,.4,1),myth .3s linear .4s infinite}
 @keyframes tribi2{from{transform:scale(2.4);opacity:0}to{transform:none;opacity:1}}
 @keyframes myth{50%{box-shadow:0 0 30px #ff6b6b}}
 /* forge: next unlock / chest / daily / unlock cut-in */
@@ -268,7 +272,7 @@ background:radial-gradient(ellipse 55% 38% at 50% 64%,rgba(122,92,255,.22),trans
 </style>
 </head>
 <body>
-<canvas id="c" width="195" height="422"></canvas>
+<div id="cvw"><canvas id="c" width="195" height="422"></canvas></div>
 <div id="app">
   <div id="title" class="ly" data-a="title"><div class="logo">《운명의 주조장》</div><div class="sub">운명을 주조하라</div><div class="tap">탭하여 시작</div><button id="snd" class="sndb" data-a="snd"></button></div>
   <div id="hub" class="ly">
@@ -281,23 +285,24 @@ background:radial-gradient(ellipse 55% 38% at 50% 64%,rgba(122,92,255,.22),trans
     <div class="tr"><div class="sl num" id="hsl"></div><div class="pw num" id="hpw"></div></div>
     <div class="boss" id="boss"><div class="t"><span>심연의 폭군</span><em id="enr"></em></div><div class="bar"><i id="bossf"></i></div></div>
     <button id="dash"><div class="cd" id="dcd"></div><span>회피</span></button>
+    <div id="gl"></div>
     <div id="slotp">
       <div id="mult" class="num"></div>
-      <div class="sp-top"><div class="bank" id="bank">운명<i></i><i></i><i></i><i></i><i></i></div><div class="gzb"><i id="gzf"></i></div><div class="moms" id="moms"></div></div>
+      <div id="trib"><b></b><small></small></div>
+      <div class="sp-top"><button id="auto" class="on"><i></i><span>자동</span></button><div class="bank" id="bank">운명<i></i><i></i><i></i><i></i><i></i></div><div class="gzb"><i id="gzf"></i><span id="pity"></span></div><div class="moms" id="moms"></div></div>
+      <div class="sp-row">
       <div class="reels" id="reels">
-        <div class="reel" data-a="reelk" data-v="0"><div class="strip"><div class="sc"></div><div class="sc"></div><div class="sc"></div></div><div class="lbl"></div></div>
-        <div class="reel" data-a="reelk" data-v="1"><div class="strip"><div class="sc"></div><div class="sc"></div><div class="sc"></div></div><div class="lbl"></div></div>
-        <div class="reel" data-a="reelk" data-v="2"><div class="strip"><div class="sc"></div><div class="sc"></div><div class="sc"></div></div><div class="lbl"></div></div>
-        <div id="trib"><b></b><small></small></div>
+        <div class="reel" data-a="reelk" data-v="0"><div class="strip"><div class="sc"></div><div class="sc"></div><div class="sc"></div></div><div class="rh"><b></b><span></span></div><div class="lbl"></div></div>
+        <div class="reel" data-a="reelk" data-v="1"><div class="strip"><div class="sc"></div><div class="sc"></div><div class="sc"></div></div><div class="rh"><b></b><span></span></div><div class="lbl"></div></div>
+        <div class="reel" data-a="reelk" data-v="2"><div class="strip"><div class="sc"></div><div class="sc"></div><div class="sc"></div></div><div class="rh"><b></b><span></span></div><div class="lbl"></div></div>
       </div>
-      <div class="sp-bot"><div class="inf"><b class="num" id="tri3"></b><span>트리플</span></div><button id="spin"><span>돌리기</span><span class="ct num" id="sct"></span></button><div class="inf"><b class="num" id="pity"></b><span>확정까지</span></div></div>
+      <button id="spin"><span>돌리기</span><span class="ct num" id="sct"></span></button>
+      </div>
     </div>
-    <div id="pc" class="ask"><div class="q" id="pcq"></div><div class="tbar"><i id="pcb"></i></div></div>
-    <div id="fp" class="ask"><div class="q"><span>운명 확정 · <b>원하는 트리플</b>을 고르세요</span></div><div class="fps" id="fps"></div><div class="tbar"><i id="fpb"></i></div></div>
-    <div id="lootc"><div class="lc"><div class="g"></div><div class="n"></div></div></div>
+    <div id="lcards"></div>
     <div id="evt"></div>
   </div>
-  <div id="unl" class="ly ov"></div>
+  <div id="unl" class="ly ov" data-a="unlclose"></div>
   <div id="decide" class="ly ov"></div>
   <div id="result" class="ly ov"></div>
   <div id="fx" class="ly on"><div class="fly"></div><div class="fly"></div><div class="fly"></div><div class="fly"></div><div class="fly"></div><div class="fly"></div><div id="ban"><div class="b1"></div><div class="b2"></div></div><div id="toast"></div></div>
@@ -323,13 +328,14 @@ const C = {
   K: 0, D1: 1, D2: 2, D3: 3, P1: 4, P2: 5, P3: 6, L1: 7, L2: 8, CR: 9, R0: 10, R1: 11, R2: 12, R3: 13, OR: 14, YL: 15,
   V2: 16, V1: 17, G1: 18, G2: 19, G3: 20, B0: 21, B1: 22, B2: 23, B3: 24, BR0: 25, BR1: 26, BR2: 27, BR3: 28, M1: 29, PK: 30, SV: 31
 };
-// play field bounds (feet positions). R7: the battle shows a zoomed window (top 66% of the screen,
+// play field bounds (feet positions). R7/R8: the battle shows a zoomed window (everything above the slim slot bar,
 // 15% bigger sprites); the arena is recomputed from that window in resize() (layoutArena).
 const AR = { x0: 16, y0: 44, x1: 179, y1: 252 };
 const HAR = { x0: 24, y0: 52, x1: 171, y1: 244 };  // hero is clamped 8px inside the arena
 const SAR = { x0: 22, y0: 48, x1: 173, y1: 242 };  // spawn rect
 const ARENA_TOP = 24, ARENA_BOT = 422;
-const PANEL_FR = 0.34, BATTLE_ZOOM = 1.15;          // slot panel = bottom 34% of the screen
+const PANEL_FR = 0.15, PANEL_MIN = 104, BATTLE_ZOOM = 1.15;   // R8 slim slot bar = bottom 15% (min 104 css px)
+function panelPx(ch) { return Math.max(ch * PANEL_FR, PANEL_MIN); }
 // battle window into the 195x422 view buffer: source rect (bx,by,bw,bh) in virtual px
 const BVIEW = { on: false, bx: 13, by: 18, bw: 170, bh: 243, s: 2.3 };
 function layoutArena() {
@@ -363,7 +369,7 @@ function resize() {
   const kz = Math.round(sb * DPR);
   if (kz >= s * DPR * 1.1 && kz <= s * DPR * 1.3) sb = kz / DPR;
   else { const ku = Math.ceil(s * DPR * 1.1); if (ku <= s * DPR * 1.3) sb = ku / DPR; }
-  const arenaCss = ch * (1 - PANEL_FR);
+  const arenaCss = ch - panelPx(ch);
   BVIEW.s = sb;
   BVIEW.bw = Math.min(VW, Math.ceil(cw / sb));
   BVIEW.bx = Math.max(0, Math.round(VW / 2 - BVIEW.bw / 2));
@@ -870,7 +876,7 @@ const G = {
   toast: { s: '', col: 'p', t: 0, icon: 'icon_gem' }, bossDie: 0, flashFull: false, burst: 0, deadT: 0, victory: false, victoryT: 0, goT: 0, debug: false,
   eid: 1, dashId: 1, alive: 0, best: lsGet('fatefoundry.best', null), newBest: false, bossRef: null,
   echoT: 0, echo: new Int8Array(3), stats: null, waveT: 0, spawnAcc: 0, lastBoom: 0, lastSpinT: -1,
-  dmg: new Float64Array(3), feverT: 0, feverAcc: 0, stormT: 0, chainT: 0, healKillT: 0, altarT: 0, riskT: 0, zoomT: 0, lootSlowT: 0,
+  dmg: new Float64Array(3), feverT: 0, feverAcc: 0, stormT: 0, chainT: 0, healKillT: 0, altarT: 0, riskT: 0, zoomT: 0, lootSlowT: 0, cards: [],
   pick: null, piece: null, pieceQ: 0, pieceNext: [], ev: null, evOrder: [0, 1, 2], evIdx: 0, absorbT: 0, combo: 0, comboT: 0
 };
 function newStats() { return { spins: 0, triples: 0, pairs: 0, jackpots: 0, tripleT: [], boomMax: 0, boomGaps: [], spinGap: 0, choices: 0, prompts: 0, pieces: 0, events: 0, evClosed: 0, fevers: 0, skullT: 0, loot: [0, 0, 0, 0, 0, 0] }; }
@@ -983,9 +989,9 @@ function resetRun() {
   G.time = 0; G.wave = 1; G.kills = 0; G.gold = 0; G.score = 0; G.hitstop = 0; G.trauma = 0; G.flash = 0;
   G.deadT = 0; G.victory = false; G.victoryT = 0; G.bossDie = 0; G.flashFull = false; G.burst = 0; G.goT = 0; G.newBest = false; G.bossRef = null; G.echoT = 0;
   G.banner.t = 99; G.toast.t = 99; G.stats = newStats(); G.dmg.fill(0);
-  G.waveT = 0; G.spawnAcc = 0; G.ct = 0; G.lastBoom = 0; G.lastTriT = 0; G.lastSpinT = -1; G.feverT = 0; G.feverAcc = 0; G.stormT = 0; G.stormN = 0; G.chainT = 0; G.healKillT = 0;
+  G.waveT = 0; G.spawnAcc = 0; G.ct = 0; G.lastBoom = 0; G.lastTriT = 0; G.lastSpinT = -1; G.lastGSpin = -1; G.feverT = 0; G.feverAcc = 0; G.stormT = 0; G.stormN = 0; G.chainT = 0; G.healKillT = 0;
   G.altarT = 0; G.riskT = 0; G.zoomT = 0; G.lootSlowT = 0; G.slowT = 0; G.pick = null; G.piece = null; G.pieceQ = 0; G.pieceNext.length = 0; G.ev = null;
-  G.evOrder = shuffleEvents(); G.evIdx = 0; G.combo = 0; G.comboT = 0; G.gobPending = 0; G.raidT = 0; G.raidWarn = 0; G.lootShow = null; G.triBig = null; G.multPop = 0; G.nearT = 0; G.reelHi = null;
+  G.evOrder = shuffleEvents(); G.evIdx = 0; G.combo = 0; G.comboT = 0; G.gobPending = 0; G.raidT = 0; G.raidWarn = 0; G.lootShow = null; G.cards = []; G.triBig = null; G.multPop = 0; G.nearT = 0; G.reelHi = null;
   clearPool(MINIONS);
   H.x = 97; H.y = 200; H.cls = 'wanderer'; H.def = CLASSES.wanderer; H.mhp = H.def.hp; H.hp = H.mhp; H.shield = 0;
   H.face = 1; H.dir = 0; H.st = H_IDLE; H.at = 0; H.atkCd = 0.4; H.iT = 0; H.flash = 0; H.dashT = 0; H.dashCd = 0;
@@ -1722,7 +1728,7 @@ function collectOrb(o) {
     for (let i = 0; i < 16; i++) { const a = i / 16 * 6.28; particle(H.x + Math.cos(a) * 26, H.y - 7 + Math.sin(a) * 20, -Math.cos(a) * 50, -Math.sin(a) * 40, 0, 0.5, C.V2, 1); }
   } else if (o.k === 5) { gaugeAdd(100); toast('피버 구슬 · 스핀 +1', 'p', 'icon_star'); sfx('variant'); }
   else if (o.k === 6) { lootGet(o.val, o.x, o.y); }
-  else if (o.k === 7) { const g = Math.max(o.val, rollGrade(o.val)); toast(GRADES[g].n + ' 상자 열림', GRADES[g].c, 'icon_gem'); lootGet(g, o.x, o.y); }
+  else if (o.k === 7) { const g = Math.max(o.val, rollGrade(o.val)); lootGet(g, o.x, o.y, true); }
   else if (o.k === 8) { offerPiece(o.ab); }
   if (G.combo >= 3) G.comboShow = 0.6;
 }
@@ -1903,11 +1909,12 @@ function endRun(victory) {
 
 function update(dt) {
   G.time += dt;
+  const rdt = dt;
   updateSlotTitleFx(dt);
   metaStateGuard();
   if (G.slowT > 0) { G.slowT -= dt; dt *= 0.3; }
   else if (G.lootSlowT > 0) { G.lootSlowT -= dt; dt *= 0.5; }
-  if (G.lootShow) { G.lootShow.t += dt; if (G.lootShow.t > 3.2) G.lootShow = null; }
+  for (let i = G.cards.length - 1; i >= 0; i--) { G.cards[i].t += rdt; if (G.cards[i].t > 1.2) G.cards.splice(i, 1); }
   if (G.triBig) { G.triBig.t += dt; if (G.triBig.t > 1.4) G.triBig = null; }
   if (G.spinPop > 0) G.spinPop -= dt;
   if (G.powerUpT > 0) G.powerUpT -= dt;
@@ -2571,8 +2578,12 @@ function sigilResetRun() {
    - loot: 6 grades, light pillars, magnet + wave-end absorb, combo pitch
    - events: golden goblin / elite raid (in combat), crossroads / cursed altar / chest roulette (5 s auto)
    ================================================================ */
-const GAUGE_TIME = 15, GAUGE_HIT = 1, GAUGE_KILL = 3, GAUGE_ELITE = 50, GAUGE_GOB = 100, GAUGE_BLANK = 25;
-const PITY_N = 6, BOOM_WATCH = 22;
+const GAUGE_TIME = 9, GAUGE_HIT = 0.3, GAUGE_KILL = 1, GAUGE_ELITE = 50, GAUGE_GOB = 100, GAUGE_BLANK = 15;
+const PITY_N = 3, BOOM_WATCH = 22;
+// R8: auto spin by default; one spin every ~6.5 s (mostly time-driven, so the rhythm is steady) that hits ~1.9x harder
+const GAUGE_K = 1, SPIN_POW = 2, FEVER_GAP = 1.3;
+function autoSpinOn() { return MS.autoSpin !== false; }
+function setAutoSpin(on) { MS.autoSpin = !!on; saveMeta(); }
 const SLOT_BLADE = [1, 1, 1.1, 1.2, 1.32, 1.5];
 const CLASS_SYM = { blademaster: S_SWORD, warden: S_SHIELD, reaper: S_SKULL, starseer: S_STAR };
 const MULT_MAX = 4;
@@ -2613,7 +2624,7 @@ function rollSpin(r, force, sym) {
 /* ---------------- numbers ---------------- */
 function unitU() { return unitHp(G.wave) * DEPTH_HP[depthIdx(G.depth || 1)]; }
 function slotMul(sym) {
-  let m = SLOT_BLADE[bladeT()] * metaDmgMult() * (1 + 0.08 * H.cores[CO_ATK]) * (G.altarT > 0 ? 2 : 1);
+  let m = SPIN_POW * SLOT_BLADE[bladeT()] * metaDmgMult() * (1 + 0.08 * H.cores[CO_ATK]) * (G.altarT > 0 ? 2 : 1);
   if (sym !== undefined && CLASS_SYM[H.cls] === sym) m *= 1.3;
   return m;
 }
@@ -2625,7 +2636,7 @@ function gaugeAdd(n) {
   if (G.state !== ST_RUN && G.state !== ST_EVOLVE) return;
   const mm = maxMom();
   if (SLOT.mom >= mm) { SLOT.gauge = 100; return; }
-  SLOT.gauge += n * (G.daily && G.daily.id === 2 ? 1.3 : 1);
+  SLOT.gauge += n * GAUGE_K * (G.daily && G.daily.id === 2 ? 1.3 : 1);
   while (SLOT.gauge >= 100 && SLOT.mom < mm) { SLOT.gauge -= 100; SLOT.mom++; G.spinPop = 0.5; sfx('tick'); }
   if (SLOT.mom >= mm) SLOT.gauge = 100;
 }
@@ -2650,6 +2661,7 @@ function trySpin(free) {
   G.stats.spins++;
   if (G.lastSpinT >= 0) G.stats.spinGap += G.ct - G.lastSpinT;
   G.lastSpinT = G.ct;
+  if (!free) { G.stats.gSpins = (G.stats.gSpins | 0) + 1; if (G.lastGSpin >= 0) G.stats.gGap = (G.stats.gGap || 0) + G.ct - G.lastGSpin; G.lastGSpin = G.ct; }
   const r = SLOT.res;
   const force = SLOT.forceSym >= 0 || G.fateAlign > 0 || SLOT.pity >= PITY_N || (G.ct - G.lastTriT) >= BOOM_WATCH;
   rollSpin(r, force, SLOT.forceSym);
@@ -2690,6 +2702,8 @@ function updateSlot(dt) {
     }
     if (all) { SLOT.spinning = false; SLOT.resolveT = 0.06; }
   }
+  // R8 auto spin: a full gauge spins by itself (manual mode keeps the button)
+  if (autoSpinOn() && G.state === ST_RUN && G.feverT <= 0 && SLOT.mom > 0 && !SLOT.spinning && SLOT.resolveT <= 0 && H.st !== H_DEAD && !G.triBig) trySpin();
   // pending reel effects (the symbol flies from the reel to its target first)
   for (let i = 0; i < SLOT.pend.length; i++) {
     const p = SLOT.pend[i];
@@ -2701,13 +2715,10 @@ function updateSlot(dt) {
   if (G.feverT > 0) {
     G.feverT -= dt;
     G.feverAcc -= dt;
-    if (G.feverAcc <= 0 && !SLOT.spinning && SLOT.resolveT <= 0) { G.feverAcc = 0.7; trySpin(true); }
+    if (G.feverAcc <= 0 && !SLOT.spinning && SLOT.resolveT <= 0) { G.feverAcc = FEVER_GAP; trySpin(true); }
     if (G.feverT <= 0) { toast('피버 종료', 'p'); musicSet(true, !!G.bossRef); }
   }
   // fate bank: 5 blanks -> choose a guaranteed triple
-  if (G.pick) { G.pick.t -= dt; if (G.pick.t <= 0) fatePick(H.hp < H.mhp * 0.4 ? S_SKULL : S_SWORD, true); }
-  if (G.piece) { G.piece.t -= dt; if (G.piece.t <= 0) placePiece(-1, true); }
-  else if (G.pieceQ > 0) { G.pieceQ--; offerPiece(G.pieceNext.shift()); }
 }
 function resolveSlot() {
   const r = SLOT.res, p = SLOT.mult * (G.feverT > 0 ? 1.5 : 1);
@@ -2769,7 +2780,7 @@ function bladeDrop(e, dmg) {
   fx('fx_spark', e.x, e.y - e.def.h * 0.5, 0, 2);
   damageEnemy(e, dmg, false, 0, -10, false);
 }
-const _tg = [null, null, null];
+const _tg = [null, null, null, null, null];
 function nearestN(n, out) {
   for (let i = 0; i < n; i++) out[i] = null;
   for (let j = 0; j < n; j++) {
@@ -2789,9 +2800,9 @@ function nearestN(n, out) {
 function reelEffect(sym, kind, f, tg) {
   const U = unitU(), SM = slotMul(sym) * f;
   if (kind === 's') {
-    if (sym === S_SWORD) { nearestN(3, _tg); for (let i = 0; i < 3; i++) bladeDrop(_tg[i], 1.2 * U * SM); sfx('swing'); }
-    else if (sym === S_SHIELD) { H.shield = Math.min(H.mhp * 0.6, H.shield + H.mhp * 0.12 * f); ring(H.x, H.y - 6, 4, 30, 0.3, C.B3, 0); areaDamage(H.x, H.y - 6, 30, 0.6 * U * SM, 60, false); sfx('buff'); }
-    else if (sym === S_SKULL) { summonMinions(1, 6); }
+    if (sym === S_SWORD) { nearestN(5, _tg); for (let i = 0; i < 5; i++) bladeDrop(_tg[i], 1.2 * U * SM); sfx('swing'); }
+    else if (sym === S_SHIELD) { H.shield = Math.min(H.mhp * 0.6, H.shield + H.mhp * 0.12 * f); ring(H.x, H.y - 6, 4, 42, 0.3, C.B3, 0); areaDamage(H.x, H.y - 6, 42, 0.6 * U * SM, 60, false); sfx('buff'); }
+    else if (sym === S_SKULL) { summonMinions(2, 7); }
     else if (sym === S_STAR) { addMult(0.5 * Math.min(2, f)); sfx('variant'); }
     else if (sym === S_COIN) { goldGain(Math.round(3 * G.wave * f)); H.magnetT = Math.max(H.magnetT, 2); sfx('coin'); }
     else { SLOT.bank = Math.min(5, SLOT.bank + 1); gaugeAdd(GAUGE_BLANK); checkBank(); sfx('tick'); }
@@ -2801,17 +2812,17 @@ function reelEffect(sym, kind, f, tg) {
   if (sym === S_SWORD) {
     const t = tg && tg.on ? tg : nearestEnemy(H.x, H.y - 7, 400, null);
     const base = t ? Math.atan2(t.y - t.def.h * 0.4 - (H.y - 7), t.x - H.x) : (H.face > 0 ? 0 : Math.PI);
-    for (let k = 0; k < 8; k++) {
+    for (let k = 0; k < 12; k++) {
       const pr = grabP(); if (!pr) break;
-      const ang = base + (k / 7 - 0.5) * 1.1;
+      const ang = base + (k / 11 - 0.5) * 1.6;
       pr.k = 1; pr.src = 1; pr.x = H.x; pr.y = H.y - 7; pr.vx = Math.cos(ang) * 160; pr.vy = Math.sin(ang) * 160; pr.t = 0; pr.life = 0.75;
       pr.dmg = 1.5 * U * SM; pr.m = M.fx_slash; pr.hn = 0; pr.tgt = null;
     }
     sfx('swing'); shake(0.2);
   } else if (sym === S_SHIELD) {
-    H.shield = Math.min(H.mhp * 0.6, H.shield + H.mhp * 0.3); ring(H.x, H.y - 6, 4, 55, 0.4, C.B3, 0); ring(H.x, H.y - 6, 4, 45, 0.35, C.B2, 2);
-    areaDamage(H.x, H.y - 6, 55, 1.5 * U * SM, 160, false); sfx('nova'); shake(0.25);
-  } else if (sym === S_SKULL) { summonMinions(3, 8); G.healKillT = 8; }
+    H.shield = Math.min(H.mhp * 0.6, H.shield + H.mhp * 0.3); ring(H.x, H.y - 6, 4, 72, 0.4, C.B3, 0); ring(H.x, H.y - 6, 4, 60, 0.35, C.B2, 2);
+    areaDamage(H.x, H.y - 6, 72, 1.5 * U * SM, 160, false); sfx('nova'); shake(0.25);
+  } else if (sym === S_SKULL) { summonMinions(5, 9); G.healKillT = 8; }
   else if (sym === S_STAR) { addMult(1.5); sfx('buff'); }
   else if (sym === S_COIN) { goldGain(Math.round(10 * G.wave * f)); if (Math.random() < 0.35) dropLoot(H.x + rnd(-14, 14), H.y - 4, 0, 'treasure'); sfx('coin'); }
   else { SLOT.bank = Math.min(5, SLOT.bank + 3); checkBank(); sfx('buff'); }
@@ -2819,17 +2830,17 @@ function reelEffect(sym, kind, f, tg) {
 function tripleEffect(a, p) {
   const U = unitU(), SM = slotMul(a) * p;
   // full-screen event: white flash 0.08 s, slow motion 0.3x 0.5 s, 6px shake, zoom 1.06, thud + arpeggio
-  flash(C.CR, 0.3); G.flashFull = true; G.slowT = Math.max(G.slowT, 0.5); shake(0.8); G.zoomT = 0.35;
+  flash(C.CR, 0.35); G.flashFull = true; G.slowT = Math.max(G.slowT, 0.7); shake(1); G.zoomT = 0.5;
   sfx('thud'); sfx('tri' + a);
   // the name is shown big across the reels (05b_ui #trib); the arena stays clear for the effect itself
   G.triBig = { sym: a, t: 0, id: (G.triBig ? G.triBig.id : 0) + 1 };
-  if (a === S_SWORD) { G.stormT = 2; G.stormAcc = 0; G.stormDmg = 2 * U * SM; G.stormN = 36; }
+  if (a === S_SWORD) { G.stormT = 2.4; G.stormAcc = 0; G.stormDmg = 2 * U * SM; G.stormN = 60; }
   else if (a === S_SHIELD) {
     H.iT = Math.max(H.iT, 3); H.guardT = 3; H.shield = Math.min(H.mhp * 0.6, H.shield + H.mhp * 0.3);
     ring(H.x, H.y - 6, 4, 140, 0.6, C.B3, 0);
     for (let i = 0; i < ENEMIES.length; i++) { const e = ENEMIES[i]; if (!e.on || e.st === E_DIE || e.st === E_SPAWN) continue; e.stunT = Math.max(e.stunT || 0, 2); damageEnemy(e, 2 * U * SM * rnd(0.9, 1.1), false, (e.x - H.x) * 2, (e.y - H.y) * 2, false); }
   } else if (a === S_SKULL) {
-    summonMinions(8, 10); healHero(H.mhp * 0.1, true); G.chainT = 3; G.chainDmg = U * SM;
+    summonMinions(12, 11); healHero(H.mhp * 0.1, true); G.chainT = 3; G.chainDmg = U * SM;
     ring(H.x, H.y - 6, 60, 4, 0.5, C.G3, 2);
   } else if (a === S_STAR) {
     G.feverT = 8 + (G.mythic >= 0 && MYTHICS[G.mythic].id === 'starfall' ? 2 : 0); G.feverAcc = 0.5; G.stats.fevers++;
@@ -2848,26 +2859,32 @@ function tripleEffect(a, p) {
 }
 function goldGain(n) { G.gold += n; G.score += n; }
 function checkBank() {
-  if (SLOT.bank >= 5 && !G.pick && SLOT.forceSym < 0) { G.pick = { t: 5 }; G.stats.prompts++; toast('운명 확정! 원하는 트리플을 고르세요', 'y', 'icon_star'); sfx('fate'); }
+  // R8: no prompt in combat; the bank picks the triple itself (low HP -> skull heal, else the class symbol / sword)
+  if (SLOT.bank >= 5 && SLOT.forceSym < 0) { G.pick = { t: 0 }; sfx('fate'); fatePick(autoFateSym(), true); }
+}
+function autoFateSym() {
+  if (H.hp < H.mhp * 0.4) return S_SKULL;
+  const c = CLASS_SYM[H.cls]; return c !== undefined ? c : S_SWORD;
 }
 function fatePick(sym, auto) {
   if (!G.pick) return false;
   sym = clamp(sym | 0, 0, 4);
   G.pick = null; SLOT.bank = 0; SLOT.forceSym = sym;
-  if (!auto) countChoice(); else countChoice();
-  toast('다음 스핀: ' + SYM_LBL[sym] + ' 트리플 확정', 'y', SYM_ICON[sym]);
+  countChoice();
+  toast('운명 확정 · 다음 스핀 ' + SYM_LBL[sym] + ' 트리플', 'y', SYM_ICON[sym]);
   sfx('buy');
   return true;
 }
 
 /* ---------------- reel pieces (the in-run build that replaced the 3-card pick) ---------------- */
-function offerPiece(sym) {
-  if (G.piece) { G.pieceQ++; G.pieceNext.push(sym); return; }
-  G.piece = { sym: sym, t: 5 }; G.stats.prompts++;
-  sfx('card');
+// R8: no prompt in combat; the piece goes on by itself (the reel where that symbol is weakest, replacing a blank first)
+function offerPiece(sym, quiet) {
+  G.piece = { sym: sym, t: 0 };
+  placePiece(-1, true, quiet);
+  return G.lastPieceK;
 }
 // put the piece on reel k (-1 = automatic: the reel where it helps the most)
-function placePiece(k, auto) {
+function placePiece(k, auto, quiet) {
   if (!G.piece) return false;
   const s = G.piece.sym;
   if (k < 0) { let best = 0, bv = 9; for (let i = 0; i < 3; i++) { const v = RUNP[i][s] + (RUNP[i][5] > 0.02 ? -0.05 : 0); if (v < bv) { bv = v; best = i; } } k = best; }
@@ -2881,9 +2898,9 @@ function placePiece(k, auto) {
   else { let bv = -1; for (let i = 0; i < 6; i++) if (i !== s && Q[i] > bv) { bv = Q[i]; d = i; } }
   const m = Math.min(1 / 6, Q[d], 4 / 6 - Q[s]);
   Q[d] -= m; Q[s] += m;
-  G.piece = null; countChoice(); G.stats.pieces++;
+  G.piece = null; countChoice(); G.stats.pieces++; G.lastPieceK = k;
   G.reelHi = { k: k, t: 0.6 };
-  toast((k + 1) + '번 릴에 ' + SYM_LBL[s] + ' 조각 · 트리플 ' + Math.round(runTripleChance() * 100) + '%', 'c', SYM_ICON[s]);
+  if (!quiet) toast((k + 1) + '번 릴에 ' + SYM_LBL[s] + ' 조각 · 트리플 ' + Math.round(runTripleChance() * 100) + '%', 'c', SYM_ICON[s]);
   sfx('buy');
   return true;
 }
@@ -2896,7 +2913,7 @@ function pieceSym() { // weighted toward what the player is building
 }
 
 /* ---------------- minions (skull) ---------------- */
-const MINIONS = pool(14, function () { return { on: false, x: 0, y: 0, t: 0, life: 0, cd: 0, face: 1, at: 0, atk: false }; });
+const MINIONS = pool(20, function () { return { on: false, x: 0, y: 0, t: 0, life: 0, cd: 0, face: 1, at: 0, atk: false }; });
 function summonMinions(n, life) {
   for (let i = 0; i < n; i++) {
     let m = grab(MINIONS);
@@ -2934,7 +2951,7 @@ function updateSlotFx(dt) {
   if (G.stormT > 0) {
     G.stormT -= dt; G.stormAcc -= dt;
     while (G.stormAcc <= 0 && G.stormN > 0) {
-      G.stormAcc += 2 / 36; G.stormN--;
+      G.stormAcc += 2.4 / 60; G.stormN--;
       let n = 0; for (let i = 0; i < ENEMIES.length; i++) { const e = ENEMIES[i]; if (e.on && e.st !== E_DIE && e.st !== E_SPAWN) n++; }
       if (!n) break;
       let k = rndi(0, n - 1), tgt = null;
@@ -2999,32 +3016,41 @@ function dropLoot(x, y, floor, kind) {
   return o;
 }
 // what a graded spoil gives (applied on pickup)
+// R8: every spoil has a name (what it is) and one line (what it did); shown on the floor and on pickup
+const LOOT_N = ['영혼 조각', '영혼 결정', '릴 조각', '코어', '오라', '신화의 파편'];
+const LOOT_ICO = ['icon_gem', 'icon_gem', 'icon_fate', 'gem_gamble', 'icon_star', 'gem_gamble'];
+const CORE_FX = ['공격력 +8%', '최대 스핀 +1', '슬롯 효과 반복', '처치 시 체력 +2', '치명타 +10%', '회피 자리에 불길', '이동 속도 +15%', '금화가 점수로'];
+const AURA_FX = ['주위를 도는 불꽃', '맞은 적 둔화', '적 3명 연쇄 번개', '적을 녹이는 독', '자동 사격 포탑', '적을 끌어당김'];
+const LR = { n: '', e: '', ico: '' };
 function lootReward(g) {
-  const sm = soulMul();
-  let name;
-  if (g === 0) { addSouls(1 * sm); goldGain(5); name = '영혼 조각'; }
-  else if (g === 1) { addSouls(3 * sm); goldGain(15); name = '영혼 결정'; }
-  else if (g === 2) { const s = pieceSym(); offerPiece(s); addSouls(5 * sm); name = '릴 조각 · ' + SYM_LBL[s]; }
-  else if (g === 3) { const c = randomCore(); if (c >= 0) { addCore(c); codexAdd('core_' + c, CORES[c].name); name = '코어 · ' + CORES[c].name; } else { addSouls(15 * sm); name = '영혼 보따리'; } addSouls(10 * sm); }
-  else if (g === 4) { const k = rndi(0, 5); addAura(k); addSouls(20 * sm); G.oreRun += 5; name = '오라 · ' + AB[k].name; }
-  else { const k = rndi(0, 5); addAura(k); addAura(k); const c = randomCore(); if (c >= 0) addCore(c); addSouls(40 * sm); G.oreRun += 20; name = '신화의 파편'; }
+  const sm = soulMul(), so = function (n) { return '영혼 +' + Math.round(n * sm); };
+  LR.ico = LOOT_ICO[g];
+  if (g === 0) { addSouls(1 * sm); goldGain(5); LR.n = '영혼 조각'; LR.e = so(1) + ' · 금화 +5'; }
+  else if (g === 1) { addSouls(3 * sm); goldGain(15); LR.n = '영혼 결정'; LR.e = so(3) + ' · 금화 +15'; }
+  else if (g === 2) { const s = pieceSym(), k = offerPiece(s, true); addSouls(5 * sm); LR.n = SYM_LBL[s] + ' 릴 조각'; LR.e = (k + 1) + '번 릴 · 트리플 ' + Math.round(runTripleChance() * 100) + '%'; LR.ico = SYM_SPR[s]; }
+  else if (g === 3) { const c = randomCore(); if (c >= 0) { addCore(c); codexAdd('core_' + c, CORES[c].name); LR.n = CORES[c].name; LR.e = '코어 · ' + CORE_FX[c]; LR.ico = 'icon_' + CORES[c].id; } else { addSouls(15 * sm); LR.n = '영혼 보따리'; LR.e = so(25); } addSouls(10 * sm); }
+  else if (g === 4) { const k = rndi(0, 5); addAura(k); addSouls(20 * sm); G.oreRun += 5; LR.n = AB[k].name; LR.e = '오라 · ' + AURA_FX[k]; }
+  else { const k = rndi(0, 5); addAura(k); addAura(k); const c = randomCore(); if (c >= 0) addCore(c); addSouls(40 * sm); G.oreRun += 20; LR.n = '신화의 파편'; LR.e = AB[k].name + ' 2단계 · 코어'; }
+  if (!META[LR.ico]) LR.ico = 'icon_gem';
   G.stats.loot[g]++;
-  return name;
+  return LR.n;
 }
-function lootGet(g, x, y) {
-  const name = lootReward(g);
+// pickup card above the slot bar: 1.2 s, at most 2 side by side (a third pushes the oldest out)
+function lootCard(g, n, e, ico, chest) {
+  if (G.cards.length >= 2) G.cards.shift();
+  G.cardId = (G.cardId | 0) + 1;
+  G.cards.push({ g: g, n: n, e: e, ico: ico, chest: !!chest, t: 0, id: G.cardId });
+}
+function lootGet(g, x, y, chest) {
+  lootReward(g);
+  lootCard(g, LR.n, LR.e, LR.ico, chest);
   if (g >= 3) {
-    // 3 s presentation, the game keeps running at half speed
-    G.lootShow = { g: g, name: name, t: 0, id: (G.lootShow ? G.lootShow.id : 0) + 1 };
-    G.lootSlowT = 3;
     markBoom();
     sfx(g >= 5 ? 'myth' : g >= 4 ? 'legend' : 'hero');
     if (g >= 4) shake(0.45);
     if (g >= 5) { G.slowT = Math.max(G.slowT, 0.5); flash(C.R3, 0.4); G.flashFull = true; }
     ring(x, y, 4, 40, 0.5, GRADES[g].pc, 0);
-  } else if (g >= 1) {
-    toast(GRADES[g].n + ' · ' + name, GRADES[g].c, 'icon_gem'); sfx(g >= 2 ? 'rare' : 'ding');
-  }
+  } else sfx(g >= 2 ? 'rare' : 'ding');
   if (g >= 1) burst(x, y - 4, 6 + g * 3, [GRADES[g].pc, C.CR], 50, 0.4);
 }
 // enemy drop table (sums to 1): gold 62 / none 30 / heal 2 / spoils 3 / fever 1.5 / stone 1 / chest 0.4 / relic 0.1
@@ -3739,6 +3765,7 @@ function syncEvent() {
   }
 }
 /* ---- unlock cut-in (first time a node opens, shown in the forge) ---- */
+function seenUnlocks() { let n = 0; for (const u of UNLOCKS) if (MS.unl[u.id] === 1) { MS.unl[u.id] = 2; n++; } if (n) saveMeta(); UI.unlId = ''; }
 function pendingUnlock() { for (const u of UNLOCKS) if (MS.unl[u.id] === 1) return u; return null; }
 function renderUnlock(u) {
   $('unl').innerHTML = '<div class="ucut panel"><div class="k">새 기능 해금</div>' + sp(u.ico, 6) + '<div class="h1 c-y">' + u.n + '</div><div class="ef" style="text-align:center">' + (u.d || '') + '</div><button class="btn gold" data-a="unlok">보러 가기</button></div>';
@@ -3788,6 +3815,7 @@ function uiSync() {
     if (st === ST_DECIDE) renderDecide();
     if (st === ST_GAMEOVER) renderResult();
     if (st === ST_EVENT) UI.evKey = '';
+    if (st !== ST_GAMEOVER) seenUnlocks();
   }
   show('title', st === ST_TITLE);
   if (st === ST_TITLE) setTxt($('snd'), 'snd', Snd.muted ? '소리 꺼짐' : '소리 켜짐');
@@ -3798,7 +3826,7 @@ function uiSync() {
   if (st === ST_EVENT) syncEvent();
   show('decide', st === ST_DECIDE);
   show('result', st === ST_GAMEOVER);
-  const pu = st === ST_FORGE ? pendingUnlock() : null;
+  const pu = st === ST_GAMEOVER && G.goT > 2.5 ? pendingUnlock() : null;
   if (pu && UI.unlId !== pu.id) { UI.unlId = pu.id; renderUnlock(pu); }
   show('unl', !!pu);
   if (st === ST_FORGE) {
@@ -3851,19 +3879,19 @@ function syncFx() {
 }
 
 /* ---------------- R7 slot panel ---------------- */
-const PNL = { ok: false, rh: 0, rw: 0, sc: 2, reels: [], strips: [], cells: [], lbls: [], cs: [[-1, -1, -1], [-1, -1, -1], [-1, -1, -1]], ty: [null, null, null], fly: [], flyI: 0, key: '', cls: ['', '', ''], w: 0, h: 0 };
+const PNL = { rn: [], rt: [], hs: [-1, -1, -1], ok: false, rh: 0, rw: 0, sc: 2, reels: [], strips: [], cells: [], lbls: [], cs: [[-1, -1, -1], [-1, -1, -1], [-1, -1, -1]], ty: [null, null, null], fly: [], flyI: 0, key: '', cls: ['', '', ''], w: 0, h: 0 };
 function panelInit() {
   const rs = $('reels').querySelectorAll('.reel');
-  for (let k = 0; k < 3; k++) { PNL.reels[k] = rs[k]; PNL.strips[k] = rs[k].querySelector('.strip'); PNL.cells[k] = rs[k].querySelectorAll('.sc'); PNL.lbls[k] = rs[k].querySelector('.lbl'); }
+  for (let k = 0; k < 3; k++) { PNL.reels[k] = rs[k]; PNL.strips[k] = rs[k].querySelector('.strip'); PNL.cells[k] = rs[k].querySelectorAll('.sc'); PNL.lbls[k] = rs[k].querySelector('.lbl'); PNL.rn[k] = rs[k].querySelector('.rh b'); PNL.rt[k] = rs[k].querySelector('.rh span'); }
   PNL.fly = document.querySelectorAll('.fly');
-  let fs = ''; for (let s = 0; s < 5; s++) fs += '<button data-v="' + s + '">' + sp(SYM_SPR[s], 1) + '<span>' + SYM_LBL[s] + '</span></button>';
-  $('fps').innerHTML = fs;
+  let gl = ''; for (let i = 0; i < GL_N; i++) gl += '<div></div>';
+  $('gl').innerHTML = gl; PNL.gl = $('gl').children; PNL.glk = []; PNL.glx = [];
   PNL.ok = true;
 }
 function panelMeasure() {
   PNL.w = window.innerWidth; PNL.h = window.innerHeight;
   const r = PNL.reels[0]; PNL.rh = r.clientHeight; PNL.rw = r.clientWidth;
-  PNL.sc = PNL.rh >= 132 && PNL.rw >= 100 ? 3 : 2;
+  PNL.sc = PNL.rh >= 132 && PNL.rw >= 100 ? 3 : PNL.rh >= 100 ? 2 : 1;
   for (let k = 0; k < 3; k++) { for (let i = 0; i < 3; i++) { PNL.cells[k][i].style.height = PNL.rh + 'px'; PNL.cs[k][i] = -1; } PNL.ty[k] = null; }
 }
 function cellSym(k, i, s) { if (PNL.cs[k][i] !== s) { PNL.cs[k][i] = s; PNL.cells[k][i].innerHTML = sp(SYM_SPR[s] || SYM_SPR[5], PNL.sc); } }
@@ -3878,18 +3906,19 @@ function syncPanel() {
     cellSym(k, 0, st[(((c + 1) % 16) + 16) % 16]); cellSym(k, 1, st[((c % 16) + 16) % 16]); cellSym(k, 2, st[(((c - 1) % 16) + 16) % 16]);
     const ty = Math.round((fr - 1) * PNL.rh);
     if (PNL.ty[k] !== ty) { PNL.ty[k] = ty; PNL.strips[k].style.transform = 'translateY(' + ty + 'px)'; }
+    // header: the symbol in the window + what three of it do (always shown, for new players)
+    const hs = Math.min(5, PNL.cs[k][fr > 0.5 ? 0 : 1]);
+    if (PNL.hs[k] !== hs && hs >= 0) { PNL.hs[k] = hs; PNL.rn[k].textContent = SYM_LBL[hs]; PNL.rt[k].textContent = TRIPLE_NAME[hs]; }
   }
   // labels and reel states
   const r = SLOT.res, done = !SLOT.spinning && SLOT.resolveT <= 0 && G.stats.spins > 0;
   const tri = done && r[0] === r[1] && r[1] === r[2];
-  const pc = G.piece;
-  const key = (SLOT.spinning ? 's' : done ? 'd' : 'i') + G.stats.spins + (pc ? 'p' + pc.sym + '|' + RUNP[0][pc.sym].toFixed(2) + RUNP[1][pc.sym].toFixed(2) + RUNP[2][pc.sym].toFixed(2) : '');
+  const key = (SLOT.spinning ? 's' : done ? 'd' : 'i') + G.stats.spins;
   if (PNL.key !== key) {
     PNL.key = key;
     for (let k = 0; k < 3; k++) {
       let t = '';
-      if (pc) t = '+' + SYM_LBL[pc.sym] + ' ' + Math.round(RUNP[k][pc.sym] * 100) + '%';
-      else if (done && !tri) {
+      if (done && !tri) {
         const pair = r[0] === r[1] || r[0] === r[2] || r[1] === r[2] ? (r[0] === r[1] || r[0] === r[2] ? r[0] : r[1]) : -1;
         t = r[k] === pair ? PAIR_NAME[pair] : SINGLE_NAME[r[k]];
       }
@@ -3900,19 +3929,18 @@ function syncPanel() {
   const hiK = G.reelHi && G.reelHi.t > 0 ? G.reelHi.k : -1;
   for (let k = 0; k < 3; k++) {
     let c = '';
-    if (pc) c = 'pick';
-    else if (k === hiK) c = 'hi';
+    if (k === hiK) c = 'hi';
     else if (tri) c = 'tri';
     else if (pairS >= 0 && r[k] === pairS) c = 'hit';
     else if (k === 2 && SLOT.spinning && SLOT.near && SLOT.stopped[1] && !SLOT.stopped[2] && G.feverT <= 0) c = 'near';
     reelClass(k, c);
   }
-  // triple name across the reels
+  // triple / jackpot: the bar grows for 1.4 s with the name above the reels, then returns
   const tb = G.triBig, tid = tb ? tb.id : 0;
   if (h.tid !== tid) {
-    h.tid = tid; const el = $('trib');
-    if (tb) { el.children[0].textContent = TRIPLE_NAME[tb.sym]; el.children[1].textContent = SLOT.forced === 2 ? '운명 확정 트리플' : SLOT.forced ? '확정 트리플' : '트리플!'; el.classList.remove('on'); void el.offsetWidth; el.classList.add('on'); }
-    else el.classList.remove('on');
+    h.tid = tid; const el = $('trib'), hud = $('hud');
+    if (tb) { el.children[0].textContent = TRIPLE_NAME[tb.sym]; el.children[1].textContent = (SLOT.forced === 2 ? '운명 확정 트리플' : SLOT.forced ? '확정 트리플' : '트리플!') + ' · ' + SYM_LBL[tb.sym] + ' 3개'; hud.classList.remove('big'); void el.offsetWidth; hud.classList.add('big'); }
+    else hud.classList.remove('big');
   }
   // gauge, stored spins, fate bank, multiplier
   setSty($('gzf'), 'gz', 'width', Math.round(SLOT.mom >= maxMom() ? 100 : SLOT.gauge) + '%');
@@ -3921,33 +3949,45 @@ function syncPanel() {
   if (h.bank !== SLOT.bank) { h.bank = SLOT.bank; const bs = $('bank').children; for (let i = 0; i < 5; i++) bs[i].classList.toggle('f', i < SLOT.bank); }
   const mt = SLOT.mult > 1 ? '다음 스핀 배율 ' + SLOT.mult.toFixed(1) + '배' : '';
   if (h.mult !== mt) { h.mult = mt; const el = $('mult'); el.textContent = mt; el.classList.toggle('on', !!mt); if (mt) { el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); } }
-  setTxt($('tri3'), 'tri3', Math.round(runTripleChance() * 100) + '%');
-  const left = Math.max(1, Math.min(PITY_N - SLOT.pity, SLOT.forceSym >= 0 ? 1 : 99));
-  setTxt($('pity'), 'pity', SLOT.forceSym >= 0 || G.fateAlign > 0 ? '확정' : left + '회');
-  // spin button
+  const left = Math.max(1, PITY_N - SLOT.pity);
+  setTxt($('pity'), 'pity', '트리플 ' + Math.round(runTripleChance() * 100) + '% · ' + (SLOT.forceSym >= 0 || G.fateAlign > 0 ? '다음 확정' : '확정까지 ' + left + '회'));
+  // auto / manual: in auto the gauge spins by itself and the button only shows the stored spins
+  const au = autoSpinOn();
+  if (h.au !== au) { h.au = au; const a = $('auto'); a.classList.toggle('on', au); a.children[1].textContent = au ? '자동' : '수동'; }
   const fev = G.feverT > 0;
-  const canSpin = SLOT.mom > 0 && !SLOT.spinning && SLOT.resolveT <= 0 && G.state === ST_RUN;
-  const sk = fev ? 2 : canSpin ? 1 : 0;
-  if (h.sk !== sk) { h.sk = sk; const el = $('spin'); el.classList.toggle('off', sk === 0); el.classList.toggle('ready', sk === 1); el.children[0].textContent = fev ? '피버!' : '돌리기'; $('slotp').classList.toggle('fev', fev); }
+  const canSpin = !au && SLOT.mom > 0 && !SLOT.spinning && SLOT.resolveT <= 0 && G.state === ST_RUN;
+  const sk = fev ? 2 : au ? 3 : canSpin ? 1 : 0;
+  if (h.sk !== sk) { h.sk = sk; const el = $('spin'); el.classList.toggle('off', sk === 0); el.classList.toggle('auto', sk === 3); el.classList.toggle('ready', sk === 1); el.children[0].textContent = fev ? '피버!' : au ? '자동' : '돌리기'; $('slotp').classList.toggle('fev', fev); }
   setTxt($('sct'), 'sct', '' + SLOT.mom);
   if (G.spinPop > 0 && !h.popping) { h.popping = true; const el = $('spin'); el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); } else if (!(G.spinPop > 0)) h.popping = false;
-  // prompts above the panel
-  const pon = !!pc && G.state === ST_RUN;
-  if (pon) {
-    const q = 'p' + pc.sym; if (h.pcq !== q) { h.pcq = q; $('pcq').innerHTML = sp(SYM_SPR[pc.sym], 1) + '<span><b>릴 조각 · ' + SYM_LBL[pc.sym] + '</b> 넣을 릴을 누르세요</span>'; }
-    setSty($('pcb'), 'pcb', 'width', (clamp(pc.t / 5, 0, 1) * 100).toFixed(1) + '%');
+  syncLoot();
+}
+// R8 loot: name labels over graded spoils on the floor, pickup cards above the bar
+const GL_N = 8;
+function lootLabel(o) {
+  const g = o.val | 0, G6 = GRADES[g];
+  return o.k === 7 ? sp('icon_gold', 2) + '<span><b style="color:' + G6.css + '">' + G6.n + '</b> 상자</span>' : sp(g >= 3 ? 'gem_gamble' : 'gem_core', 2) + '<span><b style="color:' + G6.css + '">' + G6.n + '</b> ' + LOOT_N[g] + '</span>';
+}
+function syncLoot() {
+  let n = 0;
+  const lw = window.innerWidth;
+  for (let i = 0; i < ORBS.length && n < GL_N && G.state === ST_RUN; i++) {
+    const o = ORBS[i]; if (!o.on || (o.k !== 6 && o.k !== 7)) continue;
+    const el = PNL.gl[n], key = o.k + '|' + o.val;
+    if (PNL.glk[n] !== key) { PNL.glk[n] = key; el.innerHTML = lootLabel(o); el.style.borderColor = GRADES[o.val | 0].css; }
+    worldToScreen(o.x, o.y - o.z - 10, _ws);
+    const tr = 'translate(' + Math.round(clamp(_ws[0], 64, lw - 64)) + 'px,' + Math.round(_ws[1]) + 'px) translate(-50%,-100%)';
+    if (PNL.glx[n] !== tr) { PNL.glx[n] = tr; el.style.transform = tr; }
+    if (!el._on) { el._on = true; el.style.display = 'flex'; }
+    n++;
   }
-  show('pc', pon);
-  const fon = !!G.pick && G.state === ST_RUN;
-  if (fon) setSty($('fpb'), 'fpb', 'width', (clamp(G.pick.t / 5, 0, 1) * 100).toFixed(1) + '%');
-  show('fp', fon);
-  if (h.both !== (pon && fon)) { h.both = pon && fon; $('fp').classList.toggle('both', h.both); }
-  // loot presentation
-  const ls = G.lootShow, lid = ls ? ls.id : 0;
-  if (h.lid !== lid) {
-    h.lid = lid; const el = $('lootc');
-    if (ls) { const g = GRADES[ls.g], c = el.children[0]; c.className = 'lc' + (ls.g >= 5 ? ' m5' : ''); c.style.borderColor = g.css; c.children[0].textContent = g.n + ' 등급!'; c.children[0].style.color = g.css; c.children[1].textContent = ls.name; }
-    el.classList.toggle('on', !!ls);
+  for (let i = n; i < GL_N; i++) { const el = PNL.gl[i]; if (el._on) { el._on = false; el.style.display = 'none'; } }
+  const cardsOn = G.state === ST_RUN;
+  let ck = ''; if (cardsOn) for (const c of G.cards) ck += c.id + ',';
+  if (UI.hud.ck !== ck) {
+    UI.hud.ck = ck; let hs = '';
+    if (cardsOn) for (const c of G.cards) { const G6 = GRADES[c.g]; hs += '<div class="lcd" style="border-color:' + G6.css + '"><div class="ic">' + sp(c.ico, META[c.ico] && META[c.ico].frames[0][2] > 16 ? 1 : 3, 0, META[c.ico] && META[c.ico].frames[0][2] > 16 ? 'sm' : '') + '</div><div class="tx"><div class="nm"><b style="color:' + G6.css + '">' + G6.n + (c.chest ? ' 상자' : '') + '</b>' + c.n + '</div><div class="ef">' + c.e + '</div></div></div>'; }
+    $('lcards').innerHTML = hs;
   }
 }
 // a symbol flies from its reel to where the effect lands (0.22 s), so every reel visibly does something
@@ -3971,7 +4011,8 @@ function titleTap() { if (MS.stats.runs > 0 || G.offline) enterForge(); else res
 function uiAction(a, v, el) {
   if (a === 'snd') { setMute(!Snd.muted); UI.hud.snd = null; return; }
   if (a === 'title') { if (G.state === ST_TITLE) titleTap(); return; }
-  if (a === 'tab') { UI.tab = +v; if (UI.newTab === +v) UI.newTab = -1; UI.sheet = -1; UI.cx = -1; sfx('tick'); uiDirty(); return; }
+  if (a === 'unlclose') { seenUnlocks(); return; }
+  if (a === 'tab') { seenUnlocks(); UI.tab = +v; if (UI.newTab === +v) UI.newTab = -1; UI.sheet = -1; UI.cx = -1; sfx('tick'); uiDirty(); return; }
   if (a === 'go') { if (G.state === ST_FORGE) startRunFromForge(); return; }
   if (a === 'claim') { claimOffline(); return; }
   if (a === 'up') { buyUpgrade(v); return; }
@@ -3991,7 +4032,7 @@ function uiAction(a, v, el) {
   if (a === 'fate') { fatePick(+v, false); return; }
   if (a === 'chest') { chestPull(); return; }
   if (a === 'daily') { if (G.state === ST_FORGE) startDaily(); return; }
-  if (a === 'unlok') { const u = pendingUnlock(); if (u) { MS.unl[u.id] = 2; saveMeta(); if (u.go !== undefined) { UI.tab = u.go === 4 ? 4 : u.go; UI.newTab = -1; } UI.unlId = ''; uiDirty(); sfx('buy'); } return; }
+  if (a === 'unlok') { const u = pendingUnlock(); seenUnlocks(); if (u) { if (G.state === ST_GAMEOVER) enterForge(); if (u.go !== undefined) { UI.tab = u.go; UI.newTab = -1; } uiDirty(); sfx('buy'); } return; }
   if (a === 'extract') { doExtract(); return; }
   if (a === 'descend') { doDescend(); return; }
   if (a === 'toforge') { if (G.state === ST_GAMEOVER && G.goT > 0.5) enterForge(); return; }
@@ -4004,14 +4045,12 @@ $('app').addEventListener('click', function (e) {
   uiAction(el.dataset.a, el.dataset.v, el);
 });
 // battle buttons react on press (no click delay), and never start the stick
-$('spin').addEventListener('pointerdown', function (e) { e.preventDefault(); e.stopPropagation(); sndInit(); input.spinPressed = 0.12; trySpin(); });
+$('spin').addEventListener('pointerdown', function (e) { e.preventDefault(); e.stopPropagation(); sndInit(); if (autoSpinOn()) { toast('자동 회전 중 · 왼쪽 위 스위치로 수동 전환', 'd'); return; } input.spinPressed = 0.12; trySpin(); });
 $('reels').addEventListener('pointerdown', function (e) {
   e.preventDefault(); e.stopPropagation(); sndInit();
-  const r = e.target.closest('.reel'); if (!r) return;
-  if (G.piece) placePiece(+r.dataset.v, false); else trySpin();     // tapping the reels also spins
+  if (!autoSpinOn()) trySpin();     // manual mode: tapping the reels also spins
 });
-$('fps').addEventListener('pointerdown', function (e) { e.preventDefault(); e.stopPropagation(); const b = e.target.closest('[data-v]'); if (b) { sndInit(); fatePick(+b.dataset.v, false); } });
-$('pc').addEventListener('pointerdown', function (e) { e.stopPropagation(); });
+$('auto').addEventListener('pointerdown', function (e) { e.preventDefault(); e.stopPropagation(); sndInit(); setAutoSpin(!autoSpinOn()); sfx('tick'); toast(autoSpinOn() ? '자동 회전 · 게이지가 차면 저절로 돌아갑니다' : '수동 회전 · 돌리기 버튼으로 직접 돌립니다', 'c'); });
 $('slotp').addEventListener('pointerdown', function (e) { e.stopPropagation(); });
 $('dash').addEventListener('pointerdown', function (e) { e.preventDefault(); e.stopPropagation(); sndInit(); input.dashPressed = 0.12; tryDash(); });
 
@@ -4072,9 +4111,8 @@ function onKey(e) {
   if (G.state === ST_DECIDE && e.code === 'Digit1') { doExtract(); return; }
   if (G.state === ST_DECIDE && e.code === 'Digit2') { doDescend(); return; }
   if (G.state === ST_EVENT && /^Digit[1-3]$/.test(e.code)) { eventChoose(+e.code.slice(5) - 1, false); return; }
-  if (G.piece && /^Digit[1-3]$/.test(e.code)) { placePiece(+e.code.slice(5) - 1, false); return; }
-  if (G.pick && /^Digit[1-5]$/.test(e.code)) { fatePick(+e.code.slice(5) - 1, false); return; }
-  if (e.code === 'Space') { input.spinPressed = 0.12; trySpin(); e.preventDefault(); }
+  if (e.code === 'KeyA' && G.state === ST_RUN) { setAutoSpin(!autoSpinOn()); return; }
+  if (e.code === 'Space') { e.preventDefault(); if (!autoSpinOn()) { input.spinPressed = 0.12; trySpin(); } }
   if (e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'KeyJ') { input.dashPressed = 0.12; tryDash(); }
 }
 
@@ -4145,7 +4183,7 @@ window.__ff = {
   ui: UI, tab: function (i) { UI.tab = i; UI.sheet = -1; UI.cx = -1; uiDirty(); }, sheet: function (k) { UI.sheet = k; uiDirty(); },
   gfx: { view: view, render: render, scale: function () { return SCALE; }, viewport: VIEWP, VW: VW, VH: VH, ARENA_TOP: ARENA_TOP, ARENA_BOT: ARENA_BOT },
   sound: function () { return { started: Snd.started, state: Snd.ctx ? Snd.ctx.state : 'none', muted: Snd.muted }; },
-  AR: AR, BVIEW: BVIEW, RUNP: RUNP, fatePick: fatePick, placePiece: placePiece, offerPiece: offerPiece, eventChoose: eventChoose, openEvent: openEvent, chestPull: chestPull, startDaily: startDaily,
+  AR: AR, BVIEW: BVIEW, RUNP: RUNP, fatePick: fatePick, placePiece: placePiece, setAutoSpin: setAutoSpin, autoSpin: autoSpinOn, panelPx: panelPx, checkBank: checkBank, offerPiece: offerPiece, eventChoose: eventChoose, openEvent: openEvent, chestPull: chestPull, startDaily: startDaily,
   dropLoot: dropLoot, spawnGoblin: spawnGoblin, raidWarn: raidWarn, unlocks: function () { return UNLOCKS.map(function (u) { return { id: u.id, cur: u.cur(), need: u.need, ready: !!u.ready, unl: MS.unl[u.id] | 0 }; }); },
   stats: function () { return G.stats; }, dmg: function () { return G.dmg; }, tripleP: runTripleChance, worldToScreen: function (x, y) { return worldToScreen(x, y, [0, 0]); },
   god: function (on) { H.mhp = on ? 1e6 : H.def.hp; H.hp = H.mhp; },

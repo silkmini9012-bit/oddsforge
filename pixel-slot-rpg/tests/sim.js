@@ -22,9 +22,7 @@ async function simPlayers(page, n, runs, noSpin) {
       const cx = (F.AR.x0 + F.AR.x1) / 2, cy = (F.AR.y0 + F.AR.y1) / 2 + 10;
       fx += (cx - H.x) / 120; fy += (cy - H.y) / 160;
       const l = Math.hypot(fx, fy); I.bx = l > 0.15 ? fx / l : 0; I.by = l > 0.15 ? fy / l : 0;
-      if (!noSpin && F.SLOT.mom > 0) F.trySpin();
-      if (G.piece) F.placePiece(-1, false);
-      if (G.pick) F.fatePick(H.hp < H.mhp * 0.4 ? 2 : 0, false);
+      // R8: spins are automatic (auto spin on); the spin-ban bot switches to manual and never presses
       if (near < 12 && H.dashCd <= 0) F.tryDash();
     }
     function metaPolicy() { F.forge.all(); } // the player presses [전부 강화] between runs
@@ -35,7 +33,7 @@ async function simPlayers(page, n, runs, noSpin) {
         metaPolicy();
         const before = { blade: F.meta().blade, souls: F.meta().souls };
         const bossMhp = () => G.bossRef ? G.bossRef.mhp : -1;
-        F.start(); I.bot = true;
+        F.setAutoSpin(!noSpin); F.start(); I.bot = true;
         let steps = 0, bt = 0, clearHp = -1, fused = -1, maxWave = 1, w12 = -1, minHp12 = 9, t12 = 0;
         while (steps < 60 * 900) {
           if (steps % 3 === 0 && G.state === 1) bot();

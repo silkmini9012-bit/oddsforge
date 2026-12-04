@@ -200,6 +200,7 @@ function syncEvent() {
   }
 }
 /* ---- unlock cut-in (first time a node opens, shown in the forge) ---- */
+function seenUnlocks() { let n = 0; for (const u of UNLOCKS) if (MS.unl[u.id] === 1) { MS.unl[u.id] = 2; n++; } if (n) saveMeta(); UI.unlId = ''; }
 function pendingUnlock() { for (const u of UNLOCKS) if (MS.unl[u.id] === 1) return u; return null; }
 function renderUnlock(u) {
   $('unl').innerHTML = '<div class="ucut panel"><div class="k">새 기능 해금</div>' + sp(u.ico, 6) + '<div class="h1 c-y">' + u.n + '</div><div class="ef" style="text-align:center">' + (u.d || '') + '</div><button class="btn gold" data-a="unlok">보러 가기</button></div>';
@@ -249,6 +250,7 @@ function uiSync() {
     if (st === ST_DECIDE) renderDecide();
     if (st === ST_GAMEOVER) renderResult();
     if (st === ST_EVENT) UI.evKey = '';
+    if (st !== ST_GAMEOVER) seenUnlocks();
   }
   show('title', st === ST_TITLE);
   if (st === ST_TITLE) setTxt($('snd'), 'snd', Snd.muted ? '소리 꺼짐' : '소리 켜짐');
@@ -259,7 +261,7 @@ function uiSync() {
   if (st === ST_EVENT) syncEvent();
   show('decide', st === ST_DECIDE);
   show('result', st === ST_GAMEOVER);
-  const pu = st === ST_FORGE ? pendingUnlock() : null;
+  const pu = st === ST_GAMEOVER && G.goT > 2.5 ? pendingUnlock() : null;
   if (pu && UI.unlId !== pu.id) { UI.unlId = pu.id; renderUnlock(pu); }
   show('unl', !!pu);
   if (st === ST_FORGE) {
@@ -312,19 +314,19 @@ function syncFx() {
 }
 
 /* ---------------- R7 slot panel ---------------- */
-const PNL = { ok: false, rh: 0, rw: 0, sc: 2, reels: [], strips: [], cells: [], lbls: [], cs: [[-1, -1, -1], [-1, -1, -1], [-1, -1, -1]], ty: [null, null, null], fly: [], flyI: 0, key: '', cls: ['', '', ''], w: 0, h: 0 };
+const PNL = { rn: [], rt: [], hs: [-1, -1, -1], ok: false, rh: 0, rw: 0, sc: 2, reels: [], strips: [], cells: [], lbls: [], cs: [[-1, -1, -1], [-1, -1, -1], [-1, -1, -1]], ty: [null, null, null], fly: [], flyI: 0, key: '', cls: ['', '', ''], w: 0, h: 0 };
 function panelInit() {
   const rs = $('reels').querySelectorAll('.reel');
-  for (let k = 0; k < 3; k++) { PNL.reels[k] = rs[k]; PNL.strips[k] = rs[k].querySelector('.strip'); PNL.cells[k] = rs[k].querySelectorAll('.sc'); PNL.lbls[k] = rs[k].querySelector('.lbl'); }
+  for (let k = 0; k < 3; k++) { PNL.reels[k] = rs[k]; PNL.strips[k] = rs[k].querySelector('.strip'); PNL.cells[k] = rs[k].querySelectorAll('.sc'); PNL.lbls[k] = rs[k].querySelector('.lbl'); PNL.rn[k] = rs[k].querySelector('.rh b'); PNL.rt[k] = rs[k].querySelector('.rh span'); }
   PNL.fly = document.querySelectorAll('.fly');
-  let fs = ''; for (let s = 0; s < 5; s++) fs += '<button data-v="' + s + '">' + sp(SYM_SPR[s], 1) + '<span>' + SYM_LBL[s] + '</span></button>';
-  $('fps').innerHTML = fs;
+  let gl = ''; for (let i = 0; i < GL_N; i++) gl += '<div></div>';
+  $('gl').innerHTML = gl; PNL.gl = $('gl').children; PNL.glk = []; PNL.glx = [];
   PNL.ok = true;
 }
 function panelMeasure() {
   PNL.w = window.innerWidth; PNL.h = window.innerHeight;
   const r = PNL.reels[0]; PNL.rh = r.clientHeight; PNL.rw = r.clientWidth;
-  PNL.sc = PNL.rh >= 132 && PNL.rw >= 100 ? 3 : 2;
+  PNL.sc = PNL.rh >= 132 && PNL.rw >= 100 ? 3 : PNL.rh >= 100 ? 2 : 1;
   for (let k = 0; k < 3; k++) { for (let i = 0; i < 3; i++) { PNL.cells[k][i].style.height = PNL.rh + 'px'; PNL.cs[k][i] = -1; } PNL.ty[k] = null; }
 }
 function cellSym(k, i, s) { if (PNL.cs[k][i] !== s) { PNL.cs[k][i] = s; PNL.cells[k][i].innerHTML = sp(SYM_SPR[s] || SYM_SPR[5], PNL.sc); } }
@@ -339,18 +341,19 @@ function syncPanel() {
     cellSym(k, 0, st[(((c + 1) % 16) + 16) % 16]); cellSym(k, 1, st[((c % 16) + 16) % 16]); cellSym(k, 2, st[(((c - 1) % 16) + 16) % 16]);
     const ty = Math.round((fr - 1) * PNL.rh);
     if (PNL.ty[k] !== ty) { PNL.ty[k] = ty; PNL.strips[k].style.transform = 'translateY(' + ty + 'px)'; }
+    // header: the symbol in the window + what three of it do (always shown, for new players)
+    const hs = Math.min(5, PNL.cs[k][fr > 0.5 ? 0 : 1]);
+    if (PNL.hs[k] !== hs && hs >= 0) { PNL.hs[k] = hs; PNL.rn[k].textContent = SYM_LBL[hs]; PNL.rt[k].textContent = TRIPLE_NAME[hs]; }
   }
   // labels and reel states
   const r = SLOT.res, done = !SLOT.spinning && SLOT.resolveT <= 0 && G.stats.spins > 0;
   const tri = done && r[0] === r[1] && r[1] === r[2];
-  const pc = G.piece;
-  const key = (SLOT.spinning ? 's' : done ? 'd' : 'i') + G.stats.spins + (pc ? 'p' + pc.sym + '|' + RUNP[0][pc.sym].toFixed(2) + RUNP[1][pc.sym].toFixed(2) + RUNP[2][pc.sym].toFixed(2) : '');
+  const key = (SLOT.spinning ? 's' : done ? 'd' : 'i') + G.stats.spins;
   if (PNL.key !== key) {
     PNL.key = key;
     for (let k = 0; k < 3; k++) {
       let t = '';
-      if (pc) t = '+' + SYM_LBL[pc.sym] + ' ' + Math.round(RUNP[k][pc.sym] * 100) + '%';
-      else if (done && !tri) {
+      if (done && !tri) {
         const pair = r[0] === r[1] || r[0] === r[2] || r[1] === r[2] ? (r[0] === r[1] || r[0] === r[2] ? r[0] : r[1]) : -1;
         t = r[k] === pair ? PAIR_NAME[pair] : SINGLE_NAME[r[k]];
       }
@@ -361,19 +364,18 @@ function syncPanel() {
   const hiK = G.reelHi && G.reelHi.t > 0 ? G.reelHi.k : -1;
   for (let k = 0; k < 3; k++) {
     let c = '';
-    if (pc) c = 'pick';
-    else if (k === hiK) c = 'hi';
+    if (k === hiK) c = 'hi';
     else if (tri) c = 'tri';
     else if (pairS >= 0 && r[k] === pairS) c = 'hit';
     else if (k === 2 && SLOT.spinning && SLOT.near && SLOT.stopped[1] && !SLOT.stopped[2] && G.feverT <= 0) c = 'near';
     reelClass(k, c);
   }
-  // triple name across the reels
+  // triple / jackpot: the bar grows for 1.4 s with the name above the reels, then returns
   const tb = G.triBig, tid = tb ? tb.id : 0;
   if (h.tid !== tid) {
-    h.tid = tid; const el = $('trib');
-    if (tb) { el.children[0].textContent = TRIPLE_NAME[tb.sym]; el.children[1].textContent = SLOT.forced === 2 ? '운명 확정 트리플' : SLOT.forced ? '확정 트리플' : '트리플!'; el.classList.remove('on'); void el.offsetWidth; el.classList.add('on'); }
-    else el.classList.remove('on');
+    h.tid = tid; const el = $('trib'), hud = $('hud');
+    if (tb) { el.children[0].textContent = TRIPLE_NAME[tb.sym]; el.children[1].textContent = (SLOT.forced === 2 ? '운명 확정 트리플' : SLOT.forced ? '확정 트리플' : '트리플!') + ' · ' + SYM_LBL[tb.sym] + ' 3개'; hud.classList.remove('big'); void el.offsetWidth; hud.classList.add('big'); }
+    else hud.classList.remove('big');
   }
   // gauge, stored spins, fate bank, multiplier
   setSty($('gzf'), 'gz', 'width', Math.round(SLOT.mom >= maxMom() ? 100 : SLOT.gauge) + '%');
@@ -382,33 +384,45 @@ function syncPanel() {
   if (h.bank !== SLOT.bank) { h.bank = SLOT.bank; const bs = $('bank').children; for (let i = 0; i < 5; i++) bs[i].classList.toggle('f', i < SLOT.bank); }
   const mt = SLOT.mult > 1 ? '다음 스핀 배율 ' + SLOT.mult.toFixed(1) + '배' : '';
   if (h.mult !== mt) { h.mult = mt; const el = $('mult'); el.textContent = mt; el.classList.toggle('on', !!mt); if (mt) { el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); } }
-  setTxt($('tri3'), 'tri3', Math.round(runTripleChance() * 100) + '%');
-  const left = Math.max(1, Math.min(PITY_N - SLOT.pity, SLOT.forceSym >= 0 ? 1 : 99));
-  setTxt($('pity'), 'pity', SLOT.forceSym >= 0 || G.fateAlign > 0 ? '확정' : left + '회');
-  // spin button
+  const left = Math.max(1, PITY_N - SLOT.pity);
+  setTxt($('pity'), 'pity', '트리플 ' + Math.round(runTripleChance() * 100) + '% · ' + (SLOT.forceSym >= 0 || G.fateAlign > 0 ? '다음 확정' : '확정까지 ' + left + '회'));
+  // auto / manual: in auto the gauge spins by itself and the button only shows the stored spins
+  const au = autoSpinOn();
+  if (h.au !== au) { h.au = au; const a = $('auto'); a.classList.toggle('on', au); a.children[1].textContent = au ? '자동' : '수동'; }
   const fev = G.feverT > 0;
-  const canSpin = SLOT.mom > 0 && !SLOT.spinning && SLOT.resolveT <= 0 && G.state === ST_RUN;
-  const sk = fev ? 2 : canSpin ? 1 : 0;
-  if (h.sk !== sk) { h.sk = sk; const el = $('spin'); el.classList.toggle('off', sk === 0); el.classList.toggle('ready', sk === 1); el.children[0].textContent = fev ? '피버!' : '돌리기'; $('slotp').classList.toggle('fev', fev); }
+  const canSpin = !au && SLOT.mom > 0 && !SLOT.spinning && SLOT.resolveT <= 0 && G.state === ST_RUN;
+  const sk = fev ? 2 : au ? 3 : canSpin ? 1 : 0;
+  if (h.sk !== sk) { h.sk = sk; const el = $('spin'); el.classList.toggle('off', sk === 0); el.classList.toggle('auto', sk === 3); el.classList.toggle('ready', sk === 1); el.children[0].textContent = fev ? '피버!' : au ? '자동' : '돌리기'; $('slotp').classList.toggle('fev', fev); }
   setTxt($('sct'), 'sct', '' + SLOT.mom);
   if (G.spinPop > 0 && !h.popping) { h.popping = true; const el = $('spin'); el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); } else if (!(G.spinPop > 0)) h.popping = false;
-  // prompts above the panel
-  const pon = !!pc && G.state === ST_RUN;
-  if (pon) {
-    const q = 'p' + pc.sym; if (h.pcq !== q) { h.pcq = q; $('pcq').innerHTML = sp(SYM_SPR[pc.sym], 1) + '<span><b>릴 조각 · ' + SYM_LBL[pc.sym] + '</b> 넣을 릴을 누르세요</span>'; }
-    setSty($('pcb'), 'pcb', 'width', (clamp(pc.t / 5, 0, 1) * 100).toFixed(1) + '%');
+  syncLoot();
+}
+// R8 loot: name labels over graded spoils on the floor, pickup cards above the bar
+const GL_N = 8;
+function lootLabel(o) {
+  const g = o.val | 0, G6 = GRADES[g];
+  return o.k === 7 ? sp('icon_gold', 2) + '<span><b style="color:' + G6.css + '">' + G6.n + '</b> 상자</span>' : sp(g >= 3 ? 'gem_gamble' : 'gem_core', 2) + '<span><b style="color:' + G6.css + '">' + G6.n + '</b> ' + LOOT_N[g] + '</span>';
+}
+function syncLoot() {
+  let n = 0;
+  const lw = window.innerWidth;
+  for (let i = 0; i < ORBS.length && n < GL_N && G.state === ST_RUN; i++) {
+    const o = ORBS[i]; if (!o.on || (o.k !== 6 && o.k !== 7)) continue;
+    const el = PNL.gl[n], key = o.k + '|' + o.val;
+    if (PNL.glk[n] !== key) { PNL.glk[n] = key; el.innerHTML = lootLabel(o); el.style.borderColor = GRADES[o.val | 0].css; }
+    worldToScreen(o.x, o.y - o.z - 10, _ws);
+    const tr = 'translate(' + Math.round(clamp(_ws[0], 64, lw - 64)) + 'px,' + Math.round(_ws[1]) + 'px) translate(-50%,-100%)';
+    if (PNL.glx[n] !== tr) { PNL.glx[n] = tr; el.style.transform = tr; }
+    if (!el._on) { el._on = true; el.style.display = 'flex'; }
+    n++;
   }
-  show('pc', pon);
-  const fon = !!G.pick && G.state === ST_RUN;
-  if (fon) setSty($('fpb'), 'fpb', 'width', (clamp(G.pick.t / 5, 0, 1) * 100).toFixed(1) + '%');
-  show('fp', fon);
-  if (h.both !== (pon && fon)) { h.both = pon && fon; $('fp').classList.toggle('both', h.both); }
-  // loot presentation
-  const ls = G.lootShow, lid = ls ? ls.id : 0;
-  if (h.lid !== lid) {
-    h.lid = lid; const el = $('lootc');
-    if (ls) { const g = GRADES[ls.g], c = el.children[0]; c.className = 'lc' + (ls.g >= 5 ? ' m5' : ''); c.style.borderColor = g.css; c.children[0].textContent = g.n + ' 등급!'; c.children[0].style.color = g.css; c.children[1].textContent = ls.name; }
-    el.classList.toggle('on', !!ls);
+  for (let i = n; i < GL_N; i++) { const el = PNL.gl[i]; if (el._on) { el._on = false; el.style.display = 'none'; } }
+  const cardsOn = G.state === ST_RUN;
+  let ck = ''; if (cardsOn) for (const c of G.cards) ck += c.id + ',';
+  if (UI.hud.ck !== ck) {
+    UI.hud.ck = ck; let hs = '';
+    if (cardsOn) for (const c of G.cards) { const G6 = GRADES[c.g]; hs += '<div class="lcd" style="border-color:' + G6.css + '"><div class="ic">' + sp(c.ico, META[c.ico] && META[c.ico].frames[0][2] > 16 ? 1 : 3, 0, META[c.ico] && META[c.ico].frames[0][2] > 16 ? 'sm' : '') + '</div><div class="tx"><div class="nm"><b style="color:' + G6.css + '">' + G6.n + (c.chest ? ' 상자' : '') + '</b>' + c.n + '</div><div class="ef">' + c.e + '</div></div></div>'; }
+    $('lcards').innerHTML = hs;
   }
 }
 // a symbol flies from its reel to where the effect lands (0.22 s), so every reel visibly does something
@@ -432,7 +446,8 @@ function titleTap() { if (MS.stats.runs > 0 || G.offline) enterForge(); else res
 function uiAction(a, v, el) {
   if (a === 'snd') { setMute(!Snd.muted); UI.hud.snd = null; return; }
   if (a === 'title') { if (G.state === ST_TITLE) titleTap(); return; }
-  if (a === 'tab') { UI.tab = +v; if (UI.newTab === +v) UI.newTab = -1; UI.sheet = -1; UI.cx = -1; sfx('tick'); uiDirty(); return; }
+  if (a === 'unlclose') { seenUnlocks(); return; }
+  if (a === 'tab') { seenUnlocks(); UI.tab = +v; if (UI.newTab === +v) UI.newTab = -1; UI.sheet = -1; UI.cx = -1; sfx('tick'); uiDirty(); return; }
   if (a === 'go') { if (G.state === ST_FORGE) startRunFromForge(); return; }
   if (a === 'claim') { claimOffline(); return; }
   if (a === 'up') { buyUpgrade(v); return; }
@@ -452,7 +467,7 @@ function uiAction(a, v, el) {
   if (a === 'fate') { fatePick(+v, false); return; }
   if (a === 'chest') { chestPull(); return; }
   if (a === 'daily') { if (G.state === ST_FORGE) startDaily(); return; }
-  if (a === 'unlok') { const u = pendingUnlock(); if (u) { MS.unl[u.id] = 2; saveMeta(); if (u.go !== undefined) { UI.tab = u.go === 4 ? 4 : u.go; UI.newTab = -1; } UI.unlId = ''; uiDirty(); sfx('buy'); } return; }
+  if (a === 'unlok') { const u = pendingUnlock(); seenUnlocks(); if (u) { if (G.state === ST_GAMEOVER) enterForge(); if (u.go !== undefined) { UI.tab = u.go; UI.newTab = -1; } uiDirty(); sfx('buy'); } return; }
   if (a === 'extract') { doExtract(); return; }
   if (a === 'descend') { doDescend(); return; }
   if (a === 'toforge') { if (G.state === ST_GAMEOVER && G.goT > 0.5) enterForge(); return; }
@@ -465,13 +480,11 @@ $('app').addEventListener('click', function (e) {
   uiAction(el.dataset.a, el.dataset.v, el);
 });
 // battle buttons react on press (no click delay), and never start the stick
-$('spin').addEventListener('pointerdown', function (e) { e.preventDefault(); e.stopPropagation(); sndInit(); input.spinPressed = 0.12; trySpin(); });
+$('spin').addEventListener('pointerdown', function (e) { e.preventDefault(); e.stopPropagation(); sndInit(); if (autoSpinOn()) { toast('자동 회전 중 · 왼쪽 위 스위치로 수동 전환', 'd'); return; } input.spinPressed = 0.12; trySpin(); });
 $('reels').addEventListener('pointerdown', function (e) {
   e.preventDefault(); e.stopPropagation(); sndInit();
-  const r = e.target.closest('.reel'); if (!r) return;
-  if (G.piece) placePiece(+r.dataset.v, false); else trySpin();     // tapping the reels also spins
+  if (!autoSpinOn()) trySpin();     // manual mode: tapping the reels also spins
 });
-$('fps').addEventListener('pointerdown', function (e) { e.preventDefault(); e.stopPropagation(); const b = e.target.closest('[data-v]'); if (b) { sndInit(); fatePick(+b.dataset.v, false); } });
-$('pc').addEventListener('pointerdown', function (e) { e.stopPropagation(); });
+$('auto').addEventListener('pointerdown', function (e) { e.preventDefault(); e.stopPropagation(); sndInit(); setAutoSpin(!autoSpinOn()); sfx('tick'); toast(autoSpinOn() ? '자동 회전 · 게이지가 차면 저절로 돌아갑니다' : '수동 회전 · 돌리기 버튼으로 직접 돌립니다', 'c'); });
 $('slotp').addEventListener('pointerdown', function (e) { e.stopPropagation(); });
 $('dash').addEventListener('pointerdown', function (e) { e.preventDefault(); e.stopPropagation(); sndInit(); input.dashPressed = 0.12; tryDash(); });

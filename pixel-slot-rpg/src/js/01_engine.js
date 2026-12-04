@@ -13,13 +13,14 @@ const C = {
   K: 0, D1: 1, D2: 2, D3: 3, P1: 4, P2: 5, P3: 6, L1: 7, L2: 8, CR: 9, R0: 10, R1: 11, R2: 12, R3: 13, OR: 14, YL: 15,
   V2: 16, V1: 17, G1: 18, G2: 19, G3: 20, B0: 21, B1: 22, B2: 23, B3: 24, BR0: 25, BR1: 26, BR2: 27, BR3: 28, M1: 29, PK: 30, SV: 31
 };
-// play field bounds (feet positions). R7: the battle shows a zoomed window (top 66% of the screen,
+// play field bounds (feet positions). R7/R8: the battle shows a zoomed window (everything above the slim slot bar,
 // 15% bigger sprites); the arena is recomputed from that window in resize() (layoutArena).
 const AR = { x0: 16, y0: 44, x1: 179, y1: 252 };
 const HAR = { x0: 24, y0: 52, x1: 171, y1: 244 };  // hero is clamped 8px inside the arena
 const SAR = { x0: 22, y0: 48, x1: 173, y1: 242 };  // spawn rect
 const ARENA_TOP = 24, ARENA_BOT = 422;
-const PANEL_FR = 0.34, BATTLE_ZOOM = 1.15;          // slot panel = bottom 34% of the screen
+const PANEL_FR = 0.15, PANEL_MIN = 104, BATTLE_ZOOM = 1.15;   // R8 slim slot bar = bottom 15% (min 104 css px)
+function panelPx(ch) { return Math.max(ch * PANEL_FR, PANEL_MIN); }
 // battle window into the 195x422 view buffer: source rect (bx,by,bw,bh) in virtual px
 const BVIEW = { on: false, bx: 13, by: 18, bw: 170, bh: 243, s: 2.3 };
 function layoutArena() {
@@ -53,7 +54,7 @@ function resize() {
   const kz = Math.round(sb * DPR);
   if (kz >= s * DPR * 1.1 && kz <= s * DPR * 1.3) sb = kz / DPR;
   else { const ku = Math.ceil(s * DPR * 1.1); if (ku <= s * DPR * 1.3) sb = ku / DPR; }
-  const arenaCss = ch * (1 - PANEL_FR);
+  const arenaCss = ch - panelPx(ch);
   BVIEW.s = sb;
   BVIEW.bw = Math.min(VW, Math.ceil(cw / sb));
   BVIEW.bx = Math.max(0, Math.round(VW / 2 - BVIEW.bw / 2));
