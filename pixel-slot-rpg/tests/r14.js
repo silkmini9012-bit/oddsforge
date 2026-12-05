@@ -59,7 +59,7 @@ function cardSpec(c, rm, st) {
   if (c.lines.length !== 3) e.push('rows ' + c.lines.length);
   if (title !== (st === 'sh' ? NAME[rm.zone] + ' · 닫힘' : NAME[rm.zone])) e.push('title ' + title);
   if (rw !== '보상' + REW[rm.zone] && rw !== '보상 ' + REW[rm.zone]) e.push('rew ' + rw);
-  const risk = rk.replace(/^위험\s*/, '');
+  const risk = rk.replace(/^위험\s*/, '').split('\n').map(x => x.trim()).filter(Boolean).join(' · ');
   if (risk !== elTxt + (RISK[rm.zone] ? ' · ' + RISK[rm.zone] : '')) e.push('risk ' + risk + ' / want ' + elTxt);
   return e;
 }
@@ -102,7 +102,7 @@ const plq = (page) => page.evaluate(() => {
   const forkTexts = ft.cards.map(c => c.text).concat(ft2.cards.map(c => c.text), [ft.bub, ft.opText], ft.arw);
   const banned = BAN.filter(w => forkTexts.some(t => t.includes(w)));
   const dots = ft.cards.concat(ft2.cards).filter(c => c.lines.some(l => (l.match(/·/g) || []).length >= 3)).length;
-  const phrases = ft.cards.concat(ft2.cards).flatMap(c => c.lines.slice(1, 3).map(l => l.replace(/^(보상|위험)\s*/, '')).flatMap(l => l.split(' · ')));
+  const phrases = ft.cards.concat(ft2.cards).flatMap(c => c.lines.slice(1, 3).map(l => l.replace(/^(보상|위험)\s*/, '')).flatMap(l => l.split(/ · |\n/).map(x => x.trim()).filter(Boolean)));
   const long = phrases.filter(p => p.length > 12);
   const pct = ft.cards.concat(ft2.cards).flatMap(c => (c.text.match(/[^\n]*\d+%/g) || [])).filter(s => !/정예 \d+%$/.test(s.trim()));
   report.T3 = { banned, dots3: dots, over12: long, otherPct: pct, phrases: [...new Set(phrases)] };
@@ -162,11 +162,12 @@ const plq = (page) => page.evaluate(() => {
         const F = window.__ff, r = F.RT.rooms[F.RT.cur], cam = F.CAM;
         const all = [...document.querySelectorAll('#fkc .fc')].filter(e => getComputedStyle(e).display !== 'none').map(R);
         const cards = all.filter(c => c.bottom > 0 && c.top < H_);
-        // the room's floor on screen (CSS px): plaques never leave it
-        const fl = F.tune('(function(){const a=[0,0],b=[0,0];worldToScreen(' + r.wx0 + ',' + r.wy0 + ',a);worldToScreen(' + r.wx1 + ',' + r.wy1 + ',b);return [a[0],a[1],b[0],b[1]];})()');
+        // each plaque centred right under its door (the left plaque = the left door)
+        const f = F.RT.rooms[F.RT.from], ex = f.exits, lx = F.RT.cors[ex[0]].cx <= F.RT.cors[ex[1]].cx ? [ex[0], ex[1]] : [ex[1], ex[0]];
+        const dx = lx.map(id => F.tune('(function(){const a=[0,0];worldToScreen(' + F.RT.cors[id].cx + ',0,a);return a[0];})()'));
         const mid = Math.abs(F.H.x - r.cx) < 2 && W >= 360;   // hero mid-room on a 360+ phone: both plaques fully on screen
-        return { n: all.length, inside: !mid || (cards.length === 2 && cards.every(c => c.left >= -0.5 && c.right <= W + 0.5)), floor: all.every(c => c.left >= fl[0] - 0.5 && c.right <= fl[2] + 0.5 && c.top >= fl[1] - 0.5 && c.bottom <= fl[3] + 0.5),
-          apart: all.length === 2 && !x(all[0], all[1]), w49: all.every(c => c.width <= W * 0.49 + 0.5), h60: all.every(c => c.height <= 60),
+        return { n: all.length, inside: !mid || (cards.length === 2 && cards.every(c => c.left >= -0.5 && c.right <= W + 0.5)), floor: all.length === 2 && all.every((c, k) => { const w = c.right - c.left, want = dx[k] >= 0 && dx[k] <= W ? Math.min(Math.max(dx[k], 6 + w / 2), W - 6 - w / 2) : dx[k]; return Math.abs((c.left + c.right) / 2 - want) <= 1.5; }), ctr: all.map((c, k) => [Math.round((c.left + c.right) / 2), Math.round(dx[k])]),
+          apart: all.length === 2 && !x(all[0], all[1]), w49: all.every(c => c.width <= W * 0.49 + 0.5), h60: all.every(c => c.height <= 72),
           whole: [...document.querySelectorAll('#fkc .fc p, #fkc .fc b')].filter(e => e.offsetParent).every(e => e.scrollWidth <= e.clientWidth + 1),
           rects: all.map(c => [Math.round(c.left), Math.round(c.top), Math.round(c.right), Math.round(c.bottom)]) };
       }));
@@ -192,19 +193,20 @@ const plq = (page) => page.evaluate(() => {
   const lay = Object.values(T6).flat();
   const flags = ['inside', 'floor', 'apart', 'w49', 'h60', 'whole'];
   const bad = {}; for (const f of flags) bad[f] = lay.filter(r => !r[f]).length;
-  ok('T6 390 / 360 / 320, 6 camera positions each: 2 plaques, inside the room floor (fully on screen with the hero mid-room at 390 / 360), apart, ≤ 49% wide, ≤ 60 px tall, no row cut off',
+  ok('T6 390 / 360 / 320, 6 camera positions each: 2 plaques, each centred under its door (±1.5 px, only nudged to stay on screen; fully on screen with the hero mid-room at 390 / 360), apart, ≤ 49% wide, ≤ 72 px tall, no row cut off',
     lay.every(r => r.n === 2) && flags.every(f => bad[f] === 0), JSON.stringify({ bad, sample: { 390: T6[390][0].rects, 320: T6[320][0].rects } }));
 
   // ---- T8: world-anchored: when the camera moves, the plaques move with the floor (same shift as a floor point) ----
   await toFork(page); await quiet(page);
   const T8 = [];
   for (const dx of [0, -12, 12]) {
-    const r = await page.evaluate((dx) => { const F = window.__ff, r = F.RT.rooms[F.RT.cur]; F.H.x = r.cx + dx; F.H.y = r.cy + 10; F.camSnap(); F.G.banner.t = 99;
-      return F.tune('(function(){const a=[0,0];worldToScreen(' + r.cx + ',' + (r.wy0 + 14) + ',a);return a;})()'); }, dx);
+    const r = await page.evaluate((dx) => { const F = window.__ff, r = F.RT.rooms[F.RT.cur], ex = r.exits, rx = Math.max(F.RT.cors[ex[0]].cx, F.RT.cors[ex[1]].cx) - 20; F.H.x = rx + dx; F.H.y = r.cy + 10; F.camSnap(); F.G.banner.t = 99;   // the right door near mid-screen: no edge nudge
+      return F.tune('(function(){const a=[0,0];worldToScreen(' + rx + ',' + (r.wy0 + 14) + ',a);return a;})()'); }, dx);
     await page.waitForTimeout(140);
     const p = await plq(page); T8.push({ dx, floor: r, rc: p.rc });
   }
-  const sh = (i) => [T8[i].rc[0][1] - T8[0].rc[0][1], T8[i].floor[1] - T8[0].floor[1], T8[i].rc[0][0] - T8[0].rc[0][0], T8[i].floor[0] - T8[0].floor[0]];
+  // the right door sits well inside the screen at mid-room: its plaque follows the floor exactly
+  const sh = (i) => [T8[i].rc[1][1] - T8[0].rc[1][1], T8[i].floor[1] - T8[0].floor[1], T8[i].rc[1][0] - T8[0].rc[1][0], T8[i].floor[0] - T8[0].floor[0]];
   const shifts = [1, 2].map(sh);
   report.T8 = { T8, shifts };
   ok('T8 plaques are world-anchored: a camera move shifts them by the same amount as the floor under them (±1.5 px)',

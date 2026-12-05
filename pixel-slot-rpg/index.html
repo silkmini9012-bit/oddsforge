@@ -6558,18 +6558,18 @@ function syncForkCards(run) {
       FKU.k[k] = key;
       el.children[0].textContent = st === 'sh' ? cd.name + ' · 닫힘' : cd.name; el.children[0].style.color = cd.css;
       el.children[1].className = 'rw'; el.children[1].innerHTML = '<em>보상</em> ' + cd.rew;
-      el.children[2].className = 'rk'; el.children[2].innerHTML = '<em>위험</em> ' + cd.risk;
+      el.children[2].className = 'rk'; el.children[2].innerHTML = '<em>위험</em> ' + cd.risk.split(' · ').join('<br>');   // one item per line: a narrow plaque stays centred under its door
       el.style.borderColor = cd.css; el.style.color = cd.css;
       el.classList.toggle('pk', st === 'pk'); el.classList.toggle('sh', st === 'sh');
     }
     if (!el._on) { el._on = true; el.style.display = 'block'; }
-    // written on the floor just inside the room, under its door: world-anchored (moves with the map), kept inside the room's floor
+    // written on the floor just inside the room, centred under its door: world-anchored (moves with the map); it may overhang the side wall, it never leaves the door's centre
     worldToScreen(r.wx0, r.wy0 + 14, _ws); const fx0 = _ws[0], fy = _ws[1];
     worldToScreen(r.wx1, r.wy0 + 14, _ws); const fx1 = _ws[0];
     worldToScreen(c.cx, r.wy0 + 14, _ws);
     const w = el.offsetWidth || 120, h = el.offsetHeight || 52;
-    const x0 = k === 0 ? _ws[0] - 10 + w / 2 : _ws[0] + 10 - w / 2;   // reads from the door inward
-    it.push({ el: el, k: k, x: clamp(x0, fx0 + w / 2 + 2, Math.max(fx0 + w / 2 + 2, fx1 - w / 2 - 2)), t: fy, w: w, h: h, fx0: fx0, fx1: fx1 });
+    const x0 = _ws[0] >= 0 && _ws[0] <= W ? clamp(_ws[0], TAG_M + w / 2, W - TAG_M - w / 2) : _ws[0];   // centred right under its door (only nudged to stay readable at the screen edge)
+    it.push({ el: el, k: k, x: x0, t: fy, w: w, h: h, fx0: fx0, fx1: fx1 });
   }
   const L = it[0], R = it[1], need = (L.w + R.w) / 2 + 8 - (R.x - L.x);
   if (need > 0) {                                   // never on top of each other: spread inside the floor, else stack
