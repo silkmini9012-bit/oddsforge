@@ -32,7 +32,7 @@ function secretsFound() { return SEC.found.length; }   // this run only (interna
 function secret(id, x, y) {
   // R21b: no counter, no "found" text. The world just behaves; the keeper sometimes notices (once a run per kind).
   SEC.n[id] = (SEC.n[id] | 0) + 1;
-  if (SEC.found.indexOf(id) < 0) { SEC.found.push(id); const S = SECRETS.find(function (s) { return s.id === id; }); if (S && Math.random() < 0.6) compSay('sec_' + id, S.say, 'cheer', 1); }
+  if (SEC.found.indexOf(id) < 0) { SEC.found.push(id); const S = SECRETS.find(function (s) { return s.id === id; }); if (S && Math.random() < 0.6) compSay('sec_' + id, null, 'cheer', 1); }
   return true;
 }
 
@@ -58,7 +58,7 @@ function secHero(dt) {
   if (litTorchAt(H.x, H.y, 7)) ignite();
   if (H.burnT > 0) {
     H.burnT -= dt;
-    if (!moving) { SEC.stillT += dt; if (SEC.stillT > 1.2) { H.burnT = 0; steam(H.x, H.y); compSay('fireout', '휴, 불 껐다', 'calm', 1); } } else SEC.stillT = 0;
+    if (!moving) { SEC.stillT += dt; if (SEC.stillT > 1.2) { H.burnT = 0; steam(H.x, H.y); compSay('fireout', null, 'calm', 1); } } else SEC.stillT = 0;
     if (Math.random() < 0.6) particle(H.x + rnd(-3, 3), H.y - rnd(0, 3), rnd(-6, 6), rnd(-30, -12), -20, 0.35, Math.random() < 0.5 ? C.OR : C.YL, 1);
     SEC.trailT -= dt;
     if (moving && SEC.trailT <= 0) {

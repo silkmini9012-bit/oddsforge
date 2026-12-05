@@ -114,6 +114,7 @@ function nemEnter(room) {
   explain('nemesis');
   banner('숙적 ' + rec.nm, 'r', (rec.kills ? '너를 ' + rec.kills + '번 쓰러뜨렸다' : '처음 보는 얼굴') + ' · ' + rec.lv + '단계', 'w', 2.2, 'icon_kills', 4);
   sfx('boss'); shake(0.4);
+  lifeNem(rec);   // R22
   return true;
 }
 function nemApply(e, rec) {
@@ -164,6 +165,7 @@ function nemFlee(e) {
 function nemKilled(e) {
   const r = e.nem, N = NM();
   if (G.nemRef === e) G.nemRef = null;
+  lifeNemDown();   // R22
   const i = N.list.indexOf(r); if (i >= 0) N.list.splice(i, 1);
   N.slay++;
   N.pend.push({ nm: r.nm, tr: r.tr.slice(), g: clamp(r.lv, 1, 5) });

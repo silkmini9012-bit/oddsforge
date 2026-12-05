@@ -38,6 +38,7 @@ const step = (n) => `(function () { const F = window.__ff; for (let i = 0; i < $
   page.on('pageerror', e => errs.push(e.message));
   await page.goto('file://' + path.resolve(__dirname, '..', 'index.html'));
   await page.waitForFunction(() => window.__ff && window.__ff.META);
+  const F_PLAN = await page.evaluate(() => window.__ff.tune('LN.plan_flank')), F_DASH = await page.evaluate(() => window.__ff.tune('LN.learn_dash'));
   await page.waitForTimeout(300);
   await page.evaluate(() => { localStorage.clear(); window.__ff.reloadMeta(); });
   const T = (c) => page.evaluate((c) => window.__ff.tune(c), c);
@@ -104,12 +105,12 @@ const step = (n) => `(function () { const F = window.__ff; for (let i = 0; i < $
   const tag = await page.evaluate(() => { const c = document.getElementById('cint'); const b = document.getElementById('cbub'); return { tag: getComputedStyle(c).display !== 'none' ? c.innerText : '', bub: getComputedStyle(b).display !== 'none' ? b.innerText : '' }; });
   await page.screenshot({ path: out + '/2_keeper_guard.png' }); await grab(page, 'guard');
   report.P2 = Object.assign(p2, tag);
-  ok('P2 the keeper says the plan out loud ("심연이 오른쪽을 노려, 내가 막을게"), takes the right side, intent 막는다 (tag or bubble on screen)',
-    p2.intent === 'guard' && p2.said.some(s => /심연이 오른쪽을 노려/.test(s)) && p2.kx > 8 && (tag.tag === '막는다' || tag.bub.length > 0), JSON.stringify(report.P2));
+  ok('P2 R22 the keeper says the plan out loud (one of 20 flank lines naming 오른쪽), takes the right side, intent 막는다 (tag or bubble on screen)',
+    p2.intent === 'guard' && p2.said.some(s => /오른쪽/.test(s) && F_PLAN.indexOf(s.replace('오른쪽', '{d}')) >= 0) && p2.kx > 8 && (tag.tag === '막는다' || tag.bub.length > 0), JSON.stringify(report.P2));
   // ---- P3 the keeper says what it learned about you, once
   const p3 = await page.evaluate(() => { const F = window.__ff; F.MSG.q.length = 0; F.MSG.cur = null; F.tune('SAY.gap = 0'); for (let i = 0; i < 400; i++) { F.update(F.STEP); if (i % 60 === 0) { F.MSG.q.length = 0; F.MSG.cur = null; F.tune('SAY.gap = 0'); } } return F.tune('SAY.log').map(l => l.s); });
   report.P3 = p3.slice(-6);
-  ok('P3 the keeper says the learned habit "너 오른쪽으로 자주 피하더라" exactly once', p3.filter(s => s === '너 오른쪽으로 자주 피하더라').length === 1, JSON.stringify(report.P3));
+  ok('P3 R22 the keeper says the learned habit (one of 20 dash-habit lines, naming 오른쪽) exactly once', p3.filter(s => F_DASH.indexOf(s.replace('오른쪽', '{d}')) >= 0).length === 1, JSON.stringify(report.P3));
 
   // ---- P4 a melee hugger gets 원거리 (wraiths); a hurt player gets 숨 고르기 (fewer foes); a slot player gets 떼
   const p4 = await page.evaluate(() => {

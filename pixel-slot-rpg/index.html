@@ -1287,6 +1287,7 @@ function bossPowerScale() { return Math.pow(Math.max(1, metaPower() / 100), BOSS
 function setClass(cls) {
   const ratio = H.hp / H.mhp;
   H.cls = cls; H.def = CLASSES[cls];
+  lifeClass(cls);   // R22
   H.mhp = heroMaxHpBase(cls); H.hp = Math.max(1, Math.round(H.mhp * Math.max(ratio, 0.6)));
   codexAdd('cls_' + cls, H.def.title);
 }
@@ -1311,7 +1312,7 @@ function resetRun() {
   for (let i = 0; i < SLOT.pend.length; i++) SLOT.pend[i].on = false;
   sigilResetRun();
   metaResetRun();
-  runInitReels(); symReset(); perfReset(); mindReset(); secReset();
+  runInitReels(); symReset(); perfReset(); mindReset(); secReset(); lifeReset();
   for (let r = 0; r < 3; r++) {
     for (let i = 0; i < 16; i++) SLOT.strips[r][i] = runRollReel(r);
     SLOT.pos[r] = rndi(0, 15); SLOT.stopped[r] = 1;
@@ -1443,7 +1444,7 @@ function killEnemy(e) {
   particle(e.x, hy - 2, rnd(-4, 4), -22, -6, 0.9, e.vr === 2 ? C.PK : C.B3, 2); // soul wisp
   if (d.boss) { G.bossDie = 0.0001; aiEmit('boss', { phase: 'kill' }); }
   if (G.rr && G.rr.leech && H.st !== H_DEAD) H.hp = Math.min(H.mhp, H.hp + H.mhp * 0.01);
-  metaOnKill(e); mindKill();
+  metaOnKill(e); mindKill(); lifeKill(e);
   troOnKill(e);
   masterAdd(d.elite || d.boss ? 'elite' : 'kill');
   if (e.nem) nemKilled(e);
@@ -1453,7 +1454,7 @@ function killEnemy(e) {
   shake(d.boss ? 0.8 : d.elite ? 0.4 : 0.06);
   // drops
   mythicOnKill(e);
-  if (e.gob) { dropLoot(e.x, e.y - 4, Math.random() < 0.2 ? 3 : 1, 'chest'); banner('황금 고블린 처치', 'y', '스핀 게이지 가득', 'w', 1.4, 'icon_gold'); for (let i = 0; i < 8; i++) orb(0, e.x, e.y - 2, G.wave * 2, 0); }
+  if (e.gob) { lifeSay('gobkill', null, 'joy', 2); dropLoot(e.x, e.y - 4, Math.random() < 0.2 ? 3 : 1, 'chest'); banner('황금 고블린 처치', 'y', '스핀 게이지 가득', 'w', 1.4, 'icon_gold'); for (let i = 0; i < 8; i++) orb(0, e.x, e.y - 2, G.wave * 2, 0); }
   else rollDrop(e);
   if (e.vr === 1 && !e.gob) orb(2, e.x, e.y - 2, 0, 0);
   if (e.vr === 2) orb(3, e.x, e.y - 2, 0, 0);
@@ -1486,6 +1487,7 @@ function hurtHero(dmg, src, fx_, fy_) {
   G.lastHit = src && src.def ? (src.def.boss ? 'boss' : src.def.elite ? 'elite' : src.def.ranged ? 'ranged' : 'swarm') : (fx_ !== undefined ? 'ranged' : G.lastHit);
   if (dmg > 0) { mindHurt(G.lastHit); G.noHitT = 0; aiOnHurt(); G.hitN = (G.hitN | 0) + 1; troOnHurt(src); if (src && src.nem && src.nem.tr.indexOf('vp') >= 0 && src.on) src.hp = Math.min(src.mhp, src.hp + src.mhp * 0.06); }
   H.hp -= dmg; H.iT = 0.6; H.flash = 0.08;
+  if (dmg > 0) lifeHurt(dmg);   // R22
   { // 3px recoil away from the source
     const sx = src ? src.x : fx_, sy = src ? src.y : fy_;
     if (sx === sx && sx !== undefined) {
@@ -1505,6 +1507,7 @@ function hurtHero(dmg, src, fx_, fy_) {
   if (H.hp <= 0) {
     H.hp = 0; H.st = H_DEAD; H.at = 0; G.deadT = 0;
     banner('쓰러졌다', 'r', waveNo() + ' 웨이브', 'w', 2, undefined, 4);
+    lifeDown();
     shake(0.8);
   }
 }
@@ -2318,7 +2321,7 @@ function waveEnd() {
   masterAdd('clear');
   hint('absorb');
   sfx('wave');
-  if (routeEnd(w)) return;                        // R10-2: the room is cleared: its door opens, no countdown
+  if (routeEnd(w)) { lifeClear(); return; }     // R10-2: the room is cleared: its door opens, no countdown
   G.breakT = WAVE_BREAK;
   banner(waveNo() + ' 웨이브 클리어', 'g', w + 1 === WAVE_COUNT ? '다음은 폭군입니다 · 숨을 고르세요' : '3초 뒤 ' + (waveNo() + 1) + ' 웨이브', 'w', 1.6, 'icon_star', 3);
 }
@@ -2383,6 +2386,7 @@ function update(dt) {
   partyUpdate(dt); partyTick(dt);
   brainUpdate(dt);
   mindUpdate(dt); secUpdate(dt); propsUpdate(dt);   // R21
+  lifeUpdate(dt);   // R22
   gaugeAdd(GAUGE_TIME * dt);
   updateHero(dt);
   worldUpdate(dt);
@@ -2844,6 +2848,7 @@ function nextFloor() {
   H.x = arenaCX(); H.y = arenaCY() + 20; camSnap();
   if (COMP.on) { COMP.x = H.x - 14; COMP.y = H.y + 4; }
   healHero(H.mhp * 0.5, true);
+  lifeFloor();   // R22
   startWave(1); G.spawnT = 2;
   banner('심연 ' + G.depth + '층', 'r', waveNo() + ' 웨이브 · ' + (DEPTH_MOD[depthIdx(G.depth)] || '더 강한 적'), 'w', 1.8, 'icon_kills');
   sfx('boss'); shake(0.5);
@@ -2857,6 +2862,7 @@ function doDescend() {
   if (H.cls === 'reaper') unlockHidden('voidr');
   clearPool(ENEMIES); clearPool(PROJ); clearPool(ORBS); G.bossRef = null; G.victoryT = 0; G.bossDie = 0;
   healHero(H.mhp * 0.5, true);
+  lifeFloor();   // R22
   startWave(8);
   G.state = ST_RUN; G.spawnT = 2;
   banner('심연 ' + G.depth + '층', 'r', DEPTH_MOD[depthIdx(G.depth)], 'w', 1.8, 'icon_kills');
@@ -3679,6 +3685,7 @@ function spawnGoblin() {
   if (!explain('goblin')) banner('황금 고블린 난입!', 'y', '화살표를 따라가 10초 안에 잡으세요', 'w', 1.8, 'icon_gold', 3);
   sfx('variant'); flash(C.YL, 0.25);
   markBoom(); G.stats.events++;
+  lifeSay('gob', null, 'wow', 2);   // R22
 }
 function raidWarn() { G.raidT = 3; G.raidWarn = 3; banner('정예 습격', 'r', '3초 뒤 정예 둘', 'w', 1.5, 'icon_kills', 3); sfx('boss'); markBoom(); G.stats.events++; }
 function raidSpawn() {
@@ -4216,7 +4223,7 @@ function compRescue() {
   G.slowT = Math.max(G.slowT || 0, 0.8);
   ring(H.x, H.y - 8, 4, 50, 0.5, C.OR, 0); areaDamage(H.x, H.y - 6, 40, 0.01, 180, false);
   flash(C.OR, 0.3); sfx('fate');
-  compSay('rescue', '내가 지켜 줄게!', 'worry', 3);
+  compSay('rescue', null, 'worry', 3);
 }
 // game hooks
 function aiOnHurt() { COMP.noHit = Math.min(COMP.noHit, 0); if (COMP.noHit > 0) COMP.noHit = 0; }
@@ -4240,7 +4247,7 @@ const BRAIN_LINES = {
   survive: ['휴, 살았다!', 'joy'], jackpot: ['금화가 쏟아진다!', 'wow'], triple3: ['세 번 연속이야!', 'cheer'], nohit: ['한 대도 안 맞네!', 'joy'],
 };
 function brainSay(key) {
-  const L = BRAIN_LINES[key]; compSay('ev_' + key, L[0], L[1], key === 'legendary' || key === 'bosskill' || key === 'bossspawn' ? 3 : 2);   // R21: the big moments are never dropped
+  const L = BRAIN_LINES[key]; compSay('ev_' + key, null, L[1], key === 'legendary' || key === 'bosskill' || key === 'bossspawn' ? 3 : 2);   // R21: the big moments are never dropped
 }
 function brainInit() {
   FateAI.on('lowhp', function () { if (BRAIN.on) FateAI.act({ cmd: 'rescue' }); });   // event-driven so a killing blow is caught
@@ -4250,6 +4257,7 @@ function brainInit() {
   FateAI.on('jackpot', function () { brainSay('jackpot'); });
   FateAI.on('triple3', function () { brainSay('triple3'); });
   FateAI.on('nohit', function () { brainSay('nohit'); });
+  FateAI.on('transform', function () { lifeSay('tf', null, 'wow', 2); });   // R22
 }
 function brainUpdate(dt) {
   if (!BRAIN.on || G.state !== ST_RUN || !COMP.on) return;
@@ -4281,6 +4289,7 @@ function drawComp() {
   rectP(lx, ly - 4, 1, 12, C.BR1);
   rectP(lx - 2 + f, ly - 1, 4, 5, C.BR2); rectP(lx - 1 + f, ly, 2, 3, ((G.time * 10) | 0) & 1 ? C.YL : C.OR);
   v.globalAlpha = glow ? 0.5 : 0.18 + 0.06 * Math.sin(G.time * 6); ringP(lx + f, ly + 1, glow ? 10 : 6, C.YL, 1, G.time * 40, false); v.globalAlpha = 1;
+  drawEmote(x, y);   // R22
   if (COMP.beam.t > 0) lineP(lx + f, ly + 1, COMP.beam.x + camX, COMP.beam.y + camY, C.YL, false);
   if (COMP.jointT > 0.45) lineP(lx + f, ly + 1, H.x + camX, H.y - 10 + camY, ((G.time * 30) | 0) & 1 ? C.CR : C.YL, false);
   for (const p of AI.pins) { const px = Math.round(p.x + camX), py = Math.round(p.y + camY) - 2 - Math.round(Math.abs(Math.sin(G.time * 5)) * 3); rectP(px - 2, py - 8, 5, 5, C.B3); rectP(px - 1, py - 7, 3, 3, C.CR); rectP(px, py - 3, 1, 3, C.B3); ringP(p.x, p.y, 6, C.B3, 2, G.time * 40, true); }
@@ -4489,6 +4498,7 @@ function enterRoom(r) {
   r.elRoll = el;
   banner(waveNo() + ' 웨이브 · ' + roomName(r), w === WAVE_COUNT ? 'r' : 'y', w === WAVE_COUNT ? '폭군이 깨어난다 · 이 방에서는 회복 절반' : '적 ' + G.waveN + '마리' + (r.kind === 'zone' ? (nemOn ? ' · 숙적!' : ' · 정예 ' + (el ? '출현!' : '없음')) : ''), 'w', 1.5, undefined, 3);
   if (w === WAVE_COUNT) healHero(H.mhp * BOSS_REST_HEAL, true);
+  lifeRoom(r);                                    // R22: the keeper's briefing
   if (nemOn) nemEnter(r);                         // R18: the nemesis steps out (in place of the room's elite)
 }
 function routeTravel() {
@@ -4645,6 +4655,7 @@ function altarOffer(o, i) {
     if (wroll() < 0.5) { G.gold += bet; o.res = 'gold_win'; banner('도박 성공', 'y', '확률 50% · 금화 ' + bet + ' → ' + (bet * 2), 'w', 1.6, 'icon_gold', 4); sfx('jackpot'); }
     else { G.gold = 0; o.res = 'gold_lose'; banner('도박 실패', 'r', '확률 50% · 금화를 모두 잃었습니다', 'w', 1.6, 'icon_gold', 4); sfx('miss'); }
     ring(o.x, o.y - 6, 4, 40, 0.5, C.YL, 0);
+    lifeSay(o.res === 'gold_win' ? 'alt_gw' : 'alt_gl', null, o.res === 'gold_win' ? 'wow' : 'worry', 2);   // R22
     return true;
   }
   o.used = true;
@@ -4653,6 +4664,7 @@ function altarOffer(o, i) {
   else { o.res = 'blood_lose'; banner('제단이 침묵했다', 'd', '실패(30%) · 체력만 잃었습니다', 'w', 1.8, 'icon_heart', 4); }
   flash(C.R2, 0.3); shake(0.4); sfx('hurt'); ring(o.x, o.y - 6, 4, 40, 0.5, C.R3, 0);
   burst(o.x, o.y - 8, 16, [C.R2, C.R3, C.OR], 60, 0.6);
+  lifeSay(o.res === 'blood_win' ? 'alt_bw' : 'alt_bl', null, o.res === 'blood_win' ? 'cheer' : 'worry', 2);   // R22
   return true;
 }
 function steleRead(o) {
@@ -4660,7 +4672,7 @@ function steleRead(o) {
   const s = 15 + 5 * G.wave; addSouls(s); MS.frag = (MS.frag | 0) + 1; saveMeta();
   toast('비석 해독 · 영혼 +' + s + ' · 도감 조각 +1', 'p', 'icon_gem', 4);
   ring(o.x, o.y - 10, 4, 34, 0.45, C.V2, 0); sfx('rare');
-  compSay('stele', '옛 글씨를 읽었어!', 'wow', 2);
+  compSay('stele', null, 'wow', 2);
 }
 function chestUnseal(o) {
   o.st = 1;
@@ -4675,6 +4687,7 @@ function chestOpen(o) {
   dropLoot(o.x, o.y + 6, g, 'chest');
   banner('보물상자 개방', 'y', GRADES[g].n + ' 상자' + (g >= 3 ? ' · 30%를 뚫었습니다!' : ' · 영웅 이상은 30%'), 'w', 1.6, 'icon_gold', 3); sfx(g >= 3 ? 'legend' : 'jackpot');
   burst(o.x, o.y - 6, 18, [C.YL, C.BR3, C.CR], 70, 0.6);
+  lifeSay('chestopen', null, 'joy', 2);   // R22
 }
 function smithBuy(o, i) {
   if (!o || o.used || G.state !== ST_RUN) return false;
@@ -4682,6 +4695,7 @@ function smithBuy(o, i) {
   const r = RRELICS.find(function (x) { return x.id === o.opts[i | 0]; }); if (!r) return false;
   orePay(SMITH_COST); saveMeta();
   G.rr[r.id] = 1; o.used = true;
+  lifeSay('smithbuy', null, 'cheer', 2);   // R22
   banner(r.n, 'y', '이번 판 유물 · ' + r.d, 'w', 1.8, 'icon_mom', 4); sfx('buy'); powerBump();
   for (let k = 0; k < 10; k++) particle(o.x + rnd(-4, 4), o.y - 10, rnd(-50, 50), rnd(-80, -30), 160, 0.5, k & 1 ? C.OR : C.YL, 1);
   return true;
@@ -4691,7 +4705,7 @@ function torchLight(o) {
   o.used = true; T.lit++; sfx('ding');
   burst(o.x, o.y - 14, 8, [C.OR, C.YL], 40, 0.4);
   if (T.lit === 1) T.t = 20;
-  if (T.lit >= 3) { T.t = 0; torchOutcome(); }
+  if (T.lit >= 3) { T.t = 0; torchOutcome(); if (WD.torchRes) lifeSay('torch_' + WD.torchRes, null, WD.torchRes === 'portal' ? 'wow' : 'worry', 2); }   // R22
   else toast('횃불 ' + T.lit + ' / 3 · 20초 안에 모두 밝히세요', 'y', undefined, 4);
 }
 // R10-2: three torches are no longer a sure secret room: portal 50% / ambush 30% / curse + relic 20%
@@ -4725,12 +4739,14 @@ function torchFail() {
 function fountainUse(o) {
   o.used = true;
   // R12: the heal is a popup only (no chip); the attack buff is a chip → popup + fly-in, 1.0 s banner
+  lifeFountain(H.hp < H.mhp * 0.7);   // R22
   if (H.hp < H.mhp * 0.7) { H.hp = Math.min(H.mhp, H.hp + H.mhp * 0.3); buffPopup(o.x, o.y, '체력 +30%', '#6ff2b0'); banner('버프 샘', 'g', '체력 30% 회복', 'w', 1.4, 'icon_heart', 4); sfx('buff'); }
   else { AI.buf.atk = 8; buffFrom(o.x, o.y); banner('버프 샘', 'c', '8초 동안 공격 +25%', 'w', 1.0, 'icon_atk', 4); sfx('buff'); }
   ring(o.x, o.y - 2, 4, 30, 0.45, C.B3, 0);
 }
 function bonusEnter(o) {
   o.used = true;
+  LIFE.bonusT = 1.2;   // R22: a line once inside
   G.bonusRet = { x: o.x, y: o.y + 22 };
   G.bonusT = 30;
   H.x = (BR.x0 + BR.x1) / 2; H.y = BR.y1 - 12; camSnap();
@@ -5094,7 +5110,7 @@ function compTaunt(e) {
   PARTY.tauntE = e; PARTY.tauntT = 4; PARTY.tauntCd = 16; PARTY.taunts++;
   e.tauntT = 4;
   ring(e.x, e.y - e.def.h * 0.6, 4, 26, 0.4, C.R3, 0); sfx('nova');
-  compSay('taunt', '정예는 내가 끌게! 그동안 때려!', 'worry', 2);
+  compSay('taunt', null, 'worry', 2);
   aiLogPush('taunt');
 }
 // where the keeper stands: next to the taunted elite, at the scouted door, or behind the hero
@@ -5156,7 +5172,7 @@ function partyScout(from) {
   if (!lines.length) return;   // only forks and the tyrant's gate are worth a report
   const c0 = RT.cors[from.exits.find(function (id) { return !RT.cors[id].shut; })];
   PARTY.scoutT = 2.2; PARTY.scoutX = c0.cx; PARTY.scoutY = from.wy0 + 6; PARTY.scouts++;
-  PARTY.scoutMsg = from.kind === 'fork' ? '문 뒤를 살펴봤어!' : lines.join(' · ');
+  PARTY.scoutMsg = lnPick(from.kind === 'fork' ? 'scout_fork' : 'scout_boss');   // R22: one of 20 (the door cards carry the facts)
   compSay('scout' + from.id, PARTY.scoutMsg, 'cheer', 3);
   aiLogPush('scout');
 }
@@ -5194,6 +5210,7 @@ function gearEquip(slot, g, x, y) {
     rows = [['최대 체력', h0, Math.round(H.mhp)], ['받는 피해 감소', t0 + '%', Math.round((1 - gearTaken()) * 100) + '%']];
   }
   G.gear.n++;
+  lifeGear(g);   // R22
   const name = slot === 'w' ? GEAR_WN[g] : GEAR_AN[g];
   G.gearCard = { g: g, slot: slot, name: name, rows: rows, t: 0, id: (G.gearCard ? G.gearCard.id : 0) + 1 };
   G.gearBeam = { x: H.x, y: H.y, t: 0, g: g };
@@ -5351,7 +5368,7 @@ function keeperJoin(instant, how, x, y) {
   for (let k = 0; k < 3; k++) ring(COMP.x, COMP.y - 8, 4 + k * 3, 46 + k * 14, 0.6 + k * 0.15, k & 1 ? C.OR : C.YL, 0);
   burst(COMP.x, COMP.y - 10, 22, [C.YL, C.OR, C.CR], 70, 0.7);
   banner('등불지기 합류', 'y', how === 'reunion' ? '다시 만난 등불지기가 함께 갑니다' : '갇혀 있던 등불지기가 동료가 되었습니다', 'w', 1.8, 'icon_star', 3);
-  compSay('join', how === 'reunion' ? '또 만났네! 오늘도 길을 밝혀 줄게' : '고마워! 이제부터 내가 길을 밝힐게', 'joy', 3);
+  compSay('join', how !== 'reunion' ? { L: 'join_rescue' } : (MS.stats && MS.stats.deepest >= 2 && Math.random() < 0.4 ? { L: 'join_reunion_m', f: MS.stats.deepest } : { L: 'join_reunion' }), 'joy', 3);
   return true;
 }
 // the cage (new save) / the reunion (bonded save)
@@ -5420,16 +5437,21 @@ function sayReset() { SAY.k = {}; SAY.tx = {}; SAY.lastK = ''; SAY.lastTx = ''; 
 // every keeper line goes through here: the same line (by key or by text) at most once per 12 s, never twice in a row
 function compSay(key, text, mood, prio) {
   if (!COMP.on) return false;
-  const now = G.time, s = aiText(text, 24);
-  if (!s || key === SAY.lastK || s === SAY.lastTx) return false;
+  const now = G.time;
+  if (key === SAY.lastK) return false;
   // chatter (prio 1) only into a quiet channel, so it never crowds out a reaction (prio 2+) in the 3-per-10 s budget
   if ((prio || 1) <= 1 && (msgBusy() || MSG.q.length || MSG.hist.length >= 2)) return false;
   if (SAY.k[key] !== undefined && now - SAY.k[key] < 12) return false;
+  // R22: no text (or the facts as an object) -> one line drawn from the key's bank of 20+ (04r_lines)
+  const raw = text === undefined || text === null || typeof text === 'object' ? lnPick((text && text.L) || key, text) : text;
+  const s = aiText(raw, 24);
+  if (!s || s === SAY.lastTx) return false;
   if (SAY.tx[s] !== undefined && now - SAY.tx[s] < 12) return false;
   const r = aiAct({ cmd: 'say', text: s, mood: mood || 'calm', prio: prio || 1 });
   if (!r.ok) return false;
   SAY.k[key] = now; SAY.tx[s] = now; SAY.lastK = key; SAY.lastTx = s; SAY.gap = 3;
   SAY.log.push({ t: +now.toFixed(1), k: key, s: s }); if (SAY.log.length > 80) SAY.log.shift();
+  if (typeof emote === 'function') emote(EMO_OF[mood] || '', 1.6);
   return true;
 }
 function dirWord(dx, dy) { return Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? '왼쪽' : '오른쪽') : (dy < 0 ? '위쪽' : '아래쪽'); }
@@ -5458,18 +5480,18 @@ function keeperLines(dt) {
   // HP low: the fountain if one is usable nearby, else a plain warning
   if (hp < 0.35) {
     const f = OBJ.find(function (o) { return o.k === 'fountain' && !o.used && objActive(o) && nearObj(o, 260); });
-    if (f) { if (compSay('hpf', '체력 ' + pct + '%야, 샘 쪽으로 붙자', 'worry', 2)) aiAct({ cmd: 'pin', x: f.x, y: f.y, label: '버프 샘' }); return; }
-    if (foes >= 2 && compSay('hp', '체력 ' + pct + '%야, 한 대도 아껴', 'worry', 2)) return;
+    if (f) { if (compSay('hpf', { p: pct }, 'worry', 2)) aiAct({ cmd: 'pin', x: f.x, y: f.y, label: '버프 샘' }); return; }
+    if (foes >= 2 && compSay('hp', { p: pct }, 'worry', 2)) return;
   }
   // surrounded: the keeper really pulls the closest three
-  if (foes >= 4 && quads >= 3 && FT.mobCd <= 0) { if (compSay('mob', '사방에서 몰렸어, 내가 끌게', 'worry', 2)) fightMobTaunt(); return; }
-  if (elite) { elite.annc = true; if (compSay('elite', '정예다, ' + dirWord(elite.x - H.x, elite.y - H.y) + '!', 'worry', 2)) return; }
+  if (foes >= 4 && quads >= 3 && FT.mobCd <= 0) { if (compSay('mob', null, 'worry', 2)) fightMobTaunt(); return; }
+  if (elite) { elite.annc = true; if (compSay('elite', { d: dirWord(elite.x - H.x, elite.y - H.y) }, 'worry', 2)) return; }
   // objects near the hero, each said once, only what it does right now
   for (const o of OBJ) {
     if (o.talked || !objActive(o) || !nearObj(o, 200)) continue;
     if (o.k === 'smith' && !o.used) {
-      if (have < SMITH_COST) { if (compSay('smithx', '광석 ' + (SMITH_COST - have) + '개 모자라서 대장장이는 아직 못 써', 'calm', 1)) { o.talked = true; return; } }
-      else if (compSay('smith', '광석 ' + have + ' 있으니 대장장이한테 가자', 'cheer', 1)) { o.talked = true; aiAct({ cmd: 'pin', x: o.x, y: o.y, label: '대장장이' }); return; }
+      if (have < SMITH_COST) { if (compSay('smithx', { n: SMITH_COST - have }, 'calm', 1)) { o.talked = true; return; } }
+      else if (compSay('smith', { n: have }, 'cheer', 1)) { o.talked = true; aiAct({ cmd: 'pin', x: o.x, y: o.y, label: '대장장이' }); return; }
       continue;
     }
     if (o.used || o.k === 'cage') continue;
@@ -5480,11 +5502,11 @@ function keeperLines(dt) {
     else if (o.k === 'fountain') { s = hp < 0.7 ? '샘을 쓰면 체력 30% 회복돼' : '샘은 지금 쓰면 공격 +25%야'; k += hp < 0.7 ? 'h' : 'a'; }
     else if (o.k === 'torch' && WD.torch.cd <= 0 && WD.torch.lit === 0) s = '횃불 3개를 20초 안에 밝혀야 해';
     else if (o.k === 'portal') s = '포탈이 열렸어, 들어가자';
-    if (s && compSay(k, s, 'cheer', 1)) { o.talked = true; o.found = true; aiAct({ cmd: 'pin', x: o.x, y: o.y, label: OBJ_PIN[o.k] }); return; }
+    if (s && compSay(k, null, 'cheer', 1)) { o.talked = true; o.found = true; aiAct({ cmd: 'pin', x: o.x, y: o.y, label: OBJ_PIN[o.k] }); return; }
   }
   const T = WD.torch;
-  if (T.t > 0 && T.t < 9 && T.lit < 3 && compSay('torcht', '횃불 ' + (3 - T.lit) + '개 남았어, ' + Math.ceil(T.t) + '초!', 'worry', 1)) return;
-  if (cursed() && !(FT.cleanT > 0) && compSay('curse', '저주 중이야, 받는 피해가 25% 늘었어', 'worry', 1)) return;
+  if (T.t > 0 && T.t < 9 && T.lit < 3 && compSay('torcht', { n: 3 - T.lit, s: Math.ceil(T.t) }, 'worry', 1)) return;
+  if (cursed() && !(FT.cleanT > 0) && compSay('curse', null, 'worry', 1)) return;
 }
 
 /* ---------------- 3) the keeper fights ---------------- */
@@ -5528,14 +5550,14 @@ function fightUpdate(dt) {
   if (FT.icptT > 0) FT.icptT -= dt;
   const lit = keeperLit();
   if (!lit) FT.icptE = null;
-  if (!lit && !FT.dimSaid && anyFoe && !G.travel && compSay('dim', '슬롯을 돌려 줘, 등불이 꺼져 가', 'worry', 1)) FT.dimSaid = true;
+  if (!lit && !FT.dimSaid && anyFoe && !G.travel && compSay('dim', null, 'worry', 1)) FT.dimSaid = true;
   if (lit) FT.dimSaid = false;
   if (lit && !FT.icptE && !KEEP.noIcpt && PARTY.scoutT <= 0 && !FT.torchO) {
     const e = flanker();
     if (e) {
       FT.icptE = e; FT.icptT = 2.2;
       if (e.icpt !== true) { e.icpt = true; FT.icpt++; }
-      if (FT.icptCd <= 0) { FT.icptCd = 10; compSay('icpt', '뒤는 내가 막을게', 'worry', 1); }
+      if (FT.icptCd <= 0) { FT.icptCd = 10; compSay('icpt', null, 'worry', 1); }
     }
   }
   // cut an elite's heavy blow aimed at the hero: taunt + knockback, the swing never lands
@@ -5549,7 +5571,7 @@ function fightUpdate(dt) {
       COMP.x = e.x - dx / d * 10; COMP.y = e.y - dy / d * 6;
       ring(e.x, e.y - e.def.h * 0.6, 4, 28, 0.4, C.YL, 0); burst(e.x, e.y - 8, 10, [C.YL, C.CR], 60, 0.4); sfx('nova'); shake(0.2);
       FT.intr++; FT.intrCd = 6;
-      compSay('intr', '정예 공격 끊었어!', 'cheer', 2);
+      compSay('intr', null, 'cheer', 2);
       aiLogPush('interrupt');
       break;
     }
@@ -5560,14 +5582,14 @@ function fightUpdate(dt) {
   else if (lit && anyFoe && !G.travel && foesNear(90) >= 2) {
     FT.zone = { x: H.x, y: H.y, r: KEEP_LIGHT.r, t: KEEP_LIGHT.life }; FT.zoneCd = KEEP_LIGHT.every; FT.zones++;
     ring(H.x, H.y, 4, KEEP_LIGHT.r, 0.4, C.YL, 0); sfx('buff');
-    compSay('zone', '빛 안에서 싸워, 공격이 빨라져', 'cheer', 1);
+    compSay('zone', null, 'cheer', 1);
   }
   if (inLight()) FT.tIn += dt; else FT.tOut += dt;
   // the curse: lifted for 6 s every 16 s
   if (G.curseW && G.wave <= G.curseW && FT.cleanCd <= 0 && FT.cleanT <= 0) {
     FT.cleanT = 6; FT.cleanCd = 16; FT.cleans++;
     ring(H.x, H.y - 6, 4, 36, 0.5, C.CR, 0); sfx('buff');
-    compSay('clean', '저주를 6초 동안 걷어 낼게', 'calm', 2);
+    compSay('clean', null, 'calm', 2);
   }
   // the torch puzzle: once it is running, the keeper lights the unlit torch farthest from the hero (once per attempt)
   const T = WD.torch;
@@ -5575,7 +5597,7 @@ function fightUpdate(dt) {
   if (!FT.torchO && !FT.torchDone && !KEEP.noTorch && T.t > 0 && T.lit >= 1 && T.lit < 3) {
     let best = null, bd = -1;
     for (const o of OBJ) { if (o.k !== 'torch' || o.used || !objActive(o)) continue; const d = (o.x - H.x) * (o.x - H.x) + (o.y - H.y) * (o.y - H.y); if (d > bd) { bd = d; best = o; } }
-    if (best) { FT.torchO = best; FT.torchDone = true; compSay('torch', '횃불 하나는 내가 붙일게', 'cheer', 2); }
+    if (best) { FT.torchO = best; FT.torchDone = true; compSay('torch', null, 'cheer', 2); }
   }
   if (FT.torchO) {
     const o = FT.torchO;
@@ -5620,7 +5642,7 @@ function keeperBind(o) {
   if (!e) return false;
   e.stunT = 7; e.bound = true; FT.binds++;
   if (e.st === E_SPAWN) { e.st = E_MOVE; e.at = 0; }   // a stunned foe skips its spawn step: it must stay hittable
-  compSay('bind', '수호자 하나는 내가 묶어 둘게', 'cheer', 2);
+  compSay('bind', null, 'cheer', 2);
   return true;
 }
 function drawKeeperFx() {
@@ -5753,6 +5775,7 @@ function nemEnter(room) {
   explain('nemesis');
   banner('숙적 ' + rec.nm, 'r', (rec.kills ? '너를 ' + rec.kills + '번 쓰러뜨렸다' : '처음 보는 얼굴') + ' · ' + rec.lv + '단계', 'w', 2.2, 'icon_kills', 4);
   sfx('boss'); shake(0.4);
+  lifeNem(rec);   // R22
   return true;
 }
 function nemApply(e, rec) {
@@ -5803,6 +5826,7 @@ function nemFlee(e) {
 function nemKilled(e) {
   const r = e.nem, N = NM();
   if (G.nemRef === e) G.nemRef = null;
+  lifeNemDown();   // R22
   const i = N.list.indexOf(r); if (i >= 0) N.list.splice(i, 1);
   N.slay++;
   N.pend.push({ nm: r.nm, tr: r.tr.slice(), g: clamp(r.lv, 1, 5) });
@@ -5898,6 +5922,7 @@ function perfCheck(src, bolt) {
   G.slowT = Math.max(G.slowT, 0.4); H.strikeT = Math.max(H.strikeT, 0.6); H.atkCd = Math.min(H.atkCd, 0);
   gaugeAdd(PERF_GAUGE);
   numS(H.x, H.y - 30, '간발!', 'y');
+  if (Math.random() < 0.45) lifeSay('perf', null, 'wow', 2);   // R22: now and then
   ring(H.x, H.y - 6, 4, 34, 0.3, C.YL, 0); flash(C.CR, 0.15); sfx('variant');
   explain('perfect');
   return true;
@@ -6097,15 +6122,14 @@ function keeperMind(dt) {
   const cl = MIND.callCd <= 0 && !MIND.call ? clump() : null; if (cl) sc.call = 2.2 + cl.n * 0.4 + (p && p.k === 'swarm' ? 1.5 : 0);
   if (p && p.k === 'rest') sc.rest = 1.5;
   let best = '', bs = 0.9; for (const k in sc) if (sc[k] > bs) { bs = sc[k]; best = k; }
-  if (best === 'light') { FT.zone = { x: H.x, y: H.y, r: KEEP_LIGHT.r, t: KEEP_LIGHT.life }; FT.zoneCd = KEEP_LIGHT.every; FT.zones++; ring(H.x, H.y, 4, KEEP_LIGHT.r, 0.4, C.YL, 0); sfx('buff'); compSay('mlight', '다쳤어, 빛 안에 있어', 'worry', 1); }
+  if (best === 'light') { FT.zone = { x: H.x, y: H.y, r: KEEP_LIGHT.r, t: KEEP_LIGHT.life }; FT.zoneCd = KEEP_LIGHT.every; FT.zones++; ring(H.x, H.y, 4, KEEP_LIGHT.r, 0.4, C.YL, 0); sfx('buff'); compSay('mlight', null, 'worry', 1); }
   if (best === 'snipe') MIND.snipe = rf; else MIND.snipe = null;
   if (best === 'call') callStart(cl);
   setIntent(best);
   // the plan, said out loud once (1 s after it starts, so the chip is read first)
   if (p && !p.warned && p.t < PLAN_LIFE - 1) {
     p.warned = true;
-    const L = { flank: '심연이 ' + DIRW[p.side] + '을 노려, 내가 막을게', range: '활잡이가 온다, 먼저 쏠게', swarm: '떼로 온다, 뭉치면 신호 줄게', ring: '멈추지 마, 둘러싸여', rest: '심연이 물러났어, 숨 돌려' };
-    compSay('plan_' + p.k, L[p.k], p.k === 'rest' ? 'calm' : 'worry', p.k === 'rest' ? 1 : 2);
+    compSay('plan_' + p.k, { d: DIRW[p.side] }, p.k === 'rest' ? 'calm' : 'worry', p.k === 'rest' ? 1 : 2);
   }
   learnLines();
 }
@@ -6115,13 +6139,13 @@ function learnLines() {
   if (!sayFree() || msgBusy() || MSG.hist.length >= 2) return;   // a habit line never pushes a reaction back
   const fs = favSide();
   const say = function (k, s, m) { if (L[k]) return false; if (compSay('learn_' + k, s, m || 'calm', 2)) { L[k] = true; aiLogPush('learn:' + k); return true; } return false; };
-  if (fs >= 0 && say('dash', '너 ' + DIRW[fs] + '으로 자주 피하더라')) return;
-  if (h.hitM >= 6 && h.hitR === 0 && say('melee', '붙어서 싸우는 걸 좋아하네')) return;
-  if (h.hitR >= 4 && say('ranged', '활잡이한테 자꾸 맞아, 먼저 잡자', 'worry')) return;
-  if (h.killS >= 15 && h.killS > h.killW * 2 && say('slot', '슬롯을 믿는구나, 나도 믿어')) return;
-  if (h.killW >= 20 && h.killW > h.killS * 1.5 && say('sword', '칼솜씨가 늘었어')) return;
-  if (stillRatio() > 0.5 && say('still', '가만히 서 있으면 위험해', 'worry')) return;
-  if (MIND.callMiss >= 3 && !MIND.callHits && say('callhow', '내 신호에 대쉬로 뛰어들어')) return;
+  if (fs >= 0 && say('dash', { d: DIRW[fs] })) return;
+  if (h.hitM >= 6 && h.hitR === 0 && say('melee', null)) return;
+  if (h.hitR >= 4 && say('ranged', null, 'worry')) return;
+  if (h.killS >= 15 && h.killS > h.killW * 2 && say('slot', null)) return;
+  if (h.killW >= 20 && h.killW > h.killS * 1.5 && say('sword', null)) return;
+  if (stillRatio() > 0.5 && say('still', null, 'worry')) return;
+  if (MIND.callMiss >= 3 && !MIND.callHits && say('callhow', null)) return;
 }
 // the keeper's bolt prefers what it decided to snipe (called from compUpdate through mindBolt)
 function mindBolt() {
@@ -6152,7 +6176,7 @@ function callStart(cl) {
   MIND.callCd = 11; MIND.calls++;
   sfx('variant');
   numS(cl.x, cl.y - 24, '지금!', 'y');   // on the field, whatever the bubble is busy with
-  compSay('call', '지금! 고리로 대쉬해', 'cheer', 3);
+  compSay('call', null, 'cheer', 3);
   aiLogPush('call');
 }
 function callHit() {
@@ -6166,8 +6190,8 @@ function callHit() {
   gaugeAdd(30);
   MS.bond = Math.min(999, (MS.bond | 0) + 1);
   G.stats.joints = (G.stats.joints | 0) + 1;
-  if ((MS.bond | 0) === 5 || (MS.bond | 0) === 15) { compSay('bond' + MS.bond, MS.bond >= 15 ? '이제 눈빛만 봐도 알겠어' : '우리 손발이 맞기 시작했어', 'joy', 3); toast(MS.bond >= 15 ? '유대 · 전우' : '유대 · 동료', 'y', 'icon_heart', 2); }
-  else compSay('callok', ['좋았어!', '바로 그거야!', '완벽해!'][MIND.callHits % 3], 'joy', 2);
+  if ((MS.bond | 0) === 5 || (MS.bond | 0) === 15) { compSay('bond' + MS.bond, null, 'joy', 3); toast(MS.bond >= 15 ? '유대 · 전우' : '유대 · 동료', 'y', 'icon_heart', 2); }
+  else compSay('callok', null, 'joy', 2);
   explain('joint');
 }
 function lineFlash(x, y) { for (let k = 0; k < 8; k++) { const a = k / 8 * 6.283; particle(x, y - 4, Math.cos(a) * 90, Math.sin(a) * 60, 0, 0.35, k & 1 ? C.YL : C.CR, 2); } }
@@ -6177,7 +6201,7 @@ function callUpdate(dt) {
   c.t -= dt;
   const dx = H.x - c.x, dy = H.y - c.y;
   if (H.dashT > 0 && dx * dx + dy * dy < (c.r + 8) * (c.r + 8)) { callHit(); return; }
-  if (c.t <= 0) { MIND.call = null; MIND.callMiss++; if (MIND.callMiss % 2 === 1) compSay('callx', '아깝다, 다음엔 같이 가자', 'calm', 1); }
+  if (c.t <= 0) { MIND.call = null; MIND.callMiss++; if (MIND.callMiss % 2 === 1) compSay('callx', null, 'calm', 1); }
 }
 
 /* ---------------- per frame ---------------- */
@@ -6187,8 +6211,8 @@ function mindUpdate(dt) {
   if (fighting()) { if (H.moving || H.dashT > 0) h.moveT += dt; else h.stillT += dt; }
   // idle: no input and no foe for a while -> the keeper sits, then yawns (a small human touch)
   if (!H.moving && H.dashT <= 0 && !ENEMIES.some(liveFoe)) MIND.idleT += dt; else MIND.idleT = 0;
-  if (COMP.on && MIND.idleT > 7 && MIND.idleT - dt <= 7) compSay('idle1', '잠깐 앉았다 갈까', 'calm', 1);
-  if (COMP.on && MIND.idleT > 18 && MIND.idleT - dt <= 18) compSay('idle2', '하암… 자는 거 아니지?', 'calm', 1);
+  if (COMP.on && MIND.idleT > 7 && MIND.idleT - dt <= 7) compSay('idle1', null, 'calm', 1);
+  if (COMP.on && MIND.idleT > 18 && MIND.idleT - dt <= 18) compSay('idle2', null, 'calm', 1);
   directorUpdate(dt);
   keeperMind(dt);
   callUpdate(dt);
@@ -6247,7 +6271,7 @@ function secretsFound() { return SEC.found.length; }   // this run only (interna
 function secret(id, x, y) {
   // R21b: no counter, no "found" text. The world just behaves; the keeper sometimes notices (once a run per kind).
   SEC.n[id] = (SEC.n[id] | 0) + 1;
-  if (SEC.found.indexOf(id) < 0) { SEC.found.push(id); const S = SECRETS.find(function (s) { return s.id === id; }); if (S && Math.random() < 0.6) compSay('sec_' + id, S.say, 'cheer', 1); }
+  if (SEC.found.indexOf(id) < 0) { SEC.found.push(id); const S = SECRETS.find(function (s) { return s.id === id; }); if (S && Math.random() < 0.6) compSay('sec_' + id, null, 'cheer', 1); }
   return true;
 }
 
@@ -6273,7 +6297,7 @@ function secHero(dt) {
   if (litTorchAt(H.x, H.y, 7)) ignite();
   if (H.burnT > 0) {
     H.burnT -= dt;
-    if (!moving) { SEC.stillT += dt; if (SEC.stillT > 1.2) { H.burnT = 0; steam(H.x, H.y); compSay('fireout', '휴, 불 껐다', 'calm', 1); } } else SEC.stillT = 0;
+    if (!moving) { SEC.stillT += dt; if (SEC.stillT > 1.2) { H.burnT = 0; steam(H.x, H.y); compSay('fireout', null, 'calm', 1); } } else SEC.stillT = 0;
     if (Math.random() < 0.6) particle(H.x + rnd(-3, 3), H.y - rnd(0, 3), rnd(-6, 6), rnd(-30, -12), -20, 0.35, Math.random() < 0.5 ? C.OR : C.YL, 1);
     SEC.trailT -= dt;
     if (moving && SEC.trailT <= 0) {
@@ -6442,6 +6466,7 @@ function propsReset() { for (const p of RPROPS) { p.vx = p.vy = 0; } }
 function shards(x, y, n, c1, c2, spd) { for (let k = 0; k < n; k++) particle(x + rnd(-2, 2), y - rnd(1, 6), rnd(-spd, spd), rnd(-spd * 1.2, -10), 200, rnd(0.35, 0.7), k & 1 ? c1 : c2, k % 3 ? 1 : 2); }
 function propBreak(p, dx, dy) {
   if (p.broke) return;
+  lifeProp(p.k === 'skull' ? 'bones' : p.k);   // R22: the keeper notices, now and then
   if (p.k === 'pot') {
     p.broke = true; shards(p.x, p.y, 12, C.BR2, C.BR1, 50); sfx('hit');
     if (Math.random() < 0.3) { const o = orb(0, p.x, p.y - 3, Math.max(1, G.wave), 0); if (o) o.vz = 50; }
@@ -6465,13 +6490,14 @@ function propBurst(p) {
   DSRC = 2; areaDamage(p.x, p.y - 4, 26, H.def.dmg * swordMult() * 1.5, 140, false);
 }
 function bonesScatter(p, dx, dy, k) {
+  lifeProp('bones');
   const l = Math.sqrt(dx * dx + dy * dy) || 1;
   for (let i = 0; i < 6; i++) particle(p.x + rnd(-4, 4), p.y - 1, dx / l * rnd(20, 60) * k + rnd(-20, 20), rnd(-40, -10), 220, rnd(0.4, 0.7), i & 1 ? C.L1 : C.L2, 2);
   if (!p.broke) { p.broke = true; const s = propAdd('skull', p.x, p.y, p.room); s.vx = dx / l * 60 * k + rnd(-10, 10); s.vy = dy / l * 40 * k + rnd(-8, 8); }
   sfx('tick');
 }
-function candleOut(p) { if (p.off > 0) return; p.off = 6 + Math.random() * 3; for (let i = 0; i < 4; i++) particle(p.x, p.y - 9, rnd(-4, 4), rnd(-24, -12), -8, rnd(0.6, 1.0), C.L2, 1); }
-function webTear(p) { if (p.broke) return; p.broke = true; p.t = 1.2; for (let i = 0; i < 8; i++) particle(p.x + rnd(-5, 5), p.y - rnd(0, 6), rnd(-20, 20), rnd(-10, 20), 30, 0.8, C.L1, 1); }
+function candleOut(p) { if (p.off > 0) return; lifeProp('candle'); p.off = 6 + Math.random() * 3; for (let i = 0; i < 4; i++) particle(p.x, p.y - 9, rnd(-4, 4), rnd(-24, -12), -8, rnd(0.6, 1.0), C.L2, 1); }
+function webTear(p) { if (p.broke) return; lifeProp('web'); p.broke = true; p.t = 1.2; for (let i = 0; i < 8; i++) particle(p.x + rnd(-5, 5), p.y - rnd(0, 6), rnd(-20, 20), rnd(-10, 20), 30, 0.8, C.L1, 1); }
 
 /* ---------------- hooks from the fight ---------------- */
 // the sword arc (heroStrike)
@@ -6520,7 +6546,7 @@ function propsUpdate(dt) {
         for (const e of ENEMIES) {
           if (!liveFoe(e) || e.def.boss || e.slamCd > 0) continue;
           const dx = e.x - p.x, dy = e.y - p.y, rr = e.def.r + 5;
-          if (dx * dx + dy * dy < rr * rr) { e.slamCd = 0.4; DSRC = 2; damageEnemy(e, H.def.dmg * swordMult() * 1.0, false, p.vx * 0.8, p.vy * 0.8, false); if (p.fire > 0 && !e.def.boss) e.burnT = 2.5; numS(e.x, e.y - e.def.h - 6, '퍽!', 'w'); p.vx *= 0.7; p.vy *= 0.7; }
+          if (dx * dx + dy * dy < rr * rr) { e.slamCd = 0.4; DSRC = 2; damageEnemy(e, H.def.dmg * swordMult() * 1.0, false, p.vx * 0.8, p.vy * 0.8, false); if (p.fire > 0 && !e.def.boss) e.burnT = 2.5; numS(e.x, e.y - e.def.h - 6, '퍽!', 'w'); lifeProp('barrel'); p.vx *= 0.7; p.vy *= 0.7; }
         }
       }
     }
@@ -6542,7 +6568,7 @@ function propsUpdate(dt) {
     if (p.k === 'pot') { if (dash) propBreak(p, H.dx, H.dy); }
     else if (p.k === 'crate') {
       if (dash && H.lunge) propBreak(p, H.dx, H.dy);
-      else if (mv) { const l = Math.sqrt(dx * dx + dy * dy) || 1; p.vx = dx / l * heroSpeed() * 0.45; p.vy = dy / l * heroSpeed() * 0.45; H.x = p.x - dx / l * rr; H.y = p.y - dy / l * rr; if (Math.random() < 0.08) particle(p.x - dx / l * 5, p.y, rnd(-8, 8), -6, 0, 0.4, C.L2, 1); }
+      else if (mv) { const l = Math.sqrt(dx * dx + dy * dy) || 1; p.vx = dx / l * heroSpeed() * 0.45; p.vy = dy / l * heroSpeed() * 0.45; H.x = p.x - dx / l * rr; H.y = p.y - dy / l * rr; lifeProp('crate'); if (Math.random() < 0.08) particle(p.x - dx / l * 5, p.y, rnd(-8, 8), -6, 0, 0.4, C.L2, 1); }
     }
     else if (p.k === 'barrel') { if (dash) propBreak(p, H.dx, H.dy); else if (mv) { const l = Math.sqrt(dx * dx + dy * dy) || 1; p.vx = dx / l * 40; p.vy = dy / l * 40; } }
     else if (p.k === 'bones') { if (mv) bonesScatter(p, H.mvx || H.dx, H.mvy || H.dy, dash ? 1.8 : 0.7); }
@@ -6551,6 +6577,7 @@ function propsUpdate(dt) {
     else if (p.k === 'puddle') {
       if (mv && Math.random() < (dash ? 0.9 : 0.25)) for (let i = 0; i < (dash ? 3 : 1); i++) particle(H.x + rnd(-3, 3), H.y, rnd(-30, 30) * (dash ? 1.6 : 1), rnd(-50, -20), 220, 0.4, i & 1 ? C.B3 : C.B2, 1);
       if (H.burnT > 0) { H.burnT = 0; steam(H.x, H.y); }
+      if (mv) lifeProp('puddle');
     }
   }
   // strands trail behind the hero after tearing a web
@@ -6578,6 +6605,415 @@ function drawProps() {
     else if (p.k === 'candle') { rectP(x - 2, y - 1, 4, 1, C.BR1); rectP(x, y - 7, 1, 6, C.L1); if (!(p.off > 0)) { const fl = ((G.time * 9 + p.x) | 0) & 1; rectP(x, y - 9 - fl, 1, 2, fl ? C.YL : C.OR); v.globalAlpha = 0.12; ringP(p.x, p.y - 8, 6, C.YL, 1, 0, true); v.globalAlpha = 1; } }
     if (p.fire > 0) { const fl = ((G.time * 12) | 0) & 1; rectP(x - 2, y - 12 - fl, 4, 3, fl ? C.OR : C.YL); }
   }
+}
+
+/* ================================================================
+   R22: the line bank. No live language model runs in the game, so every situation the keeper (and the world) can
+   speak about has a bank of 20+ written lines. One is drawn from a shuffle bag: every line of a bank is used before
+   any repeats, and a new bag never starts with the line just said. Facts ride along as tokens and every line of a
+   bank keeps them (a line about HP always says the %, a line about the smith always says how much ore):
+     {p} percent · {d} direction · {n} count · {s} seconds · {c} class title · {f} floor · {g} grade · {m} a name
+   Each line is at most 24 characters once filled (the bubble's limit).
+   A bank may have a warmer twin (key + '_b') used now and then once the bond has grown (유대 5+).
+   ================================================================ */
+const LN = {};
+const LNB = {};
+function lnAdd(key, s) { LN[key] = s.split('|'); }
+// Korean particles follow the filled word: 검성이 / 수호자가, 무르크를 / 그락을 (whichever form the line was written with)
+const LN_JOSA = [['이다', '다'], ['이야', '야'], ['이구나', '구나'], ['이네', '네'], ['이냐', '냐'], ['이지', '지'], ['으로', '로'], ['이', '가'], ['을', '를'], ['은', '는'], ['과', '와']];
+function lnBatchim(w) { const c = w.charCodeAt(w.length - 1) - 0xac00; if (c < 0 || c > 11171) return -1; return c % 28; }
+function lnFill(s, v) {
+  return s.replace(/\{([a-z])\}(이다|이야|이구나|이네|이냐|이지|으로|이|가|을|를|은|는|과|와|다|야|구나|네|냐|지|로)?/g, function (m, k, j) {
+    const w = v && v[k] !== undefined ? String(v[k]) : '';
+    if (!j || !w || /\d$/.test(w)) return w + (j || '');
+    const b = lnBatchim(w); if (b < 0) return w + j;
+    for (const P of LN_JOSA) {
+      if (P[0] !== j && P[1] !== j) continue;
+      if (P[0] === '으로') return w + (b === 0 || b === 8 ? '로' : '으로');
+      return w + (b ? P[0] : P[1]);
+    }
+    return w + j;
+  });
+}
+function lnPick(key, v) {
+  let k = key;
+  if (LN[key + '_b'] && typeof bondLv === 'function' && bondLv() >= 1 && Math.random() < 0.35) k = key + '_b';
+  const A = LN[k]; if (!A || !A.length) return '';
+  let b = LNB[k];
+  if (!b || !b.q.length) {
+    const q = []; for (let i = 0; i < A.length; i++) q.push(i);
+    for (let i = q.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; const t = q[i]; q[i] = q[j]; q[j] = t; }
+    const last = b ? b.last : -1;
+    if (q.length > 1 && q[q.length - 1] === last) { const t = q[0]; q[0] = q[q.length - 1]; q[q.length - 1] = t; }
+    LNB[k] = b = { q: q, last: last };
+  }
+  const i = b.q.pop(); b.last = i;
+  return lnFill(A[i], v);
+}
+function lnReset() { for (const k in LNB) delete LNB[k]; }
+
+/* ---------------- joining ---------------- */
+lnAdd('join_rescue', '고마워! 이제부터 내가 길을 밝힐게|살았다… 은혜는 등불로 갚을게|드디어 나왔어! 같이 가자|자물쇠 소리가 이렇게 반가울 줄이야|구해 줘서 고마워, 앞장은 너야|이 등불, 이제 너를 위해 켤게|혼자서는 못 나왔을 거야, 고마워|좋아, 이제 둘이다!|어둠 속에서 너만 기다렸어|우리 꽤 잘 맞을 것 같아|자, 심연이 우릴 기다려|내가 뒤를 밝혀 줄게, 약속해|휴, 여기 갇혀서 얼마나 지루했다고|손 내밀어 줘서 고마워|네 칼, 내 등불. 괜찮은 조합이지?|빚졌어. 꼭 갚을게|등불이 다시 타오른다!|너 같은 사람을 기다렸어|길은 내가 비출게, 걷는 건 너야|이제 무섭지 않아, 가자|오래 갇혀 있었더니 다리가 저려|문 열어 준 사람한테는 충성이지');
+lnAdd('join_reunion', '또 만났네! 오늘도 길을 밝혀 줄게|왔구나! 기다리고 있었어|다시 심연이야? 좋아, 같이 가|오늘도 등불 기름 가득 채웠어|어제보다 조금만 더 깊이 가 보자|늦었잖아! 농담이야, 가자|네 발소리 멀리서도 알겠더라|또 한 판이네, 이번엔 끝까지|준비됐어? 난 언제나 준비돼 있지|쉬는 동안 등불 닦아 놨어|역시 다시 올 줄 알았어|오늘 운은 좀 좋으려나|야영지 불 쬐다가 달려왔어|자, 오늘도 손발 맞춰 보자|어서 와, 심연이 또 바뀌었어|지난번 일은 잊고 새로 시작하자|네 옆자리는 늘 비워 뒀어|가자, 이번엔 내가 더 잘할게|또 만나서 반가워, 진심이야|오늘은 무슨 일이 생길까');
+lnAdd('join_reunion_b', '왔구나, 내 전우! 가자|널 보니까 등불이 더 밝아져|우리 둘이면 어디든 가|오늘도 등 맡길게|이제 네 걸음 소리만 들어도 알아|기다렸어, 진짜로|다시 한번 같이 내려가 보자|우리 호흡이면 폭군도 문제없어|네가 오면 심연도 덜 어두워|오늘도 지켜 줄게, 늘 그랬듯이|함께라서 다행이야|어서 와, 내 짝꿍|어제 그 합동 일격, 또 하자|눈빛만 봐도 알지? 가자|등불 준비 끝, 너만 오면 돼|우린 이제 한 팀이야|가자, 이번엔 더 깊이|네 옆이 제일 편해|오늘도 멋지게 해치우자|너라면 믿고 따라갈게');
+lnAdd('join_reunion_m', '지난번엔 {f}층까지 갔지, 넘어 보자|{f}층 기억나? 오늘은 더 깊이|기록은 {f}층이야, 깰 수 있어|{f}층에서 멈췄었지, 이번엔 아냐|{f}층 너머가 궁금하지 않아?|오늘 목표는 {f}층 돌파!|{f}층까지 간 실력, 믿어|{f}층의 문, 이번엔 지나가자|최고 기록 {f}층, 갱신하러 가자|{f}층 너머엔 뭐가 있을까|{f}층보다 한 층만 더 가자|{f}층 그 녀석, 이번엔 이기자|{f}층까지 갔던 우리야, 겁낼 거 없어|{f}층, 다시 만나러 가자|{f}층 너머를 같이 보자|{f}층은 이제 지나가는 길이야|오늘은 {f}층을 넘는 날|{f}층의 기억, 발판으로 삼자|{f}층 그 이상, 가 보자고|{f}층 기록, 오늘 바꿔 보자');
+
+/* ---------------- danger: HP, crowds, elites ---------------- */
+lnAdd('hpf', '체력 {p}%야, 샘 쪽으로 붙자|{p}%밖에 안 남았어, 샘으로!|샘이 가까워, 지금 {p}%야|체력 {p}%! 샘에서 숨 돌려|{p}%라니, 샘물 마시러 가자|샘 쪽으로 빠져, 체력 {p}%|위험해, {p}%야, 샘이 저기 있어|체력 {p}%, 핀 찍은 샘으로|{p}%… 샘이 널 부르고 있어|샘으로 가자, 지금 {p}%라고|체력 {p}%야, 샘 먼저 들르자|{p}%까지 떨어졌어, 샘으로 가|샘 쪽이야! 체력 {p}%|무리하지 마, {p}%야, 샘이 있어|{p}% 남았어, 샘물 한 모금 하자|체력 {p}%, 싸움은 샘 옆에서|샘 위치 찍었어, {p}%라고|{p}%야, 샘까지만 버텨|체력 {p}%! 샘이 살려 줄 거야|{p}%면 샘이 답이야');
+lnAdd('hp', '체력 {p}%야, 한 대도 아껴|{p}%야, 조심해!|체력 {p}%, 피하는 게 먼저야|{p}%밖에 안 남았어, 천천히|조심, 체력 {p}%야|{p}%야, 대쉬로 빠져|체력 {p}%! 욕심내지 마|{p}%… 한 대만 더 맞으면 위험해|체력 {p}%, 거리를 벌려|지금 {p}%야, 숨 고르자|{p}%야, 내가 엄호할게|체력 {p}%, 적 수를 줄이자|{p}%라고! 정신 차려|체력 {p}%야, 등 보이지 마|{p}%면 아직 괜찮아, 침착하게|체력 {p}%, 한 마리씩 상대해|{p}%야, 무리하면 안 돼|조심조심, 체력 {p}%|체력 {p}%, 빛 근처로 와|{p}%야, 버티자 조금만');
+lnAdd('mob', '사방에서 몰렸어, 내가 끌게|둘러싸였어! 몇 마리는 내가 맡을게|포위야, 이쪽으로 끌어올게|너무 많아, 일부는 나한테 와라!|내가 미끼가 될게, 빠져나와|사방이 적이야, 내가 시선 끌게|숨 막혀! 셋은 내가 데려갈게|이쪽이다 이 녀석들아!|포위 풀어 줄게, 틈을 노려|몰렸다! 내가 길을 열게|걱정 마, 몇 놈은 내가 끈다|에워쌌네, 나를 봐라 이놈들!|빙 둘러쌌어, 내가 흩어 볼게|사방에서 와! 내가 끌어낼게|숫자가 많아, 내가 나눠 줄게|포위됐어, 내 쪽으로 몰게|헉, 너무 많다! 셋은 맡길게|틈을 만들게, 그때 빠져|내가 소리 낼게, 그 사이 베어|몰려왔어, 반은 나한테 넘겨');
+lnAdd('elite', '정예다, {d}!|{d}에 정예가 나타났어!|조심, {d}에서 정예가 와|정예 등장, {d}이야!|{d}! 큰 놈이야, 정예야|정예가 {d}에서 노려|{d} 봐, 정예야!|{d}에 덩치 큰 정예!|정예다! {d}을 조심해|저기 {d}, 정예가 온다|{d}에서 정예 발소리가 나|정예야, {d}! 거리 재|{d}에 정예, 무거운 한 방 조심|정예가 왔어, {d} 방향!|{d}이야! 정예 경보!|큰 거 온다, {d}에 정예|정예 출현, {d}을 봐|{d} 그림자, 정예야!|{d}에서 정예가 걸어와|정예가 {d}에! 준비해');
+lnAdd('taunt', '정예는 내가 끌게! 그동안 때려!|정예 시선은 나한테! 지금이야|정예야, 이리 와 봐!|정예 묶어 둘게, 마음껏 베어|정예는 맡겨, 넌 공격만 해|이쪽이다 정예 녀석!|정예 붙잡았어, 빨리!|정예는 나랑 놀자고!|정예를 끌어올게, 뒤를 쳐|정예가 날 보고 있어, 지금 베어|정예 도발 성공, 기회야|정예야, 상대는 나다!|정예 잡아 뒀어! 때려!|정예는 내 몫, 등 뒤를 노려|정예한테 등불 비췄어, 쳐!|정예가 나만 쫓아와, 지금!|정예 붙들고 있을게, 서둘러|정예 어그로 끌었어, 공격!|정예 녀석, 나 따라와라|정예 맡았어! 네 차례야');
+lnAdd('rescue', '내가 지켜 줄게!|버텨! 내가 막을게!|안 돼, 여기서 쓰러지면 안 돼!|잠깐! 내가 있잖아!|숨 쉬어, 내가 감싸 줄게|아직 끝 아니야!|일어나, 내가 붙잡았어|위험해! 내 뒤로 와|안 쓰러지게 할 거야|살아 있어? 꽉 잡아!|여기서 끝낼 순 없어!|내 등불로 버텨 줘|조금만 더! 내가 받칠게|넌 내가 지킨다!|빛이여, 이 사람을 지켜!|괜찮아, 괜찮아, 내가 있어|이번 한 번은 내가 막는다!|쓰러지지 마! 같이 가야지|정신 차려, 내가 도울게|아직이야! 아직 할 수 있어');
+
+/* ---------------- objects: what each does right now ---------------- */
+lnAdd('smithx', '광석 {n}개 모자라서 대장장이는 아직 못 써|대장장이까진 광석 {n}개 더 필요해|광석 {n}개만 더 모으면 대장장이야|대장장이 보이지? 광석 {n}개 부족해|광석이 {n}개 모자라, 대장장이는 나중에|대장장이가 광석 {n}개 더 달래|아직 광석 {n}개 부족, 대장장이 패스|광석 {n}개 더 캐 오면 대장장이 쓰자|대장장이한테 가려면 광석 {n}개 더|광석 {n}개만! 그럼 대장장이 간다|대장장이는 광석 {n}개 뒤에 보자|광석 {n}개 모자라, 대장장이 아쉽다|대장장이 쓰기엔 광석 {n}개 부족|광석 {n}개 더, 대장장이가 기다려|대장장이? 광석 {n}개가 모자라|조금만 더! 광석 {n}개면 대장장이|대장장이 앞인데 광석 {n}개가 없네|광석 {n}개 부족해서 대장장이는 무리|대장장이 쓰려면 광석 {n}개 남았어|광석 {n}개만 더 줍자, 대장장이 가게');
+lnAdd('smith', '광석 {n} 있으니 대장장이한테 가자|광석 {n}개! 대장장이 쓸 수 있어|대장장이 가자, 광석 {n}개 있어|광석 {n}개면 충분해, 대장장이로|대장장이가 손짓해, 광석 {n}개야|광석 {n}개 모였어, 대장장이 가자|광석 {n}개로 칼 좀 벼리자|대장장이 핀 찍었어, 광석 {n}개|광석 {n}개 들고 대장장이한테!|대장장이 쓸 때야, 광석 {n}개|광석 {n}개, 대장장이가 반기겠다|대장장이한테 광석 {n}개 보여 주자|광석 {n}개 있어, 강해지러 가자|대장장이 열렸어, 광석 {n}개 넉넉해|광석 {n}개면 대장장이 한 번 가능|대장장이 들렀다 가자, 광석 {n}개|광석 {n}개! 망치 소리 듣고 싶다|대장장이 앞으로, 광석 {n}개 있어|광석 {n}개 모았네, 대장장이 가자|대장장이한테 가자, 광석 {n}개 들고');
+lnAdd('o_altar', '피의 제단이야, 성공 확률 70%|제단이야, 70% 확률로 성공해|피의 제단, 성공은 70%야|70% 확률이래, 피의 제단|붉은 제단이다, 확률 70%|피의 제단, 열에 일곱은 성공|제단 발견, 성공 확률 70%|피를 바치는 제단, 70%야|70%면 해볼 만하지? 피의 제단|피의 제단이 있어, 확률 70%|제단 냄새가 비려, 성공 70%|피의 제단, 운은 70%|저 제단, 70% 확률로 보상해|피의 제단이야, 70% 걸어 볼래?|성공 70%의 피의 제단이야|피의 제단, 10번 중 7번 성공|제단이 빛나, 확률 70%|피의 제단 핀 찍었어, 70%|70% 제단이야, 신중하게|피의 제단, 성공률 70%래');
+lnAdd('o_stele', '비석 앞에 2초 서 있으면 읽혀|비석이다, 2초만 서 있어 봐|2초 서 있으면 비석이 말해 줘|옛 비석, 2초면 읽을 수 있어|비석 발견, 앞에서 2초 기다려|비석 앞에 2초, 그럼 읽혀|글씨가 새겨진 비석, 2초면 돼|2초만 멈춰, 비석이 읽혀|고대 비석이야, 2초 서 있자|비석 앞에서 2초 쉬어 가|2초면 비석 해독 끝|저 비석, 2초 서면 읽혀|비석이다! 2초만 투자해|비석에 2초, 지식은 덤|2초 서 있으면 비석 글이 보여|비석 앞에 딱 2초|비석이 있어, 2초 들여다보자|2초짜리 비석 읽기, 어때?|비석 핀 찍었어, 2초면 돼|이끼 낀 비석, 2초만 서 봐');
+lnAdd('o_chest', '봉인 상자야, 건드리면 수호자 3기|봉인 상자! 수호자 3기가 지켜|건드리면 수호자 3기가 깨어나|봉인 상자, 수호자 3기 조심|상자다, 근데 수호자 3기가 있어|봉인된 상자, 수호자 3기 각오해|수호자 3기를 이기면 상자 거야|봉인 상자 발견, 수호자 3기|상자 열면 수호자 3기가 나와|수호자 3기짜리 봉인 상자야|봉인 상자, 수호자 3기 준비해|탐나는 상자, 수호자 3기 딸림|봉인 상자야, 수호자 3기 깨어나|수호자 3기, 상자 값은 해|건드리기 전에 준비, 수호자 3기|봉인 상자 핀, 수호자 3기|상자 지키는 수호자 3기 있어|수호자 3기만 넘으면 보물이야|봉인 상자, 3기 상대할 수 있지?|수호자 3기가 자는 봉인 상자');
+lnAdd('o_fountainh', '샘을 쓰면 체력 30% 회복돼|샘이야, 체력 30% 채워 줘|체력 30% 회복하는 샘이다|샘물 한 모금이면 30% 회복|샘 발견, 체력 30% 돌아와|30% 회복 샘이야, 들르자|샘이 있어, 30% 회복해 줘|체력 30%짜리 샘이다|샘 쓰면 30% 찬다|샘이야! 30% 회복 가능|맑은 샘, 체력 30% 회복|샘 핀 찍었어, 30% 회복|저 샘이면 30%는 채워|샘물 마시면 체력 30%|회복 샘이야, 30%|체력 30% 돌려주는 샘|샘에서 30% 회복하고 가자|샘이다, 상처 30% 아물어|30% 회복, 샘 쓸래?|반짝이는 샘, 체력 30% 회복');
+lnAdd('o_fountaina', '샘은 지금 쓰면 공격 +25%야|샘이다, 지금은 공격 +25%|공격 +25% 주는 샘이야|샘 쓰면 공격력 +25%|체력 넉넉하니 샘은 공격 +25%|샘물로 공격 +25% 받자|샘 발견, 공격 +25%|지금 샘 쓰면 공격 +25%|공격 +25%, 샘 쓸 만해|샘이야, 칼에 +25% 실어 줘|샘 핀 찍었어, 공격 +25%|공격력 +25% 샘이다|샘 마시면 공격 +25%야|샘이 칼을 25% 날카롭게 해|공격 +25% 버프 샘이야|샘 쓰고 공격 +25%로 싸우자|저 샘, 지금은 공격 +25%|샘물 한 모금, 공격 +25%|샘이다! 공격 +25% 챙겨|공격 +25%, 샘이 기다려');
+lnAdd('o_torch', '횃불 3개를 20초 안에 밝혀야 해|횃불 퍼즐! 20초 안에 3개|20초 안에 횃불 3개 켜기야|횃불 3개, 제한 시간 20초|횃불 퍼즐이다, 3개를 20초에|20초 안에 3개! 횃불 퍼즐|횃불 3개 켜면 뭔가 열려, 20초|횃불 퍼즐, 20초 동안 3개|횃불 3개를 20초 안에 밝혀|3개 횃불, 20초 승부야|횃불 퍼즐 발견, 20초에 3개|20초, 횃불 3개, 할 수 있어|횃불 3개 다 켜자, 20초 안에|횃불 퍼즐 핀, 20초 안에 3개|20초 안에 3개 밝혀야 해|횃불 3개 켜기, 20초 시작은 네가|횃불이 3개야, 20초면 충분해|횃불 퍼즐, 3개 20초|20초 안에 횃불 3개 붙이자|횃불 3개를 20초에, 도전!');
+lnAdd('o_portal', '포탈이 열렸어, 들어가자|포탈이다! 들어가 보자|비밀 포탈이 열렸어|포탈 너머가 궁금해|포탈 열림! 가 보자|빛나는 포탈이야, 들어가자|포탈이다, 보너스 냄새가 나|포탈 핀 찍었어, 가자|포탈이 우릴 불러|저 포탈, 놓치지 말자|포탈 열렸어! 서둘러|비밀 포탈 발견!|포탈이 일렁여, 들어가 봐|포탈이다, 안에 뭐가 있을까|포탈 안으로! 지금이야|포탈 열렸네, 운이 좋다|포탈이야, 들어갈래?|포탈이다! 보물방일지도|포탈이 반짝여, 가자|숨겨진 포탈이 열렸어');
+lnAdd('torcht', '횃불 {n}개 남았어, {s}초!|{s}초야! 횃불 {n}개 더|횃불 {n}개, {s}초 남았어|서둘러, {s}초에 횃불 {n}개|{n}개 남았다, {s}초!|횃불 {n}개! 시간 {s}초|{s}초 안에 횃불 {n}개 더|빨리! 횃불 {n}개, {s}초|남은 횃불 {n}개, {s}초야|{s}초! 횃불 {n}개 남았어|횃불 {n}개만 더, {s}초|시간 {s}초, 횃불 {n}개|{n}개 더 켜, {s}초 남았어|{s}초 남았어! 횃불 {n}개|횃불 {n}개 남음, {s}초 남음|달려! {s}초에 {n}개|횃불 {n}개, {s}초면 돼|{s}초야, {n}개 서둘러|횃불 {n}개! {s}초 안에|아직 {n}개, {s}초 남았어');
+lnAdd('curse', '저주 중이야, 받는 피해가 25% 늘었어|저주 걸렸어, 피해 25% 더 받아|받는 피해 +25%, 저주 때문이야|저주 상태야, 25% 더 아파|조심, 저주로 피해 +25%|저주가 붙었어, 피해 25% 증가|저주 중, 한 대가 25% 더 아파|피해 25% 늘었어, 저주야|저주야, 25% 더 맞는다 생각해|저주 때문에 피해 +25%|받는 피해 25% 증가 중이야|저주가 몸을 무겁게 해, +25%|저주! 피해가 25% 커졌어|저주 상태, 피해 +25% 주의|저주 기운이야, 25% 더 받아|아직 저주 중, 피해 +25%|저주가 안 풀렸어, +25%야|저주 걸린 동안 피해 25% 증가|피해 +25% 저주, 조심히|저주가 남았어, 받는 피해 25%↑');
+lnAdd('stele', '옛 글씨를 읽었어!|비석 해독 완료!|오, 이런 얘기가 쓰여 있었구나|비석이 비밀을 털어놨어|옛날 사람들도 여기 왔었네|글씨를 읽었어, 신기하다|비석 읽기 성공!|이 비석, 꽤 오래됐어|읽었다! 도감에 적어 둘게|비석이 말을 걸었어|흐릿했지만 읽었어|비석의 지혜를 얻었다|옛 기록이다, 흥미로워|글자가 빛났어, 읽혔다|오래된 이야기를 들었어|비석 덕에 하나 배웠네|이건 꼭 기억해 둬야지|비석 해독, 깔끔하게!|글씨가 반짝, 읽었어|비석이 우리를 반겼어');
+
+/* ---------------- the keeper's own actions ---------------- */
+lnAdd('dim', '슬롯을 돌려 줘, 등불이 꺼져 가|등불이 희미해, 슬롯 좀 돌려 줘|슬롯 안 돌리면 내 빛이 약해져|등불 기름이 떨어져 가, 슬롯!|슬롯을 돌려야 내가 힘을 써|빛이 꺼져 가… 슬롯 부탁해|슬롯 돌려 줘, 깜깜해지겠어|내 등불은 슬롯을 먹고 타|슬롯이 멈추니 빛도 멈춰|어두워져, 슬롯 한 번만!|슬롯 돌려 줘야 엄호할 수 있어|등불이 깜빡여, 슬롯 돌리자|슬롯을 잊었어? 빛이 약해|등불이 졸려 해, 슬롯 돌려 줘|슬롯 한 번이면 다시 밝아져|빛이 흐려지네, 슬롯 좀!|슬롯 없으면 나 쓸모없어져|등불 꺼지기 전에 슬롯!|슬롯을 돌려, 내가 다시 싸울게|빛이 사그라들어, 슬롯 돌려 줘');
+lnAdd('icpt', '뒤는 내가 막을게|등 뒤는 맡겨|뒤에 붙은 놈, 내가 잡을게|옆구리는 내가 지킨다|뒤로 오는 녀석, 막았어|뒤쪽은 신경 쓰지 마|네 등은 내 담당이야|옆에서 오는 건 내가 막아|뒤통수 노리는 놈 있어, 막을게|등 뒤 경계는 나한테|뒤를 지킬게, 앞만 봐|뒤쪽 적, 내가 끌어낼게|뒤에서 온다, 막을게!|등을 맡겨 줘서 고마워|뒤는 철벽이야, 걱정 마|옆으로 파고드는 놈, 내가 처리|뒤에서 노려, 내가 서 있을게|네 등은 아무도 못 건드려|뒤는 내가 밝혀 둘게|뒤쪽 하나, 내가 붙들었어');
+lnAdd('intr', '정예 공격 끊었어!|정예 한 방, 막아 냈어!|휴, 정예 공격 끊었다|정예가 휘두르기 전에 쳤어!|정예 공격 차단!|정예 내려치기, 내가 끊었어|정예 큰 공격 막았어, 지금!|정예 기술 끊었어, 반격해|아슬아슬! 정예 공격 끊음|정예 녀석 휘청였어, 쳐!|정예 공격, 내 빛에 막혔어|정예 한 방 날려 버렸어|정예가 멈칫했어, 기회야|정예 공격 끊고 밀어냈어|정예 일격 저지 성공!|정예 노림수, 다 봤어|정예 공격 캔슬!|정예 휘두르기, 내가 막았어|정예 공격 끊었다, 지금 베어|정예의 큰 한 방, 무산!');
+lnAdd('zone', '빛 안에서 싸워, 공격이 빨라져|빛의 원 깔았어, 공격 빨라져|이 빛 안이면 칼이 빨라져|빛 안으로! 공격 속도 올라|빛을 펼쳤어, 안에서 싸워|빛 안에선 더 빠르게 벨 수 있어|빛 깔았다, 공격이 빨라질 거야|빛의 원이야, 안에 있어 줘|빛 안에서 공격 빨라져, 치명타도|빛 장판! 여기서 싸우자|빛을 내렸어, 이 안이 유리해|빛 안이면 공격이 날아다녀|빛의 원, 공격 속도 업|빛 안에 서, 칼이 가벼워져|빛 깔았어! 들어와|여기 빛 안이 명당이야|빛이 칼을 빠르게 해 줄 거야|빛 장판 깔았어, 안으로|빛 안에서 몰아치자|빛의 원이다, 빨리 들어와');
+lnAdd('clean', '저주를 6초 동안 걷어 낼게|6초간 저주 걷어 줄게|저주, 6초 동안은 없어|6초 동안 저주를 밀어낼게|저주 정화! 6초야|6초짜리 정화, 지금 몰아쳐|저주를 6초 걷었어|6초 동안 저주 걱정 마|저주 잠깐 걷을게, 6초|빛으로 6초간 저주 정화|6초! 저주 없는 시간이야|저주 걷어 냈어, 6초 동안|6초간 깨끗해, 서둘러|저주를 6초 눌러 둘게|정화 6초, 지금 공격해|6초 동안 저주 끊어 줄게|저주 6초 해제!|6초간 저주를 막아 줄게|저주, 6초만 꺼 둘게|6초 정화 시작!');
+lnAdd('torch', '횃불 하나는 내가 붙일게|횃불 하나 내가 맡을게|먼 횃불은 내가 켤게|횃불 하나 붙이러 간다!|저 횃불은 내 몫이야|횃불 하나 내가 켜 줄게|멀리 있는 횃불, 내가 간다|횃불 하나 맡겨|나머지 하나는 내가 붙일게|횃불 내가 켜고 올게|저쪽 횃불은 나한테 맡겨|횃불 하나 대신 켤게|등불로 횃불 붙이고 올게|횃불 하나, 금방 켜 줄게|먼 쪽 횃불은 내 담당|횃불 하나 붙이러 달려간다|횃불 하나는 걱정 마|내가 횃불 하나 켤게, 넌 나머지|횃불 붙이기, 같이 하자|횃불 하나 내가 처리할게');
+lnAdd('bind', '수호자 하나는 내가 묶어 둘게|수호자 하나 빛으로 묶었어|수호자 하나는 꼼짝 못 해|하나는 내가 묶었어, 나머지 부탁해|수호자 하나 붙잡아 둘게|수호자 하나 묶었다!|빛의 사슬로 수호자 하나 묶음|수호자 하나는 잠깐 얼어 있어|수호자 하나 봉인, 서둘러|하나는 내가 묶어 놨어|수호자 하나 발 묶었어|수호자 한 놈 꽁꽁 묶었어|수호자 하나는 신경 꺼|수호자 하나 묶어 둘 테니 베어|하나 묶었어, 둘만 상대해|수호자 하나 붙들어 놨어|빛으로 수호자 하나 고정|수호자 하나는 내 빛 안이야|수호자 하나 묶음 완료|수호자 하나, 잠깐 쉬게 했어');
+lnAdd('mlight', '다쳤어, 빛 안에 있어|다쳤잖아, 빛 깔았어|빛 안으로 와, 다쳤어|많이 다쳤어, 빛 안에서 버텨|빛 깔았어, 거기 있어|다친 몸으로 무리 마, 빛 안으로|빛 안이 안전해, 들어와|상처가 깊어, 빛 안에 서|빛 펼쳤어, 다친 동안 거기|다쳤으니 빛 안에서 싸워|빛 안에 있으면 덜 위험해|빛 깔았어, 숨 돌려|다쳤어! 빛 안으로 피해|급하게 빛 깔았어, 들어와|빛 안에서 회복할 시간 벌자|다쳤네, 빛이 지켜 줄 거야|빛 장판 바로 깔았어|빛 안에 서, 내가 엄호해|다쳤어, 빛 안이 제일 안전해|빛 깔았어! 거기서 버텨');
+
+/* ---------------- the director's plan, said aloud ---------------- */
+lnAdd('plan_flank', '심연이 {d}을 노려, 내가 막을게|{d}에서 몰려온대, 내가 설게|적이 {d}으로 돌아와, 막을게|{d}을 노리고 있어, 내가 지켜|심연이 {d}을 파고들어, 맡겨|{d}이 위험해, 내가 그쪽에 설게|{d}에서 온다! 내가 벽이 될게|놈들이 {d}만 노려, 막는다|{d}으로 우회했어, 내가 간다|{d} 측면 공격이야, 지킬게|{d}으로 몰려, 내가 버틸게|네 {d}을 노려, 내가 막아 줄게|{d}이 뚫려, 내가 메울게|심연이 {d}을 찔러 와, 막을게|{d}에서 쏟아진다, 내가 서 있을게|{d}을 읽혔어, 내가 커버할게|{d} 경계! 거긴 내가 맡아|적들이 {d}으로 돌아, 막는다|{d}에 진형을 짰어, 내가 깨 줄게|{d}이 노려진다, 내 뒤에 있어');
+lnAdd('plan_range', '활잡이가 온다, 먼저 쏠게|원거리 녀석들이야, 내가 먼저|활잡이 떼야, 내가 저격할게|멀리서 쏘는 놈들, 내가 맡아|망령이 몰려, 내가 먼저 쏜다|원거리 부대야, 저격 들어간다|쏘는 놈들 온다, 내가 처리할게|활잡이부터 잡자, 내가 쏠게|멀리서 노려, 내가 먼저 맞힐게|원거리 적 다수! 저격 시작|망령이 줄 섰어, 하나씩 쏠게|활잡이 경보, 내가 노릴게|탄이 날아올 거야, 먼저 친다|멀리 있는 놈들은 나한테 맡겨|원거리 작전이야, 내가 응수할게|쏘는 녀석들, 내 빛이 더 빨라|활잡이 많아, 저격할게|멀리서 귀찮게 하네, 내가 쏜다|망령 무리야, 먼저 떨어뜨릴게|원거리 적 온다, 내가 대응할게');
+lnAdd('plan_swarm', '떼로 온다, 뭉치면 신호 줄게|우르르 온다, 뭉치면 신호할게|떼거리야, 모이면 알려 줄게|물량 공세야, 뭉치면 같이 치자|떼로 몰려와, 신호 기다려|숫자로 밀어붙인대, 신호 줄게|우글우글해, 뭉치면 지금 외칠게|떼 온다! 모이는 순간 신호|무리 지어 와, 합동 일격 준비|떼로 덮친대, 신호에 맞춰|한꺼번에 와, 뭉치면 내가 외쳐|떼 작전이야, 고리 신호 봐|물량이 쏟아져, 신호 기다려|떼가 오면 기회야, 신호 줄게|우르르! 뭉치는 걸 노리자|무리가 몰려, 내 고리 봐|떼로 온다, 같이 한 방 노리자|숫자 많아, 뭉치면 합동이야|떼 공격, 내 신호에 대쉬해|떼로 와도 둘이면 돼, 신호 줄게');
+lnAdd('plan_ring', '멈추지 마, 둘러싸여|가만히 있으면 포위돼!|움직여, 사방에서 와|서 있으면 갇혀, 계속 움직여|포위 작전이야, 멈추지 마|발 멈추면 둘러싸여|계속 움직여, 원을 그려 와|네 방향에서 와, 멈추지 마|멈추는 순간 포위야|발을 놀려, 둘러싸고 있어|포위망 좁혀 와, 움직여!|사방에서 조여 와, 달려|멈추면 끝이야, 계속 가|빙 둘러오고 있어, 움직여|포위 경보! 발 멈추지 마|가만히 서 있으면 노려져|원형 포위야, 틈으로 빠져|사방이 막혀 간다, 움직여|멈추지 말고 돌아|둘러싸려 해, 계속 움직여');
+lnAdd('plan_rest', '심연이 물러났어, 숨 돌려|잠잠해졌어, 숨 좀 쉬자|적이 물러갔어, 쉬어|잠깐 조용해, 숨 고르자|심연도 지쳤나 봐, 쉬자|숨 돌릴 틈이야|적들이 뒤로 빠졌어, 쉬어|지금은 쉬어도 돼|심연이 잠깐 멈췄어|휴, 한숨 돌려|조용할 때 체력 챙기자|물러났어, 정비하자|잠깐 쉬는 시간이야|숨 좀 쉬어, 내가 지켜볼게|지금 쉬어 두는 게 좋아|적이 머뭇거려, 숨 돌려|심연이 숨을 고르네, 우리도|잠깐의 평화야, 쉬자|적이 뜸해졌어, 쉬어 가|고요해, 이럴 때 쉬어');
+
+/* ---------------- habits the keeper noticed (once a run each) ---------------- */
+lnAdd('learn_dash', '너 {d}으로 자주 피하더라|{d}으로 피하는 버릇이 있네|대쉬하면 늘 {d}이더라|{d}을 좋아하는구나, 피할 때|또 {d}으로 피했지? 다 봤어|{d}으로만 빠지면 읽힐 거야|피할 때 {d}이 편한가 봐|네 대쉬, {d}으로 쏠려 있어|{d}으로 도는 습관, 기억해 둘게|{d}이 네 단골 도주로네|{d}으로 피하는 거, 적도 알걸|대쉬 방향이 거의 {d}이야|{d}으로 빠지는 거 귀엽다|늘 {d}이네, 반대도 써 봐|{d}으로 피하는 게 버릇이구나|피할 때 {d}, 나도 맞춰 설게|{d}이 좋아? 나도 알아 둘게|{d}으로 피하는 거 봤어|대쉬하면 {d}, 이제 외웠어|{d}으로 몸이 먼저 가는구나');
+lnAdd('learn_melee', '붙어서 싸우는 걸 좋아하네|코앞에서 싸우는 스타일이구나|근접전 좋아하지? 다 보여|들러붙어 싸우는 거 대담해|가까이 붙는 게 네 방식이네|칼끝 거리에서만 싸우는구나|몸싸움을 즐기는 타입이야|정면 승부를 좋아하네|붙어야 직성이 풀리는구나|거리를 안 두네, 용감하다|바짝 붙어 싸우는 거 멋져|근접전의 달인이 되겠어|코앞까지 파고드는구나|붙어서 베는 게 좋아 보여|주먹 거리 싸움꾼이네|가까이 붙는 거 겁 안 나?|적 숨결 느끼며 싸우는구나|붙어 싸우는 거, 내가 뒤 볼게|딱 붙어서만 싸우네|근접전 취향, 확인했어');
+lnAdd('learn_ranged', '활잡이한테 자꾸 맞아, 먼저 잡자|원거리 공격에 약하네, 먼저 치자|망령 탄에 자꾸 맞아, 먼저 잡자|쏘는 놈들한테 당하고 있어|활잡이가 너를 좋아하나 봐, 잡자|원거리 놈들 먼저 처리하자|멀리서 맞는 게 많아, 우선순위!|망령부터 잡는 게 좋겠어|탄 피하기 힘들지? 먼저 잡자|활잡이 탓에 체력이 깎여|원거리 적이 네 천적이네|쏘는 녀석부터 베자|망령 보이면 먼저 달려가|멀리서 쏘는 거에 자꾸 맞아|활잡이부터 노리자, 내가 도울게|원거리 피해가 커, 먼저 잡자|망령 탄 조심, 먼저 처리해|쏘는 놈 보면 바로 붙어|활잡이 우선, 기억해 둬|원거리부터 끊어야 해');
+lnAdd('learn_slot', '슬롯을 믿는구나, 나도 믿어|슬롯이 네 주력이네|운명을 믿는 타입이구나|슬롯 돌리는 손이 거침없네|슬롯으로 다 쓸어 버리는구나|슬롯 마스터 납셨네|운에 맡기는 용기, 좋아|슬롯이 네 칼이구나|슬롯 덕을 많이 보네|운명의 바퀴를 잘 다루네|슬롯이 너한테 웃어 주나 봐|슬롯 손맛 아는구나|운명이 네 편인가 봐|슬롯 위주로 싸우네, 멋져|슬롯 소리만 들으면 신나지?|운명을 굴리는 솜씨가 좋아|슬롯이 너를 좋아해|슬롯으로 승부 보는구나|운에 강한 사람이네|슬롯이 너의 무기야');
+lnAdd('learn_sword', '칼솜씨가 늘었어|칼이 손에 붙었네|베는 맛을 알았구나|검술이 많이 늘었어|칼로 다 정리하네, 대단해|칼끝이 날카로워졌어|검이 네 몸 같아|칼 쓰는 게 자연스러워졌어|검사 다 됐네|칼질에 군더더기가 없어|검 실력 진짜 늘었다|베는 각도가 예술이야|칼로 승부하는구나, 멋져|검이 노래하는 것 같아|칼 하나로 충분하네|검술 감 잡았구나|칼을 믿는구나, 나도 믿어|칼질이 춤 같아|이제 칼이 무섭게 빨라|검으로 다 베어 버리네');
+lnAdd('learn_still', '가만히 서 있으면 위험해|자꾸 멈춰 있네, 움직여|서 있는 시간이 많아, 조심|발이 묶인 것 같아, 움직이자|멈춰 있으면 표적이 돼|가만히 있지 말고 걸어|움직이면서 싸워야 안전해|서 있기만 하면 둘러싸여|발을 좀 써 봐|정지 상태가 길어, 위험해|자리 지키는 것도 좋지만 움직여|멈춰 있는 거 다 보여|계속 움직이는 게 살길이야|서 있으면 적이 모여들어|걸으면서 베 봐, 더 쉬워|멈추면 심연이 노려|움직여, 넌 빠르잖아|가만히 있으면 내가 불안해|발 멈추는 버릇 고치자|서 있지 말고 춤추듯 싸워');
+lnAdd('learn_callhow', '내 신호에 대쉬로 뛰어들어|노란 고리 보이면 대쉬해|신호 뜨면 고리로 대쉬!|지금! 하면 고리 안으로 대쉬|고리에 대쉬하면 합동 일격이야|내가 외치면 고리로 뛰어들어|신호 놓쳤지? 대쉬로 들어와|고리 안으로 대쉬, 그게 다야|지금이라고 하면 대쉬해 줘|노란 원에 대쉬, 같이 터뜨리자|고리 보이면 생각 말고 대쉬|신호에 맞춰 대쉬, 어렵지 않아|고리로 대쉬! 기억해 줘|내 고리는 대쉬로 받는 거야|신호 뜨면 그쪽으로 대쉬|고리에 뛰어들면 큰 한 방이야|대쉬로 고리에 들어오면 돼|노란 고리, 대쉬, 쾅! 이거야|지금! 소리 들리면 대쉬|고리 안으로 대쉬, 같이 하자');
+
+/* ---------------- the joint call ---------------- */
+lnAdd('call', '지금! 고리로 대쉬해|지금이야! 고리 안으로!|지금! 같이 가자!|지금! 뛰어들어!|지금! 내 고리로!|지금이다, 대쉬!|지금! 한꺼번에 날리자|지금! 고리 안이 기회야|지금! 다 모였어!|지금! 들어와!|지금! 합동 일격 가자|지금! 망설이지 마|지금! 고리로 돌진!|지금! 내가 맞춰 줄게|지금! 저 무리 한가운데로|지금이야, 같이 터뜨려!|지금! 대쉬로 들어와!|지금! 뭉쳤다, 가자!|지금! 고리 놓치지 마|지금! 둘이서 한 방!');
+lnAdd('callok', '좋았어!|바로 그거야!|완벽해!|최고의 호흡이야!|우리 둘이면 무적이지!|박자 딱 맞았어!|이게 바로 팀워크!|시원하다!|멋지게 들어왔어!|역시 믿고 있었어!|한 번에 쓸어 버렸네!|손발이 척척이야!|정확했어!|기막힌 타이밍!|쾅! 기분 좋다!|같이 하니까 더 세다!|봤지? 우리가 해냈어!|와, 소름 돋았어!|대단해, 진짜로!|이 맛에 같이 싸우지!');
+lnAdd('callok_b', '역시 내 전우!|눈빛만으로 통했어!|우린 이제 하나야!|말 안 해도 알았지?|이 호흡, 아무도 못 따라와!|너랑이면 뭐든 돼!|오늘도 완벽한 합!|최고의 짝꿍!|함께라서 강해!|이게 우리 필살기지!|네 대쉬, 내 빛, 완벽!|역시 너야!|우리 콤비 무섭지?|척하면 착이네!|또 해냈다, 우리!|이 맛에 너랑 다녀!|우리 합은 전설이야!|손이 저절로 맞네!|둘이서 쓸어 버렸어!|이제 호흡이 몸에 뱄어!');
+lnAdd('callx', '아깝다, 다음엔 같이 가자|놓쳤네, 다음 신호 기다려|아쉽다, 다음엔 꼭!|괜찮아, 또 신호 줄게|조금 늦었어, 다음엔 같이|아까비! 다음 기회에|타이밍이 엇갈렸네|다음 고리는 꼭 받아 줘|아쉽지만 괜찮아|다음엔 더 빨리 외칠게|놓쳤어도 괜찮아, 또 있어|아깝다! 거의 다 왔는데|다음 신호엔 같이 뛰자|한 박자 늦었네, 다음엔!|괜찮아, 연습이야|다음엔 맞출 수 있어|아깝게 놓쳤다|고리 사라졌네, 다음에|다음엔 같이 터뜨리자|흠, 다음엔 더 가까이 칠게');
+lnAdd('bond5', '우리 손발이 맞기 시작했어|이제 좀 호흡이 맞네|너랑 싸우는 게 편해졌어|우리 꽤 괜찮은 팀이야|손발이 척척 맞아 가|이제 네 박자를 알겠어|우리, 동료 맞지?|같이 싸우는 게 즐거워|이제 서로 믿을 수 있겠어|너랑이면 든든해|호흡이 맞아 가는 게 느껴져|우리 사이, 한 단계 올랐어|이제 진짜 동료야|함께한 시간이 쌓였네|네 옆에 서는 게 익숙해|우린 점점 강해지고 있어|손발이 맞는 게 신나|동료라고 불러도 되지?|네 신호도 읽히기 시작해|우리 팀, 꽤 쓸 만하다');
+lnAdd('bond15', '이제 눈빛만 봐도 알겠어|말 안 해도 통하네|우린 이제 전우야|너라면 등을 맡길 수 있어|함께라면 두렵지 않아|우린 최고의 짝이야|이제 네 생각이 들려|어디든 같이 가자|넌 내 하나뿐인 전우야|우리 사이엔 말이 필요 없어|네가 있어서 등불이 밝아|평생 같이 싸울래|이제 너 없인 안 돼|우리 둘이면 심연도 좁아|전우라는 말이 딱이야|함께 쌓은 시간, 고마워|네 옆자리는 내 거야|이제 진짜 한 몸이야|넌 내 빛이야|우리, 끝까지 가자');
+
+/* ---------------- idle ---------------- */
+lnAdd('idle1', '잠깐 앉았다 갈까|다리 좀 쉬자|여기 조용하네, 좀 쉬자|앉아서 등불 좀 닦을게|숨 좀 돌리고 가자|잠깐 쉬어도 되지?|발이 아파, 잠깐만|조용할 때 쉬어 두자|여기 앉으면 딱이네|나 잠깐 앉아 있을게|천천히 가도 돼|심연도 잠깐 쉬나 봐|쉬는 것도 실력이야|돌바닥이 차갑다|등불 심지 좀 다듬을게|생각 정리 중이야?|천천히, 서두를 거 없어|잠깐 하늘 보고 싶다, 천장이지만|쉬어, 내가 주변 볼게|좋다, 이런 고요함');
+lnAdd('idle2', '하암… 자는 거 아니지?|졸려… 아직 거기 있어?|하암, 눈꺼풀이 무거워|혹시 잠들었어?|여보세요? 살아 있지?|하품 나와… 가자|나 진짜 잠들 것 같아|조는 거야, 생각하는 거야?|코 골기 직전이야|움직여야 안 졸지|이러다 등불도 졸겠어|하암… 꿈에서 보물 봤어|자면 안 돼, 심연이야|깨어 있어? 손 흔들어 봐|조용하다 못해 졸리다|하암, 기다리는 거 힘들어|우리 언제 가?|등불이 꾸벅꾸벅해|눈 감으면 바로 잘 듯|하암… 미안, 계속 생각해');
+lnAdd('idle3', '심심해서 그림 그렸어, 바닥에|노래나 부를까? 흥얼흥얼|돌멩이 세고 있었어, 서른둘|혹시 나 두고 간 건 아니지?|여기 벽에 낙서가 있네|등불로 그림자놀이 할래?|쉬는 김에 별자리 얘기 해 줄까|이 동굴, 메아리가 좋아|발끝으로 박자 맞추는 중|한 바퀴 돌고 올까?|네가 쉬니까 나도 쉰다|조용한 거 좋긴 한데 너무 길다|기다리는 것도 동료의 일이지|여기서 살아도 되겠다, 농담|벽에 금화 그림이 있어, 아쉽다|발밑 이끼가 폭신해|너 생각이 많구나|가고 싶을 때 말해, 난 준비 끝|등불 춤 보여 줄까?|후후, 이러다 친구 되겠어, 거미랑');
+
+/* ---------------- the world's hidden rules (never counted, just noticed) ---------------- */
+lnAdd('sec_fire', '앗, 발에 불붙었어!|불! 불! 발에 불이야!|뜨겁겠다, 발이 타고 있어|횃불 밟았지? 발이 활활|불꽃 발자국이 남네|발에 불 붙은 거 알아?|불타는 발로 걷는구나|멈추면 꺼질 거야, 아마|발밑이 화끈하겠다|불의 발걸음이네, 멋진데|뜨거워 보여, 괜찮아?|발에서 불씨가 튀어|횃불이랑 너무 친했나 봐|불붙은 발로 적을 태워 봐|어머, 발에 불났어|걸을 때마다 불길이야|발이 횃불이 됐어|후끈후끈한 걸음이네|불 발자국, 의외로 쓸모 있겠다|발 조심! 아니, 적이 조심하라고');
+lnAdd('sec_spread', '불이 옮겨붙었어!|적한테 불이 번졌어|활활 번진다!|저 녀석 불타고 있어|불이 적에서 적으로 옮겨|불길이 퍼진다, 대박|적들이 횃불처럼 타네|불씨가 전염됐어|한 놈 태우니 옆 놈도 타|불 번짐! 이거 좋은데|적끼리 불을 나눠 갖네|활활 타오르는 적이다|불길이 춤을 춰|불이 줄줄이 옮겨 가|불붙은 놈 근처는 위험하지|적들한테 불꽃놀이네|불 퍼지는 거 봤어?|저절로 타들어 가네|불길이 무리를 집어삼켜|불이 적을 사냥해');
+lnAdd('sec_wet', '흠뻑 젖었네|물에 빠진 생쥐 같아|젖은 발자국이 찰박찰박|시원하겠다, 쫄딱 젖었네|샘물에 풍덩했구나|젖으면 불 안 붙어, 알지?|물방울이 뚝뚝 떨어져|옷 다 젖었어, 감기 조심|찰박찰박, 귀여운 소리|젖은 김에 불은 걱정 끝|흠뻑, 완전히 젖었다|발에서 물이 튀어|샘이 널 씻겨 줬네|물기 마를 때까진 불 안전|젖은 발로 미끄러지지 마|촉촉하네, 상쾌해 보여|물 먹은 신발 소리 난다|하하, 쫄딱 젖었어|물이 불을 이기지|샘물 샤워 끝');
+lnAdd('sec_bonk', '쿵! 괜찮아?|벽이랑 박치기했네|아야, 소리가 컸어|벽은 대쉬로 못 뚫어|쿵 소리에 나도 놀랐어|이마 괜찮아?|벽이 이겼네|아이고, 벽 조심|대쉬 브레이크 고장?|쿵! 먼지가 풀풀|벽한테 인사했구나|머리 울리겠다|벽이 단단하지?|와장창은 아니고 쿵이네|벽에 부딪히면 멈춰, 알지?|벽이랑 친해지는 중?|쿵! 별 보이지?|아야… 보는 내가 아파|벽은 늘 그 자리에 있어|박치기 실력 인정');
+lnAdd('sec_crack', '벽이 갈라졌어! 금화다!|세 번 박더니 벽이 깨졌어|벽 틈에서 금화가 쏟아져|와, 벽 속에 보물이!|끈기가 벽을 이겼네|벽에 금 간 거 봤어? 금화야!|들이받은 보람이 있네|벽이 무너지며 보물이|세 번째에 열렸어!|벽 틈 비밀, 찾았네|금화 비가 내린다|숨겨진 벽 보물이야|박치기의 보상이다|벽이 입을 열었어|벽 안에 이런 게 있었네|와르르! 금화 와르르!|고집이 금화가 됐어|벽도 항복했다|틈새 보물, 대박|벽이 금화를 토해 냈어');
+lnAdd('sec_slam', '쾅! 벽에 처박혔어|벽에 날려 버렸네|벽이랑 샌드위치!|저 녀석 벽에 꽂혔어|쾅! 기절했다|벽에 꽝, 아프겠다|날려서 벽에 박아 버렸어|벽까지 날아갔네|처박기 성공!|벽이 적을 받아 줬어|벽치기 명중!|저 녀석 별 보겠다|벽에 붙은 장식이 됐네|쾅 소리 시원하다|벽에 처박혀서 휘청거려|벽에 꽂고 추가 피해!|벽이 우리 편이야|날아가서 벽에 철퍼덕|기절했어, 지금 때려|강타로 벽까지 쭉');
+lnAdd('sec_bowl', '볼링이다!|날아간 놈이 다른 놈을 쳤어|스트라이크!|적으로 적을 맞혔네|도미노처럼 쓰러져|한 놈 날려서 두 놈 잡기|볼링 실력 대단한데|연쇄 충돌이야!|적끼리 박치기|핀이 쓰러졌다!|날아가는 적, 좋은 무기네|우르르 넘어진다|둘이 같이 나가떨어졌어|스페어 처리!|적 볼링공 투척 성공|멋지게 쓸어 버렸어|날린 놈이 친구를 덮쳤네|적이 적을 쓰러뜨려|연쇄 반응, 대박|볼링장 개장이다');
+lnAdd('sec_reflect', '되받아쳤다!|탄을 쳐서 돌려보냈어|그걸 칼로 받아쳐?|망령 탄 반사!|되돌려준 탄이 더 빨라|칼로 탄을 튕겨 냈어|반사 성공, 멋지다|쏜 놈이 맞았네|탄 받아치기, 고수다|쓩 하고 되돌아갔어|칼이 방패가 됐네|망령이 놀랐을걸|타이밍 완벽한 반사|탄을 돌려주는 예의|되받아친 탄, 명중!|칼질 한 번에 탄이 휙|반사 신공!|그 탄, 돌려보냈구나|쏘는 놈한테 그대로|역시, 칼끝이 살아 있어');
+lnAdd('fireout', '휴, 불 껐다|불 꺼졌어, 다행이다|이제 발 안 뜨겁지?|멈추니까 꺼졌네|불꽃이 사그라들었어|휴, 다 탔다|불 끄기 성공|가만히 있으니 꺼졌어|발이 식었네|이제 연기만 나|불, 안녕|뜨거운 시간 끝|불 껐으니 숨 돌리자|발에 그을음만 남았어|꺼졌어, 아깝기도 하고|휴, 이제 안심|화르르 끝|불이 졸았나 봐|발 괜찮아? 불 꺼졌어|멈추면 꺼지는 거 맞았네');
+
+/* ---------------- big moments ---------------- */
+lnAdd('ev_legendary', '전설이다! 대박!|전설 장비! 눈이 부셔|와, 전설이야!|이게 전설의 빛이구나|전설 득템! 소름|전설이다, 진짜로!|빛이 다르다, 전설이야|전설 장비 축하해!|대박, 전설 나왔어!|전설! 오늘 운 좋다|전설급이야, 들어 봐|전설이 우릴 골랐어|와아, 전설 장비다|이건 꼭 써야 해, 전설이야|전설 등장! 심장 뛴다|전설을 손에 넣었어|오늘의 주인공은 전설|전설이다! 춤추고 싶어|번쩍번쩍, 전설!|전설이 떨어졌어, 믿겨?');
+lnAdd('ev_bosskill', '폭군을 쓰러뜨렸다!|폭군이 무너졌어!|해냈어! 폭군 처치!|폭군도 우릴 못 막아|폭군 쓰러졌다, 최고야!|우리가 이겼어, 폭군을!|폭군 격파! 소름 돋아|폭군의 시대는 끝났어|봤지? 폭군도 별거 없어|폭군 처치, 축하해!|무너지는 소리 들었어?|폭군을 눕혔다!|이 순간을 기억하자|폭군 퇴치 완료!|폭군이 쓰러지다니, 대단해|우리 해냈다, 진짜로|폭군의 왕관, 이제 우리 거|길고 긴 싸움, 이겼어!|폭군, 편히 쉬어라|승리다! 폭군을 이겼어');
+lnAdd('ev_bossspawn', '폭군이다, 조심해!|폭군이 깨어났어!|저게 폭군이야, 덩치 봐|폭군 등장! 집중해|땅이 울려, 폭군이야|폭군이 왔다, 준비해|폭군이야, 패턴을 봐|조심해, 폭군의 한 방은 아파|폭군 출현! 내가 엄호할게|저 눈빛, 폭군이야|폭군이다, 숨 고르고 가자|폭군이 노려본다|드디어 폭군이야|폭군! 떨지 말고 싸우자|폭군의 방이야, 각오해|폭군이 포효해|크다… 폭군이다|폭군이다, 둘이면 할 수 있어|폭군 출현, 정신 바짝|폭군이다! 처음부터 전력으로');
+lnAdd('ev_survive', '휴, 살았다!|아슬아슬했어!|심장 떨어지는 줄|살았어, 정말 다행이야|위기 탈출!|휴, 간 떨어질 뻔|버텨 냈다!|살았다, 살았어|죽는 줄 알았잖아|위험했어, 이제 괜찮아|휴우, 겨우 넘겼다|살아남았어, 대단해|진짜 아슬아슬했어|버텼다! 최고야|숨이 멎는 줄 알았어|살았으니 됐어|위기를 넘겼어|휴, 다음엔 조심하자|끈질기다, 너|살았다! 다시 가자');
+lnAdd('ev_jackpot', '금화가 쏟아진다!|대박! 금화 폭포야|금화 비가 내려!|잭팟이다!|금화 소리 좋다|와, 금화 산더미|부자 됐다!|금화가 넘쳐흘러|짤랑짤랑, 행복한 소리|금화 대잔치!|금화 폭탄이야|이 정도면 대장장이 단골|금화가 반짝반짝|운명이 금화를 줬어|금화 줍느라 바쁘겠다|대박 터졌어!|금화 풍년이다|와르르 금화!|오늘 운수 대통|금화로 목욕해도 되겠다');
+lnAdd('ev_triple3', '세 번 연속이야!|3연속! 손이 뜨겁다|연속 세 번, 대단해!|또 나왔어, 세 번째!|3연타! 운명이 웃는다|세 번 연속, 믿겨?|연속 행진이야!|불붙었다, 3연속!|세 번 내리 성공|운이 쏟아진다, 3연속|연속 세 번째, 최고!|이 흐름 좋아, 3연속|세 번 연속이라니!|연타 행진!|세 번 연속, 멈추지 마|3연속, 감 잡았구나|세 번 다 맞았어!|흐름 탔다, 3연속|연속 성공 3번째!|3연속! 오늘은 네 날이야');
+lnAdd('ev_nohit', '한 대도 안 맞네!|무피격! 대단해|한 대도 안 맞았어, 고수다|털끝 하나 안 다쳤네|완벽한 회피야!|노히트! 멋지다|적들이 손도 못 대|하나도 안 맞았어!|춤추듯 피하네|무결점 전투!|스치지도 않았어|깨끗하게 싸웠다|완벽해, 한 대도 없어|피하는 게 예술이야|그림자도 못 밟혔네|무피격 행진 중!|적들이 허공만 쳐|한 대도 허락 안 하네|완벽 그 자체|안 맞는 비결 좀 알려 줘');
+
+/* ---------------- R22 room briefings (a moment after the room's banner) ---------------- */
+lnAdd('brief_camp', '야영지야, 대장장이부터 보자|불 냄새 좋다, 여기가 야영지|야영지, 정비하고 출발하자|대장장이가 망치 들고 기다려|여기선 숨 좀 돌려도 돼|야영지 불빛, 늘 반가워|떠나기 전에 장비 확인!|대장장이한테 광석 보여 줄까|야영지야, 마음의 준비 하자|여기서부터 심연이 시작돼|불 앞에서 손 좀 녹이자|야영지는 안전해, 아마도|첫 방이야, 몸 풀고 가자|대장장이 아저씨, 오늘도 무뚝뚝|야영지 냄새, 집 같아|여기서 계획 세우고 가자|불씨 하나 챙겨 갈까|첫 걸음이 제일 중요해|야영지, 출발선이야|자, 오늘의 모험 시작!');
+lnAdd('brief_fork', '갈림길이야, 문 앞 표지를 봐|어느 길로 갈지 골라 봐|갈림길, 위험이냐 보상이냐|문마다 다른 방이 기다려|갈림길이다, 신중하게|길이 갈라져, 네 선택이야|표지판 잘 보고 고르자|어느 문이든 따라갈게|갈림길에서 운명이 갈려|두 길 중 하나, 골라 봐|문 위의 표시가 힌트야|갈림길, 체력 보고 고르자|어디로 가든 내가 비출게|선택의 시간이야|갈림길이다, 마음 가는 대로|위험한 길이 보상도 크지|안전한 길도 나쁘지 않아|갈림길, 문 앞까지 가 봐|길 고르기, 제일 재밌는 순간|어느 쪽이 좋을까, 같이 보자');
+lnAdd('brief_ruin', '폐허야, 횃불 퍼즐이 있을 거야|무너진 돌 조심, 폐허다|폐허, 횃불을 찾아봐|여기 횃불 켜면 뭔가 열려|폐허 냄새, 먼지 가득|횃불 퍼즐 방이야, 20초 승부|무너진 기둥 사이로 가자|폐허다, 매복 조심해|횃불 셋이 열쇠야|오래된 폐허, 뭔가 숨어 있어|폐허엔 포탈이 열리기도 해|횃불 켜기, 같이 하자|돌무더기 뒤를 조심해|폐허다, 발밑 조심|여기 누가 살았을까|횃불 하나는 내가 도울게|폐허의 비밀을 밝혀 보자|무너진 왕국의 흔적이야|폐허, 운이 좋으면 보너스방|조용한 폐허가 제일 무서워');
+lnAdd('brief_vault', '보물고야, 봉인 상자 2개!|보물 냄새가 나, 보물고다|봉인 상자엔 수호자가 붙어|보물고, 욕심과 위험이 반반|상자 두 개, 수호자 조심|여기 보물 많을 것 같아|보물고다! 눈이 반짝|봉인 상자, 준비하고 열자|수호자 하나는 내가 묶을게|보물고야, 영웅 장비 노려 보자|금빛이 새어 나와|보물고, 오늘의 하이라이트|상자 열 때 체력 확인!|보물고에선 서두르지 마|상자 두 개 다 챙기자|보물이 우릴 부른다|보물고야, 수호자 셋씩이야|탐욕은 적당히, 알지?|보물고 문 열렸다|보석 소리가 들리는 것 같아');
+lnAdd('brief_shrine', '제단실이야, 피의 제단 조심|붉은 기운이 감돌아|피의 제단, 성공 70%야|제단실, 비석도 있을 거야|슬롯 피해 2배를 노릴 수 있어|피를 바칠지는 네가 정해|제단실이다, 경건하게|체력이 넉넉할 때만 제단 써|여기 공기가 무거워|제단실, 대가와 보상의 방|비석부터 읽고 갈까|피 냄새가 나, 제단실이야|제단의 속삭임 들려?|제단실, 신중하게|도박하는 기분이야|제단실은 체력이 재산|붉은 촛불이 흔들려|제단 앞에서 기도라도 할까|제단실이다, 운명을 걸어 봐|여긴 좀 으스스하다');
+lnAdd('brief_spring', '샘터야, 버프 샘 2개!|물소리 좋다, 샘터다|샘이 둘이야, 아껴 쓰자|샘터, 회복이냐 공격이냐|맑은 물 냄새가 나|샘터에선 체력 보고 골라|여기선 숨 좀 돌릴 수 있어|샘 두 개, 하나씩 쓰자|샘터다, 운 좋은 방이야|샘물에 발 담그고 싶다|샘터, 비석도 하나 있어|물방울 소리가 평화로워|체력 낮으면 회복, 높으면 공격|샘터는 고마운 방이야|샘 근처에서 싸우자|샘터, 상쾌하다|물에 들어가면 불이 꺼져|샘터에서 재정비하자|샘이 반짝반짝 빛나|여기 물, 마셔도 되겠지?');
+lnAdd('brief_nest', '둥지야, 다 잡으면 상자 확정!|둥지다, 적이 많을 거야|방을 비우면 등급 상자야|둥지, 정예가 꼭 있어|우글우글한 둥지야|둥지 청소하면 보상 확실|여기 다 쓸어 버리자|둥지, 각오 단단히|알 껍데기가 굴러다녀|둥지다, 뭉치면 신호 줄게|상자 확정 방, 끝까지 가자|둥지 냄새, 좀 비려|정예가 둥지를 지키고 있어|둥지는 체력 관리가 중요해|싹 다 잡으면 선물이야|둥지다, 슬롯 아껴 둬|여기 놈들 성질 사나워|둥지, 끝내면 상자야|빈틈없이 정리하자|둥지 털이 시작!');
+lnAdd('brief_boss', '폭군의 방이야, 각오해|여기가 끝이야, 폭군의 방|폭군이 기다려, 회복은 절반|숨 크게 쉬고 들어가자|폭군의 방, 전력을 다하자|땅이 떨려, 폭군이 가까워|여기선 회복이 절반이야|폭군 패턴 잘 봐, 내가 외칠게|마지막 방이야, 같이 가자|폭군의 방, 긴장되지?|여기까지 온 우리, 대단해|폭군을 쓰러뜨리면 다음 층이야|붉은 불빛, 폭군의 방|체력 확인하고 들어가|폭군 앞이야, 떨지 마|우리가 이길 거야|폭군의 방, 무거운 공기|내가 등을 지킬게, 앞만 봐|이 싸움 끝나면 쉬자|폭군, 기다려라!');
+
+/* ---------------- R22 fight flavour ---------------- */
+lnAdd('clear', '정리 끝!|방 비웠다!|다 잡았어, 수고했어|깔끔하게 정리했네|조용해졌다|이 방은 우리 거야|휴, 다 끝났어|한 방 클리어!|잘했어, 다음 가자|적이 하나도 없어|청소 완료!|이번 방도 해냈다|방 정리 깔끔해|숨 돌리고 다음으로|다 쓰러뜨렸어|조용한 게 좋다|완벽한 정리야|이 방 끝, 문이 열린다|우리가 이겼어|박수! 다 잡았어');
+lnAdd('clear_b', '역시 우리 팀!|둘이서 깔끔하게!|오늘도 호흡 최고|너랑이면 금방이야|우리 손발 봤지?|이제 이 정도는 쉽지|또 해냈다, 우리|완벽한 합이었어|함께라서 빨랐어|네 덕분이야, 진짜|척척이네, 우리|이 방도 우리가 접수|역시 믿고 맡길 만해|최고의 콤비, 클리어|우리 앞을 누가 막아|같이 하니 거뜬해|이 호흡 그대로 가자|둘이니까 무섭지 않아|오늘 컨디션 좋다, 우리|너랑 싸우는 게 제일 좋아');
+lnAdd('streak', '연속 처치! 손이 불붙었어|다다다닥! 연속이야|멈출 줄 모르네|연속으로 쓰러뜨려|흐름 탔다!|와, 줄줄이 쓰러져|연타 행진이야|불붙었어, 계속 가!|한 번에 쭉쭉 나가네|연속 처치, 리듬 좋다|막을 수가 없네|연속 사냥 중!|폭풍 같다|쓱쓱 베어 나가네|연속 처치 대단해|적들이 줄 서서 쓰러져|기세 좋다!|오늘 칼이 춤을 춰|숨도 안 쉬고 베네|연속이다, 최고야');
+lnAdd('multi', '한 번에 {n}마리!|{n}마리 한꺼번에 날렸어|단번에 {n}마리 처치!|{n}마리가 동시에 쓰러졌어|와, {n}마리 일망타진|한 방에 {n}마리라니|{n}마리 싹쓸이!|{n}마리 한 번에, 대박|동시 처치 {n}마리!|{n}마리가 우수수|{n}마리 한꺼번에, 시원해|한 번에 {n}, 효율 최고|{n}마리를 한 방에 정리|{n}마리 날아갔어|단숨에 {n}마리!|쓸어 버렸다, {n}마리|{n}마리 동시 퇴장|{n}마리 한 번에, 운명이야|{n}마리, 한 방 정리!|와르르 {n}마리!');
+lnAdd('firstkill', '첫 사냥 성공!|시작이 좋다!|첫 번째, 깔끔해|하나 잡았어, 몸 풀렸지?|첫 처치! 감 좋다|좋아, 이 기세로|첫 놈 쓰러뜨렸다|출발 신호 같네|칼끝이 살아 있어|첫 사냥, 축하해|한 마리 끝, 다음!|몸이 기억하는구나|좋은 출발이야|오늘 첫 번째 희생자|하나! 세어 볼까|첫 타 성공|이제 시작이야|좋았어, 계속 가자|첫 놈은 늘 기억에 남지|가볍게 하나');
+lnAdd('bighit', '아야! 크게 맞았어|괜찮아? 세게 맞았어|큰 한 방이었어, 조심|아프겠다… 정신 차려|휘청했지? 거리 벌려|크게 맞았어, 피해!|그거 아팠겠다|방금 거 위험했어|큰 피해야, 빠져!|조심해! 한 방이 커|맞으면 안 되는 공격이었어|휴, 버텼네, 피하자|아이고, 세게 맞았다|다음 건 피하자|큰 거 맞았어, 숨 돌려|아파 보여, 괜찮아?|크게 깎였어, 신중하게|방금 그거 패턴이야, 기억해|움찔했어, 거리 둬|센 놈이다, 조심해');
+lnAdd('gear', '{g} 장비다! 갈아입자|{g} 등급 득템!|새 {g} 장비, 잘 어울려|{g} 장비 장착!|오, {g} 등급이야|{g} 장비가 반짝여|{g} 득템, 좋다|새 장비, {g} 등급|{g} 장비 챙겼어|{g}! 강해졌네|{g} 장비, 빛이 난다|{g} 등급 장착 완료|{g} 장비 축하해|오늘 {g} 운 좋다|{g} 장비가 손에 착|{g} 장비로 바꿨어|{g} 장비, 훨씬 낫다|{g} 득템! 기분 좋아|{g} 등급이야, 써 보자|{g} 장비 겟!');
+lnAdd('descend', '심연 {f}층이야, 더 세졌어|{f}층, 적들이 단단해졌어|여기가 {f}층, 각오하자|{f}층이다, 공기가 달라|{f}층 도착, 조심해|{f}층, 적 체력이 확 늘었어|심연 {f}층, 더 깊어졌어|{f}층이야, 한 대가 더 아파|{f}층! 여기서부턴 진짜야|{f}층, 서두르지 말자|{f}층 입성, 숨 고르고|{f}층이다, 눈 크게 떠|{f}층, 놈들 눈빛이 달라|{f}층까지 왔어, 대단해|{f}층, 빌드가 중요해져|심연 {f}층, 더 어두워|{f}층이야, 내 등불 꼭 붙어|{f}층, 한 걸음씩|{f}층에 왔다, 계속 가자|{f}층, 새로운 시작이야');
+
+/* ---------------- R22 first sight of each kind of foe (once a run) ---------------- */
+lnAdd('foe_goblin', '고블린이다, 떼로 다녀|고블린 냄새, 코 막아|초록 녀석들, 고블린이야|고블린이네, 약하지만 많아|고블린 무리 등장|킥킥대는 소리, 고블린이야|고블린이다, 둘러싸이지 마|작은 고블린, 방심 금지|고블린들이 몰려와|고블린이야, 빨리 쓸자|저 녀석들 고블린이야|고블린, 금화 조금 줘|고블린이 달려온다|고블린 떼다, 슬롯 준비|고블린이야, 칼로도 충분해|시끄러운 고블린들|고블린, 귀엽진 않네|고블린 출현!|고블린이다, 몸 풀기 딱|고블린들, 꽤 빠르다');
+lnAdd('foe_bat', '박쥐다, 빨라!|박쥐 떼야, 위에서 와|파닥파닥, 박쥐다|박쥐는 날아서 벽도 넘어|박쥐다, 조심해|날개 소리 들려? 박쥐야|박쥐가 몰려와|빠른 박쥐, 대쉬로 피해|박쥐다, 약하지만 귀찮아|박쥐 떼 출현!|박쥐들이 쏟아져|박쥐야, 한 방이면 떨어져|천장에서 박쥐가!|박쥐다, 눈 크게 떠|박쥐 무리야, 휘둘러|박쥐가 날아들어|박쥐, 피 냄새 맡았나 봐|박쥐다! 정신없겠다|박쥐는 빨라, 침착하게|박쥐 날개가 번뜩여');
+lnAdd('foe_skeleton', '해골 병사다, 단단해|뼈다귀들이 일어났어|해골이야, 한 대가 아파|딸깍딸깍, 해골 소리|해골 병사, 느리지만 세|해골이다, 거리 재|뼈 부딪히는 소리 들려|해골 병사 출현!|해골이야, 맞으면 아파|해골들이 행진해|뼈만 남은 녀석들|해골이다, 집중해|해골 병사가 다가와|해골, 느리니까 돌아서 쳐|덜그럭 해골이다|해골 병사들이 깨어났어|해골이야, 체력이 많아|해골 녀석들 무섭게 생겼다|해골 병사다, 침착하게|뼈다귀 군단이야');
+lnAdd('foe_slime', '슬라임이다, 끈적해|말랑한 슬라임이야|슬라임, 느려서 다행|출렁출렁, 슬라임이다|슬라임이야, 덩치가 커|슬라임 무리 등장|끈적한 녀석들 왔다|슬라임, 맞으면 질척해|슬라임이다, 쉽게 보지 마|파란 슬라임이야|슬라임이 기어와|슬라임, 단단하진 않아|뽀잉뽀잉 슬라임|슬라임 떼야, 뭉치면 신호|슬라임이다, 슬롯 각|슬라임들이 꿈틀대|슬라임, 귀여운 척하네|슬라임 출현!|미끈한 슬라임이야|슬라임이다, 밟지 마');
+lnAdd('foe_wraith', '망령이다, 멀리서 쏴|망령이야, 탄 조심|흐릿한 망령, 먼저 잡자|망령이 떠다녀|망령 출현, 원거리야|망령이다, 붙어서 베|탄 쏘는 망령이야|망령의 울음소리|망령이다, 내가 먼저 쏠게|망령, 칼로 탄을 쳐 봐|망령이 노려본다|망령들이 나타났어|망령이야, 거리 좁혀|으스스한 망령이다|망령 탄, 받아칠 수 있어|망령이 멀리서 겨눠|망령 경보!|망령이다, 숨지 마|망령, 우선 처리 대상|망령이 떠올랐어');
+
+/* ---------------- R22 nemesis, class, healing ---------------- */
+lnAdd('nem', '숙적 {m}이야, 조심해|{m}! 또 만났네|저 녀석, {m}이야|{m}이 우릴 기다렸어|숙적 {m} 등장!|{m}, 이번엔 끝내자|{m}이 노려본다|{m}이다, 기억나?|숙적이야, {m}!|{m}, 또 너냐|{m}이 돌아왔어|{m}을 쓰러뜨리자|숙적 {m}, 각오해|{m}이야, 약점을 찾자|{m}이 웃고 있어|{m}, 오늘이 마지막이다|저건 {m}, 우리 숙적|{m}이 길을 막아|{m}! 이번엔 안 져|숙적 {m}, 정면 승부');
+lnAdd('nemdown', '숙적을 쓰러뜨렸어!|드디어 이겼다, 숙적!|숙적 처치! 속이 시원해|복수 성공이야|숙적이 무너졌어|이겼다! 그 녀석을|숙적과의 악연, 끝!|그 녀석, 이제 안 와|숙적 격파!|이 날을 기다렸어|숙적을 눕혔다|해냈어, 숙적을 이겼어|숙적도 별거 없네|복수는 달콤해|숙적이 사라졌어|드디어 끝냈다|숙적 퇴치 완료|오래 기다린 승리야|숙적, 편히 가라|우리가 더 강했어');
+lnAdd('classup', '{c}이 됐어! 멋지다|{c}, 잘 어울려|이제 {c}이구나|{c}! 새로운 힘이야|{c}의 길을 걷는구나|{c} 등장! 강해졌어|{c}, 축하해|새 이름 {c}, 마음에 들어|{c}이 되다니, 대단해|{c}의 기운이 느껴져|{c}, 전설의 시작|이제부터 {c}이야|{c}! 칼빛이 달라졌어|{c}가 된 너, 든든해|{c}, 기대된다|{c}의 힘, 보여 줘|{c}로 거듭났어|{c}, 정말 멋져|{c}이 됐네, 와|새로운 {c}, 가자');
+lnAdd('heal', '샘물 덕에 살았다|회복했어, 다시 가자|체력이 돌아왔어|샘물 시원하지?|상처가 아물었어|좋아, 기운 났지?|회복 완료!|샘이 고마워|이제 좀 낫지?|다시 싸울 수 있겠다|샘물 효과 좋다|숨이 트였네|체력 충전!|이 샘, 기억해 두자|기운이 솟는다|회복했으니 공격적으로|좋아, 정비 끝|살 것 같아, 그치?|샘이 힘을 줬어|다시 시작이야');
+lnAdd('buff', '공격력 올랐어, 몰아치자|샘의 힘이야, 칼이 날카로워|공격 버프! 지금이 기회|칼에 힘이 실렸어|버프 받았다, 쓸어 버려|공격력 상승!|지금 칼이 무섭다|샘물 버프 좋다|힘이 넘쳐 보여|버프 시간 아끼지 마|공격 강화, 가자|칼빛이 밝아졌어|버프 있을 때 몰아쳐|강해졌다, 느껴져?|공격력 업, 신난다|버프 받은 칼, 위력 좋다|지금이야, 공격!|샘의 축복이야|버프 켜졌어, 서둘러|칼이 노래한다');
+
+/* ---------------- R22 the room's things (a small chance each, never every time) ---------------- */
+lnAdd('prop_pot', '항아리 깨는 소리, 시원해|와장창! 아까운 항아리|항아리 속엔 먼지뿐이네|도자기 장인이 울겠다|항아리 하나 사망|쨍그랑! 기분 좋다|그 항아리 비쌌을지도|항아리 깨기, 은근 재밌지?|금화라도 나오지, 쳇|항아리 조각 조심해|또 깼어? 하하|항아리가 무슨 죄야|쨍! 소리 예쁘다|항아리 사냥꾼이네|깨진 항아리, 치울 사람 없어|항아리 박살, 스트레스 해소|도자기 파괴범 발견|항아리 안에 거미가 살았나 봐|와장창, 손맛 좋다|항아리야, 미안');
+lnAdd('prop_crate', '상자 미는 거야? 힘세다|끼익, 상자가 밀려|나무 상자, 꽤 무거워 보여|상자로 길 막을 생각?|영차영차 상자 밀기|그 상자 어디 가져가게?|상자 끄는 소리 거슬려|와, 상자 산산조각|나무 조각이 튀었어|상자 부수기 장인|상자 안은 텅 비었네|쩍! 상자 쪼개졌다|상자 밀기 대회 나가도 되겠다|상자가 바닥을 긁어|상자 위에 앉고 싶다|나무 냄새 난다|대쉬 한 방에 상자가 박살|상자야, 고생했다|상자 옮기는 일꾼이네|그 상자, 불 붙으면 타');
+lnAdd('prop_barrel', '술통이 굴러간다!|데굴데굴, 술통 볼링|술통에 맞았어, 저 녀석|술통 한 방, 스트라이크|술 냄새 확 퍼진다|굴러가는 술통 조심|술통 무기화 성공|쿵쿵 구르는 소리 좋다|술통에 깔렸네|술통 굴리기 장인|그 술통, 아직 술 있을까|불붙은 술통은 터져, 알지?|술통이 벽에 쿵|술통 대포 발사|술통이 적을 넘어뜨렸어|굴러라 굴러라|술통이 나보다 세네|술통 조심, 굴러 와|저 술통, 아까웠다|술통으로 볼링이라니');
+lnAdd('prop_bones', '뼈가 와르르|뼈 더미 밟았어, 미안|해골이 굴러가|누군지 몰라도 미안해요|딸그락, 뼈 소리|해골이 데굴데굴|옛 모험가의 뼈일까|뼈 흩어졌다, 오싹|해골이 웃는 것 같아|발에 뼈가 걸렸네|해골 차기 금지야|뼈 무더기, 좋은 징조는 아냐|해골이 굴러서 벽에 쿵|여기서 무슨 일이 있었을까|조심, 뼈 밟으면 미끄러|해골 공놀이?|뼈가 사방으로 튀었어|무덤 같아, 서둘러 가자|해골이 날 쳐다봐|저 해골, 자리 비켜 줬네');
+lnAdd('prop_candle', '촛불이 꺼졌어|대쉬 바람에 촛불이 훅|어두워졌다, 촛불 꺼짐|촛불 끄기 장인이네|훅! 촛불 바람|촛불이 꺼졌어, 생일 같다|소원 빌었어?|불 꺼진 촛대만 남았네|촛불한테 미안하다|대쉬로 촛불 끄기, 재주다|촛불 꺼지니까 으스스해|불붙은 발로 다시 켜 봐|촛불, 잘 자|바람 같은 대쉬였어|촛불이 펄럭하다 꺼졌어|빛이 하나 줄었다|촛불 꺼짐, 등불은 아직|어머, 촛불 꺼졌네|연기가 피어올라|훅 꺼지는 거 귀엽다');
+lnAdd('prop_web', '거미줄 묻었어, 떼 줄까?|거미줄이 머리에 붙었어|으, 끈적한 거미줄|거미줄 찢었다, 주인 화나겠다|몸에 거미줄 감겼어|거미가 집 잃었네|거미줄 커튼 통과|머리에 실 붙었어, 하하|거미줄 찢는 소리 좋다|거미 없어서 다행|끈적끈적, 기분 나빠|거미줄 털어 줄게|거미줄 뚫고 지나갔네|실이 날리고 있어|거미 집 철거 완료|거미줄에 걸린 줄 알았어|으악, 얼굴에 붙었다|거미줄 패션 독특하다|거미한테 사과해|거미줄이 따라오네');
+lnAdd('prop_puddle', '찰박! 물 튀었다|웅덩이 밟았어, 신발 젖겠다|첨벙첨벙 재밌지?|물웅덩이야, 미끄러지지 마|발이 젖었네|웅덩이에 비친 등불 예쁘다|물 튀는 소리 좋다|첨벙! 시원해|웅덩이로 불 끄기, 똑똑해|바지 젖었어, 하하|물장구 치는 중?|웅덩이 일부러 밟았지?|찰박찰박, 아이 같아|물방울이 반짝여|웅덩이 대쉬, 물폭탄이다|흙탕물 조심|웅덩이 위로 첨벙|물이 튀었어, 나한테도|여기 물 고였네|찰박, 불 꺼졌다');
+
+/* ---------------- R22 quiet-time chatter (after a room is cleared, walking on) ---------------- */
+lnAdd('chat1', '심연은 층마다 모양이 바뀐대|등불지기는 원래 길잡이였어|폭군은 아래층으로 갈수록 세져|슬롯 문양이 셋 맞으면 기분 좋지|대장장이는 광석만 좋아해|비석엔 옛 모험가 얘기가 있어|샘물은 아무 데나 안 솟아|박쥐는 벽을 넘어 다녀|고블린은 금화 냄새를 맡아|내 등불은 운명을 먹고 타|이 길, 전에도 와 본 것 같아|저 벽돌 무늬 예쁘다|발소리가 울리네|너 칼 잡는 자세 좋다|심연 공기는 늘 축축해|위층은 아직 햇빛이 들까|가끔 바람 소리가 들려|폭군도 처음엔 작았대|횃불 셋은 옛날 신호래|오늘은 왠지 잘될 것 같아|여기 천장 진짜 높다|등불 기름 냄새 좋지 않아?|우리 꽤 멀리 왔다|조용하니까 내 목소리가 커|이 문 너머엔 뭐가 있을까');
+lnAdd('chat2', '여기부턴 공기가 무거워|2층 놈들은 눈빛이 달라|벽에 긁힌 자국이 많아|더 깊이 갈수록 등불이 약해져|이 층은 메아리가 길어|아래서 뭔가 울리는 소리 나|빌드가 진짜 중요해지는 층이야|광석이 더 반짝여 보여|폭군의 숨결이 가까워|여기 이끼는 빛이 나|발밑이 차가워졌어|돌아갈 생각은 없지?|심연이 우릴 시험하는 것 같아|2층까지 온 모험가는 드물어|칼날 관리 잘하고 있어?|저 그림자, 움직인 것 같아|여기 비석은 글씨가 달라|내 등불, 아직 괜찮아|숨소리 조심, 놈들 귀가 밝아|한 걸음 한 걸음이 기록이야|우리 둘이라 다행이다|이 층 냄새, 쇠 냄새야|무섭진 않아? 난 좀 무서워|깊을수록 보물도 좋대|천천히, 하지만 멈추지 말고');
+lnAdd('chat3', '이렇게 깊이 온 건 처음이야|여기 벽은 숨을 쉬는 것 같아|심연 바닥은 있긴 할까|등불이 떨려, 춥다|여기까지 온 너, 진짜 강해|위층이 그리워|이 층의 적은 전설 같아|빛이 삼켜지는 느낌이야|우리 이름이 비석에 남을까|더 아래엔 뭐가 있을까|이젠 돌아갈 길도 멀어|여기선 한 번의 실수가 끝이야|그래도 너랑이면 괜찮아|심연이 우릴 기억할 거야|여기 공기, 별빛 맛이 나|전설 속 모험가들도 여기 왔을까|땅이 낮게 울려|어둠이 말을 거는 것 같아|여기까지 온 기념, 하나 남기자|등불 꺼지면 손 꼭 잡아|이건 이제 모험이 아니라 전설이야|깊이 내려갈수록 조용해|우린 길을 만들고 있어|이 층을 지나면 새 기록이야|끝까지 가 보자, 같이');
+lnAdd('chat1_b', '너랑 다니는 거 좋아|우리 처음 만난 날 기억나?|네 칼 소리가 편해|오늘도 같이라서 다행이야|넌 내 최고의 동료야|우리 합동 일격, 또 하자|너 요즘 더 강해졌어|등불이 너만 따라가|가끔 네가 고마워|너 웃을 때 좋더라|우리 호흡, 점점 좋아져|다음 층도 같이 가|넌 포기를 안 하더라|힘들면 말해, 내가 있어|우리 둘이 전설 되자|널 믿어, 진심으로|같이 걸으니 길이 짧아|너 덕분에 안 무서워|우린 꽤 멋진 팀이야|오늘도 함께해 줘서 고마워');
+
+/* ---------------- R22 interactions ---------------- */
+lnAdd('highfive', '짝! 하이파이브!|오, 손바닥 맞았다!|짝! 기분 좋아|하이파이브, 받았어!|이런 거 좋아!|짝! 우리 팀 화이팅|하이파이브 소리 경쾌하다|손바닥 따끔해, 하하|짝! 힘이 난다|오예, 하이파이브|대쉬 하이파이브라니, 신박해|짝! 한 번 더?|손뼉 맞추기 성공|이거 우리 인사로 하자|짝! 기운 받았어|하이파이브는 언제나 환영|우와, 세게 쳤다|짝! 손이 얼얼해|둘이 손 맞으니 좋다|하이파이브 완료!');
+lnAdd('highfive_b', '역시 내 짝꿍, 짝!|우리 인사, 짝!|손바닥까지 호흡이 맞네|짝! 오늘도 사랑해, 동료로서|이 맛에 같이 다니지|짝! 우리 최고|손만 마주쳐도 힘이 나|하이파이브 장인끼리 만났네|짝! 전우의 인사|오늘의 하이파이브, 완벽해|손바닥이 기억하는 박자|짝! 너 없인 심심해|우린 손도 척척|짝! 기운 백 배|역시 너야, 짝!|짝! 다음 방도 이렇게|하이파이브, 우리 의식이야|손 마주치는 소리 좋다|짝! 함께라서 좋아|최고의 손바닥 파트너!');
+lnAdd('gift_gold', '구석에서 금화 {n}개 주웠어, 너 가져|금화 {n}개 발견! 선물이야|바닥에 금화 {n}개, 챙겨|금화 {n}개 찾았어, 받아|떨어진 금화 {n}개, 네 거야|돌 틈에서 금화 {n}개!|금화 {n}개 주웠다, 줄게|어? 금화 {n}개, 너 줄게|금화 {n}개, 대장장이한테 쓰자|반짝이길래 봤더니 금화 {n}개|금화 {n}개 선물, 고맙지?|금화 {n}개, 오늘 운 좋다|여기 금화 {n}개 있었어|금화 {n}개 줍기 성공|모험가가 흘린 금화 {n}개|금화 {n}개, 주머니에 넣어|금화 {n}개! 공짜는 좋아|짠, 금화 {n}개|금화 {n}개 찾아 왔어|금화 {n}개, 네 몫이야');
+lnAdd('gift_heal', '약초 찾았어, 체력 {n} 회복|이거 먹어, 체력 {n}|약초 한 줌, 체력 {n} 회복|상처에 발라, 체력 {n}|빛으로 상처 달래 줄게, {n} 회복|약초다! 체력 {n} 채워|체력 {n} 회복, 내 선물|쓴 약초지만 체력 {n}|등불 온기로 체력 {n} 회복|이거 씹어, 체력 {n}|체력 {n}, 조금은 낫지?|숨겨 둔 약초야, 체력 {n}|체력 {n} 돌려줄게|약초 발견, 체력 {n} 회복|붕대 감아 줄게, 체력 {n}|체력 {n}, 몸조심해|빛의 손길, 체력 {n} 회복|체력 {n} 회복, 아프지 마|약초 향 좋지? 체력 {n}|체력 {n}, 내가 챙겨 줄게');
+lnAdd('gift_ore', '광석 {n}개 캐 왔어|벽에서 광석 {n}개 뜯었어|광석 {n}개 발견, 받아|반짝이는 광석 {n}개!|광석 {n}개, 대장장이 생각나지?|광석 {n}개 주웠어|돌 틈에 광석 {n}개|광석 {n}개 선물이야|광석 {n}개, 칼 벼릴 때 써|여기 광석 {n}개 있었어|광석 {n}개 캐기 성공|광석 {n}개, 네 주머니로|빛나는 광석 {n}개 찾았어|광석 {n}개, 무겁다|광석 {n}개 챙겨 왔어|광석 {n}개, 운이 좋네|광석 {n}개 줄게|바닥에 광석 {n}개|광석 {n}개, 대장장이 단골 되자|광석 {n}개 짜잔');
+lnAdd('down', '안 돼… 일어나|미안해, 못 지켰어|다음엔 꼭 지킬게|여기까지인가 봐…|괜찮아, 다시 하자|네 잘못 아니야|등불이 꺼져 간다…|다음 판엔 더 잘하자|쉬어, 내가 기다릴게|다시 만나, 꼭|조금만 더 갈 수 있었는데|우리 다시 오자|넌 잘 싸웠어|아직 끝난 게 아니야|이번엔 심연이 이겼네|다음엔 내가 더 빨리 막을게|눈 감지 마… 아니, 쉬어|이 층, 꼭 다시 오자|넌 최고였어|등불은 다시 켜질 거야');
+lnAdd('boss_half', '폭군 체력 절반! 밀어붙여|절반 깎았어, 조금만 더|폭군이 휘청거려, 절반이야|반 남았다, 집중!|폭군 절반, 이길 수 있어|폭군이 화났어, 절반이야|절반! 패턴 바뀔 수 있어|폭군 체력 반토막|반이나 깎았어, 대단해|절반 왔다, 끝까지!|폭군이 지쳐 가|폭군 절반, 슬롯 아끼지 마|반 남았어, 숨 고르고|폭군이 비틀거려|절반! 우리 페이스야|폭군 체력 절반 돌파|반만 더 버티자|폭군 반 쓰러졌어|이제 절반, 마무리하자|절반 깎았다, 기세 좋아');
+lnAdd('slotready', '슬롯 게이지 꽉 찼어!|게이지 가득, 돌릴 때야|슬롯 준비 완료!|운명의 바퀴가 기다려|게이지 찼어, 지금이야|슬롯 돌릴 수 있어|게이지 만땅!|슬롯 각이다|슬롯 장전 완료|게이지 꽉, 아끼지 마|슬롯이 반짝여, 돌려|운명을 굴릴 시간|슬롯 충전 끝|게이지 다 찼다!|지금 돌리면 딱이야|슬롯 대기 중!|운명 게이지 가득|슬롯 돌려, 내 등불도 밝아져|게이지 찼어, 적이 모였을 때|슬롯 준비됐어, 타이밍 봐');
+
+/* ---------------- R22 the tyrant and the nemesis bark (floating over them, 12 characters at most) ---------------- */
+lnAdd('tyr', '무릎 꿇어라!|여기가 네 무덤이다|가소롭구나|이 정도냐?|짓밟아 주마|도망쳐 봐라|심연은 내 것이다|등불을 꺼 주마|약하다, 약해|한 방이면 끝이다|기어 와라|내 앞에서 떨어라|어리석은 것|으하하하!|부숴 버리겠다|땅이 울리는구나|숨을 곳은 없다|네 운명은 끝났다|감히 내 방에!|더 덤벼 봐라');
+lnAdd('tyr_hurt', '크윽!|이, 이놈이!|건방진…|아직이다!|그것뿐이냐!|크아악!|가만두지 않겠다|이 상처를…|용서 못 한다|어림없다!|흥, 간지럽군|분노가 끓는다|피를 봤겠다!|아프지 않다!|이놈, 이놈!|으르릉…|놀랍군…|내가 질 것 같으냐|웃기지 마라!|크흡…');
+lnAdd('nemb', '또 만났군|기억하지?|이번엔 끝이다|네 버릇 다 안다|도망 못 간다|복수다|기다렸다|오늘도 지게 해 주마|크크크|넌 내 먹잇감|다시 쓰러져라|약점이 보인다|그 칼, 지겹다|또 왔냐?|이번엔 내가 이긴다|네 냄새를 안다|흐흐, 반갑다|겁먹었군|끝장을 보자|날 잊었나?');
+
+/* ---------------- R22 scouting reports (the facts are on the door cards; the bubble only says it looked) ---------------- */
+lnAdd('scout_fork', '문 뒤를 살펴봤어!|문 너머 보고 왔어, 표지 봐|두 방 다 들여다봤어|문 뒤 정찰 끝!|살짝 엿보고 왔어, 문 위를 봐|방 안을 훑어봤어|정찰 완료, 표지에 적어 뒀어|문 뒤에 뭐 있는지 봤어|휙 날아가서 보고 왔어|양쪽 다 살펴봤어|문 너머 확인했어, 골라 봐|몰래 보고 왔지, 표지 봐|정찰 다녀왔어!|두 문 다 봤어, 네가 골라|문틈으로 봤어, 표지 확인|방마다 엿봤어|등불로 비춰 보고 왔어|정찰 결과는 문 위에 있어|살펴봤어, 어디로 갈래?|문 뒤 사정, 다 봤어');
+lnAdd('scout_boss', '폭군이 기다려 · 그 방은 회복 절반|폭군의 방이야, 회복은 절반|폭군 봤어, 그 방은 회복 절반|저 문 뒤에 폭군, 회복 절반|폭군이 있어, 거기선 회복 절반|폭군 대기 중 · 회복 절반|폭군 방 정찰, 회복이 절반이야|문 너머 폭군, 회복은 반만|폭군이 앉아 있어, 회복 절반|폭군 확인, 그 방 회복 절반|회복 절반인 폭군의 방이야|폭군이 기다려, 회복은 반|폭군 방이야, 회복 절반 각오해|저기 폭군, 회복이 절반이래|폭군을 봤어 · 회복 절반|폭군의 방, 치유는 절반|폭군이 있어 · 그 방 회복 절반|회복 반토막, 폭군의 방이야|폭군 기다림 · 회복 절반|폭군 방, 회복 절반이니 준비해');
+
+/* ---------------- R22 more moments: the golden goblin, the altar's answer, the perfect dodge, rooms and errands ---------------- */
+lnAdd('gob', '황금 고블린이다! 쫓아가!|반짝이는 고블린! 놓치지 마|황금 고블린, 10초 안에 잡자|금덩이가 뛰어다녀!|저거 잡으면 게이지 가득이야|황금 고블린 출현, 달려!|도망가기 전에 잡아!|황금빛 녀석이다, 화살표 따라가|저 고블린 금화 주머니 봐|황금 고블린! 오늘 운 좋다|번쩍번쩍 고블린이야, 쫓자|황금 고블린이 약 올려|잡으면 대박, 황금 고블린|저 녀석 빨라, 대쉬로 붙어|황금 고블린 사냥 시작!|금빛 고블린이 지나간다|황금 고블린, 우리 거야|저 반짝이, 꼭 잡자|황금 고블린이다, 서둘러!|금화가 발 달고 뛰어');
+lnAdd('gobkill', '황금 고블린 잡았다!|금화 주머니 획득!|잡았어! 게이지 가득이야|황금 고블린 사냥 성공|번쩍이는 전리품이다|도망 못 갔지, 하하|황금 고블린 처치, 대박|금빛 보상이 쏟아져|빠른 녀석이었는데 잡았네|황금 고블린, 고마워|게이지 꽉 찼어, 돌려|황금이 와르르|추격전 승리!|그 녀석 주머니 두둑했어|황금 고블린 아웃|보물 배달 완료|잡았다! 금화 냄새 좋다|황금 사냥꾼 칭호 줄게|금빛 고블린 사냥 끝|황금 고블린, 잘 가');
+lnAdd('alt_bw', '제단이 응답했어! 슬롯 2배야|피의 대가, 슬롯 피해 2배!|제단이 받아 줬어, 지금 돌려|성공! 3웨이브 동안 슬롯 2배|붉은 빛이 슬롯에 깃들었어|피를 바친 보람이 있네|제단 성공, 슬롯이 무서워진다|70%를 뚫었어, 슬롯 2배|제단이 웃었어|슬롯이 두 배로 아파질 거야|피의 축복이다|성공! 아팠지만 가치 있어|제단의 힘, 슬롯에 실렸어|좋아, 3웨이브 동안 몰아치자|제단이 피를 마셨어, 성공|슬롯 2배, 지금이 기회야|붉은 기운이 칼끝까지|제단 응답, 대박|피는 아까웠지만 성공이야|이제 슬롯이 폭군도 벤다');
+lnAdd('alt_bl', '제단이 침묵했어… 피만 잃었네|30%에 걸렸어, 아깝다|제단이 외면했어|피만 빼앗겼어, 괜찮아?|운이 없었네, 제단 실패|제단이 대답이 없어|아깝다, 다음엔 될 거야|체력만 잃었어, 조심하자|제단, 너무해|30%가 왔네, 이런|실패야, 빛으로 감싸 줄게|제단이 쌀쌀맞네|피를 바쳤는데… 미안해|운명이 고개를 돌렸어|이번엔 제단이 이겼어|아프겠다, 숨 고르자|실패지만 경험이야|제단이 탐욕스러워|괜찮아, 다음 방에서 만회해|제단 실패, 체력 챙기자');
+lnAdd('alt_gw', '도박 성공! 금화 두 배야|금화가 두 배가 됐어!|50%를 이겼어, 대박|제단이 금화를 불려 줬어|두 배! 오늘 운 최고|도박의 신이 웃었다|금화 더블!|이겨 버렸네, 짜릿해|금화 주머니가 무거워졌어|배짱이 통했어|두 배로 돌아왔어|운명이 금화를 줬어|와, 진짜 이겼어!|50%의 승자|금화 폭발!|대장장이가 좋아하겠다|도박 대성공|금화가 불어났어|이 맛에 거는 거지|두 배 성공, 축하해');
+lnAdd('alt_gl', '금화를 다 잃었어…|도박 실패, 빈털터리야|50%에 졌어, 아깝다|금화가 사라졌어|제단이 다 가져갔어|주머니가 텅 비었네|운이 없었어, 괜찮아|금화야 잘 가…|다시 모으면 돼|도박은 무서운 거야|빈손이네, 하하… 하|금화 전부 날렸어|이번엔 제단이 이겼어|다음엔 조금만 걸자|금화 소리가 그립다|괜찮아, 목숨은 남았어|운명이 금화를 삼켰어|다 잃었지만 웃자|제단 도박, 실패|금화 0, 새 출발이다');
+lnAdd('perf', '간발! 완벽한 회피야|칼날 사이로 빠졌어!|간발의 차, 멋져!|그걸 피해? 대단해|완벽한 타이밍!|아슬아슬, 근데 완벽|간발! 반격 기회야|피하면서 게이지까지!|번개 같은 회피|딱 맞춰 피했어|간발, 소름 돋았어|대쉬 타이밍 예술이야|맞기 직전에 쓱!|간발! 이제 강타 가자|피하는 것도 실력이지|그림자처럼 빠졌어|간발의 미학|딱 0.2초, 완벽해|또 간발! 고수다|빛보다 빠른 회피');
+lnAdd('bonus', '보너스 방이다! 30초야|포탈 안이야, 서둘러 챙기자|보물방이다, 시간 없어|30초 동안 다 줍자|여기 보물 천지야|보너스 방, 눈 크게 떠|반짝이는 거 다 챙겨|30초! 달려!|포탈 너머 보물창고야|시간 안에 최대한!|보너스 방 입장, 대박|여기선 맞을 걱정 없어|보물 사냥 30초 시작|다 주워, 하나도 남기지 마|보너스 시간이다|빛나는 방이야, 신난다|서둘러, 포탈이 닫혀|30초짜리 보물 사냥|보너스 방, 운 좋다|여기 금화 냄새 진동해');
+lnAdd('smithbuy', '좋은 거 골랐다|망치 소리 좋다, 강해졌어|유물 장착 완료!|대장장이가 고개를 끄덕였어|광석 값 했네|이번 판 든든하다|새 유물, 잘 어울려|좋은 선택이야|대장장이 솜씨 대단해|이제 더 강해졌어|유물이 반짝여|광석이 힘이 됐어|이거면 깊이 갈 수 있어|대장장이 단골 확정|유물 효과 기대돼|좋아, 준비 끝|망치질 한 번에 강해졌네|탁월한 고르기|유물 하나 추가!|광석 아깝지 않다');
+lnAdd('chestopen', '상자 열렸다!|봉인이 풀렸어!|수호자 다 잡고 상자 오픈|보물이다! 뭐 나왔어?|상자 개봉, 두근두근|봉인 상자 성공|드디어 열었다|상자 속 보물, 우리 거야|힘들게 연 보람 있다|보물 상자 개방!|반짝이는 게 나왔어|봉인 해제 완료|상자야 고마워|수호자들 수고했어, 하하|열었다! 좋은 거 있길|보물 냄새가 확|상자 안 빛 봐|이 맛에 상자 열지|상자 오픈 축하해|봉인 상자 클리어');
+lnAdd('torch_portal', '횃불이 포탈을 열었어!|셋 다 켜니 포탈이다|포탈 등장, 들어가 보자|횃불 퍼즐 대성공, 포탈!|50%가 포탈이었어|빛이 문을 열었어|포탈이 일렁여, 가자|횃불 덕에 포탈이 열렸네|보너스 방 가는 길이다|퍼즐 보상, 비밀 포탈|횃불 셋, 포탈 하나|포탈이다! 운 좋다|횃불 퍼즐 해결, 포탈 열림|빛나는 포탈 등장|이게 횃불의 비밀이었어|포탈 안에 보물 있을 거야|포탈 열렸어, 서두르자|횃불이 길을 냈어|포탈! 퍼즐 성공|불빛이 포탈을 불렀어');
+lnAdd('torch_ambush', '매복이다! 함정이었어|횃불 켜니 적이 튀어나와|매복! 등 붙이고 싸워|함정이었네, 조심해|사방에서 튀어나왔어|30%가 매복이었어|횃불이 적을 불렀어|매복 경보!|숨어 있던 놈들이다|함정이야, 침착하게|매복조 출현, 싸우자|횃불의 저주, 매복이야|우릴 기다리고 있었네|매복이다, 뭉치면 신호 줄게|기습이야!|불빛에 놈들이 몰려와|횃불 퍼즐, 함정이었어|매복! 슬롯 준비해|놈들이 숨어 있었어|이런, 매복이다');
+lnAdd('torch_curse', '저주와 유물이 같이 왔어|횃불이 저주를 불렀어, 대신 유물|저주야… 근데 유물도 있어|20%의 저주, 유물이 위로해|빛과 어둠이 같이 왔네|저주 걸렸어, 유물 챙겨|유물 얻고 저주 받았어|대가 있는 보상이네|저주가 붙었어, 조심|유물 하나, 저주 하나|횃불 퍼즐, 반반 결과|저주야, 내가 걷어 줄게|유물은 좋은데 저주가|저주 기운이 퍼져|횃불이 심술을 부렸어|유물의 대가는 저주|저주 중엔 조심해|저주 받았지만 강해졌어|횃불의 장난이야|저주와 선물, 동시에');
+lnAdd('tf', '와, 변신했어!|그 힘 뭐야, 대단해|운명이 너를 바꿨어|빛이 너를 감쌌어|새로운 힘이다!|변신! 멋있다|저 기운, 엄청나|힘이 넘쳐 보여|운명의 문양이 깨어났어|각성했구나!|와, 눈이 부셔|이제 진짜 강해졌어|문양의 힘이 폭발해|변신 성공, 소름|이 힘이면 폭군도 문제없어|운명이 응답했어|신화 같은 장면이야|새로운 모습, 잘 어울려|힘이 솟구친다!|각성의 순간이야');
+
+/* ================================================================
+   R22: the keeper's life. More moments it notices (each with a bank of 20+ lines in 04r_lines), small gestures over
+   its head, and two things to do together.
+   1) 새 상황: a room briefing a moment after the room's banner · the room cleared · a kill streak · a slot that drops
+      several at once · the first kill of a run · a big hit taken · new gear · a deeper floor · the first sight of each
+      kind of foe · the nemesis stepping out and falling · a class change · the fountain · the tyrant at half HP · a
+      full gauge · the room's things (small chance) · quiet-time chatter by depth · a long idle · the hero falling.
+   2) 몸짓: every line shows a small icon over the keeper (♥ ★ ! ♪ …), idle has its own little routine.
+   3) 함께: dash through the keeper when no foe is near = a high five. After a cleared room the keeper sometimes
+      brings a small find (gold, a herb, ore) and hands it over.
+   4) 적의 말: the tyrant and the nemesis bark now and then (12 characters at most, floating over them).
+   ================================================================ */
+const LIFE = {
+  briefT: 0, briefK: '', chatT: 0, chatK: '', floorT: 0, nemT: 0, nemNm: '', seen: {}, foeQ: [], kills: [], streakCd: 0,
+  multiN: 0, multiT: 0, firstDone: false, hitCd: 0, readyCd: 0, readyWas: false, bossHalf: false, hi5Cd: 0, hi5: 0,
+  gifts: 0, giftT: 0, gifted: 0, barkT: 4, nbarkT: 5, bossHp: 1, idleStep: 0, idleT: 0, propCd: {}, downSaid: false, log: [],
+};
+const EMO = { k: '', t: 0, life: 1 };
+const EMO_OF = { joy: 'heart', cheer: 'star', worry: 'bang', calm: 'note', wow: 'star' };
+function emote(k, t) { if (!k) return; EMO.k = k; EMO.t = EMO.life = t || 1.6; }
+function lifeReset() {
+  LIFE.briefT = 0; LIFE.chatT = 0; LIFE.floorT = 0; LIFE.nemT = 0; LIFE.seen = {}; LIFE.foeQ.length = 0; LIFE.kills.length = 0;
+  LIFE.streakCd = 0; LIFE.multiN = 0; LIFE.multiT = 0; LIFE.firstDone = false; LIFE.hitCd = 0; LIFE.readyCd = 20; LIFE.readyWas = false;
+  LIFE.bossHalf = false; LIFE.hi5Cd = 0; LIFE.hi5 = 0; LIFE.gifts = 0; LIFE.giftT = 0; LIFE.gifted = 0; LIFE.barkT = 4; LIFE.nbarkT = 5; LIFE.bossHp = 1;
+  LIFE.idleStep = 0; LIFE.idleT = 0; LIFE.propCd = {}; LIFE.downSaid = false; LIFE.log.length = 0; EMO.k = ''; EMO.t = 0;
+  lnReset();
+}
+function lifeLog(k) { LIFE.log.push({ t: +G.time.toFixed(1), k: k }); if (LIFE.log.length > 80) LIFE.log.shift(); }
+function lifeSay(key, v, mood, prio) { const ok = compSay(key, v, mood, prio); if (ok) lifeLog(key); return ok; }
+
+/* ---------------- hooks from the game ---------------- */
+function lifeRoom(r) {
+  if (!r) return;
+  LIFE.briefK = r.kind === 'zone' ? 'brief_' + r.zone : 'brief_' + r.kind;
+  if (r.nem && G.nemRef) return;                     // the nemesis line takes the moment
+  LIFE.briefT = 2.2;
+}
+function lifeClear() {
+  if (!COMP.on) return;
+  if (LIFE.force || Math.random() < 0.7) lifeSay('clear', null, 'joy', 2);
+  LIFE.chatT = 5 + Math.random() * 3;
+  LIFE.chatK = G.depth >= 3 ? 'chat3' : G.depth === 2 ? 'chat2' : 'chat1';
+  // a small find, now and then (two a floor at most)
+  if (LIFE.gifts < 2 && Math.random() < (LIFE.force ? 1 : 0.22)) LIFE.giftT = 2.5;
+}
+function lifeKill(e) {
+  const now = G.time;
+  LIFE.kills.push(now); while (LIFE.kills.length && now - LIFE.kills[0] > 3) LIFE.kills.shift();
+  if (!COMP.on) return;
+  if (!LIFE.firstDone) { LIFE.firstDone = true; lifeSay('firstkill', null, 'cheer', 1); return; }
+  if (DSRC === 1) { LIFE.multiN++; LIFE.multiT = 0.25; }
+  if (LIFE.kills.length >= 6 && LIFE.streakCd <= 0 && DSRC !== 1) { LIFE.streakCd = 25; lifeSay('streak', null, 'wow', 2); }
+  if (e && e.def.boss) LIFE.bossHalf = true;
+}
+function lifeHurt(dmg) {
+  if (!COMP.on || LIFE.hitCd > 0 || H.hp <= 0) return;
+  if (dmg >= H.mhp * 0.22) { LIFE.hitCd = 15; lifeSay('bighit', null, 'worry', 2); emote('sweat', 1.6); }
+}
+function lifeDown() {
+  if (!COMP.on || LIFE.downSaid) return;
+  LIFE.downSaid = true;
+  compSay('down', null, 'worry', 3); lifeLog('down');
+}
+function lifeFloor() { LIFE.floorT = 1.6; LIFE.gifts = 0; LIFE.bossHalf = false; LIFE.bossHp = 1; }
+function lifeNem(rec) { LIFE.nemT = 1.4; LIFE.nemNm = rec.nm; LIFE.briefT = 0; }
+function lifeNemDown() { if (COMP.on) lifeSay('nemdown', null, 'joy', 3); }
+function lifeFountain(heal) { if (COMP.on) lifeSay(heal ? 'heal' : 'buff', null, heal ? 'joy' : 'cheer', 1); }
+function lifeGear(g) { if (COMP.on && g >= 1 && g <= 3) lifeSay('gear', { g: GRADES[g].n }, 'cheer', 2); }
+function lifeClass(cls) { if (COMP.on && cls !== 'wanderer' && CLASSES[cls]) lifeSay('classup', { c: CLASSES[cls].title }, 'wow', 2); }
+// the room's things: a small chance, and the same kind not again for 20 s
+function lifeProp(k) {
+  if (!COMP.on || G.state !== ST_RUN) return;
+  if (LIFE.propCd[k] && G.time - LIFE.propCd[k] < 20) return;
+  if (Math.random() > (LIFE.force ? 1 : 0.3)) return;
+  LIFE.propCd[k] = G.time;
+  lifeSay('prop_' + k, null, k === 'web' || k === 'bones' ? 'worry' : 'calm', 1);
+}
+
+/* ---------------- per frame ---------------- */
+function lifeUpdate(dt) {
+  if (EMO.t > 0) EMO.t -= dt;
+  if (G.state !== ST_RUN) return;
+  if (H.st === H_DEAD) { lifeDown(); return; }
+  if (LIFE.streakCd > 0) LIFE.streakCd -= dt;
+  if (LIFE.hitCd > 0) LIFE.hitCd -= dt;
+  if (LIFE.readyCd > 0) LIFE.readyCd -= dt;
+  if (LIFE.hi5Cd > 0) LIFE.hi5Cd -= dt;
+  // a slot that dropped several at once: counted over a short window
+  if (LIFE.multiT > 0) { LIFE.multiT -= dt; if (LIFE.multiT <= 0) { if (LIFE.multiN >= 4 && COMP.on) lifeSay('multi', { n: LIFE.multiN }, 'wow', 2); LIFE.multiN = 0; } }
+  if (!COMP.on) return;
+  // the floor line, the nemesis line, the room briefing: a moment after their banners
+  if (LIFE.floorT > 0) { LIFE.floorT -= dt; if (LIFE.floorT <= 0) lifeSay('descend', { f: G.depth }, 'worry', 3); }
+  if (LIFE.nemT > 0) { LIFE.nemT -= dt; if (LIFE.nemT <= 0) lifeSay('nem', { m: LIFE.nemNm }, 'worry', 3); }
+  if (LIFE.briefT > 0) { LIFE.briefT -= dt; if (LIFE.briefT <= 0 && LN[LIFE.briefK]) lifeSay('brief', { L: LIFE.briefK }, 'calm', 2); }
+  // first sight of each kind of foe (once a run, while it is still on the field)
+  for (const e of ENEMIES) {
+    if (!liveFoe(e) || e.def.elite || e.def.boss) continue;
+    const id = e.def.id; if (LIFE.seen[id]) continue;
+    LIFE.seen[id] = 1; LIFE.foeQ.push({ k: 'foe_' + id, t: 6 });
+  }
+  if (LIFE.foeQ.length) {
+    const q = LIFE.foeQ[0]; q.t -= dt;
+    if (q.t <= 0) LIFE.foeQ.shift();
+    else if (sayFree() && lifeSay(q.k, null, 'worry', 1)) LIFE.foeQ.shift();
+  }
+  // the tyrant at half
+  const b = G.bossRef;
+  if (b && b.on && b.st !== E_DIE) {
+    if (!LIFE.bossHalf && b.hp < b.mhp * 0.5) { LIFE.bossHalf = true; lifeSay('boss_half', null, 'cheer', 2); }
+  }
+  // a full gauge: once in a while, only when it was not full a moment ago
+  const full = SLOT.mom >= maxMom();
+  if (full && !LIFE.readyWas && LIFE.readyCd <= 0 && !autoSpinOn() && ENEMIES.some(liveFoe)) { if (lifeSay('slotready', null, 'cheer', 1)) LIFE.readyCd = 45; }
+  LIFE.readyWas = full;
+  // quiet-time chatter while walking on
+  if (LIFE.chatT > 0) { LIFE.chatT -= dt; if (LIFE.chatT <= 0 && !ENEMIES.some(liveFoe) && (LIFE.force || Math.random() < 0.55)) lifeSay('chat', { L: LIFE.chatK }, 'calm', 1); }
+  // a gift after a cleared room
+  if (LIFE.giftT > 0) { LIFE.giftT -= dt; if (LIFE.giftT <= 0) lifeGift(); }
+  if (LIFE.bonusT > 0) { LIFE.bonusT -= dt; if (LIFE.bonusT <= 0) lifeSay('bonus', null, 'wow', 2); }
+  // a long idle: the third line, and a small routine of gestures
+  if (MIND.idleT > 35 && MIND.idleT - dt <= 35) lifeSay('idle3', null, 'calm', 1);
+  if (MIND.idleT > 6) {
+    LIFE.idleT -= dt;
+    if (LIFE.idleT <= 0) { LIFE.idleT = 2.6 + Math.random() * 2; LIFE.idleStep++; emote(['note', 'zz', 'q', 'note', 'heart', 'zz'][LIFE.idleStep % 6], 1.8); }
+  } else LIFE.idleT = 1;
+  // a high five: dash through the keeper when no foe is near
+  if (H.dashT > 0 && LIFE.hi5Cd <= 0 && foesNear(110) === 0) {
+    const dx = H.x - COMP.x, dy = H.y - COMP.y;
+    if (dx * dx + dy * dy < 11 * 11) lifeHighFive();
+  }
+  lifeBarks(dt);
+}
+function lifeHighFive() {
+  LIFE.hi5Cd = 12; LIFE.hi5++; G.stats.hi5 = (G.stats.hi5 | 0) + 1;
+  const mx = (H.x + COMP.x) / 2, my = (H.y + COMP.y) / 2 - 12;
+  numS(mx, my - 6, '짝!', 'y');
+  for (let k = 0; k < 10; k++) { const a = k / 10 * 6.283; particle(mx, my, Math.cos(a) * 50, Math.sin(a) * 40, 60, 0.4, k & 1 ? C.YL : C.CR, 1); }
+  sfx('ding'); shake(0.08);
+  lifeSay('highfive', null, 'joy', 2); emote('heart', 2);
+  aiLogPush('hi5');
+}
+function lifeGift() {
+  if (!COMP.on || H.st === H_DEAD) return;
+  const r = Math.random(), d = Math.max(1, G.depth | 0);
+  let key, n;
+  if (H.hp < H.mhp * 0.6 && r < 0.5) { key = 'gift_heal'; n = Math.round(H.mhp * 0.12); healHero(n, true); }
+  else if (r < 0.75) { key = 'gift_gold'; n = rndi(6, 14) * d; G.gold += n; num(H.x, H.y - 26, n, 'y', 1); }
+  else { key = 'gift_ore'; n = rndi(1, 3); G.oreRun = (G.oreRun | 0) + n; }
+  LIFE.gifts++; LIFE.gifted++;
+  for (let k = 0; k < 8; k++) particle(COMP.x, COMP.y - 10, (H.x - COMP.x) * 2 + rnd(-10, 10), (H.y - COMP.y) * 2 - 30 + rnd(-10, 10), 40, 0.5, C.YL, 1);
+  sfx('coin');
+  if (!lifeSay(key, { n: n }, 'joy', 2)) lifeLog(key);
+  emote('gift', 2);
+}
+// the tyrant and the nemesis say something now and then (12 characters, over their heads)
+function lifeBarks(dt) {
+  const b = G.bossRef;
+  if (b && b.on && b.st !== E_DIE && b.st !== E_SPAWN) {
+    LIFE.barkT -= dt;
+    const fr = b.hp / b.mhp;
+    if (LIFE.bossHp - fr > 0.12 && LIFE.barkT < 4) { LIFE.bossHp = fr; LIFE.barkT = 5 + Math.random() * 2; numS(b.x, b.y - b.def.h - 12, lnPick('tyr_hurt'), 'r'); lifeLog('tyr_hurt'); }
+    else if (LIFE.barkT <= 0) { LIFE.barkT = 5 + Math.random() * 3; numS(b.x, b.y - b.def.h - 12, lnPick('tyr'), 'r'); lifeLog('tyr'); }
+  }
+  const e = G.nemRef;
+  if (e && e.on && e.st !== E_DIE && e.st !== E_SPAWN) {
+    LIFE.nbarkT -= dt;
+    if (LIFE.nbarkT <= 0) {
+      LIFE.nbarkT = 7 + Math.random() * 4;
+      const tr = e.nem && e.nem.tr && e.nem.tr.length ? NEM_TR[e.nem.tr[(Math.random() * e.nem.tr.length) | 0]] : null;
+      numS(e.x, e.y - e.def.h - 10, tr && tr.taunt && Math.random() < 0.4 ? tr.taunt : lnPick('nemb'), 'p'); lifeLog('nemb');
+    }
+  }
+}
+
+/* ---------------- the gesture over the keeper's head ---------------- */
+function drawEmote(x, y) {
+  if (EMO.t <= 0 || !EMO.k) return;
+  const a = Math.min(1, EMO.t / 0.3, (EMO.life - EMO.t) / 0.15 + 0.2);
+  const yy = y - 26 - Math.round(Math.min(1, (EMO.life - EMO.t) * 6) * 2), xx = x + 5;
+  v.globalAlpha = Math.max(0, a);
+  rectP(xx - 4, yy - 4, 9, 8, C.K); rectP(xx - 3, yy - 3, 7, 6, C.CR); rectP(xx - 2, yy + 4, 2, 1, C.K);   // a small speech blob
+  const k = EMO.k, P = function (dx, dy, w, h, c) { rectP(xx + dx, yy + dy, w, h, c); };
+  if (k === 'heart') { P(-2, -2, 2, 2, C.R3); P(1, -2, 2, 2, C.R3); P(-2, -1, 5, 2, C.R3); P(-1, 1, 3, 1, C.R3); P(0, 2, 1, 1, C.R3); }
+  else if (k === 'star') { P(0, -2, 1, 5, C.OR); P(-2, 0, 5, 1, C.OR); P(-1, -1, 3, 3, C.YL); }
+  else if (k === 'bang') { P(0, -2, 1, 3, C.R2); P(0, 2, 1, 1, C.R2); }
+  else if (k === 'note') { P(1, -2, 1, 4, C.V1); P(1, -2, 2, 1, C.V1); P(-1, 1, 2, 2, C.V1); }
+  else if (k === 'zz') { P(-2, -2, 3, 1, C.B2); P(-1, -1, 1, 1, C.B2); P(-2, 0, 3, 1, C.B2); P(1, 0, 2, 1, C.B1); P(2, 1, 1, 1, C.B1); P(1, 2, 2, 1, C.B1); }
+  else if (k === 'q') { P(-1, -2, 3, 1, C.V1); P(1, -1, 1, 1, C.V1); P(0, 0, 1, 1, C.V1); P(0, 2, 1, 1, C.V1); }
+  else if (k === 'sweat') { P(0, -2, 1, 1, C.B3); P(-1, -1, 3, 2, C.B3); P(0, 1, 1, 1, C.B2); }
+  else if (k === 'gift') { P(-2, -1, 5, 4, C.R2); P(0, -1, 1, 4, C.YL); P(-2, 0, 5, 1, C.YL); P(-1, -2, 1, 1, C.YL); P(1, -2, 1, 1, C.YL); }
+  v.globalAlpha = 1;
 }
 
 /* ================================================================

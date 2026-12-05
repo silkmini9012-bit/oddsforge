@@ -17,6 +17,7 @@ function perfCheck(src, bolt) {
   G.slowT = Math.max(G.slowT, 0.4); H.strikeT = Math.max(H.strikeT, 0.6); H.atkCd = Math.min(H.atkCd, 0);
   gaugeAdd(PERF_GAUGE);
   numS(H.x, H.y - 30, '간발!', 'y');
+  if (Math.random() < 0.45) lifeSay('perf', null, 'wow', 2);   // R22: now and then
   ring(H.x, H.y - 6, 4, 34, 0.3, C.YL, 0); flash(C.CR, 0.15); sfx('variant');
   explain('perfect');
   return true;

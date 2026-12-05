@@ -201,6 +201,7 @@ function enterRoom(r) {
   r.elRoll = el;
   banner(waveNo() + ' 웨이브 · ' + roomName(r), w === WAVE_COUNT ? 'r' : 'y', w === WAVE_COUNT ? '폭군이 깨어난다 · 이 방에서는 회복 절반' : '적 ' + G.waveN + '마리' + (r.kind === 'zone' ? (nemOn ? ' · 숙적!' : ' · 정예 ' + (el ? '출현!' : '없음')) : ''), 'w', 1.5, undefined, 3);
   if (w === WAVE_COUNT) healHero(H.mhp * BOSS_REST_HEAL, true);
+  lifeRoom(r);                                    // R22: the keeper's briefing
   if (nemOn) nemEnter(r);                         // R18: the nemesis steps out (in place of the room's elite)
 }
 function routeTravel() {
@@ -357,6 +358,7 @@ function altarOffer(o, i) {
     if (wroll() < 0.5) { G.gold += bet; o.res = 'gold_win'; banner('도박 성공', 'y', '확률 50% · 금화 ' + bet + ' → ' + (bet * 2), 'w', 1.6, 'icon_gold', 4); sfx('jackpot'); }
     else { G.gold = 0; o.res = 'gold_lose'; banner('도박 실패', 'r', '확률 50% · 금화를 모두 잃었습니다', 'w', 1.6, 'icon_gold', 4); sfx('miss'); }
     ring(o.x, o.y - 6, 4, 40, 0.5, C.YL, 0);
+    lifeSay(o.res === 'gold_win' ? 'alt_gw' : 'alt_gl', null, o.res === 'gold_win' ? 'wow' : 'worry', 2);   // R22
     return true;
   }
   o.used = true;
@@ -365,6 +367,7 @@ function altarOffer(o, i) {
   else { o.res = 'blood_lose'; banner('제단이 침묵했다', 'd', '실패(30%) · 체력만 잃었습니다', 'w', 1.8, 'icon_heart', 4); }
   flash(C.R2, 0.3); shake(0.4); sfx('hurt'); ring(o.x, o.y - 6, 4, 40, 0.5, C.R3, 0);
   burst(o.x, o.y - 8, 16, [C.R2, C.R3, C.OR], 60, 0.6);
+  lifeSay(o.res === 'blood_win' ? 'alt_bw' : 'alt_bl', null, o.res === 'blood_win' ? 'cheer' : 'worry', 2);   // R22
   return true;
 }
 function steleRead(o) {
@@ -372,7 +375,7 @@ function steleRead(o) {
   const s = 15 + 5 * G.wave; addSouls(s); MS.frag = (MS.frag | 0) + 1; saveMeta();
   toast('비석 해독 · 영혼 +' + s + ' · 도감 조각 +1', 'p', 'icon_gem', 4);
   ring(o.x, o.y - 10, 4, 34, 0.45, C.V2, 0); sfx('rare');
-  compSay('stele', '옛 글씨를 읽었어!', 'wow', 2);
+  compSay('stele', null, 'wow', 2);
 }
 function chestUnseal(o) {
   o.st = 1;
@@ -387,6 +390,7 @@ function chestOpen(o) {
   dropLoot(o.x, o.y + 6, g, 'chest');
   banner('보물상자 개방', 'y', GRADES[g].n + ' 상자' + (g >= 3 ? ' · 30%를 뚫었습니다!' : ' · 영웅 이상은 30%'), 'w', 1.6, 'icon_gold', 3); sfx(g >= 3 ? 'legend' : 'jackpot');
   burst(o.x, o.y - 6, 18, [C.YL, C.BR3, C.CR], 70, 0.6);
+  lifeSay('chestopen', null, 'joy', 2);   // R22
 }
 function smithBuy(o, i) {
   if (!o || o.used || G.state !== ST_RUN) return false;
@@ -394,6 +398,7 @@ function smithBuy(o, i) {
   const r = RRELICS.find(function (x) { return x.id === o.opts[i | 0]; }); if (!r) return false;
   orePay(SMITH_COST); saveMeta();
   G.rr[r.id] = 1; o.used = true;
+  lifeSay('smithbuy', null, 'cheer', 2);   // R22
   banner(r.n, 'y', '이번 판 유물 · ' + r.d, 'w', 1.8, 'icon_mom', 4); sfx('buy'); powerBump();
   for (let k = 0; k < 10; k++) particle(o.x + rnd(-4, 4), o.y - 10, rnd(-50, 50), rnd(-80, -30), 160, 0.5, k & 1 ? C.OR : C.YL, 1);
   return true;
@@ -403,7 +408,7 @@ function torchLight(o) {
   o.used = true; T.lit++; sfx('ding');
   burst(o.x, o.y - 14, 8, [C.OR, C.YL], 40, 0.4);
   if (T.lit === 1) T.t = 20;
-  if (T.lit >= 3) { T.t = 0; torchOutcome(); }
+  if (T.lit >= 3) { T.t = 0; torchOutcome(); if (WD.torchRes) lifeSay('torch_' + WD.torchRes, null, WD.torchRes === 'portal' ? 'wow' : 'worry', 2); }   // R22
   else toast('횃불 ' + T.lit + ' / 3 · 20초 안에 모두 밝히세요', 'y', undefined, 4);
 }
 // R10-2: three torches are no longer a sure secret room: portal 50% / ambush 30% / curse + relic 20%
@@ -437,12 +442,14 @@ function torchFail() {
 function fountainUse(o) {
   o.used = true;
   // R12: the heal is a popup only (no chip); the attack buff is a chip → popup + fly-in, 1.0 s banner
+  lifeFountain(H.hp < H.mhp * 0.7);   // R22
   if (H.hp < H.mhp * 0.7) { H.hp = Math.min(H.mhp, H.hp + H.mhp * 0.3); buffPopup(o.x, o.y, '체력 +30%', '#6ff2b0'); banner('버프 샘', 'g', '체력 30% 회복', 'w', 1.4, 'icon_heart', 4); sfx('buff'); }
   else { AI.buf.atk = 8; buffFrom(o.x, o.y); banner('버프 샘', 'c', '8초 동안 공격 +25%', 'w', 1.0, 'icon_atk', 4); sfx('buff'); }
   ring(o.x, o.y - 2, 4, 30, 0.45, C.B3, 0);
 }
 function bonusEnter(o) {
   o.used = true;
+  LIFE.bonusT = 1.2;   // R22: a line once inside
   G.bonusRet = { x: o.x, y: o.y + 22 };
   G.bonusT = 30;
   H.x = (BR.x0 + BR.x1) / 2; H.y = BR.y1 - 12; camSnap();

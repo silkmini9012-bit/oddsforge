@@ -46,7 +46,7 @@ function keeperJoin(instant, how, x, y) {
   for (let k = 0; k < 3; k++) ring(COMP.x, COMP.y - 8, 4 + k * 3, 46 + k * 14, 0.6 + k * 0.15, k & 1 ? C.OR : C.YL, 0);
   burst(COMP.x, COMP.y - 10, 22, [C.YL, C.OR, C.CR], 70, 0.7);
   banner('등불지기 합류', 'y', how === 'reunion' ? '다시 만난 등불지기가 함께 갑니다' : '갇혀 있던 등불지기가 동료가 되었습니다', 'w', 1.8, 'icon_star', 3);
-  compSay('join', how === 'reunion' ? '또 만났네! 오늘도 길을 밝혀 줄게' : '고마워! 이제부터 내가 길을 밝힐게', 'joy', 3);
+  compSay('join', how !== 'reunion' ? { L: 'join_rescue' } : (MS.stats && MS.stats.deepest >= 2 && Math.random() < 0.4 ? { L: 'join_reunion_m', f: MS.stats.deepest } : { L: 'join_reunion' }), 'joy', 3);
   return true;
 }
 // the cage (new save) / the reunion (bonded save)
@@ -115,16 +115,21 @@ function sayReset() { SAY.k = {}; SAY.tx = {}; SAY.lastK = ''; SAY.lastTx = ''; 
 // every keeper line goes through here: the same line (by key or by text) at most once per 12 s, never twice in a row
 function compSay(key, text, mood, prio) {
   if (!COMP.on) return false;
-  const now = G.time, s = aiText(text, 24);
-  if (!s || key === SAY.lastK || s === SAY.lastTx) return false;
+  const now = G.time;
+  if (key === SAY.lastK) return false;
   // chatter (prio 1) only into a quiet channel, so it never crowds out a reaction (prio 2+) in the 3-per-10 s budget
   if ((prio || 1) <= 1 && (msgBusy() || MSG.q.length || MSG.hist.length >= 2)) return false;
   if (SAY.k[key] !== undefined && now - SAY.k[key] < 12) return false;
+  // R22: no text (or the facts as an object) -> one line drawn from the key's bank of 20+ (04r_lines)
+  const raw = text === undefined || text === null || typeof text === 'object' ? lnPick((text && text.L) || key, text) : text;
+  const s = aiText(raw, 24);
+  if (!s || s === SAY.lastTx) return false;
   if (SAY.tx[s] !== undefined && now - SAY.tx[s] < 12) return false;
   const r = aiAct({ cmd: 'say', text: s, mood: mood || 'calm', prio: prio || 1 });
   if (!r.ok) return false;
   SAY.k[key] = now; SAY.tx[s] = now; SAY.lastK = key; SAY.lastTx = s; SAY.gap = 3;
   SAY.log.push({ t: +now.toFixed(1), k: key, s: s }); if (SAY.log.length > 80) SAY.log.shift();
+  if (typeof emote === 'function') emote(EMO_OF[mood] || '', 1.6);
   return true;
 }
 function dirWord(dx, dy) { return Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? '왼쪽' : '오른쪽') : (dy < 0 ? '위쪽' : '아래쪽'); }
@@ -153,18 +158,18 @@ function keeperLines(dt) {
   // HP low: the fountain if one is usable nearby, else a plain warning
   if (hp < 0.35) {
     const f = OBJ.find(function (o) { return o.k === 'fountain' && !o.used && objActive(o) && nearObj(o, 260); });
-    if (f) { if (compSay('hpf', '체력 ' + pct + '%야, 샘 쪽으로 붙자', 'worry', 2)) aiAct({ cmd: 'pin', x: f.x, y: f.y, label: '버프 샘' }); return; }
-    if (foes >= 2 && compSay('hp', '체력 ' + pct + '%야, 한 대도 아껴', 'worry', 2)) return;
+    if (f) { if (compSay('hpf', { p: pct }, 'worry', 2)) aiAct({ cmd: 'pin', x: f.x, y: f.y, label: '버프 샘' }); return; }
+    if (foes >= 2 && compSay('hp', { p: pct }, 'worry', 2)) return;
   }
   // surrounded: the keeper really pulls the closest three
-  if (foes >= 4 && quads >= 3 && FT.mobCd <= 0) { if (compSay('mob', '사방에서 몰렸어, 내가 끌게', 'worry', 2)) fightMobTaunt(); return; }
-  if (elite) { elite.annc = true; if (compSay('elite', '정예다, ' + dirWord(elite.x - H.x, elite.y - H.y) + '!', 'worry', 2)) return; }
+  if (foes >= 4 && quads >= 3 && FT.mobCd <= 0) { if (compSay('mob', null, 'worry', 2)) fightMobTaunt(); return; }
+  if (elite) { elite.annc = true; if (compSay('elite', { d: dirWord(elite.x - H.x, elite.y - H.y) }, 'worry', 2)) return; }
   // objects near the hero, each said once, only what it does right now
   for (const o of OBJ) {
     if (o.talked || !objActive(o) || !nearObj(o, 200)) continue;
     if (o.k === 'smith' && !o.used) {
-      if (have < SMITH_COST) { if (compSay('smithx', '광석 ' + (SMITH_COST - have) + '개 모자라서 대장장이는 아직 못 써', 'calm', 1)) { o.talked = true; return; } }
-      else if (compSay('smith', '광석 ' + have + ' 있으니 대장장이한테 가자', 'cheer', 1)) { o.talked = true; aiAct({ cmd: 'pin', x: o.x, y: o.y, label: '대장장이' }); return; }
+      if (have < SMITH_COST) { if (compSay('smithx', { n: SMITH_COST - have }, 'calm', 1)) { o.talked = true; return; } }
+      else if (compSay('smith', { n: have }, 'cheer', 1)) { o.talked = true; aiAct({ cmd: 'pin', x: o.x, y: o.y, label: '대장장이' }); return; }
       continue;
     }
     if (o.used || o.k === 'cage') continue;
@@ -175,11 +180,11 @@ function keeperLines(dt) {
     else if (o.k === 'fountain') { s = hp < 0.7 ? '샘을 쓰면 체력 30% 회복돼' : '샘은 지금 쓰면 공격 +25%야'; k += hp < 0.7 ? 'h' : 'a'; }
     else if (o.k === 'torch' && WD.torch.cd <= 0 && WD.torch.lit === 0) s = '횃불 3개를 20초 안에 밝혀야 해';
     else if (o.k === 'portal') s = '포탈이 열렸어, 들어가자';
-    if (s && compSay(k, s, 'cheer', 1)) { o.talked = true; o.found = true; aiAct({ cmd: 'pin', x: o.x, y: o.y, label: OBJ_PIN[o.k] }); return; }
+    if (s && compSay(k, null, 'cheer', 1)) { o.talked = true; o.found = true; aiAct({ cmd: 'pin', x: o.x, y: o.y, label: OBJ_PIN[o.k] }); return; }
   }
   const T = WD.torch;
-  if (T.t > 0 && T.t < 9 && T.lit < 3 && compSay('torcht', '횃불 ' + (3 - T.lit) + '개 남았어, ' + Math.ceil(T.t) + '초!', 'worry', 1)) return;
-  if (cursed() && !(FT.cleanT > 0) && compSay('curse', '저주 중이야, 받는 피해가 25% 늘었어', 'worry', 1)) return;
+  if (T.t > 0 && T.t < 9 && T.lit < 3 && compSay('torcht', { n: 3 - T.lit, s: Math.ceil(T.t) }, 'worry', 1)) return;
+  if (cursed() && !(FT.cleanT > 0) && compSay('curse', null, 'worry', 1)) return;
 }
 
 /* ---------------- 3) the keeper fights ---------------- */
@@ -223,14 +228,14 @@ function fightUpdate(dt) {
   if (FT.icptT > 0) FT.icptT -= dt;
   const lit = keeperLit();
   if (!lit) FT.icptE = null;
-  if (!lit && !FT.dimSaid && anyFoe && !G.travel && compSay('dim', '슬롯을 돌려 줘, 등불이 꺼져 가', 'worry', 1)) FT.dimSaid = true;
+  if (!lit && !FT.dimSaid && anyFoe && !G.travel && compSay('dim', null, 'worry', 1)) FT.dimSaid = true;
   if (lit) FT.dimSaid = false;
   if (lit && !FT.icptE && !KEEP.noIcpt && PARTY.scoutT <= 0 && !FT.torchO) {
     const e = flanker();
     if (e) {
       FT.icptE = e; FT.icptT = 2.2;
       if (e.icpt !== true) { e.icpt = true; FT.icpt++; }
-      if (FT.icptCd <= 0) { FT.icptCd = 10; compSay('icpt', '뒤는 내가 막을게', 'worry', 1); }
+      if (FT.icptCd <= 0) { FT.icptCd = 10; compSay('icpt', null, 'worry', 1); }
     }
   }
   // cut an elite's heavy blow aimed at the hero: taunt + knockback, the swing never lands
@@ -244,7 +249,7 @@ function fightUpdate(dt) {
       COMP.x = e.x - dx / d * 10; COMP.y = e.y - dy / d * 6;
       ring(e.x, e.y - e.def.h * 0.6, 4, 28, 0.4, C.YL, 0); burst(e.x, e.y - 8, 10, [C.YL, C.CR], 60, 0.4); sfx('nova'); shake(0.2);
       FT.intr++; FT.intrCd = 6;
-      compSay('intr', '정예 공격 끊었어!', 'cheer', 2);
+      compSay('intr', null, 'cheer', 2);
       aiLogPush('interrupt');
       break;
     }
@@ -255,14 +260,14 @@ function fightUpdate(dt) {
   else if (lit && anyFoe && !G.travel && foesNear(90) >= 2) {
     FT.zone = { x: H.x, y: H.y, r: KEEP_LIGHT.r, t: KEEP_LIGHT.life }; FT.zoneCd = KEEP_LIGHT.every; FT.zones++;
     ring(H.x, H.y, 4, KEEP_LIGHT.r, 0.4, C.YL, 0); sfx('buff');
-    compSay('zone', '빛 안에서 싸워, 공격이 빨라져', 'cheer', 1);
+    compSay('zone', null, 'cheer', 1);
   }
   if (inLight()) FT.tIn += dt; else FT.tOut += dt;
   // the curse: lifted for 6 s every 16 s
   if (G.curseW && G.wave <= G.curseW && FT.cleanCd <= 0 && FT.cleanT <= 0) {
     FT.cleanT = 6; FT.cleanCd = 16; FT.cleans++;
     ring(H.x, H.y - 6, 4, 36, 0.5, C.CR, 0); sfx('buff');
-    compSay('clean', '저주를 6초 동안 걷어 낼게', 'calm', 2);
+    compSay('clean', null, 'calm', 2);
   }
   // the torch puzzle: once it is running, the keeper lights the unlit torch farthest from the hero (once per attempt)
   const T = WD.torch;
@@ -270,7 +275,7 @@ function fightUpdate(dt) {
   if (!FT.torchO && !FT.torchDone && !KEEP.noTorch && T.t > 0 && T.lit >= 1 && T.lit < 3) {
     let best = null, bd = -1;
     for (const o of OBJ) { if (o.k !== 'torch' || o.used || !objActive(o)) continue; const d = (o.x - H.x) * (o.x - H.x) + (o.y - H.y) * (o.y - H.y); if (d > bd) { bd = d; best = o; } }
-    if (best) { FT.torchO = best; FT.torchDone = true; compSay('torch', '횃불 하나는 내가 붙일게', 'cheer', 2); }
+    if (best) { FT.torchO = best; FT.torchDone = true; compSay('torch', null, 'cheer', 2); }
   }
   if (FT.torchO) {
     const o = FT.torchO;
@@ -315,7 +320,7 @@ function keeperBind(o) {
   if (!e) return false;
   e.stunT = 7; e.bound = true; FT.binds++;
   if (e.st === E_SPAWN) { e.st = E_MOVE; e.at = 0; }   // a stunned foe skips its spawn step: it must stay hittable
-  compSay('bind', '수호자 하나는 내가 묶어 둘게', 'cheer', 2);
+  compSay('bind', null, 'cheer', 2);
   return true;
 }
 function drawKeeperFx() {

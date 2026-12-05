@@ -437,6 +437,7 @@ function nextFloor() {
   H.x = arenaCX(); H.y = arenaCY() + 20; camSnap();
   if (COMP.on) { COMP.x = H.x - 14; COMP.y = H.y + 4; }
   healHero(H.mhp * 0.5, true);
+  lifeFloor();   // R22
   startWave(1); G.spawnT = 2;
   banner('심연 ' + G.depth + '층', 'r', waveNo() + ' 웨이브 · ' + (DEPTH_MOD[depthIdx(G.depth)] || '더 강한 적'), 'w', 1.8, 'icon_kills');
   sfx('boss'); shake(0.5);
@@ -450,6 +451,7 @@ function doDescend() {
   if (H.cls === 'reaper') unlockHidden('voidr');
   clearPool(ENEMIES); clearPool(PROJ); clearPool(ORBS); G.bossRef = null; G.victoryT = 0; G.bossDie = 0;
   healHero(H.mhp * 0.5, true);
+  lifeFloor();   // R22
   startWave(8);
   G.state = ST_RUN; G.spawnT = 2;
   banner('심연 ' + G.depth + '층', 'r', DEPTH_MOD[depthIdx(G.depth)], 'w', 1.8, 'icon_kills');

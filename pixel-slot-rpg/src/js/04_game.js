@@ -151,6 +151,7 @@ function bossPowerScale() { return Math.pow(Math.max(1, metaPower() / 100), BOSS
 function setClass(cls) {
   const ratio = H.hp / H.mhp;
   H.cls = cls; H.def = CLASSES[cls];
+  lifeClass(cls);   // R22
   H.mhp = heroMaxHpBase(cls); H.hp = Math.max(1, Math.round(H.mhp * Math.max(ratio, 0.6)));
   codexAdd('cls_' + cls, H.def.title);
 }
@@ -175,7 +176,7 @@ function resetRun() {
   for (let i = 0; i < SLOT.pend.length; i++) SLOT.pend[i].on = false;
   sigilResetRun();
   metaResetRun();
-  runInitReels(); symReset(); perfReset(); mindReset(); secReset();
+  runInitReels(); symReset(); perfReset(); mindReset(); secReset(); lifeReset();
   for (let r = 0; r < 3; r++) {
     for (let i = 0; i < 16; i++) SLOT.strips[r][i] = runRollReel(r);
     SLOT.pos[r] = rndi(0, 15); SLOT.stopped[r] = 1;
@@ -307,7 +308,7 @@ function killEnemy(e) {
   particle(e.x, hy - 2, rnd(-4, 4), -22, -6, 0.9, e.vr === 2 ? C.PK : C.B3, 2); // soul wisp
   if (d.boss) { G.bossDie = 0.0001; aiEmit('boss', { phase: 'kill' }); }
   if (G.rr && G.rr.leech && H.st !== H_DEAD) H.hp = Math.min(H.mhp, H.hp + H.mhp * 0.01);
-  metaOnKill(e); mindKill();
+  metaOnKill(e); mindKill(); lifeKill(e);
   troOnKill(e);
   masterAdd(d.elite || d.boss ? 'elite' : 'kill');
   if (e.nem) nemKilled(e);
@@ -317,7 +318,7 @@ function killEnemy(e) {
   shake(d.boss ? 0.8 : d.elite ? 0.4 : 0.06);
   // drops
   mythicOnKill(e);
-  if (e.gob) { dropLoot(e.x, e.y - 4, Math.random() < 0.2 ? 3 : 1, 'chest'); banner('황금 고블린 처치', 'y', '스핀 게이지 가득', 'w', 1.4, 'icon_gold'); for (let i = 0; i < 8; i++) orb(0, e.x, e.y - 2, G.wave * 2, 0); }
+  if (e.gob) { lifeSay('gobkill', null, 'joy', 2); dropLoot(e.x, e.y - 4, Math.random() < 0.2 ? 3 : 1, 'chest'); banner('황금 고블린 처치', 'y', '스핀 게이지 가득', 'w', 1.4, 'icon_gold'); for (let i = 0; i < 8; i++) orb(0, e.x, e.y - 2, G.wave * 2, 0); }
   else rollDrop(e);
   if (e.vr === 1 && !e.gob) orb(2, e.x, e.y - 2, 0, 0);
   if (e.vr === 2) orb(3, e.x, e.y - 2, 0, 0);
@@ -350,6 +351,7 @@ function hurtHero(dmg, src, fx_, fy_) {
   G.lastHit = src && src.def ? (src.def.boss ? 'boss' : src.def.elite ? 'elite' : src.def.ranged ? 'ranged' : 'swarm') : (fx_ !== undefined ? 'ranged' : G.lastHit);
   if (dmg > 0) { mindHurt(G.lastHit); G.noHitT = 0; aiOnHurt(); G.hitN = (G.hitN | 0) + 1; troOnHurt(src); if (src && src.nem && src.nem.tr.indexOf('vp') >= 0 && src.on) src.hp = Math.min(src.mhp, src.hp + src.mhp * 0.06); }
   H.hp -= dmg; H.iT = 0.6; H.flash = 0.08;
+  if (dmg > 0) lifeHurt(dmg);   // R22
   { // 3px recoil away from the source
     const sx = src ? src.x : fx_, sy = src ? src.y : fy_;
     if (sx === sx && sx !== undefined) {
@@ -369,6 +371,7 @@ function hurtHero(dmg, src, fx_, fy_) {
   if (H.hp <= 0) {
     H.hp = 0; H.st = H_DEAD; H.at = 0; G.deadT = 0;
     banner('쓰러졌다', 'r', waveNo() + ' 웨이브', 'w', 2, undefined, 4);
+    lifeDown();
     shake(0.8);
   }
 }
@@ -1182,7 +1185,7 @@ function waveEnd() {
   masterAdd('clear');
   hint('absorb');
   sfx('wave');
-  if (routeEnd(w)) return;                        // R10-2: the room is cleared: its door opens, no countdown
+  if (routeEnd(w)) { lifeClear(); return; }     // R10-2: the room is cleared: its door opens, no countdown
   G.breakT = WAVE_BREAK;
   banner(waveNo() + ' 웨이브 클리어', 'g', w + 1 === WAVE_COUNT ? '다음은 폭군입니다 · 숨을 고르세요' : '3초 뒤 ' + (waveNo() + 1) + ' 웨이브', 'w', 1.6, 'icon_star', 3);
 }
@@ -1247,6 +1250,7 @@ function update(dt) {
   partyUpdate(dt); partyTick(dt);
   brainUpdate(dt);
   mindUpdate(dt); secUpdate(dt); propsUpdate(dt);   // R21
+  lifeUpdate(dt);   // R22
   gaugeAdd(GAUGE_TIME * dt);
   updateHero(dt);
   worldUpdate(dt);

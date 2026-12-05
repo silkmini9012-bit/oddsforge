@@ -72,7 +72,7 @@ function compTaunt(e) {
   PARTY.tauntE = e; PARTY.tauntT = 4; PARTY.tauntCd = 16; PARTY.taunts++;
   e.tauntT = 4;
   ring(e.x, e.y - e.def.h * 0.6, 4, 26, 0.4, C.R3, 0); sfx('nova');
-  compSay('taunt', '정예는 내가 끌게! 그동안 때려!', 'worry', 2);
+  compSay('taunt', null, 'worry', 2);
   aiLogPush('taunt');
 }
 // where the keeper stands: next to the taunted elite, at the scouted door, or behind the hero
@@ -134,7 +134,7 @@ function partyScout(from) {
   if (!lines.length) return;   // only forks and the tyrant's gate are worth a report
   const c0 = RT.cors[from.exits.find(function (id) { return !RT.cors[id].shut; })];
   PARTY.scoutT = 2.2; PARTY.scoutX = c0.cx; PARTY.scoutY = from.wy0 + 6; PARTY.scouts++;
-  PARTY.scoutMsg = from.kind === 'fork' ? '문 뒤를 살펴봤어!' : lines.join(' · ');
+  PARTY.scoutMsg = lnPick(from.kind === 'fork' ? 'scout_fork' : 'scout_boss');   // R22: one of 20 (the door cards carry the facts)
   compSay('scout' + from.id, PARTY.scoutMsg, 'cheer', 3);
   aiLogPush('scout');
 }
@@ -172,6 +172,7 @@ function gearEquip(slot, g, x, y) {
     rows = [['최대 체력', h0, Math.round(H.mhp)], ['받는 피해 감소', t0 + '%', Math.round((1 - gearTaken()) * 100) + '%']];
   }
   G.gear.n++;
+  lifeGear(g);   // R22
   const name = slot === 'w' ? GEAR_WN[g] : GEAR_AN[g];
   G.gearCard = { g: g, slot: slot, name: name, rows: rows, t: 0, id: (G.gearCard ? G.gearCard.id : 0) + 1 };
   G.gearBeam = { x: H.x, y: H.y, t: 0, g: g };

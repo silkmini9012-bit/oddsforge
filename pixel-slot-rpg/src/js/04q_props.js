@@ -41,6 +41,7 @@ function propsReset() { for (const p of RPROPS) { p.vx = p.vy = 0; } }
 function shards(x, y, n, c1, c2, spd) { for (let k = 0; k < n; k++) particle(x + rnd(-2, 2), y - rnd(1, 6), rnd(-spd, spd), rnd(-spd * 1.2, -10), 200, rnd(0.35, 0.7), k & 1 ? c1 : c2, k % 3 ? 1 : 2); }
 function propBreak(p, dx, dy) {
   if (p.broke) return;
+  lifeProp(p.k === 'skull' ? 'bones' : p.k);   // R22: the keeper notices, now and then
   if (p.k === 'pot') {
     p.broke = true; shards(p.x, p.y, 12, C.BR2, C.BR1, 50); sfx('hit');
     if (Math.random() < 0.3) { const o = orb(0, p.x, p.y - 3, Math.max(1, G.wave), 0); if (o) o.vz = 50; }
@@ -64,13 +65,14 @@ function propBurst(p) {
   DSRC = 2; areaDamage(p.x, p.y - 4, 26, H.def.dmg * swordMult() * 1.5, 140, false);
 }
 function bonesScatter(p, dx, dy, k) {
+  lifeProp('bones');
   const l = Math.sqrt(dx * dx + dy * dy) || 1;
   for (let i = 0; i < 6; i++) particle(p.x + rnd(-4, 4), p.y - 1, dx / l * rnd(20, 60) * k + rnd(-20, 20), rnd(-40, -10), 220, rnd(0.4, 0.7), i & 1 ? C.L1 : C.L2, 2);
   if (!p.broke) { p.broke = true; const s = propAdd('skull', p.x, p.y, p.room); s.vx = dx / l * 60 * k + rnd(-10, 10); s.vy = dy / l * 40 * k + rnd(-8, 8); }
   sfx('tick');
 }
-function candleOut(p) { if (p.off > 0) return; p.off = 6 + Math.random() * 3; for (let i = 0; i < 4; i++) particle(p.x, p.y - 9, rnd(-4, 4), rnd(-24, -12), -8, rnd(0.6, 1.0), C.L2, 1); }
-function webTear(p) { if (p.broke) return; p.broke = true; p.t = 1.2; for (let i = 0; i < 8; i++) particle(p.x + rnd(-5, 5), p.y - rnd(0, 6), rnd(-20, 20), rnd(-10, 20), 30, 0.8, C.L1, 1); }
+function candleOut(p) { if (p.off > 0) return; lifeProp('candle'); p.off = 6 + Math.random() * 3; for (let i = 0; i < 4; i++) particle(p.x, p.y - 9, rnd(-4, 4), rnd(-24, -12), -8, rnd(0.6, 1.0), C.L2, 1); }
+function webTear(p) { if (p.broke) return; lifeProp('web'); p.broke = true; p.t = 1.2; for (let i = 0; i < 8; i++) particle(p.x + rnd(-5, 5), p.y - rnd(0, 6), rnd(-20, 20), rnd(-10, 20), 30, 0.8, C.L1, 1); }
 
 /* ---------------- hooks from the fight ---------------- */
 // the sword arc (heroStrike)
@@ -119,7 +121,7 @@ function propsUpdate(dt) {
         for (const e of ENEMIES) {
           if (!liveFoe(e) || e.def.boss || e.slamCd > 0) continue;
           const dx = e.x - p.x, dy = e.y - p.y, rr = e.def.r + 5;
-          if (dx * dx + dy * dy < rr * rr) { e.slamCd = 0.4; DSRC = 2; damageEnemy(e, H.def.dmg * swordMult() * 1.0, false, p.vx * 0.8, p.vy * 0.8, false); if (p.fire > 0 && !e.def.boss) e.burnT = 2.5; numS(e.x, e.y - e.def.h - 6, '퍽!', 'w'); p.vx *= 0.7; p.vy *= 0.7; }
+          if (dx * dx + dy * dy < rr * rr) { e.slamCd = 0.4; DSRC = 2; damageEnemy(e, H.def.dmg * swordMult() * 1.0, false, p.vx * 0.8, p.vy * 0.8, false); if (p.fire > 0 && !e.def.boss) e.burnT = 2.5; numS(e.x, e.y - e.def.h - 6, '퍽!', 'w'); lifeProp('barrel'); p.vx *= 0.7; p.vy *= 0.7; }
         }
       }
     }
@@ -141,7 +143,7 @@ function propsUpdate(dt) {
     if (p.k === 'pot') { if (dash) propBreak(p, H.dx, H.dy); }
     else if (p.k === 'crate') {
       if (dash && H.lunge) propBreak(p, H.dx, H.dy);
-      else if (mv) { const l = Math.sqrt(dx * dx + dy * dy) || 1; p.vx = dx / l * heroSpeed() * 0.45; p.vy = dy / l * heroSpeed() * 0.45; H.x = p.x - dx / l * rr; H.y = p.y - dy / l * rr; if (Math.random() < 0.08) particle(p.x - dx / l * 5, p.y, rnd(-8, 8), -6, 0, 0.4, C.L2, 1); }
+      else if (mv) { const l = Math.sqrt(dx * dx + dy * dy) || 1; p.vx = dx / l * heroSpeed() * 0.45; p.vy = dy / l * heroSpeed() * 0.45; H.x = p.x - dx / l * rr; H.y = p.y - dy / l * rr; lifeProp('crate'); if (Math.random() < 0.08) particle(p.x - dx / l * 5, p.y, rnd(-8, 8), -6, 0, 0.4, C.L2, 1); }
     }
     else if (p.k === 'barrel') { if (dash) propBreak(p, H.dx, H.dy); else if (mv) { const l = Math.sqrt(dx * dx + dy * dy) || 1; p.vx = dx / l * 40; p.vy = dy / l * 40; } }
     else if (p.k === 'bones') { if (mv) bonesScatter(p, H.mvx || H.dx, H.mvy || H.dy, dash ? 1.8 : 0.7); }
@@ -150,6 +152,7 @@ function propsUpdate(dt) {
     else if (p.k === 'puddle') {
       if (mv && Math.random() < (dash ? 0.9 : 0.25)) for (let i = 0; i < (dash ? 3 : 1); i++) particle(H.x + rnd(-3, 3), H.y, rnd(-30, 30) * (dash ? 1.6 : 1), rnd(-50, -20), 220, 0.4, i & 1 ? C.B3 : C.B2, 1);
       if (H.burnT > 0) { H.burnT = 0; steam(H.x, H.y); }
+      if (mv) lifeProp('puddle');
     }
   }
   // strands trail behind the hero after tearing a web

@@ -211,33 +211,33 @@ const keepAlive = (p) => p.evaluate(() => { const F = window.__ff; F.H.hp = F.H.
     // smith, ore short
     await page.evaluate(() => { const F = window.__ff; F.meta().ore = 36; F.G.oreRun = 0; F.SAY.gap = 0; F.SAY.t = 0; const o = F.OBJ.find(o => o.k === 'smith'); F.H.x = o.x + 60; F.H.y = o.y + 40; F.camSnap(); });
     await steps(page, 90, (F) => { F.MSG.cur = null; F.MSG.q.length = 0; F.COMP.bub.t = 0; });
-    const l2 = await page.evaluate(() => window.__ff.SAY.log.map(x => x.s));
-    ok('L2 near the smith with 36 ore: "광석 14개 모자라서 대장장이는 아직 못 써" — never "가자" toward it', l2.includes('광석 14개 모자라서 대장장이는 아직 못 써') && !l2.some(s => /대장장이/.test(s) && /가자/.test(s)), JSON.stringify(l2));
+    const l2 = await page.evaluate(() => window.__ff.SAY.log.map(x => x.k + ':' + x.s));
+    ok('L2 R22 near the smith with 36 ore: a "short" line (one of 20) that says 14 and the smith — never a "go" line toward it', l2.some(s => /^smithx:/.test(s) && /14개/.test(s) && /대장장이/.test(s)) && !l2.some(s => /^smith:/.test(s) || (/대장장이/.test(s) && /가자/.test(s))), JSON.stringify(l2));
     // smith, ore enough (a new run so the smith is not "already talked about")
     await fresh(page); await quiet(page);
     await page.evaluate(() => { const F = window.__ff; F.meta().ore = 50; F.G.oreRun = 0; F.SAY.gap = 0; F.SAY.t = 0; const o = F.OBJ.find(o => o.k === 'smith'); F.H.x = o.x + 60; F.H.y = o.y + 40; F.camSnap(); });
     await steps(page, 90, (F) => { F.MSG.cur = null; F.MSG.q.length = 0; F.COMP.bub.t = 0; });
-    const l3 = await page.evaluate(() => ({ s: window.__ff.SAY.log.map(x => x.s), pins: window.__ff.AI.pins.map(p => p.label) }));
-    ok('L3 with 50 ore: "광석 50 있으니 대장장이한테 가자" + a pin on the smith', l3.s.includes('광석 50 있으니 대장장이한테 가자') && l3.pins.includes('대장장이'), JSON.stringify(l3));
+    const l3 = await page.evaluate(() => ({ s: window.__ff.SAY.log.map(x => x.k + ':' + x.s), pins: window.__ff.AI.pins.map(p => p.label) }));
+    ok('L3 R22 with 50 ore: a "go to the smith" line (one of 20) that says 50 + a pin on the smith', l3.s.some(s => /^smith:/.test(s) && /50/.test(s) && /대장장이/.test(s)) && l3.pins.includes('대장장이'), JSON.stringify(l3));
     // HP 32% with a fountain near
     const l4 = await page.evaluate(() => {
       const F = window.__ff; const o = F.OBJ.find(o => o.k === 'fountain'); F.H.x = o.x + 70; F.H.y = o.y + 30; F.camSnap();
       for (let i = 0; i < 5; i++) F.update(F.STEP);
       F.H.hp = Math.round(F.H.mhp * 0.32); F.SAY.gap = 0; F.SAY.t = 0; F.SAY.lastK = '';
       for (let i = 0; i < 60; i++) { F.MSG.cur = null; F.MSG.q.length = 0; F.H.hp = Math.round(F.H.mhp * 0.32); F.update(F.STEP); }
-      return { s: F.SAY.log.map(x => x.s), pins: F.AI.pins.map(p => p.label) };
+      return { s: F.SAY.log.map(x => x.k + ':' + x.s), pins: F.AI.pins.map(p => p.label) };
     });
-    ok('L4 HP 32% with a fountain nearby: "체력 32%야, 샘 쪽으로 붙자" + a pin on the fountain', l4.s.includes('체력 32%야, 샘 쪽으로 붙자') && l4.pins.includes('버프 샘'), JSON.stringify(l4));
+    ok('L4 R22 HP 32% with a fountain nearby: a fountain line (one of 20) that says 32% and 샘 + a pin on the fountain', l4.s.some(s => /^hpf:/.test(s) && /32%/.test(s) && /샘/.test(s)) && l4.pins.includes('버프 샘'), JSON.stringify(l4));
     // surrounded
     const l5 = await page.evaluate(() => {
       const F = window.__ff, H = F.H; F.H.hp = F.H.mhp; F.SAY.gap = 0; F.SAY.t = 0; F.SAY.lastK = '';
       const pos = [[-30, -20], [30, -20], [-30, 20], [30, 20], [0, -34]], es = [];
       for (const p of pos) { const e = F.spawnEnemy(0, H.x + p[0], H.y + p[1], 0); e.st = 1; e.hp = e.mhp = 1e6; es.push(e); }
       for (let i = 0; i < 40; i++) { F.MSG.cur = null; F.MSG.q.length = 0; F.H.hp = F.H.mhp; F.update(F.STEP); if (F.FT.mobs) break; }
-      const r = { s: F.SAY.log.map(x => x.s), taunted: es.filter(e => e.tauntT > 0).length, mobs: F.FT.mobs };
+      const r = { s: F.SAY.log.map(x => x.k + ':' + x.s), taunted: es.filter(e => e.tauntT > 0).length, mobs: F.FT.mobs };
       for (const e of F.ENEMIES) e.on = false; return r;
     });
-    ok('L5 surrounded from all sides: "사방에서 몰렸어, 내가 끌게" — and three of them really chase the keeper', l5.s.includes('사방에서 몰렸어, 내가 끌게') && l5.taunted >= 3 && l5.mobs === 1, JSON.stringify(l5));
+    ok('L5 R22 surrounded from all sides: a "surrounded, I pull them" line (one of 20) — and three of them really chase the keeper', l5.s.some(s => /^mob:/.test(s)) && l5.taunted >= 3 && l5.mobs === 1, JSON.stringify(l5));
     // the rules over a long, busy stretch: 12 s per line, never twice in a row, one bubble at a time, Korean only
     const l6 = await page.evaluate(() => {
       const F = window.__ff, G = F.G; F.meta().tutDone = true; F.start(true); F.god(true);
@@ -312,7 +312,7 @@ const keepAlive = (p) => p.evaluate(() => { const F = window.__ff; F.H.hp = F.H.
     ok('K5 or beat its two guardians → it is freed and joins', k5.guards === 2 && k5.on && k5.res === 'guards', JSON.stringify(k5));
     // a bonded save: alone at first, the reunion in the camp a few seconds in, no cage
     await fresh(p2); await quiet(p2);
-    const k6 = await p2.evaluate(() => { const F = window.__ff; const r0 = { on: F.COMP.on, cage: F.OBJ.some(o => o.k === 'cage') }; let t = 0; for (let i = 0; i < 60 * 6 && !F.COMP.on; i++) { F.update(F.STEP); t += F.STEP; } return { r0, on: F.COMP.on, how: F.KEEP.how, t: +t.toFixed(1), wave: F.G.wave, room: F.RT.cur, say: F.SAY.log.map(x => x.s) }; });
+    const k6 = await p2.evaluate(() => { const F = window.__ff; const r0 = { on: F.COMP.on, cage: F.OBJ.some(o => o.k === 'cage') }; let t = 0; for (let i = 0; i < 60 * 6 && !F.COMP.on; i++) { F.update(F.STEP); t += F.STEP; } return { r0, on: F.COMP.on, how: F.KEEP.how, t: +t.toFixed(1), wave: F.G.wave, room: F.RT.cur, say: F.SAY.log.map(x => x.k + ':' + x.s) }; });
     ok('K6 a bonded save also starts alone; the keeper catches up in the camp (~3.5 s, "재회" line) and there is no cage', !k6.r0.on && !k6.r0.cage && k6.on && k6.how === 'reunion' && k6.t > 3 && k6.t < 5 && k6.room === 0 && k6.say.some(s => /또 만났네/.test(s)), JSON.stringify(k6));
     ok('K7 no console errors (rescue page)', p2._errs.length === 0, p2._errs.slice(0, 3).join(' | '));
     await p2.context().close();
@@ -329,10 +329,10 @@ const keepAlive = (p) => p.evaluate(() => { const F = window.__ff; F.H.hp = F.H.
       const e = F.spawnEnemy(0, H.x - 40, H.y, 0); e.st = 1; e.hp = e.mhp = 1e6;
       let between = 0, t = 0;
       for (let i = 0; i < 60 * 3; i++) { F.update(F.STEP); t++; if (F.FT.icptE === e && F.COMP.x < H.x && F.COMP.x > e.x - 4) between++; }
-      const r = { icpt: F.FT.icpt, between, dmg: Math.round(G.dmg[3] - d0), say: F.SAY.log.map(x => x.s) };
+      const r = { icpt: F.FT.icpt, between, dmg: Math.round(G.dmg[3] - d0), say: F.SAY.log.map(x => x.k + ':' + x.s) };
       e.on = false; return r;
     });
-    ok('C1 a foe on the hero\'s back: the keeper moves between them and hits it for real ("뒤는 내가 막을게")', c1.icpt === 1 && c1.between > 60 && c1.dmg > 0 && c1.say.includes('뒤는 내가 막을게'), JSON.stringify(c1));
+    ok('C1 a foe on the hero\'s back: the keeper moves between them and hits it for real ("뒤는 내가 막을게")', c1.icpt === 1 && c1.between > 60 && c1.dmg > 0 && c1.say.some(s => /^icpt:/.test(s)), JSON.stringify(c1));
     // C2 does it cut the hits? same set-up, intercept on vs off, 3 trials each
     const c2 = await page.evaluate(() => {
       const F = window.__ff, H = F.H, G = F.G;

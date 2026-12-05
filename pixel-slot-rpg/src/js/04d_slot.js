@@ -593,6 +593,7 @@ function spawnGoblin() {
   if (!explain('goblin')) banner('황금 고블린 난입!', 'y', '화살표를 따라가 10초 안에 잡으세요', 'w', 1.8, 'icon_gold', 3);
   sfx('variant'); flash(C.YL, 0.25);
   markBoom(); G.stats.events++;
+  lifeSay('gob', null, 'wow', 2);   // R22
 }
 function raidWarn() { G.raidT = 3; G.raidWarn = 3; banner('정예 습격', 'r', '3초 뒤 정예 둘', 'w', 1.5, 'icon_kills', 3); sfx('boss'); markBoom(); G.stats.events++; }
 function raidSpawn() {

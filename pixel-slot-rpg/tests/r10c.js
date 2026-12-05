@@ -155,7 +155,7 @@ const walkOn = (page, pick) => page.evaluate((pick) => {
     const F = window.__ff, f = F.RT.rooms[F.RT.from];
     const doors = f.exits.map(id => { const t = F.RT.rooms[F.RT.cors[id].to]; return { zone: t.zone, el: t.elPre, scouted: !!t.scouted }; });
     const tags = [...document.querySelectorAll('#fkc .fc')].filter(e => e.style.display === 'block').map(e => e.innerText);
-    return { kind: f.kind, doors, tags, scouts: F.PARTY.scouts, msg: F.PARTY.scoutMsg, keeperFlew: F.PARTY.scoutT > 0 || Math.abs(F.COMP.y - (f.wy0 + 6)) < 40 };
+    return { kind: f.kind, doors, tags, scouts: F.PARTY.scouts, msg: F.PARTY.scoutMsg, inBank: F.tune('LN.scout_fork').indexOf(F.PARTY.scoutMsg) >= 0, keeperFlew: F.PARTY.scoutT > 0 || Math.abs(F.COMP.y - (f.wy0 + 6)) < 40 };
   });
   await page.screenshot({ path: out + '/3_scout_tags.png' }); await grab(page, 'scout');
   // the doors at the screen edges (camera at the room's corners/top), the keeper's scouting bubble up at the right door:
@@ -193,7 +193,7 @@ const walkOn = (page, pick) => page.evaluate((pick) => {
   await walkOn(page, 0);
   const obeyed = await page.evaluate((id) => { const F = window.__ff, r = F.RT.rooms[id]; const el = F.G.queue.slice(F.G.qIdx, F.G.qLen).some(q => q.t === 5 || q.t === 6) || F.ENEMIES.some(e => e.on && e.def.elite); return { room: F.RT.node === id, elRoll: r.elRoll, el }; }, obey);
   ok('A5 scouting (R14): when the fork opens the keeper looks behind each door and says one short line (no result in the bubble); the door cards show the result (정예 나옴!/없음, no elite %), and the room keeps it; at any camera position both cards stay whole on screen (not under the HUD/minimap, not on each other) and the bubble never covers them',
-    scout.layoutOk && scout.kind === 'fork' && scout.scouts >= 1 && scout.doors.every(d => d.scouted && d.el !== undefined) && scout.msg === '문 뒤를 살펴봤어!' && scout.tags.length === 2 && scout.tags.every(t => /정예 (나옴!|없음)/.test(t) && !/정예 \d+%/.test(t)) && obeyed.room && obeyed.elRoll === true && obeyed.el,
+    scout.layoutOk && scout.kind === 'fork' && scout.scouts >= 1 && scout.doors.every(d => d.scouted && d.el !== undefined) && scout.inBank && scout.tags.length === 2 && scout.tags.every(t => /정예 (나옴!|없음)/.test(t) && !/정예 \d+%/.test(t)) && obeyed.room && obeyed.elRoll === true && obeyed.el,
     JSON.stringify({ scout, obeyed }));
   ok('A6 no console errors (companion)', page._errs.length === 0, page._errs.slice(0, 3).join(' | '));
 

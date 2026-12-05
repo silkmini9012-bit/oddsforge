@@ -135,15 +135,14 @@ function keeperMind(dt) {
   const cl = MIND.callCd <= 0 && !MIND.call ? clump() : null; if (cl) sc.call = 2.2 + cl.n * 0.4 + (p && p.k === 'swarm' ? 1.5 : 0);
   if (p && p.k === 'rest') sc.rest = 1.5;
   let best = '', bs = 0.9; for (const k in sc) if (sc[k] > bs) { bs = sc[k]; best = k; }
-  if (best === 'light') { FT.zone = { x: H.x, y: H.y, r: KEEP_LIGHT.r, t: KEEP_LIGHT.life }; FT.zoneCd = KEEP_LIGHT.every; FT.zones++; ring(H.x, H.y, 4, KEEP_LIGHT.r, 0.4, C.YL, 0); sfx('buff'); compSay('mlight', '다쳤어, 빛 안에 있어', 'worry', 1); }
+  if (best === 'light') { FT.zone = { x: H.x, y: H.y, r: KEEP_LIGHT.r, t: KEEP_LIGHT.life }; FT.zoneCd = KEEP_LIGHT.every; FT.zones++; ring(H.x, H.y, 4, KEEP_LIGHT.r, 0.4, C.YL, 0); sfx('buff'); compSay('mlight', null, 'worry', 1); }
   if (best === 'snipe') MIND.snipe = rf; else MIND.snipe = null;
   if (best === 'call') callStart(cl);
   setIntent(best);
   // the plan, said out loud once (1 s after it starts, so the chip is read first)
   if (p && !p.warned && p.t < PLAN_LIFE - 1) {
     p.warned = true;
-    const L = { flank: '심연이 ' + DIRW[p.side] + '을 노려, 내가 막을게', range: '활잡이가 온다, 먼저 쏠게', swarm: '떼로 온다, 뭉치면 신호 줄게', ring: '멈추지 마, 둘러싸여', rest: '심연이 물러났어, 숨 돌려' };
-    compSay('plan_' + p.k, L[p.k], p.k === 'rest' ? 'calm' : 'worry', p.k === 'rest' ? 1 : 2);
+    compSay('plan_' + p.k, { d: DIRW[p.side] }, p.k === 'rest' ? 'calm' : 'worry', p.k === 'rest' ? 1 : 2);
   }
   learnLines();
 }
@@ -153,13 +152,13 @@ function learnLines() {
   if (!sayFree() || msgBusy() || MSG.hist.length >= 2) return;   // a habit line never pushes a reaction back
   const fs = favSide();
   const say = function (k, s, m) { if (L[k]) return false; if (compSay('learn_' + k, s, m || 'calm', 2)) { L[k] = true; aiLogPush('learn:' + k); return true; } return false; };
-  if (fs >= 0 && say('dash', '너 ' + DIRW[fs] + '으로 자주 피하더라')) return;
-  if (h.hitM >= 6 && h.hitR === 0 && say('melee', '붙어서 싸우는 걸 좋아하네')) return;
-  if (h.hitR >= 4 && say('ranged', '활잡이한테 자꾸 맞아, 먼저 잡자', 'worry')) return;
-  if (h.killS >= 15 && h.killS > h.killW * 2 && say('slot', '슬롯을 믿는구나, 나도 믿어')) return;
-  if (h.killW >= 20 && h.killW > h.killS * 1.5 && say('sword', '칼솜씨가 늘었어')) return;
-  if (stillRatio() > 0.5 && say('still', '가만히 서 있으면 위험해', 'worry')) return;
-  if (MIND.callMiss >= 3 && !MIND.callHits && say('callhow', '내 신호에 대쉬로 뛰어들어')) return;
+  if (fs >= 0 && say('dash', { d: DIRW[fs] })) return;
+  if (h.hitM >= 6 && h.hitR === 0 && say('melee', null)) return;
+  if (h.hitR >= 4 && say('ranged', null, 'worry')) return;
+  if (h.killS >= 15 && h.killS > h.killW * 2 && say('slot', null)) return;
+  if (h.killW >= 20 && h.killW > h.killS * 1.5 && say('sword', null)) return;
+  if (stillRatio() > 0.5 && say('still', null, 'worry')) return;
+  if (MIND.callMiss >= 3 && !MIND.callHits && say('callhow', null)) return;
 }
 // the keeper's bolt prefers what it decided to snipe (called from compUpdate through mindBolt)
 function mindBolt() {
@@ -190,7 +189,7 @@ function callStart(cl) {
   MIND.callCd = 11; MIND.calls++;
   sfx('variant');
   numS(cl.x, cl.y - 24, '지금!', 'y');   // on the field, whatever the bubble is busy with
-  compSay('call', '지금! 고리로 대쉬해', 'cheer', 3);
+  compSay('call', null, 'cheer', 3);
   aiLogPush('call');
 }
 function callHit() {
@@ -204,8 +203,8 @@ function callHit() {
   gaugeAdd(30);
   MS.bond = Math.min(999, (MS.bond | 0) + 1);
   G.stats.joints = (G.stats.joints | 0) + 1;
-  if ((MS.bond | 0) === 5 || (MS.bond | 0) === 15) { compSay('bond' + MS.bond, MS.bond >= 15 ? '이제 눈빛만 봐도 알겠어' : '우리 손발이 맞기 시작했어', 'joy', 3); toast(MS.bond >= 15 ? '유대 · 전우' : '유대 · 동료', 'y', 'icon_heart', 2); }
-  else compSay('callok', ['좋았어!', '바로 그거야!', '완벽해!'][MIND.callHits % 3], 'joy', 2);
+  if ((MS.bond | 0) === 5 || (MS.bond | 0) === 15) { compSay('bond' + MS.bond, null, 'joy', 3); toast(MS.bond >= 15 ? '유대 · 전우' : '유대 · 동료', 'y', 'icon_heart', 2); }
+  else compSay('callok', null, 'joy', 2);
   explain('joint');
 }
 function lineFlash(x, y) { for (let k = 0; k < 8; k++) { const a = k / 8 * 6.283; particle(x, y - 4, Math.cos(a) * 90, Math.sin(a) * 60, 0, 0.35, k & 1 ? C.YL : C.CR, 2); } }
@@ -215,7 +214,7 @@ function callUpdate(dt) {
   c.t -= dt;
   const dx = H.x - c.x, dy = H.y - c.y;
   if (H.dashT > 0 && dx * dx + dy * dy < (c.r + 8) * (c.r + 8)) { callHit(); return; }
-  if (c.t <= 0) { MIND.call = null; MIND.callMiss++; if (MIND.callMiss % 2 === 1) compSay('callx', '아깝다, 다음엔 같이 가자', 'calm', 1); }
+  if (c.t <= 0) { MIND.call = null; MIND.callMiss++; if (MIND.callMiss % 2 === 1) compSay('callx', null, 'calm', 1); }
 }
 
 /* ---------------- per frame ---------------- */
@@ -225,8 +224,8 @@ function mindUpdate(dt) {
   if (fighting()) { if (H.moving || H.dashT > 0) h.moveT += dt; else h.stillT += dt; }
   // idle: no input and no foe for a while -> the keeper sits, then yawns (a small human touch)
   if (!H.moving && H.dashT <= 0 && !ENEMIES.some(liveFoe)) MIND.idleT += dt; else MIND.idleT = 0;
-  if (COMP.on && MIND.idleT > 7 && MIND.idleT - dt <= 7) compSay('idle1', '잠깐 앉았다 갈까', 'calm', 1);
-  if (COMP.on && MIND.idleT > 18 && MIND.idleT - dt <= 18) compSay('idle2', '하암… 자는 거 아니지?', 'calm', 1);
+  if (COMP.on && MIND.idleT > 7 && MIND.idleT - dt <= 7) compSay('idle1', null, 'calm', 1);
+  if (COMP.on && MIND.idleT > 18 && MIND.idleT - dt <= 18) compSay('idle2', null, 'calm', 1);
   directorUpdate(dt);
   keeperMind(dt);
   callUpdate(dt);

@@ -221,7 +221,7 @@ function compRescue() {
   G.slowT = Math.max(G.slowT || 0, 0.8);
   ring(H.x, H.y - 8, 4, 50, 0.5, C.OR, 0); areaDamage(H.x, H.y - 6, 40, 0.01, 180, false);
   flash(C.OR, 0.3); sfx('fate');
-  compSay('rescue', '내가 지켜 줄게!', 'worry', 3);
+  compSay('rescue', null, 'worry', 3);
 }
 // game hooks
 function aiOnHurt() { COMP.noHit = Math.min(COMP.noHit, 0); if (COMP.noHit > 0) COMP.noHit = 0; }
@@ -245,7 +245,7 @@ const BRAIN_LINES = {
   survive: ['휴, 살았다!', 'joy'], jackpot: ['금화가 쏟아진다!', 'wow'], triple3: ['세 번 연속이야!', 'cheer'], nohit: ['한 대도 안 맞네!', 'joy'],
 };
 function brainSay(key) {
-  const L = BRAIN_LINES[key]; compSay('ev_' + key, L[0], L[1], key === 'legendary' || key === 'bosskill' || key === 'bossspawn' ? 3 : 2);   // R21: the big moments are never dropped
+  const L = BRAIN_LINES[key]; compSay('ev_' + key, null, L[1], key === 'legendary' || key === 'bosskill' || key === 'bossspawn' ? 3 : 2);   // R21: the big moments are never dropped
 }
 function brainInit() {
   FateAI.on('lowhp', function () { if (BRAIN.on) FateAI.act({ cmd: 'rescue' }); });   // event-driven so a killing blow is caught
@@ -255,6 +255,7 @@ function brainInit() {
   FateAI.on('jackpot', function () { brainSay('jackpot'); });
   FateAI.on('triple3', function () { brainSay('triple3'); });
   FateAI.on('nohit', function () { brainSay('nohit'); });
+  FateAI.on('transform', function () { lifeSay('tf', null, 'wow', 2); });   // R22
 }
 function brainUpdate(dt) {
   if (!BRAIN.on || G.state !== ST_RUN || !COMP.on) return;
@@ -286,6 +287,7 @@ function drawComp() {
   rectP(lx, ly - 4, 1, 12, C.BR1);
   rectP(lx - 2 + f, ly - 1, 4, 5, C.BR2); rectP(lx - 1 + f, ly, 2, 3, ((G.time * 10) | 0) & 1 ? C.YL : C.OR);
   v.globalAlpha = glow ? 0.5 : 0.18 + 0.06 * Math.sin(G.time * 6); ringP(lx + f, ly + 1, glow ? 10 : 6, C.YL, 1, G.time * 40, false); v.globalAlpha = 1;
+  drawEmote(x, y);   // R22
   if (COMP.beam.t > 0) lineP(lx + f, ly + 1, COMP.beam.x + camX, COMP.beam.y + camY, C.YL, false);
   if (COMP.jointT > 0.45) lineP(lx + f, ly + 1, H.x + camX, H.y - 10 + camY, ((G.time * 30) | 0) & 1 ? C.CR : C.YL, false);
   for (const p of AI.pins) { const px = Math.round(p.x + camX), py = Math.round(p.y + camY) - 2 - Math.round(Math.abs(Math.sin(G.time * 5)) * 3); rectP(px - 2, py - 8, 5, 5, C.B3); rectP(px - 1, py - 7, 3, 3, C.CR); rectP(px, py - 3, 1, 3, C.B3); ringP(p.x, p.y, 6, C.B3, 2, G.time * 40, true); }
