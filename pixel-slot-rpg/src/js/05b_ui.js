@@ -587,7 +587,8 @@ function syncR9() {
     worldToScreen(COMP.x, COMP.y - 26, _ws);
     const lw = window.innerWidth;
     const hw = Math.min(lw / 2 - 4, (cb.offsetWidth || 140) / 2 + 6);
-    cb.style.transform = 'translate(' + Math.round(clamp(_ws[0], hw, lw - hw)) + 'px,' + Math.round(_ws[1]) + 'px) translate(-50%,-100%)';
+    R9U.cbx = Math.round(clamp(_ws[0], hw, lw - hw)); R9U.cby = Math.round(_ws[1]);
+    cb.style.transform = 'translate(' + R9U.cbx + 'px,' + R9U.cby + 'px) translate(-50%,-100%)';
   }
   if (cb._on !== con) { cb._on = con; cb.style.display = con ? 'flex' : 'none'; }
   // rescue cut-in (0.8 s)
@@ -611,22 +612,62 @@ function syncR9() {
   syncArrows(run);
 }
 // R10-2: name tags over the doors of the room the hero stands in: fork doors say what is behind them (+ elite %)
-const DTU = { k: ['', ''], tr: ['', ''] };
+// R10-3 fix: laid out with their measured size — always fully inside the screen (6 px margin), below the HUD, never
+// under the minimap (a tag that would be slides below it), never on top of each other.
+const DTU = { k: ['', ''], tr: ['', ''], rects: [] };
+const TAG_TOP = 104, TAG_M = 6;
 function syncDoorTags(run) {
   const els = $('rlbl').children, r = run && !TF.on && G.bonusT <= 0 && RT.cur >= 0 ? RT.rooms[RT.cur] : null;
-  let n = 0;
+  const W = window.innerWidth, items = [];
+  DTU.rects.length = 0;
   if (r && (r.kind === 'fork' || r.tier === 6)) for (const id of r.exits) {
-    const c = RT.cors[id], t = RT.rooms[c.to]; if (c.shut || n > 1) continue;
-    const el = els[n++], txt = t.kind === 'zone' ? zoneTag(t) : '폭군의 문', css = t.kind === 'zone' ? ZONES[t.zone].css : '#ff6b6b';
-    if (DTU.k[n - 1] !== txt) { DTU.k[n - 1] = txt; el.textContent = txt; el.style.color = css; el.style.borderColor = css; }
-    worldToScreen(c.cx, r.y0 - 22, _ws);
-    // keep clear of the HUD (top 96 px) and the minimap (top-right): a door above the screen edge slides down to it
-    const hw = (el.offsetWidth || 120) / 2 + 6, ty = Math.max(104, _ws[1]), tx = clamp(_ws[0], hw, window.innerWidth - hw - (ty < 160 ? 64 : 0));
-    const tr = 'translate(' + Math.round(tx) + 'px,' + Math.round(ty) + 'px) translate(-50%,-100%)';
-    if (DTU.tr[n - 1] !== tr) { DTU.tr[n - 1] = tr; el.style.transform = tr; }
+    const c = RT.cors[id], t = RT.rooms[c.to]; if (c.shut || items.length > 1) continue;
+    const i = items.length, el = els[i], txt = t.kind === 'zone' ? zoneTag(t) : '폭군의 문', css = t.kind === 'zone' ? ZONES[t.zone].css : '#ff6b6b';
+    if (DTU.k[i] !== txt) { DTU.k[i] = txt; el.textContent = txt; el.style.color = css; el.style.borderColor = css; }
     if (!el._on) { el._on = true; el.style.display = 'block'; }
+    worldToScreen(c.cx, r.y0 - 22, _ws);
+    items.push({ el: el, i: i, x: _ws[0], b: _ws[1], w: el.offsetWidth || 120, h: el.offsetHeight || 34 });
   }
-  for (let i = n; i < 2; i++) { const el = els[i]; if (el._on) { el._on = false; el.style.display = 'none'; DTU.k[i] = ''; } }
+  if (items.length) {
+    const mm = $('mm').getBoundingClientRect();
+    const place = function (o) {
+      o.b = Math.max(o.b, TAG_TOP + o.h);                                   // below the HUD
+      o.x = clamp(o.x, TAG_M + o.w / 2, W - TAG_M - o.w / 2);               // inside the screen
+      if (o.b - o.h < mm.bottom + 4 && o.x + o.w / 2 > mm.left - 4) o.b = mm.bottom + 4 + o.h;   // never under the minimap
+    };
+    items.forEach(place);
+    if (items.length === 2) {                                               // never on top of each other
+      const L = items[0].x <= items[1].x ? items[0] : items[1], R = L === items[0] ? items[1] : items[0];
+      const vo = L.b - L.h < R.b && R.b - R.h < L.b, need = (L.w + R.w) / 2 + 6 - (R.x - L.x);
+      if (vo && need > 0) {
+        L.x -= need / 2; R.x += need / 2;
+        if (L.x - L.w / 2 < TAG_M) { R.x += TAG_M - (L.x - L.w / 2); L.x = TAG_M + L.w / 2; }
+        if (R.x + R.w / 2 > W - TAG_M) { L.x -= R.x + R.w / 2 - (W - TAG_M); R.x = W - TAG_M - R.w / 2; }
+        place(L); place(R);
+        if (L.x + L.w / 2 + 6 > R.x - R.w / 2 && L.b - L.h < R.b && R.b - R.h < L.b) R.b = Math.max(R.b, L.b + 4 + R.h);   // too narrow: stack
+      }
+    }
+    for (const o of items) {
+      const tr = 'translate(' + Math.round(o.x) + 'px,' + Math.round(o.b) + 'px) translate(-50%,-100%)';
+      if (DTU.tr[o.i] !== tr) { DTU.tr[o.i] = tr; o.el.style.transform = tr; }
+      DTU.rects.push({ l: o.x - o.w / 2, r: o.x + o.w / 2, t: o.b - o.h, b: o.b });
+    }
+  }
+  for (let i = items.length; i < 2; i++) { const el = els[i]; if (el._on) { el._on = false; el.style.display = 'none'; DTU.k[i] = ''; DTU.tr[i] = ''; } }
+  bubAvoid();
+}
+// R10-3 fix: the keeper's bubble steps up (or, with no room above, down) off the door tags instead of covering them
+function bubAvoid() {
+  const cb = $('cbub'); if (!cb._on || R9U.cbx === undefined || !DTU.rects.length) return;
+  const bw = cb.offsetWidth, bh = cb.offsetHeight, x0 = R9U.cbx - bw / 2 - 4, x1 = R9U.cbx + bw / 2 + 4;
+  const free = function (b) { if (b - bh < TAG_TOP) return false; for (const t of DTU.rects) if (x0 < t.r && x1 > t.l && b - bh < t.b + 4 && b > t.t - 4) return false; return true; };
+  let b = R9U.cby;
+  if (!free(b)) {   // the nearest free spot just above or just below one of the tags
+    let best = null;
+    for (const t of DTU.rects) for (const c of [t.t - 4, t.b + 4 + bh]) if (free(c) && (best === null || Math.abs(c - R9U.cby) < Math.abs(best - R9U.cby))) best = c;
+    if (best !== null) b = best;
+  }
+  if (b !== R9U.cby) cb.style.transform = 'translate(' + Math.round(R9U.cbx) + 'px,' + Math.round(b) + 'px) translate(-50%,-100%)';
 }
 // R10: where is it? goblin / elites / boss get an arrow on the screen edge when off-screen; the goblin also gets a
 // countdown over its head when visible. Up to 4 markers.
