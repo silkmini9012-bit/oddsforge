@@ -30,41 +30,70 @@ function onMove(e) {
   }
 }
 function evT(e) { const t = e && e.timeStamp; return t > 0 && t < 1e12 ? t : performance.now(); }
-/* R11 joystick dash. ONE radius (stickR, view px) is both the judge and the ring drawStick draws; toView() already
-   folds in the viewport scale and devicePixelRatio, so what the finger crosses is exactly what the eye sees.
-   - finger inside the ring: steering only. No speed, turn or spin there ever dashes (the first steps after the
-     touch included).
-   - a fast flick that ends outside the ring fires exactly one dash: from inside across the rim, or while already out.
-     "Fast" = >= 360 css px/s over the last 70 ms with >= 14 css px of travel in that window (a sloppy real flick is
-     1000+ px/s; slow steering outside the ring is under 300).
-   - one flick = one dash: after a dash the gesture is spent until the finger lifts, comes back inside the ring, or
-     slows below 200 px/s for 60 ms outside it. No cooldown: lift and flick again and it dashes again at once. */
+/* R12 joystick dash = release flick (the 푸니콘 rule: swipe = move, flick + lift = dodge).
+   ONE radius (stickR, view px) is both the judge and the ring drawStick draws; toView() already folds in the
+   viewport scale and devicePixelRatio, so what the finger crosses is exactly what the eye sees.
+   - while the finger is on the screen it only steers: inside or outside the ring, slow or fast, turning or not,
+     NOTHING dashes. Speed alone never fires a dash.
+   - the dash is judged once, at pointerup, from the last motion before the lift:
+       the finger lifts outside the ring (distance from the touch origin > stickR)
+       AND the finger was still moving when it lifted (last sample <= REST ms before the lift)
+       AND the last WIN ms moved >= D css px at >= V css px/s (a flick, not a rest-then-lift)
+       AND that fast burst is short (<= BURST ms) or it started inside the ring (a flick from the centre out):
+           a long fast drag around the screen that happens to end in a lift is steering, not a flick.
+   - one touch (pointerdown..pointerup) = at most one dash. No cooldown: the next touch can flick at once. */
 const STICK_R = 16;
 function stickR() { return STICK_R; }
-const SW = { pts: [], WIN: 70, V: 360, D: 14, RE: 200, REt: 60, armed: true, out: false, slowT: 0, n: 0, fx: 0, lastT: 0, gest: 0, gDash: 0, log: [] };
+const SW = { pts: [], WIN: 80, V: 520, D: 16, VF: 40, BURST: 260, REST: 90, fastT0: -1, fastIn: false, lastIn: true, n: 0, fx: 0, gest: 0, gDash: 0, ups: 0, log: [], last: null };
 function swipeStart(vx, vy, x, y, t) {
-  SW.armed = true; SW.out = false; SW.slowT = 0; SW.pts.length = 0; SW.pts.push([t, x, y]); SW.lastT = t; SW.gest++; SW.gDash = 0;
+  SW.pts.length = 0; SW.pts.push([t, x, y, 1]); SW.fastT0 = -1; SW.fastIn = false; SW.lastIn = true; SW.gest++; SW.gDash = 0;
 }
+// the speed of the recent motion: the fastest straight line from a sample inside the last w ms (or the first one
+// just past it) to the newest sample. Works for dense real touch (8-16 ms) and sparse synthetic input alike.
+const _rs = { v: 0, dx: 0, dy: 0, d: 0 };
+function recentSpeed(P, w) {
+  const e = P[P.length - 1]; _rs.v = 0; _rs.dx = 0; _rs.dy = 0; _rs.d = 0;
+  for (let i = P.length - 2; i >= 0; i--) {
+    const q = P[i], dt = e[0] - q[0];
+    if (dt >= 8) { const dx = e[1] - q[1], dy = e[2] - q[2], d = Math.hypot(dx, dy), v = d / (dt / 1000); if (v > _rs.v) { _rs.v = v; _rs.dx = dx; _rs.dy = dy; _rs.d = d; } }
+    if (dt >= w) break;
+  }
+  return _rs;
+}
+// a finger sample while the touch is held: track the motion only (no dash here, ever)
 function swipeCheck(vx, vy, x, y, t) {
   const P = SW.pts;
-  if (P.length && t - P[P.length - 1][0] > SW.WIN) { const q = P[P.length - 1]; P.length = 0; P.push([t - 16, q[1], q[2]]); }   // the finger rested: start the window fresh
-  P.push([t, x, y]);
-  while (P.length > 2 && t - P[1][0] >= SW.WIN) P.shift();
   const ox = vx - input.sx, oy = vy - input.sy, R = stickR(), inside = ox * ox + oy * oy <= R * R;
-  const prevT = SW.lastT; SW.lastT = t;
-  if (inside) { SW.out = false; SW.armed = true; SW.slowT = 0; return; }       // inside the ring: pure steering, re-armed
-  SW.out = true;
-  if (P.length < 2) return;
-  const a = P[0], dx = x - a[1], dy = y - a[2], dt = (t - a[0]) / 1000, d = Math.sqrt(dx * dx + dy * dy), vel = dt > 0 ? d / dt : 0;
-  if (!SW.armed) {                                                            // spent: wait for a real pause outside
-    if (vel < SW.RE) { SW.slowT += Math.max(0, t - prevT); if (SW.slowT >= SW.REt) SW.armed = true; } else SW.slowT = 0;
-    return;
-  }
-  if (d >= SW.D && vel >= SW.V && tryDash(dx, dy)) {
-    SW.n++; SW.gDash++; SW.armed = false; SW.slowT = 0; G.swipeDash = (G.swipeDash | 0) + 1;
-    SW.log.push({ t: Math.round(t), g: SW.gest, v: Math.round(vel) }); if (SW.log.length > 60) SW.log.shift();
+  P.push([t, x, y, inside ? 1 : 0]);
+  while (P.length > 2 && t - P[0][0] > 400) P.shift();
+  // speed over the last VF ms (or since the oldest kept sample)
+  const v = recentSpeed(P, SW.VF).v;
+  if (v >= SW.V) { if (SW.fastT0 < 0) { SW.fastT0 = t; SW.fastIn = SW.lastIn || inside; } else if (inside) SW.fastIn = true; }
+  else if (v < SW.V * 0.5) { SW.fastT0 = -1; SW.fastIn = false; }   // hysteresis: a turn inside a fast drag does not start a new burst
+  SW.lastIn = inside;
+}
+// the lift: the one place a dash can fire
+function swipeRelease(vx, vy, x, y, t) {
+  SW.ups++;
+  if (SW.gDash) return false;
+  const P = SW.pts;
+  if (!P.length) return false;
+  let lp = P[P.length - 1];
+  if (Math.abs(lp[1] - x) > 0.5 || Math.abs(lp[2] - y) > 0.5) { swipeCheck(vx, vy, x, y, t); lp = P[P.length - 1]; }   // the lift moved: one more sample
+  // the motion is measured up to the last finger sample; the lift must follow it closely (a rest, then a lift = no flick)
+  const te = lp[0], rest = t - te;
+  const ox = vx - input.sx, oy = vy - input.sy, R = stickR(), outside = ox * ox + oy * oy > R * R;
+  const rs = recentSpeed(P, SW.WIN), dx = rs.dx, dy = rs.dy, d = rs.d, vel = rs.v;
+  const burst = SW.fastT0 >= 0 ? te - SW.fastT0 : -1;
+  const pass = outside && rest <= SW.REST && d >= SW.D && vel >= SW.V && burst >= 0 && (burst <= SW.BURST || SW.fastIn);
+  SW.last = { t: Math.round(t), rest: Math.round(rest), out: outside, d: Math.round(d), v: Math.round(vel), burst: Math.round(burst), fromIn: SW.fastIn, pass: pass };
+  if (pass && tryDash(dx, dy)) {
+    SW.n++; SW.gDash++; G.swipeDash = (G.swipeDash | 0) + 1;
+    SW.log.push({ t: Math.round(t), g: SW.gest, v: Math.round(vel), b: Math.round(burst) }); if (SW.log.length > 60) SW.log.shift();
     swipeFx(x, y, dx / d, dy / d);
+    return true;
   }
+  return false;
 }
 function swipeFx(x, y, ux, uy) {
   const box = document.getElementById('jfx'); if (!box) return;
@@ -81,7 +110,10 @@ function swipeFx(x, y, ux, uy) {
   setTimeout(function () { r.remove(); e.remove(); }, 400);
 }
 function onUp(e) {
-  if (e.pointerId === input.stickId) { input.stickId = -1; input.kx = 0; input.ky = 0; SW.armed = true; SW.out = false; }
+  if (e.pointerId !== input.stickId) return;
+  // a real lift judges the flick; a cancelled touch (system gesture, palm) never dashes
+  if (e.type === 'pointerup' && G.state === ST_RUN) { const p = toView(e); swipeRelease(p[0], p[1], e.clientX, e.clientY, evT(e)); }
+  input.stickId = -1; input.kx = 0; input.ky = 0;
 }
 function stickVector() {
   let mx = 0, my = 0;
@@ -192,7 +224,10 @@ window.__ff = {
   dropLoot: dropLoot, spawnGoblin: spawnGoblin, raidWarn: raidWarn, unlocks: function () { return UNLOCKS.map(function (u) { return { id: u.id, cur: u.cur(), need: u.need, ready: !!u.ready, unl: MS.unl[u.id] | 0 }; }); },
   stats: function () { return G.stats; }, dmg: function () { return G.dmg; }, tripleP: runTripleChance, worldToScreen: function (x, y) { return worldToScreen(x, y, [0, 0]); },
   KEEP: KEEP, FT: FT, SAY: SAY, keeperJoin: keeperJoin, keeperFree: keeperFree, oreHave: oreHave, compSay: compSay, keeperBind: keeperBind, torchLight: torchLight, inLight: inLight,
+  BF: BF, BUFF_DEFS: BUFF_DEFS, BUFF_BY: BUFF_BY, buffList: buffList, buffChips: buffChips, bodyOn: bodyOn, buffNumTint: buffNumTint, fountainUse: fountainUse,
   ASK: ASK, askOpen: askOpen, askAnswer: askAnswer, askHold: askHold, askHealSave: askHealSave, PARTY: PARTY, compTaunt: compTaunt, partyScout: partyScout, gearGet: gearGet, gearEquip: gearEquip, lootGet: lootGet, CLS: CLS, clsOpen: clsOpen, clsPick: clsPick, evolveTo: evolveTo, heroDmgMult: heroDmgMult, spawnEnemy: spawnEnemy, hurtHero: hurtHero, ST_CLASS: ST_CLASS,
   tune: function (code) { return eval(code); },   // balance runs (tests/r10c_sim.js) adjust numbers in place
   god: function (on) { H.mhp = on ? 1e6 : H.def.hp; H.hp = H.mhp; },
 };
+Object.defineProperty(window.__ff, 'BUFFS', { get: buffList });   // R12: the effect table, read by automatic QA
+

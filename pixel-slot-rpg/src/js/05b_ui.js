@@ -224,7 +224,7 @@ function renderPause() {
     if (hid) h += '<div style="color:#9a93a8">아직 만나지 않은 것 ' + hid + '개 · 처음 만나면 여기에 추가됩니다</div>';
     h += '</div><button class="btn gold" data-a="pback">닫기</button></div>';
   } else {
-    h = '<div class="pmenu panel"><div class="h1">일시정지</div><button class="btn gold" data-a="pcont">계속</button><button class="btn line" data-a="pguide">가이드 · 용어집</button><button class="btn line" data-a="pforge">주조장으로</button><div class="cap">주조장으로 가면 이번 출정은 쓰러진 것으로 정산됩니다</div></div>';
+    h = '<div class="pmenu panel"><div class="h1">일시정지</div>' + buffPauseHtml() + '<button class="btn gold" data-a="pcont">계속</button><button class="btn line" data-a="pguide">가이드 · 용어집</button><button class="btn line" data-a="pforge">주조장으로</button><div class="cap">주조장으로 가면 이번 출정은 쓰러진 것으로 정산됩니다</div></div>';
   }
   $('pause').innerHTML = h;
 }
@@ -606,7 +606,7 @@ function syncR9() {
     if (!p) { if (el._on) { el._on = false; el.style.display = 'none'; } continue; }
     if (R9U.pk[i] !== p.label) { R9U.pk[i] = p.label; el.textContent = p.label; }
     worldToScreen(p.x, p.y - 14, _ws);
-    const py = Math.max(96, _ws[1]), mmB = $('mm').getBoundingClientRect(), phw = (el.offsetWidth || 80) / 2 + 4;
+    const py = Math.max(96, buffRowBottom() + 24, _ws[1]), mmB = $('mm').getBoundingClientRect(), phw = (el.offsetWidth || 80) / 2 + 4;
     const px = clamp(_ws[0], phw, window.innerWidth - phw - (py - 4 < mmB.bottom ? window.innerWidth - mmB.left + 4 : 0));   // R10-3: never over the minimap either
     const tr = 'translate(' + Math.round(px) + 'px,' + Math.round(py) + 'px) translate(-50%,-100%)';   // R10-2: never over the HUD
     if (R9U.px[i] !== tr) { R9U.px[i] = tr; el.style.transform = tr; }
@@ -678,7 +678,7 @@ function bubAvoid() {
 const ARW = { k: ['', '', '', ''], tr: ['', '', '', ''] };
 function syncArrows(run) {
   const box = $('arw'), els = box.children, sp = $('slotp').getBoundingClientRect();
-  const x0 = 26, x1 = window.innerWidth - 26, y0 = 70, y1 = sp.top - 22, cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+  const x0 = 26, x1 = window.innerWidth - 26, y0 = Math.max(70, buffRowBottom() + 24), y1 = sp.top - 22, cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
   let n = 0;
   for (let i = 0; i < ENEMIES.length && n < 4 && run && !TF.on; i++) {
     const e = ENEMIES[i];
@@ -698,6 +698,7 @@ function syncArrows(run) {
     }
     const k = cls + '|' + txt + '|' + (inside ? 1 : 0);
     if (ARW.k[n - 1] !== k) { ARW.k[n - 1] = k; el.className = cls + (inside ? ' in' : ''); el.children[1].textContent = txt; }
+    if (inside) ty = Math.max(ty, y0);                      // R12: never over the effect chips
     const tr = 'translate(' + Math.round(tx) + 'px,' + Math.round(ty) + 'px) translate(-50%,-50%)';
     if (ARW.tr[n - 1] !== tr + rot) { ARW.tr[n - 1] = tr + rot; el.style.transform = tr; el.children[0].style.transform = rot; }
     if (!el._on) { el._on = true; el.style.display = 'flex'; }
@@ -717,6 +718,7 @@ function syncArrows(run) {
       }
       const k = cls + '|' + txt + '|' + (inside ? 1 : 0);
       if (ARW.k[n - 1] !== k) { ARW.k[n - 1] = k; el.className = cls + (inside ? ' in' : ''); el.children[1].textContent = inside ? txt + ' ▲' : txt; }
+      if (inside) ty = Math.max(ty, y0);
       const tr = 'translate(' + Math.round(tx) + 'px,' + Math.round(ty) + 'px) translate(-50%,-50%)';
       if (ARW.tr[n - 1] !== tr + rot) { ARW.tr[n - 1] = tr + rot; el.style.transform = tr; el.children[0].style.transform = rot; }
       if (!el._on) { el._on = true; el.style.display = 'flex'; }

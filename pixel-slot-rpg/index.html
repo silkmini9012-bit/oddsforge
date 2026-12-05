@@ -411,6 +411,46 @@ body.focus #c{filter:saturate(.25) brightness(.65);transition:filter .12s}
 #op button.fk{flex:1 1 140px;max-width:49%;font-size:11.5px;line-height:1.25;padding:4px 7px;border-color:#7dffb0;color:#dfffe9;background:linear-gradient(#173a28,#0d2418)}
 #op button.red{border-color:#ff6b6b;color:#ffd7d7;background:linear-gradient(#4a1418,#2e0c0f)}
 #hud.wide #tut,#hud.wide #hint{right:92px}
+
+/* R12: effect chips (under the HP bar and the wave line), pickup popups / fly-ins, slot x2 */
+#bfc{position:absolute;left:54px;top:calc(56px + var(--sat));display:flex;gap:4px;pointer-events:none;z-index:2}
+.bc{display:none;position:relative;align-items:center;gap:2px;height:19px;padding:0 5px 1px 3px;border-radius:6px;background:rgba(11,10,15,.84);border:1.5px solid var(--bc,#8a7f99);font-size:10px;font-weight:900;color:#f2e8d5;white-space:nowrap;box-sizing:border-box;line-height:1}
+.bc.on{display:flex}
+.bc b{color:var(--bc,#f2e8d5)}
+.bc em{font-style:normal;color:#fff;margin-left:1px}
+.bc s{position:absolute;left:3px;right:3px;bottom:1px;height:1.5px;background:rgba(255,255,255,.14);border-radius:1px;overflow:hidden;text-decoration:none}
+.bc s u{display:block;height:100%;width:0;background:var(--bc,#fff);text-decoration:none}
+.bc.wv s,.bc.nt s,.bc.more s{display:none}
+.bc.de{border-color:#ff4d5e;box-shadow:0 0 6px rgba(255,77,94,.6)}
+.bc.idle{opacity:.45}
+.bc.wait{opacity:.3}
+.bc.pop{animation:bcpop .3s ease-out}
+.bc.bl{animation:bcbl .5s steps(2) infinite}
+.bc.out{opacity:0;transition:opacity .2s}
+.bc.more{padding:0 6px;color:#c9c0d6}
+.bc .spr{flex:none}
+@keyframes bcpop{0%{transform:scale(.6)}60%{transform:scale(1.18)}100%{transform:scale(1)}}
+@keyframes bcbl{50%{opacity:.35}}
+#bff{position:absolute;inset:0;pointer-events:none;z-index:6;overflow:hidden}
+.bfly{position:absolute;left:0;top:0;filter:drop-shadow(0 0 4px rgba(255,255,255,.9))}
+.bpop{position:absolute;left:0;top:0;font-size:18px;font-weight:900;white-space:nowrap;text-shadow:0 2px 0 #000,0 0 6px #000;transform-origin:center}
+.bend{position:absolute;left:0;top:0;font-size:10px;font-weight:900;white-space:nowrap;text-shadow:0 1px 0 #000,0 0 3px #000}
+#slotp.x2{animation:x2p 1.1s ease-in-out infinite}
+#slotp.x2::after{content:'슬롯 ×2';position:absolute;left:50%;top:-30px;transform:translateX(-50%);padding:1px 8px;border-radius:999px;background:#2a0d12;border:1.5px solid #ff5f6d;color:#ff8a94;font-size:11px;font-weight:900;pointer-events:none;white-space:nowrap}
+@keyframes x2p{0%,100%{box-shadow:inset 0 0 0 1px rgba(255,95,109,.35)}50%{box-shadow:inset 0 0 0 2px rgba(255,95,109,.9),0 -4px 16px rgba(255,95,109,.35)}}
+#app.tfon #bfc,#app.tfon #bff{visibility:hidden}
+/* R12: the pause list "내 효과" */
+.bfl{max-height:42vh;overflow-y:auto;text-align:left;margin:6px 0 10px;padding:6px 8px;border-radius:10px;background:rgba(11,10,15,.55);border:1px solid var(--ln)}
+.bfl .cap{font-size:13px;font-weight:900;color:var(--au);margin-bottom:2px}
+.bfl .sub{margin-top:6px;font-size:11px;font-weight:900;color:#a89bb5}
+.bfl .sub.de{color:#ff6b6b}
+.bfl .br{display:flex;align-items:center;gap:5px;padding:2px 0;font-size:12px}
+.bfl .br b{flex:none;font-weight:900}
+.bfl .br span{flex:1;color:#e9e3f2}
+.bfl .br em{flex:none;font-style:normal;color:#c9c0d6;font-size:11px}
+.bfl .br.de span{color:#ff8a8a}.bfl .br.de b{color:#ff6b6b!important}
+.bfl .br.p b{color:#ffd166}
+.bfl .none{font-size:11px;color:#8a7f99}
 </style>
 </head>
 <body>
@@ -427,6 +467,7 @@ body.focus #c{filter:saturate(.25) brightness(.65);transition:filter .12s}
     <div id="fdim"></div>
     <button id="pauseb" data-a="pause"><i></i><i></i></button>
     <div class="hp"><div class="hpbar" id="hpb"><i id="hpf"></i><u id="hps"></u><b id="hpt" class="num"></b></div><div class="wv num" id="wv"></div></div>
+    <div id="bfc"></div>
     <div class="tr"><div class="cur2"><div class="sl num" id="hsl"></div><div class="or num" id="hor"></div></div><div class="pw num" id="hpw"></div></div>
     <div class="boss" id="boss"><div class="t"><span>심연의 폭군</span><em id="enr"></em></div><div class="bar"><i id="bossf"></i></div></div>
     <div id="gl"></div>
@@ -440,6 +481,7 @@ body.focus #c{filter:saturate(.25) brightness(.65);transition:filter .12s}
     <div id="ask"><div class="who"><span class="mo"></span><b>등불지기</b></div><div class="q"></div><div class="bs"><button data-a="ask" data-v="0"><b></b><small></small></button><button data-a="ask" data-v="1"><b></b><small></small></button></div><div class="tm"><i></i></div></div>
     <div id="gearc"><div class="k"></div><div class="nm"></div><div class="rows"></div></div>
     <div id="jfx"></div>
+    <div id="bff"></div>
     <div id="slotp">
       <div id="sres"></div>
       <div id="mult" class="num"></div>
@@ -1059,7 +1101,7 @@ const FX = pool(48, function () { return { on: false, m: null, x: 0, y: 0, ang: 
 const RINGS = pool(32, function () { return { on: false, x: 0, y: 0, r0: 0, r1: 0, t: 0, dur: 0, col: 0, k: 0 }; });
 const BOLTS = pool(24, function () { return { on: false, x0: 0, y0: 0, x1: 0, y1: 0, t: 0 }; });
 const HAZ = pool(48, function () { return { on: false, x: 0, y: 0, t: 0, life: 0, tick: 0, dmg: 0 }; });
-const GHOSTS = pool(8, function () { return { on: false, x: 0, y: 0, m: null, fi: 0, flip: false, t: 0 }; });
+const GHOSTS = pool(8, function () { return { on: false, x: 0, y: 0, m: null, fi: 0, flip: false, t: 0, a: 1 }; });
 const SORT = new Array(80);
 let sortN = 0;
 
@@ -1084,7 +1126,7 @@ G.stats = newStats();
 const H = {
   x: 97, y: 200, cls: 'wanderer', def: CLASSES.wanderer, hp: 100, mhp: 100, shield: 0, face: 1, dir: 0, moving: false,
   st: H_IDLE, at: 0, atkCd: 0, atkAng: 0, struck: false, iT: 0, flash: 0, dashT: 0, dashCd: 0, dx: 1, dy: 0,
-  ghostT: 0, fireT: 0, starT: 0, skullT: 0, swings: 0, buffDmgT: 0, buffCritT: 0, rushT: 0, magnetT: 0, absorbT: 0,
+  ghostT: 0, fireT: 0, starT: 0, skullT: 0, swings: 0, magnetT: 0, absorbT: 0,
   charges: 0, evolved: false, auras: [], auraLv: new Int8Array(6), auraT: new Float32Array(6), auraPh: 0,
   cores: new Int8Array(8), mvx: 0, mvy: 0, counts: new Int16Array(8)
 };
@@ -1134,10 +1176,11 @@ function burst(x, y, n, cols, spd, life) {
   }
 }
 function num(x, y, val, col, sc) {
-  const n = grab(NUMS); if (!n) return;
-  n.x = x + rnd(-3, 3); n.y = y; n.vy = -24; n.t = 0; n.s = (col === 'g' ? '+' : '') + Math.max(0, Math.round(val)); n.col = col === 'g' ? 'w' : col; n.sc = sc || 1;
+  const n = grab(NUMS); if (!n) return null;
+  n.x = x + rnd(-3, 3); n.y = y; n.vy = -24; n.t = 0; n.s = (col === 'g' ? '+' : '') + Math.max(0, Math.round(val)); n.col = col === 'g' ? 'w' : col; n.sc = sc || 1; n.tri = -1;
+  return n;
 }
-function numS(x, y, s, col) { const n = grab(NUMS); if (!n) return; n.x = x; n.y = y; n.vy = -26; n.t = 0; n.s = s; n.col = col; n.sc = 1; }
+function numS(x, y, s, col) { const n = grab(NUMS); if (!n) return; n.x = x; n.y = y; n.vy = -26; n.t = 0; n.s = s; n.col = col; n.sc = 1; n.tri = -1; }
 function fx(name, x, y, ang, sc, flip, follow) {
   const f = grab(FX); if (!f) return;
   f.m = M[name]; f.x = x; f.y = y; f.ang = ang || 0; f.sc = sc || 1; f.t = 0; f.flip = !!flip; f.follow = !!follow;
@@ -1168,11 +1211,10 @@ function flash(col, a) { G.flash = Math.max(G.flash, a || 0.25); G.flashCol = co
 
 /* ---------------- hero stats ---------------- */
 function heroDmgMult() {
-  return metaDmgMult() * (1 + 0.08 * H.cores[CO_ATK]) * (H.buffDmgT > 0 ? 1.2 : 1) * (H.rushT > 0 ? 2 : 1) * aiDmgMul() * rrDmg() * gearDmg();
+  return metaDmgMult() * (1 + 0.08 * H.cores[CO_ATK]) * aiDmgMul() * rrDmg() * gearDmg();
 }
-function critChance() { return 0.05 + 0.1 * H.cores[CO_CRIT] + (H.buffCritT > 0 ? 0.25 : 0) + lightCrit(); }
+function critChance() { return 0.05 + 0.1 * H.cores[CO_CRIT] + lightCrit(); }
 function heroSpeed() { return H.def.spd * (1 + 0.15 * H.cores[CO_SWIFT]) * aiSpdMul() * rrSpd(); }
-function enemyTimeScale() { return H.rushT > 0 ? 0.6 : 1; }
 
 const BOSS_ENRAGE_T = 45, BOSS_POW_EXP = 0.15, BOSS_REST_HEAL = 0.05;
 // R6: the tyrant's HP follows forge combat power, so a strong forge cannot burst it in seconds
@@ -1198,7 +1240,7 @@ function resetRun() {
   clearPool(MINIONS);
   H.x = 97; H.y = 200; H.cls = 'wanderer'; H.def = CLASSES.wanderer; H.mhp = H.def.hp; H.hp = H.mhp; H.shield = 0;
   H.face = 1; H.dir = 0; H.st = H_IDLE; H.at = 0; H.atkCd = 0.4; H.iT = 0; H.flash = 0; H.dashT = 0; H.dashCd = 0; H.lastDash = -9;
-  H.buffDmgT = 0; H.buffCritT = 0; H.rushT = 0; H.magnetT = 0; H.absorbT = 0; H.charges = 0; H.evolved = false; H.guardT = 0;
+  H.magnetT = 0; H.absorbT = 0; H.charges = 0; H.evolved = false; H.guardT = 0;
   H.auras.length = 0; H.auraLv.fill(0); H.auraT.fill(0); H.cores.fill(0); H.counts.fill(0); H.swings = 0; H.starT = 0; H.skullT = 0;
   SLOT.spinning = false; SLOT.killC = 0; SLOT.pity = 0; SLOT.combo = 0; SLOT.resolveT = 0; SLOT.glow = 0; SLOT.lastLabel = '';
   SLOT.gauge = 0; SLOT.mult = 1; SLOT.bank = 0; SLOT.forceSym = -1; SLOT.forced = 0; SLOT.near = false;
@@ -1222,6 +1264,7 @@ function resetRun() {
   tutStart();
   aiReset(); tfReset(); tfQueueMeta(); G.hitN = 0;
   keeperStart();                                  // R11: alone at first; the cage / the reunion
+  buffReset();                                    // R12: the effect chips start empty
 }
 
 function rollSym() {
@@ -1310,9 +1353,15 @@ function damageEnemy(e, dmg, crit, kx, ky, melee) {
   e.kx += kx * kb; e.ky += ky * kb;
   const hy = e.y - e.def.h * 0.6;
   // number hierarchy: slot damage = big gold, basic attack = small grey
-  if (DSRC === 1) { num(e.x, hy - 4, dmg, crit ? 'o' : 'y', 2); if (crit) burst(e.x, hy, 6, [C.YL, C.CR, C.OR], 60, 0.35); }
-  else if (DSRC === 0) { num(e.x, hy, dmg, 'd', 1); fx('fx_spark', e.x + rnd(-2, 2), hy + rnd(-2, 2)); }
-  else { num(e.x, hy, dmg, crit ? 'y' : 'w', 1); if (crit) fx('fx_spark', e.x, hy, 0, 1.5); }
+  let nn = null;
+  if (DSRC === 1) { nn = num(e.x, hy - 4, dmg, crit ? 'o' : 'y', 2); if (crit) burst(e.x, hy, 6, [C.YL, C.CR, C.OR], 60, 0.35); }
+  else if (DSRC === 0) { nn = num(e.x, hy, dmg, 'd', 1); fx('fx_spark', e.x + rnd(-2, 2), hy + rnd(-2, 2)); }
+  else { nn = num(e.x, hy, dmg, crit ? 'y' : 'w', 1); if (crit) fx('fx_spark', e.x, hy, 0, 1.5); }
+  if (nn && DSRC !== 3) {   // R12: a buff that really raised this hit tints it (its colour, x1.15, a small up-triangle); a crit in the light = gold "!"
+    const bd = buffNumTint(DSRC);
+    if (bd) { nn.col = bd.num; nn.sc *= 1.15; nn.tri = bd.ci; }
+    if (crit && BUFF_BY.light.on()) { nn.col = 'y'; nn.s += '!'; }
+  }
   if (melee && H.cls === 'reaper') healHero(dmg * 0.15, false);
   if (e.hp <= 0) killEnemy(e);
   else if (e.def.boss) metaOnBossHit(e);
@@ -1375,7 +1424,7 @@ function hurtHero(dmg, src, fx_, fy_) {
   }
   if (H.st !== H_ATK) { H.st = H_HURT; H.at = 0; }
   shake(0.35); sfx('hurt');
-  if (dmg >= 1) num(H.x, H.y - 20, dmg, 'r', 1);
+  if (dmg >= 1) { if (cursed()) num(H.x, H.y - 22, dmg, 'p', 1.6); else num(H.x, H.y - 20, dmg, 'r', 1); }   // R12: cursed = violet and big
   if (H.cls === 'warden' && src && src.on) {
     const dx = src.x - H.x, dy = src.y - H.y, l = Math.sqrt(dx * dx + dy * dy) || 1;
     damageEnemy(src, orig * 0.6 * heroDmgMult(), false, dx / l * 80, dy / l * 80, false);
@@ -1408,14 +1457,15 @@ function heroStrike() {
   const half = arc * Math.PI / 360;
   let any = false, anyCrit = false, kills0 = G.kills;
   // visible tier: one smear per hit fanned across the arc, gold (T3) / violet (T5) outer layer
-  const sc = range / 16, n = Math.min(B.hits, 5);
+  const sc = range / 16 * (bodyOn('atk') ? 1.15 : 1), n = Math.min(B.hits, 5);   // R12: the attack buff = a 15% bigger smear (visual only)
   for (let k = 0; k < n; k++) {
     const off = n > 1 ? (k / (n - 1) - 0.5) * Math.min(half * 1.2, 1.6) : 0;
     fx(d.fx, cx, cy, H.atkAng + off, sc * (1 - k * 0.04), k & 1, true);
   }
+  buffSwing(d.fx, cx, cy, H.atkAng, sc / 1.15);   // R12: orange overlay + 2-3 embers while the attack buff is on
   if (T >= 3) fx(T >= 5 ? 'fx_smear_p' : 'fx_smear_y', cx, cy, H.atkAng, sc * 1.15, false, true);
   if (T >= 4) fx('fx_smear_y', cx, cy, H.atkAng + Math.PI, sc, true, true);
-  if (T >= 3) { ring(cx, H.y - 3, 4, 20 + (T - 3) * 8, 0.25, B.col, 0); const gh = grab(GHOSTS); if (gh) { const m = heroMeta(); gh.x = H.x - Math.cos(H.atkAng) * 4; gh.y = H.y; gh.m = m; gh.fi = animFrame(m, H.at); gh.flip = H.face < 0; gh.t = 0; } }
+  if (T >= 3) { ring(cx, H.y - 3, 4, 20 + (T - 3) * 8, 0.25, B.col, 0); const gh = grab(GHOSTS); if (gh) { const m = heroMeta(); gh.x = H.x - Math.cos(H.atkAng) * 4; gh.y = H.y; gh.m = m; gh.fi = animFrame(m, H.at); gh.flip = H.face < 0; gh.t = 0; gh.a = 1; } }
   if (T >= 3) for (let k = 0; k < 4; k++) particle(H.x + rnd(-5, 5), H.y, rnd(-30, 30), rnd(-20, -5), 60, 0.3, C.P2, 1); // ground scuff
   sfx('swing');
   H.swings++;
@@ -1491,9 +1541,6 @@ function tryDash(sx, sy) {
 function updateHero(dt) {
   if (H.iT > 0) H.iT -= dt;
   if (H.flash > 0) H.flash -= dt;
-  if (H.buffDmgT > 0) H.buffDmgT -= dt;
-  if (H.buffCritT > 0) H.buffCritT -= dt;
-  if (H.rushT > 0) H.rushT -= dt;
   if (H.magnetT > 0) H.magnetT -= dt;
   if (H.absorbT > 0) H.absorbT -= dt;
   H.at += dt;
@@ -1517,7 +1564,7 @@ function updateHero(dt) {
     if (H.ghostT <= 0) {
       H.ghostT = 0.03;
       const gh = grab(GHOSTS);
-      if (gh) { const m = heroMeta(); gh.x = H.x; gh.y = H.y; gh.m = m; gh.fi = animFrame(m, H.at); gh.flip = H.face < 0 && H.dir === 0; gh.t = 0; }
+      if (gh) { const m = heroMeta(); gh.x = H.x; gh.y = H.y; gh.m = m; gh.fi = animFrame(m, H.at); gh.flip = H.face < 0 && H.dir === 0; gh.t = 0; gh.a = 1; }
       else { for (let i = 0; i < GHOSTS.length; i++) if (GHOSTS[i].t > 0.15) GHOSTS[i].on = false; }
     }
     if (H.cores[CO_EMBER]) {
@@ -1710,14 +1757,13 @@ function shootEnemy(x, y, ang, spd, dmg, m) {
 
 function d0boss(e) { return e.def.boss || e === G.bossRef; }
 function updateEnemies(dtR) {
-  const ts = enemyTimeScale();
   let alive = 0;
   const slowField = H.cls === 'starseer';
   for (let i = 0; i < ENEMIES.length; i++) {
     const e = ENEMIES[i];
     if (!e.on) continue;
     if (e.flash > 0) e.flash -= dtR;
-    let dt = dtR * ts;
+    let dt = dtR;
     e.at += dt;
     if (e.st === E_DIE) {
       if (e.at >= animLen(e.m.death) + 0.25) { e.on = false; if (e === G.bossRef) G.bossRef = null; }
@@ -1844,7 +1890,7 @@ function updateBoss(e, dt, dx, dy, dist, sp) {
         let d = Math.max(BOSS_LAST * H.mhp, H.hp - BOSS_BRINK * H.mhp);   // to the brink: at most BOSS_BRINK of max HP is left (above the shield)
         const ab = Math.min(H.shield, d, BOSS_SHIELD * H.mhp); H.shield = 0; d -= ab;   // the shield breaks, soaking at most BOSS_SHIELD
         d = Math.min(d, Math.max(0, H.hp - H.mhp * 0.05));
-        if (d > 0) { H.hp -= d; H.flash = 0.12; num(H.x, H.y - 24, d, 'r', 2); G.lastHit = 'boss'; }
+        if (d > 0) { H.hp -= d; H.flash = 0.12; num(H.x, H.y - 24, d, cursed() ? 'p' : 'r', 2); G.lastHit = 'boss'; }
       }
     }
   }
@@ -1911,12 +1957,11 @@ function summon(e, n) {
 
 /* ---------------- projectiles, orbs, misc ---------------- */
 function updateProjectiles(dt) {
-  const ts = enemyTimeScale();
   for (let i = 0; i < PROJ.length; i++) {
     const p = PROJ[i];
     if (!p.on) continue;
     const enemy = p.k === 2;
-    const pdt = enemy ? dt * ts : dt;
+    const pdt = dt;
     p.t += pdt;
     if (p.k === 0) { // homing star
       const t = p.tgt;
@@ -2196,6 +2241,7 @@ function update(dt) {
   if (G.sres) G.sres.t += rdt;
   for (let i = G.cards.length - 1; i >= 0; i--) { G.cards[i].t += rdt; if (G.cards[i].t > 1.2) G.cards.splice(i, 1); }
   if (G.triBig) { G.triBig.t += dt; if (G.triBig.t > 1.4) G.triBig = null; }
+  if (G.state !== ST_RUN) buffUpdate(rdt);  // R12: effect chips / pickup fly-ins (real time); in a run: after the frame's logic, below
   if (G.spinPop > 0) G.spinPop -= dt;
   if (G.powerUpT > 0) G.powerUpT -= dt;
   if (G.lineT > 0) G.lineT -= dt;
@@ -2208,7 +2254,7 @@ function update(dt) {
   if (G.state === ST_CLASS) { clsUpdate(rdt); return; }
   askUpdate(rdt); gearTick(rdt);
   if (G.clsPend && G.state === ST_RUN && !TF.on && !EXPL.cur && !G.travel) { G.clsPend = false; if (clsOpen()) return; }
-  if (G.hitstop > 0) { G.hitstop -= dt; return; }
+  if (G.hitstop > 0) { G.hitstop -= dt; buffUpdate(rdt); return; }
   // RUN (G.ct = combat clock: the 30 s triple promise and boom gaps are measured in fighting time)
   G.ct += dt;
   tutUpdate(dt);
@@ -2220,6 +2266,7 @@ function update(dt) {
   updateHero(dt);
   worldUpdate(dt);
   keeperUpdate(dt, rdt);
+  buffTick(dt);                                   // R12: hero expressions (particles, faint afterimages)
   if (!(G.bonusT > 0)) updateEnemies(dt);
   updateMinions(dt);
   updateProjectiles(dt);
@@ -2233,6 +2280,7 @@ function update(dt) {
   if (G.triT > 0) G.triT -= dt;
   if (H.st === H_DEAD) { G.deadT += dt; if (G.deadT > 1.8) endRun(false); }
   if (G.victoryT > 0) { G.victoryT -= dt; if (G.victoryT <= 0) openDecide(); }
+  buffUpdate(rdt);                          // R12: after everything this frame switched on or off, so a chip never lags a frame
 }
 function updateSlotTitleFx(dt) { /* reserved for title idle animation timing */ }
 
@@ -2925,7 +2973,7 @@ function slotMul(sym) {
 const BASIC_K = 0.8;   // R10: the sword swing only chips; the slot does the real work
 function basicMult() {
   const T = bladeT();
-  return BASIC_K * Math.min(1.5, (1 + 0.1 * (T - 1)) * metaDmgMult() * (1 + 0.08 * H.cores[CO_ATK]) * (H.buffDmgT > 0 ? 1.2 : 1));
+  return BASIC_K * Math.min(1.5, (1 + 0.1 * (T - 1)) * metaDmgMult() * (1 + 0.08 * H.cores[CO_ATK]));
 }
 function gaugeAdd(n) {
   if (G.state !== ST_RUN && G.state !== ST_EVOLVE) return;
@@ -3148,13 +3196,14 @@ function reelEffect(sym, kind, f, tg) {
   } else if (sym === S_SHIELD) {
     H.shield = Math.min(H.mhp * 0.6, H.shield + H.mhp * 0.3); ring(H.x, H.y - 6, 4, 72, 0.4, C.B3, 0); ring(H.x, H.y - 6, 4, 60, 0.35, C.B2, 2);
     areaDamage(H.x, H.y - 6, 72, 1.5 * U * SM, 160, false); sfx('nova'); shake(0.25);
-  } else if (sym === S_SKULL) { summonMinions(5, 9); G.healKillT = 8; }
+  } else if (sym === S_SKULL) { summonMinions(5, 9); G.healKillT = 8; buffFrom('slot'); }
   else if (sym === S_STAR) { addMult(1.5); sfx('buff'); }
   else if (sym === S_COIN) { goldGain(Math.round(10 * G.wave * f)); if (Math.random() < 0.35) dropLoot(H.x + rnd(-14, 14), H.y - 4, 0, 'treasure'); sfx('coin'); }
   else { SLOT.bank = Math.min(5, SLOT.bank + 3); checkBank(); sfx('buff'); }
 }
 function tripleEffect(a, p) {
   const U = unitU(), SM = slotMul(a) * p;
+  buffFrom('slot');   // R12: a chip this triple starts flies in from the reels
   // full-screen event: white flash 0.08 s, slow motion 0.3x 0.5 s, 6px shake, zoom 1.06, thud + arpeggio
   flash(C.CR, 0.35); G.flashFull = true; G.slowT = Math.max(G.slowT, 0.7); shake(1); G.zoomT = 0.5;
   sfx('thud'); sfx('tri' + a);
@@ -3171,7 +3220,7 @@ function tripleEffect(a, p) {
   } else if (a === S_STAR) {
     explain('fever');
     G.feverT = 8 + (G.mythic >= 0 && MYTHICS[G.mythic].id === 'starfall' ? 2 : 0); G.feverAcc = 0.5; G.stats.fevers++;
-    H.rushT = 0; musicSet(true, true);
+    musicSet(true, true);
   } else if (a === S_COIN) {
     goldGain(50 * G.wave);
     for (let k = 0; k < 14; k++) orb(0, H.x + rnd(-24, 24), H.y - 6 + rnd(-10, 10), Math.max(1, G.wave), 0);
@@ -3498,7 +3547,7 @@ function updateEvent(dt) {
 // practice enemies -> how to read the slot -> clear the practice enemies -> wave 1. Enemies do no damage meanwhile.
 const TUT_STEPS = [
   '화면을 드래그하면 그쪽으로 걸어갑니다. 움직여 보세요',
-  '손가락을 링 밖으로 빠르게 튕기면 회피합니다. 한 번 해 보세요',
+  '링 밖으로 빠르게 튕기면서 손을 떼면 회피합니다. 한 번 해 보세요',
   '게이지가 찼습니다! 아래 빛나는 [돌리기]를 누르세요',
   '연습 적을 모두 쓰러뜨리세요 · 게이지가 차면 또 돌리세요',
 ];
@@ -4377,7 +4426,7 @@ function altarOffer(o, i) {
   }
   o.used = true;
   H.hp = Math.max(1, H.hp - H.mhp * 0.25);
-  if (wroll() < 0.7) { G.altarT = 3 * WAVE_T; o.res = 'blood_win'; banner('제단이 응답했다', 'r', '성공(70%) · 3웨이브 동안 슬롯 피해 2배', 'w', 1.8, 'icon_heart', 4); }
+  if (wroll() < 0.7) { G.altarT = 3 * WAVE_T; o.res = 'blood_win'; buffFrom(o.x, o.y); banner('제단이 응답했다', 'r', '성공(70%) · 3웨이브 동안 슬롯 피해 2배', 'w', 1.0, 'icon_heart', 4); }   // R12: a chip appears → 1.0 s banner
   else { o.res = 'blood_lose'; banner('제단이 침묵했다', 'd', '실패(30%) · 체력만 잃었습니다', 'w', 1.8, 'icon_heart', 4); }
   flash(C.R2, 0.3); shake(0.4); sfx('hurt'); ring(o.x, o.y - 6, 4, 40, 0.5, C.R3, 0);
   burst(o.x, o.y - 8, 16, [C.R2, C.R3, C.OR], 60, 0.6);
@@ -4438,10 +4487,10 @@ function torchOutcome() {
     banner('매복!', 'r', '확률 30% · 모두 쓰러뜨리면 등급 상자', 'w', 1.8, 'icon_kills', 4); sfx('boss'); shake(0.45); flash(C.R2, 0.25);
   } else {
     WD.torchRes = 'curse';
-    G.curseW = G.wave + 2;
+    G.curseW = G.wave + 2; buffFrom(cx, cy);
     const free = RRELICS.filter(function (x) { return !G.rr[x.id]; });
-    if (free.length) { const rel = free[rndi(0, free.length - 1)]; G.rr[rel.id] = 1; powerBump(); banner('저주와 유물', 'p', '확률 20% · ' + rel.n + '(' + rel.d + ') · 3웨이브 동안 받는 피해 +25%', 'w', 2, 'icon_mom', 4); }
-    else { addSouls(40); banner('저주와 유물', 'p', '확률 20% · 영혼 +40 · 3웨이브 동안 받는 피해 +25%', 'w', 2, 'icon_mom', 4); }
+    if (free.length) { const rel = free[rndi(0, free.length - 1)]; G.rr[rel.id] = 1; powerBump(); banner('저주와 유물', 'p', '확률 20% · ' + rel.n + '(' + rel.d + ') · 3웨이브 동안 받는 피해 +25%', 'w', 1.0, 'icon_mom', 4); }
+    else { addSouls(40); banner('저주와 유물', 'p', '확률 20% · 영혼 +40 · 3웨이브 동안 받는 피해 +25%', 'w', 1.0, 'icon_mom', 4); }
     sfx('legend'); flash(C.V2, 0.3); ring(cx, cy - 6, 4, 50, 0.6, C.V2, 0);
   }
 }
@@ -4452,8 +4501,9 @@ function torchFail() {
 }
 function fountainUse(o) {
   o.used = true;
-  if (H.hp < H.mhp * 0.7) { H.hp = Math.min(H.mhp, H.hp + H.mhp * 0.3); banner('버프 샘', 'g', '체력 30% 회복', 'w', 1.4, 'icon_heart', 4); sfx('buff'); }
-  else { AI.buf.atk = 8; banner('버프 샘', 'c', '8초 동안 공격 +25%', 'w', 1.4, 'icon_atk', 4); sfx('buff'); }
+  // R12: the heal is a popup only (no chip); the attack buff is a chip → popup + fly-in, 1.0 s banner
+  if (H.hp < H.mhp * 0.7) { H.hp = Math.min(H.mhp, H.hp + H.mhp * 0.3); buffPopup(o.x, o.y, '체력 +30%', '#6ff2b0'); banner('버프 샘', 'g', '체력 30% 회복', 'w', 1.4, 'icon_heart', 4); sfx('buff'); }
+  else { AI.buf.atk = 8; buffFrom(o.x, o.y); banner('버프 샘', 'c', '8초 동안 공격 +25%', 'w', 1.0, 'icon_atk', 4); sfx('buff'); }
   ring(o.x, o.y - 2, 4, 30, 0.45, C.B3, 0);
 }
 function bonusEnter(o) {
@@ -4463,7 +4513,7 @@ function bonusEnter(o) {
   H.x = (BR.x0 + BR.x1) / 2; H.y = BR.y1 - 12; camSnap();
   for (let i = 0; i < 14; i++) { const g = Math.random() < 0.12 ? 4 : Math.random() < 0.35 ? 3 : Math.random() < 0.6 ? 2 : 1; const l = dropLoot(rnd(BR.x0 + 8, BR.x1 - 8), rnd(BR.y0 + 8, BR.y1 - 40), g, 'loot'); if (l) { l.vx = 0; l.vy = 0; } }
   dropLoot((BR.x0 + BR.x1) / 2, BR.y0 + 14, 3, 'chest');
-  banner('보너스 방', 'c', '30초 동안 전리품을 모으세요', 'w', 1.8, 'icon_gold', 4); sfx('legend'); flash(C.B3, 0.3);
+  banner('보너스 방', 'c', '30초 동안 전리품을 모으세요', 'w', 1.0, 'icon_gold', 4); sfx('legend'); flash(C.B3, 0.3);
 }
 function bonusExit() {
   G.bonusT = 0;
@@ -5342,7 +5392,6 @@ function drawKeeperFx() {
     v.globalAlpha = 0.8 * a; ringP(z.x, z.y, z.r, C.YL, 2, G.time * 30, true); v.globalAlpha = 1;
   }
   if (!COMP.on) return;
-  if (FT.cleanT > 0) ringP(H.x, H.y - 6, 14 + Math.sin(G.time * 6) * 1.5, C.CR, 2, -G.time * 50, true);
   const e = FT.icptE;
   if (e && liveFoe(e)) { const mx = Math.round(e.x + camX), my = Math.round(e.y - e.def.h - 5 + camY); rectP(mx - 2, my, 5, 1, C.B3); rectP(mx, my - 2, 1, 5, C.B3); }
   for (const b of ENEMIES) if (b.on && b.bound && b.stunT > 0) lineP(COMP.x, COMP.y - 10, b.x, b.y - b.def.h * 0.5, ((G.time * 10) | 0) & 1 ? C.YL : C.CR, true);
@@ -5470,6 +5519,7 @@ function drawEnemy(e) {
     const w = 20, f = Math.max(0, e.hp / e.mhp);
     rectP(e.x - w / 2 + camX, e.y - d.h - 6 + camY, w, 3, C.K);
     rectP(e.x - w / 2 + 1 + camX, e.y - d.h - 5 + camY, Math.round((w - 2) * f), 1, C.R3);
+    buffEnemyMark(Math.round(e.x + camX), Math.round(e.y - d.h - 10 + camY));   // R12: risky path = a small red up-triangle
     if (e.st === E_ATK && e.at < 3 / m.attack.fps) ringP(e.x + e.face * 10, e.y - 2, 22, C.R3, 1, G.time * 30, true);
   }
   if (d.boss && e.st === E_WIND) {
@@ -5482,7 +5532,7 @@ function drawHero() {
   // ghosts / afterimages
   for (let i = 0; i < GHOSTS.length; i++) {
     const g = GHOSTS[i]; if (!g.on) continue;
-    v.globalAlpha = 0.45 * (1 - g.t / 0.2);
+    v.globalAlpha = 0.45 * (g.a === undefined ? 1 : g.a) * (1 - g.t / 0.2);
     spr(g.m, g.fi, g.x, g.y, g.flip, true, true);
   }
   v.globalAlpha = 1;
@@ -5493,11 +5543,10 @@ function drawHero() {
   const blink = H.iT > 0 && H.dashT <= 0 && H.st !== H_DEAD && (((G.time * 16) | 0) & 1);
   const bobX = (H.st === H_RUN && H.dir === 0) ? Math.round(Math.sin(H.at * 12 * Math.PI / 3) * 1.5) * H.face : 0;
   drawGear(false);
+  if (!blink) buffDrawHero(m, flip, bobX);   // R12: white outline blink while invulnerable (철벽 / 보너스 방)
   if (!blink) sprA(m, H.at, H.x + bobX, H.y, flip, H.flash > 0 || (H.absorbT > 0 && (((G.time * 20) | 0) & 1)), true);
   if (!blink) drawGear(true);
   if (H.shield > 0 && H.st !== H_DEAD) ringP(H.x, H.y - 8, 12, C.B3, 2, G.time * 30, true);
-  if (H.guardT > 0 && H.st !== H_DEAD) { ringP(H.x, H.y - 8, 15, C.B3, 1, G.time * 60, true); ringP(H.x, H.y - 8, 17, C.CR, 3, -G.time * 40, true); }
-  if (H.rushT > 0 && Math.random() < 0.5) particle(H.x + rnd(-8, 8), H.y - rnd(0, 20), 0, -20, 0, 0.4, Math.random() < 0.5 ? C.YL : C.V2, 1);
   if (H.absorbT > 0) ringP(H.x, H.y - 8, 4 + H.absorbT * 30, C.V2, 1, G.time * 50, true);
 }
 
@@ -5604,6 +5653,7 @@ function drawWorld() {
     const pop = n.t < 0.017 ? -1 : 0;
     v.globalAlpha = n.t < 0.25 ? 1 : Math.max(0, 1 - (n.t - 0.25) / 0.25);
     text(n.s, n.x + camX, n.y + camY + pop, n.col, 1, n.sc || 1);
+    if (n.tri >= 0) numTri(Math.round(n.x + camX + textW(n.s, n.sc || 1) / 2 + 4), Math.round(n.y + camY + pop - 2), n.tri);
     v.globalAlpha = 1;
   }
   // absorb combo counter over the hero
@@ -5611,11 +5661,7 @@ function drawWorld() {
   // vignette + tints
   v.drawImage(vignCv, 0, ARENA_TOP);
   drawEdge();
-  if (H.rushT > 0) {
-    v.globalAlpha = 0.16 + 0.05 * Math.sin(G.time * 10);
-    v.fillStyle = PAL[C.V1]; v.fillRect(0, ARENA_TOP, VW, ARENA_BOT - ARENA_TOP);
-    v.globalAlpha = 1;
-  }
+  buffDrawScreen();   // R12: the faint violet curse vignette
   if (G.lineT > 0) { rectP(0, Math.round(H.y - 8 + camY), VW, 1, C.CR); rectP(0, Math.round(H.y - 6 + camY), VW, 1, C.YL); }
   if (H.hp > 0 && H.hp < H.mhp * 0.25 && (((G.time * 3) | 0) & 1)) { v.globalAlpha = 0.12; v.fillStyle = PAL[C.R1]; v.fillRect(0, ARENA_TOP, VW, ARENA_BOT - ARENA_TOP); v.globalAlpha = 1; }
 }
@@ -5991,7 +6037,7 @@ function renderPause() {
     if (hid) h += '<div style="color:#9a93a8">아직 만나지 않은 것 ' + hid + '개 · 처음 만나면 여기에 추가됩니다</div>';
     h += '</div><button class="btn gold" data-a="pback">닫기</button></div>';
   } else {
-    h = '<div class="pmenu panel"><div class="h1">일시정지</div><button class="btn gold" data-a="pcont">계속</button><button class="btn line" data-a="pguide">가이드 · 용어집</button><button class="btn line" data-a="pforge">주조장으로</button><div class="cap">주조장으로 가면 이번 출정은 쓰러진 것으로 정산됩니다</div></div>';
+    h = '<div class="pmenu panel"><div class="h1">일시정지</div>' + buffPauseHtml() + '<button class="btn gold" data-a="pcont">계속</button><button class="btn line" data-a="pguide">가이드 · 용어집</button><button class="btn line" data-a="pforge">주조장으로</button><div class="cap">주조장으로 가면 이번 출정은 쓰러진 것으로 정산됩니다</div></div>';
   }
   $('pause').innerHTML = h;
 }
@@ -6373,7 +6419,7 @@ function syncR9() {
     if (!p) { if (el._on) { el._on = false; el.style.display = 'none'; } continue; }
     if (R9U.pk[i] !== p.label) { R9U.pk[i] = p.label; el.textContent = p.label; }
     worldToScreen(p.x, p.y - 14, _ws);
-    const py = Math.max(96, _ws[1]), mmB = $('mm').getBoundingClientRect(), phw = (el.offsetWidth || 80) / 2 + 4;
+    const py = Math.max(96, buffRowBottom() + 24, _ws[1]), mmB = $('mm').getBoundingClientRect(), phw = (el.offsetWidth || 80) / 2 + 4;
     const px = clamp(_ws[0], phw, window.innerWidth - phw - (py - 4 < mmB.bottom ? window.innerWidth - mmB.left + 4 : 0));   // R10-3: never over the minimap either
     const tr = 'translate(' + Math.round(px) + 'px,' + Math.round(py) + 'px) translate(-50%,-100%)';   // R10-2: never over the HUD
     if (R9U.px[i] !== tr) { R9U.px[i] = tr; el.style.transform = tr; }
@@ -6445,7 +6491,7 @@ function bubAvoid() {
 const ARW = { k: ['', '', '', ''], tr: ['', '', '', ''] };
 function syncArrows(run) {
   const box = $('arw'), els = box.children, sp = $('slotp').getBoundingClientRect();
-  const x0 = 26, x1 = window.innerWidth - 26, y0 = 70, y1 = sp.top - 22, cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+  const x0 = 26, x1 = window.innerWidth - 26, y0 = Math.max(70, buffRowBottom() + 24), y1 = sp.top - 22, cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
   let n = 0;
   for (let i = 0; i < ENEMIES.length && n < 4 && run && !TF.on; i++) {
     const e = ENEMIES[i];
@@ -6465,6 +6511,7 @@ function syncArrows(run) {
     }
     const k = cls + '|' + txt + '|' + (inside ? 1 : 0);
     if (ARW.k[n - 1] !== k) { ARW.k[n - 1] = k; el.className = cls + (inside ? ' in' : ''); el.children[1].textContent = txt; }
+    if (inside) ty = Math.max(ty, y0);                      // R12: never over the effect chips
     const tr = 'translate(' + Math.round(tx) + 'px,' + Math.round(ty) + 'px) translate(-50%,-50%)';
     if (ARW.tr[n - 1] !== tr + rot) { ARW.tr[n - 1] = tr + rot; el.style.transform = tr; el.children[0].style.transform = rot; }
     if (!el._on) { el._on = true; el.style.display = 'flex'; }
@@ -6484,6 +6531,7 @@ function syncArrows(run) {
       }
       const k = cls + '|' + txt + '|' + (inside ? 1 : 0);
       if (ARW.k[n - 1] !== k) { ARW.k[n - 1] = k; el.className = cls + (inside ? ' in' : ''); el.children[1].textContent = inside ? txt + ' ▲' : txt; }
+      if (inside) ty = Math.max(ty, y0);
       const tr = 'translate(' + Math.round(tx) + 'px,' + Math.round(ty) + 'px) translate(-50%,-50%)';
       if (ARW.tr[n - 1] !== tr + rot) { ARW.tr[n - 1] = tr + rot; el.style.transform = tr; el.children[0].style.transform = rot; }
       if (!el._on) { el._on = true; el.style.display = 'flex'; }
@@ -6603,6 +6651,335 @@ function renderClass() {
 }
 
 /* ================================================================
+   R12: ONE effect table. Every buff / debuff the player can have lives in BUFF_DEFS, and only this table is read
+   by the chip row (HUD), the pickup fly-in, the body expressions, the damage-number tint, the pause list and the
+   tests (window.__ff.BUFFS). A def only READS the game's existing state (AI.buf.atk, G.altarT, G.curseW ...):
+   nothing here changes a number of the balance.
+   fields:
+     id, ico (sprite), n (short name, chip), txt (value sentence: popup, pause list, "끝"), kind 'b' buff / 'd' debuff /
+     'p' run-permanent (pause list only), col (css), ci (palette, canvas), unit 's' seconds / 'w' waves / '' none,
+     on() effect is live, left() remaining (unit), total() full amount, body (hero expression id or ''),
+     src (damage sources whose numbers it really raises: 0 sword, 1 slot, 2 auras/mythic), num (font colour),
+     fly (a pickup: popup + fly-in + 1.0 s banner), avail() (optional: shown idle when the effect is near but off)
+   ================================================================ */
+const BUFF_DEFS = [
+  { id: 'atk', ico: 'icon_atk', n: '공격', txt: '공격 +25%', kind: 'b', col: '#ff9a3c', ci: C.OR, unit: 's', body: 'atk', src: [2], num: 'o', fly: true,
+    on: function () { return AI.buf.atk > 0; }, left: function () { return AI.buf.atk; }, total: function () { return 8; } },
+  { id: 'altar', ico: 'icon_heart', n: '슬롯×2', txt: '슬롯 피해 2배', kind: 'b', col: '#ff5f6d', ci: C.R3, unit: 'w', body: 'slot2', src: [1], num: 'r', fly: true,
+    on: function () { return G.altarT > 0; }, left: function () { return Math.max(1, Math.ceil(G.altarT / WAVE_T - 1e-6)); }, total: function () { return 3; } },
+  { id: 'fever', ico: 'icon_star', n: '피버', txt: '피버 · 자동 스핀', kind: 'b', col: '#ffd166', ci: C.YL, unit: 's', body: '', src: [], fly: true,
+    on: function () { return G.feverT > 0; }, left: function () { return G.feverT; }, total: function () { return 8 + (G.mythic >= 0 && MYTHICS[G.mythic].id === 'starfall' ? 2 : 0); } },
+  { id: 'guard', ico: 'icon_shield', n: '철벽', txt: '철벽 · 무적', kind: 'b', col: '#e9f4ff', ci: C.CR, unit: 's', body: 'inv', src: [], fly: true,
+    on: function () { return H.guardT > 0; }, left: function () { return H.guardT; }, total: function () { return 3; } },
+  { id: 'bonus', ico: 'icon_gold', n: '보너스', txt: '무적 · 전리품을 모으세요', kind: 'b', col: '#8ee6ff', ci: C.B3, unit: 's', body: 'inv', src: [], fly: true,
+    on: function () { return G.bonusT > 0; }, left: function () { return G.bonusT; }, total: function () { return 30; } },
+  { id: 'heal', ico: 'icon_heart', n: '회복', txt: '처치하면 체력 회복', kind: 'b', col: '#6ff2b0', ci: C.G3, unit: 's', body: 'heal', src: [], fly: true,
+    on: function () { return G.healKillT > 0; }, left: function () { return G.healKillT; }, total: function () { return 8; } },
+  { id: 'regen', ico: 'icon_heart', n: '재생', txt: '초당 체력 3% 회복', kind: 'b', col: '#6ff2b0', ci: C.G3, unit: 's', body: 'heal', src: [], fly: true,
+    on: function () { return AI.buf.regen > 0; }, left: function () { return AI.buf.regen; }, total: function () { return 8; } },
+  { id: 'spd', ico: 'icon_mom', n: '이속', txt: '이동 속도 +30%', kind: 'b', col: '#8ee6ff', ci: C.B3, unit: 's', body: '', src: [], fly: true,
+    on: function () { return AI.buf.speed > 0; }, left: function () { return AI.buf.speed; }, total: function () { return 8; } },
+  { id: 'light', ico: 'icon_star', n: '빛', txt: '공격 속도 ×1.5 · 치명 +15%', kind: 'b', col: '#ffe680', ci: C.YL, unit: 's', body: 'as', src: [0], num: 'y', fly: false,
+    on: function () { return inLight(); }, avail: function () { return !!(FT.zone && COMP.on); },
+    left: function () { return FT.zone ? FT.zone.t : 0; }, total: function () { return KEEP_LIGHT.life; } },
+  { id: 'clean', ico: 'icon_gem', n: '정화', txt: '저주를 걷어 냄', kind: 'b', col: '#f2e8d5', ci: C.CR, unit: 's', body: 'clean', src: [], fly: false,
+    on: function () { return FT.cleanT > 0 && COMP.on && !!G.curseW && G.wave <= G.curseW; }, left: function () { return FT.cleanT; }, total: function () { return 6; } },
+  { id: 'storm', ico: 'icon_atk', n: '폭풍', txt: '칼날 폭풍', kind: 'b', col: '#ffd166', ci: C.YL, unit: 's', body: '', src: [], fly: false,
+    on: function () { return G.stormT > 0; }, left: function () { return G.stormT; }, total: function () { return 2.4; } },
+  { id: 'chain', ico: 'icon_kills', n: '번개', txt: '처치하면 연쇄 번개', kind: 'b', col: '#6ff2b0', ci: C.G3, unit: 's', body: '', src: [], fly: false,
+    on: function () { return G.chainT > 0; }, left: function () { return G.chainT; }, total: function () { return 3; } },
+  { id: 'magnet', ico: 'icon_gold', n: '자석', txt: '구슬을 끌어당김', kind: 'b', col: '#ffd166', ci: C.YL, unit: 's', body: '', src: [], fly: false,
+    on: function () { return H.magnetT > 0; }, left: function () { return H.magnetT; }, total: function () { return 4; } },
+  // ---- debuffs ----
+  { id: 'curse', ico: 'icon_mom', n: '저주', txt: '받는 피해 +25%', kind: 'd', col: '#c77dff', ci: C.V2, unit: 'w', body: 'curse', src: [], fly: true,
+    on: function () { return cursed(); }, left: function () { return Math.max(0, G.curseW - G.wave + 1); }, total: function () { return 3; } },
+  { id: 'risk', ico: 'icon_kills', n: '위험', txt: '적 체력 +30%', kind: 'd', col: '#ff6b6b', ci: C.R3, unit: 'w', body: 'risk', src: [], fly: true,
+    on: function () { return G.riskT > 0; }, left: function () { return G.riskT; }, total: function () { return 3; } },
+  { id: 'dim', ico: 'icon_gem_off', n: '등불', txt: '동료 약화 · 슬롯을 돌리면 회복', kind: 'd', col: '#a89bb5', ci: C.L2, unit: '', body: '', src: [], fly: false,
+    on: function () { return COMP.on && G.state === ST_RUN && !G.travel && !keeperLit(); }, left: function () { return 0; }, total: function () { return 0; } },
+  // ---- run-permanent: the pause list only (rows() -> [[name, value]]) ----
+  { id: 'cores', kind: 'p', cap: '코어', rows: function () { const r = []; for (let i = 0; i < CORES.length; i++) if (H.cores[i] > 0) r.push([CORES[i].name + ' ×' + H.cores[i], CORES[i].l.join(' ')]); return r; } },
+  { id: 'relics', kind: 'p', cap: '이번 판 유물', rows: function () { return RRELICS.filter(function (x) { return G.rr && G.rr[x.id]; }).map(function (x) { return [x.n, x.d]; }); } },
+  { id: 'gear', kind: 'p', cap: '장비', rows: function () {
+    const r = [], g = G.gear; if (!g) return r;
+    if (g.w >= 3) r.push([GEAR_WN[g.w], '공격 ×' + GEAR_W[g.w]]);
+    if (g.a >= 3) r.push([GEAR_AN[g.a], '최대 체력 +' + GEAR_A[g.a] + ' · 받는 피해 -' + Math.round((1 - GEAR_T[g.a]) * 100) + '%']);
+    return r; } },
+  { id: 'class', kind: 'p', cap: '전직', rows: function () {
+    if (H.cls === 'wanderer' || !CLASS_LINES[H.cls]) return [];
+    const r = [[H.def.title, CLASS_LINES[H.cls].join(' · ')]];
+    const sy = CLASS_SYM[H.cls]; if (sy !== undefined) r.push([SYM_NAME_KO[sy] + ' 심볼', '슬롯 효과 ×1.3']);
+    return r; } },
+  { id: 'mythic', kind: 'p', cap: '신화 융합', rows: function () { return G.mythic >= 0 ? [[MYTHICS[G.mythic].n, MYTHICS[G.mythic].d]] : []; } },
+  { id: 'auras', kind: 'p', cap: '오라', rows: function () { return H.auras.map(function (k) { return [AB[k].name + (H.auraLv[k] > 1 ? ' ' + H.auraLv[k] + '단계' : ''), AB_DESC[k].join(' ')]; }); } },
+  { id: 'meta', kind: 'p', cap: '영구 강화', rows: function () {
+    const r = [], b = MS.relics || {};
+    if ((b.breath | 0) > 0) r.push(['마지막 숨결', '체력 25% 아래 공격 +' + Math.round((BREATH_DMG[b.breath] - 1) * 100) + '%' + (lastStand() ? ' · 지금 발동 중' : '')]);
+    if ((b.fate | 0) > 0) r.push(['운명의 손', RELICS[0].d[b.fate - 1] + (G.fateUsed ? ' · 이번 판 사용함' : '')]);
+    if ((MS.ward | 0) > 0) r.push(['수호 각인 ' + MS.ward + '단계', '받는 피해 -' + Math.round((1 - wardMul()) * 100) + '%']);
+    if (wakeLv() > 0) r.push(['각성 ' + wakeLv() + '단계', '슬롯 피해 +' + Math.round((wakeMul() - 1) * 100) + '%']);
+    r.push(['운명검 ' + bladeT() + '단계', '슬롯 피해 ×' + SLOT_BLADE[bladeT()]]);
+    return r; } },
+];
+const SYM_NAME_KO = ['검', '방패', '해골', '별', '금화'];
+const BUFF_BY = {}; for (const d of BUFF_DEFS) BUFF_BY[d.id] = d;
+const BODY_PRI = ['curse', 'inv', 'atk', 'as', 'heal', 'clean'];   // the hero shows at most 2, in this order
+const BUFF_FLY_RISE = 0.25, BUFF_FLY_GO = 0.35, BUFF_POP = 0.8, BUFF_FADE = 0.2, BUFF_END = 0.6;
+const BF = { st: {}, from: null, fly: [], pops: [], ends: [], dom: null, chips: [], body: [], seq: 0, log: [] };
+function buffReset() {
+  BF.st = {}; BF.from = null; BF.log.length = 0; BF.body.length = 0; BF.lastFly = null;
+  for (const f of BF.fly) f.el.remove(); BF.fly.length = 0;
+  for (const p of BF.pops) p.el.remove(); BF.pops.length = 0;
+  for (const e of BF.ends) e.el.remove(); BF.ends.length = 0;
+}
+function buffSec(d, left) { return d.unit === 'w' ? left * WAVE_T : d.unit === 's' ? left : 1e9; }
+// where the next pickup comes from: a world point (fountain, altar), or the slot panel ('slot')
+function buffFrom(x, y) { BF.from = { x: x, y: y, slot: x === 'slot', t: G.time }; }
+// a popup with no chip (the fountain's heal)
+function buffPopup(x, y, s, col) { buffPopEl(x, y, s, col); }
+function buffScreen(f, out) {
+  if (f && f.slot) { const r = $('reels').getBoundingClientRect(); out[0] = r.left + r.width / 2; out[1] = r.top + 6; return out; }
+  if (f) return worldToScreen(f.x, f.y - 14, out);
+  return worldToScreen(H.x, H.y - 22, out);
+}
+const _bw = [0, 0];
+function buffPopEl(x, y, s, col) {
+  const lay = $('bff'); if (!lay) return;
+  buffScreen(x === 'slot' ? { slot: true } : { x: x, y: y }, _bw);
+  const el = document.createElement('div'); el.className = 'bpop'; el.textContent = s; el.style.color = col;
+  lay.appendChild(el);
+  BF.pops.push({ el: el, x: _bw[0], y: _bw[1], t: 0, s: s });
+}
+/* ---------- per frame: onsets / ends, chips, fly-ins (real time, so slow motion does not stretch the HUD) ---------- */
+function buffUpdate(rdt) {
+  const run = G.state === ST_RUN || G.state === ST_EVENT || G.state === ST_EVOLVE;
+  for (let i = 0; i < BUFF_DEFS.length; i++) {
+    const d = BUFF_DEFS[i]; if (d.kind === 'p') continue;
+    let s = BF.st[d.id]; if (!s) s = BF.st[d.id] = { on: false, show: false, idle: false, total: 0, born: 0, fade: 0, wait: 0, pop: 0, seq: 0 };
+    const on = run && d.on(), show = on || (run && !!(d.avail && d.avail()));
+    if (show && !s.show) {                                   // a new chip
+      s.born = G.time; s.fade = 0; s.pop = 0.3; s.seq = ++BF.seq; s.total = Math.max(d.total(), on ? d.left() : 0);
+      const f = BF.from && G.time - BF.from.t < 0.25 ? BF.from : null;
+      if (d.fly && on) { s.wait = BUFF_FLY_RISE + BUFF_FLY_GO; buffFly(d, f); BF.log.push({ id: d.id, t: G.time, txt: d.txt }); if (BF.log.length > 40) BF.log.shift(); }
+      else s.wait = 0;
+      if (f) BF.from = null;
+    }
+    if (on && !s.on && s.show) s.total = Math.max(s.total, d.left());
+    if (!show && s.show) {                                   // it ended: fade the chip, say "끝"
+      s.fade = BUFF_FADE;
+      if (s.on && d.fly) buffEnd(d);
+    }
+    s.on = on; s.show = show; s.idle = show && !on;
+    if (s.pop > 0) s.pop -= rdt;
+    if (s.fade > 0) s.fade -= rdt;
+    if (s.wait > 0) { s.wait -= rdt; if (s.wait <= 0) s.pop = 0.3; }
+  }
+  buffBodyPick();
+  buffDom(rdt);
+}
+function buffList() {
+  const out = [];
+  for (const d of BUFF_DEFS) {
+    if (d.kind === 'p') { out.push({ id: d.id, kind: 'p', label: d.cap, rows: d.rows() }); continue; }
+    const s = BF.st[d.id] || {}, on = !!d.on();
+    out.push({ id: d.id, label: d.n, txt: d.txt, kind: d.kind, on: on, shown: !!s.show, left: on ? +(+d.left()).toFixed(2) : 0, total: s.total || d.total(), unit: d.unit, body: d.body, col: d.col, src: d.src.slice() });
+  }
+  return out;
+}
+// the chips to draw, in order: debuffs first, then the least time left; idle (near but off) last
+function buffChips() {
+  const a = [];
+  for (const d of BUFF_DEFS) {
+    if (d.kind === 'p') continue;
+    const s = BF.st[d.id]; if (!s || (!s.show && !(s.fade > 0))) continue;
+    a.push({ d: d, s: s, sec: s.show ? (s.idle ? 1e8 : buffSec(d, d.left())) : -1 });
+  }
+  a.sort(function (x, y) { return (x.d.kind === 'd' ? 0 : 1) - (y.d.kind === 'd' ? 0 : 1) || x.sec - y.sec || x.s.seq - y.s.seq; });
+  return a;
+}
+// the bottom of the chip row in css px (pins keep below it, like they keep below the rest of the HUD)
+function buffRowBottom() { const b = BF.dom; if (!b || !b.querySelector('.bc.on')) return 0; return b.getBoundingClientRect().bottom; }
+function buffMax() { return window.innerWidth <= 359 ? 3 : 4; }
+/* ---------- DOM: the chip row (#bfc, under the HP bar and the wave line), popups and fly-ins (#bff) ---------- */
+function buffDomInit() {
+  const box = $('bfc'); if (!box || BF.dom) return;
+  let h = '';
+  for (let i = 0; i < 5; i++) h += '<div class="bc"><i class="bi"></i><b></b><em class="num"></em><s><u></u></s></div>';
+  box.innerHTML = h; BF.dom = box; BF.chips = [];
+  for (let i = 0; i < 5; i++) { const el = box.children[i]; BF.chips.push({ el: el, ic: el.children[0], b: el.children[1], em: el.children[2], u: el.children[3].children[0], k: '', cls: '', w: '', em_s: '' }); }
+}
+function buffDom(rdt) {
+  buffDomInit(); if (!BF.dom) return;
+  const run = G.state === ST_RUN || G.state === ST_EVENT || G.state === ST_EVOLVE;
+  const list = run ? buffChips() : [], mx = buffMax();
+  const hide = !!(TUT.on && G.state === ST_RUN);            // the tutorial box owns the top of the screen
+  if (BF.hide !== hide) { BF.hide = hide; BF.dom.style.visibility = hide ? 'hidden' : ''; }
+  // the tyrant's bar sits where the chips live: the chips step down under it while it is up (nothing else moves)
+  const bo = $('boss'), bon = !!(bo && bo.classList.contains('on'));
+  if (BF.bon !== bon) { BF.bon = bon; BF.dom.style.top = bon ? Math.round(bo.getBoundingClientRect().bottom + 4) + 'px' : ''; }
+  // never under the minimap: if the row would reach it, fold one more chip into "+N" (checked when the set changes)
+  let key = mx + '|' + window.innerWidth; for (const it of list) key += ',' + it.d.id;
+  if (BF.fitKey !== key) { BF.fitKey = key; BF.fitN = 9; BF.fitChk = true; }
+  const cap = Math.min(mx, BF.fitN);
+  const n = list.length > cap ? cap - 1 : list.length;
+  for (let i = 0; i < 5; i++) {
+    const c = BF.chips[i];
+    if (i < n) {
+      const it = list[i], d = it.d, s = it.s, on = s.show && !s.idle;
+      const left = on ? d.left() : 0;
+      if (c.k !== d.id) {
+        c.k = d.id; c.ic.outerHTML = sp(d.ico, 1.5); c.ic = c.el.children[0]; c.ic.classList.add('bi');
+        c.b.textContent = d.n; c.el.style.setProperty('--bc', d.col);
+      }
+      const blink = on && d.unit === 's' && left <= 2 && left > 0, wave = d.unit === 'w';
+      const cls = 'bc on' + (d.kind === 'd' ? ' de' : '') + (s.fade > 0 && !s.show ? ' out' : '') + (blink ? ' bl' : '') + (s.idle ? ' idle' : '') + (s.wait > 0 ? ' wait' : '') + (s.pop > 0 && s.wait <= 0 ? ' pop' : '') + (wave ? ' wv' : '') + (d.unit === '' ? ' nt' : '');
+      if (c.cls !== cls) { c.cls = cls; c.el.className = cls; }
+      const es = wave ? (on ? left + '웨' : '') : '';
+      if (c.em_s !== es) { c.em_s = es; c.em.textContent = es; }
+      const w = d.unit === 's' && on ? (clamp(left / (s.total || 1), 0, 1) * 100).toFixed(1) + '%' : '0%';
+      if (c.w !== w) { c.w = w; c.u.style.width = w; }
+    } else if (i === n && list.length > n) {
+      const k = '+' + (list.length - n);
+      if (c.k !== k) { c.k = k; c.ic.outerHTML = '<i class="bi" style="display:none"></i>'; c.ic = c.el.children[0]; c.b.textContent = k; c.em.textContent = ''; c.em_s = ''; c.el.style.removeProperty('--bc'); }
+      if (c.cls !== 'bc on more') { c.cls = 'bc on more'; c.el.className = 'bc on more'; }
+    } else { if (c.cls !== 'bc') { c.cls = 'bc'; c.el.className = 'bc'; } c.k = ''; }
+  }
+  if (BF.fitChk && list.length) {
+    const last = BF.chips[Math.min(4, list.length > cap ? cap - 1 : list.length - 1)].el, mm = $('mm');
+    const lim = mm ? mm.getBoundingClientRect().left - 4 : window.innerWidth - 4, rr = last.getBoundingClientRect();
+    if (rr.width > 0) { if (rr.right > lim && cap > 2) BF.fitN = cap - 1; else BF.fitChk = false; }
+  }
+  // fly-ins: rise 0.25 s at the pickup, then 0.35 s to the chip
+  for (let i = BF.fly.length - 1; i >= 0; i--) {
+    const f = BF.fly[i]; f.t += rdt;
+    let x = f.x, y = f.y - 18 * Math.min(1, f.t / BUFF_FLY_RISE);
+    if (f.t > BUFF_FLY_RISE) {
+      const ch = BF.chips.find(function (c) { return c.k === f.id && c.cls.indexOf('bc on') === 0; });
+      if (ch) { const r = BF.dom.getBoundingClientRect(); f.tx = r.left + ch.el.offsetLeft + ch.ic.offsetLeft + ch.ic.offsetWidth / 2; f.ty = r.top + ch.el.offsetTop + ch.ic.offsetTop + ch.ic.offsetHeight / 2; }   // layout box: the chip's pop scale does not move the target
+      const u = Math.min(1, (f.t - BUFF_FLY_RISE) / BUFF_FLY_GO), e = u * u * (3 - 2 * u);
+      x = f.x + (f.tx - f.x) * e; y = (f.y - 18) + (f.ty - (f.y - 18)) * e;
+    }
+    f.el.style.transform = 'translate(' + Math.round(x) + 'px,' + Math.round(y) + 'px) translate(-50%,-50%)';
+    f.cx = x; f.cy = y;
+    if (f.t >= BUFF_FLY_RISE + BUFF_FLY_GO) { f.el.remove(); BF.fly.splice(i, 1); f.done = G.time; BF.lastFly = { id: f.id, x: Math.round(x), y: Math.round(y), tx: Math.round(f.tx), ty: Math.round(f.ty), t: +f.t.toFixed(3) }; }
+  }
+  for (let i = BF.pops.length - 1; i >= 0; i--) {
+    const p = BF.pops[i]; p.t += rdt;
+    const u = p.t / BUFF_POP;
+    p.el.style.transform = 'translate(' + Math.round(p.x) + 'px,' + Math.round(p.y - 26 - 22 * u) + 'px) translate(-50%,-50%) scale(' + (u < 0.15 ? 0.6 + u / 0.15 * 0.5 : 1.1 - Math.min(0.1, (u - 0.15))) + ')';
+    p.el.style.opacity = u < 0.7 ? 1 : Math.max(0, 1 - (u - 0.7) / 0.3);
+    if (p.t >= BUFF_POP) { p.el.remove(); BF.pops.splice(i, 1); }
+  }
+  for (let i = BF.ends.length - 1; i >= 0; i--) {
+    const e = BF.ends[i]; e.t += rdt;
+    e.el.style.opacity = e.t < BUFF_END - 0.2 ? 1 : Math.max(0, (BUFF_END - e.t) / 0.2);
+    if (e.t >= BUFF_END) { e.el.remove(); BF.ends.splice(i, 1); }
+  }
+  // slot ×2: the slot panel pulses red with a "×2" badge over the reels
+  const s2 = run && BUFF_BY.altar.on();
+  if (BF.s2 !== s2) { BF.s2 = s2; const sp2 = $('slotp'); if (sp2) sp2.classList.toggle('x2', s2); }
+}
+function buffFly(d, f) {
+  const lay = $('bff'); if (!lay) return;
+  buffScreen(f, _bw);
+  const el = document.createElement('div'); el.className = 'bfly'; el.innerHTML = sp(d.ico, 2);
+  lay.appendChild(el);
+  BF.fly.push({ el: el, id: d.id, x: _bw[0], y: _bw[1], tx: 30, ty: 60, t: 0 });
+  // the value popup at the same spot
+  const p = document.createElement('div'); p.className = 'bpop'; p.textContent = d.txt; p.style.color = d.col;
+  lay.appendChild(p); BF.pops.push({ el: p, x: _bw[0], y: _bw[1], t: 0, s: d.txt });
+}
+function buffEnd(d) {
+  const lay = $('bff'), ch = BF.chips.find(function (c) { return c.k === d.id && c.cls.indexOf('bc on') === 0; }); if (!lay) return;
+  let x = 60, y = 80;
+  if (ch) { const r = ch.el.getBoundingClientRect(); x = r.left; y = r.bottom + 2; }
+  const el = document.createElement('div'); el.className = 'bend'; el.textContent = d.txt + ' 끝'; el.style.color = d.col;
+  el.style.transform = 'translate(' + Math.round(x) + 'px,' + Math.round(y) + 'px)';
+  lay.appendChild(el); BF.ends.push({ el: el, t: 0, s: d.txt + ' 끝' });
+}
+/* ---------- body expressions: at most 2 on the hero, by BODY_PRI ---------- */
+function buffBodyPick() {
+  const b = BF.body; b.length = 0;
+  if (!(G.state === ST_RUN || G.state === ST_EVENT || G.state === ST_EVOLVE) || H.st === H_DEAD) return;
+  for (const k of BODY_PRI) {
+    if (b.length >= 2) break;
+    for (const d of BUFF_DEFS) if (d.body === k && d.kind !== 'p' && d.on()) { b.push(k); break; }
+  }
+}
+function bodyOn(k) { return BF.body.indexOf(k) >= 0; }
+function buffTick(dt) {            // world-time particles for the hero expressions (called from the game update)
+  if (!BF.body.length || H.st === H_DEAD) return;
+  BF.pt = (BF.pt || 0) - dt;
+  if (BF.pt > 0) return;
+  BF.pt = 0.09;
+  if (bodyOn('heal')) particle(H.x + rnd(-6, 6), H.y - rnd(0, 6), rnd(-4, 4), -rnd(18, 30), -10, 0.6, Math.random() < 0.6 ? C.G3 : C.G2, 1);
+  if (bodyOn('clean')) particle(H.x + rnd(-7, 7), H.y - rnd(2, 16), 0, -14, 0, 0.5, C.CR, 1);
+  if (bodyOn('curse')) particle(H.x + rnd(-5, 5), H.y - rnd(6, 12), rnd(-3, 3), 6, 60, 0.45, Math.random() < 0.5 ? C.V2 : C.P2, Math.random() < 0.3 ? 2 : 1);
+  if (bodyOn('as') && H.st !== H_IDLE) { const g = grab(GHOSTS); if (g) { const m = heroMeta(); g.x = H.x - H.dx * 3; g.y = H.y - H.dy * 2; g.m = m; g.fi = animFrame(m, H.at); g.flip = H.face < 0; g.t = 0; g.a = 0.45; } }
+}
+// a sword swing while the attack buff is on: a bigger orange smear + 2-3 embers (heroStrike)
+function buffSwing(fxName, cx, cy, ang, sc) {
+  if (!bodyOn('atk')) return;
+  fx('fx_smear_y', cx, cy, ang, sc * 1.15, false, true);
+  fx('fx_smear_r', cx, cy, ang, sc * 1.15, true, true);
+  const n = 2 + (Math.random() < 0.5 ? 1 : 0);
+  for (let k = 0; k < n; k++) particle(cx + Math.cos(ang) * 12 + rnd(-4, 4), cy + Math.sin(ang) * 10 + rnd(-4, 4), rnd(-20, 20), -rnd(20, 40), 40, 0.4, k & 1 ? C.OR : C.YL, 1);
+}
+// the damage number of a hit: the active buff that really raised it (by damage source) tints and grows it
+function buffNumTint(src) {
+  for (const k of BODY_PRI.concat(['slot2'])) {
+    for (const d of BUFF_DEFS) if (d.kind === 'b' && d.body === k && d.src.indexOf(src) >= 0 && d.on()) return d;
+  }
+  return null;
+}
+// the hero's canvas-side expressions (drawn in drawHero)
+function buffDrawHero(m, flip, bobX) {
+  if (!BF.body.length) return;
+  if (bodyOn('inv') && (((G.time * 8) | 0) & 1)) {   // white outline blink
+    v.globalAlpha = 0.8;
+    for (let k = 0; k < 4; k++) sprA(m, H.at, H.x + bobX + (k === 0 ? 1 : k === 1 ? -1 : 0), H.y + (k === 2 ? 1 : k === 3 ? -1 : 0), flip, true, true);
+    v.globalAlpha = 1;
+  }
+}
+function buffDrawScreen() {
+  // a faint violet vignette while cursed (off during fever: the rainbow edge owns the frame then)
+  if (bodyOn('curse') && !(G.feverT > 0)) {
+    v.globalAlpha = 0.07 + 0.02 * Math.sin(G.time * 3);
+    v.fillStyle = PAL[C.V1];
+    const t = ARENA_TOP, b = ARENA_BOT, w = 10;
+    v.fillRect(0, t, VW, w); v.fillRect(0, b - w, VW, w); v.fillRect(0, t + w, w, b - t - 2 * w); v.fillRect(VW - w, t + w, w, b - t - 2 * w);
+    v.globalAlpha = 1;
+  }
+}
+// a small red up-triangle over an enemy's HP bar while the risky path is on
+function buffEnemyMark(x, y) {
+  if (!(G.riskT > 0)) return;
+  rectP(x, y, 1, 1, C.R3); rectP(x - 1, y + 1, 3, 1, C.R3); rectP(x - 2, y + 2, 5, 1, C.R3);
+}
+// a small up-triangle after a buffed damage number
+function numTri(x, y, ci) { rectP(x, y, 1, 1, ci); rectP(x - 1, y + 1, 3, 1, ci); rectP(x - 2, y + 2, 5, 1, ci); }
+/* ---------- the pause list "내 효과" ---------- */
+function buffPauseHtml() {
+  const tb = [], td = [];
+  for (const d of BUFF_DEFS) {
+    if (d.kind === 'p' || !d.on()) continue;
+    const l = d.left(), lt = d.unit === 's' ? Math.ceil(l) + '초 남음' : d.unit === 'w' ? l + '웨이브 남음' : '';
+    const row = '<div class="br' + (d.kind === 'd' ? ' de' : '') + '">' + sp(d.ico, 1) + '<b style="color:' + d.col + '">' + escH(d.n) + '</b><span>' + escH(d.txt) + '</span><em class="num">' + lt + '</em></div>';
+    (d.kind === 'd' ? td : tb).push(row);
+  }
+  let h = '<div class="bfl"><div class="cap">내 효과</div>';
+  if (td.length) h += '<div class="sub de">불리한 효과</div>' + td.join('');
+  h += '<div class="sub">지금 받는 효과</div>' + (tb.length ? tb.join('') : '<div class="none">지금 붙어 있는 시간제 효과가 없습니다</div>');
+  for (const d of BUFF_DEFS) {
+    if (d.kind !== 'p') continue;
+    const r = d.rows(); if (!r.length) continue;
+    h += '<div class="sub">' + d.cap + '</div>';
+    for (const x of r) h += '<div class="br p"><b>' + escH(x[0]) + '</b><span>' + escH(x[1]) + '</span></div>';
+  }
+  return h + '</div>';
+}
+
+/* ================================================================
    Main: input wiring (registered once), fixed-timestep loop, boot
    ================================================================ */
 // canvas input = the movement stick only (anywhere on the battlefield); every button is a DOM element (05b_ui.js)
@@ -6634,41 +7011,70 @@ function onMove(e) {
   }
 }
 function evT(e) { const t = e && e.timeStamp; return t > 0 && t < 1e12 ? t : performance.now(); }
-/* R11 joystick dash. ONE radius (stickR, view px) is both the judge and the ring drawStick draws; toView() already
-   folds in the viewport scale and devicePixelRatio, so what the finger crosses is exactly what the eye sees.
-   - finger inside the ring: steering only. No speed, turn or spin there ever dashes (the first steps after the
-     touch included).
-   - a fast flick that ends outside the ring fires exactly one dash: from inside across the rim, or while already out.
-     "Fast" = >= 360 css px/s over the last 70 ms with >= 14 css px of travel in that window (a sloppy real flick is
-     1000+ px/s; slow steering outside the ring is under 300).
-   - one flick = one dash: after a dash the gesture is spent until the finger lifts, comes back inside the ring, or
-     slows below 200 px/s for 60 ms outside it. No cooldown: lift and flick again and it dashes again at once. */
+/* R12 joystick dash = release flick (the 푸니콘 rule: swipe = move, flick + lift = dodge).
+   ONE radius (stickR, view px) is both the judge and the ring drawStick draws; toView() already folds in the
+   viewport scale and devicePixelRatio, so what the finger crosses is exactly what the eye sees.
+   - while the finger is on the screen it only steers: inside or outside the ring, slow or fast, turning or not,
+     NOTHING dashes. Speed alone never fires a dash.
+   - the dash is judged once, at pointerup, from the last motion before the lift:
+       the finger lifts outside the ring (distance from the touch origin > stickR)
+       AND the finger was still moving when it lifted (last sample <= REST ms before the lift)
+       AND the last WIN ms moved >= D css px at >= V css px/s (a flick, not a rest-then-lift)
+       AND that fast burst is short (<= BURST ms) or it started inside the ring (a flick from the centre out):
+           a long fast drag around the screen that happens to end in a lift is steering, not a flick.
+   - one touch (pointerdown..pointerup) = at most one dash. No cooldown: the next touch can flick at once. */
 const STICK_R = 16;
 function stickR() { return STICK_R; }
-const SW = { pts: [], WIN: 70, V: 360, D: 14, RE: 200, REt: 60, armed: true, out: false, slowT: 0, n: 0, fx: 0, lastT: 0, gest: 0, gDash: 0, log: [] };
+const SW = { pts: [], WIN: 80, V: 520, D: 16, VF: 40, BURST: 260, REST: 90, fastT0: -1, fastIn: false, lastIn: true, n: 0, fx: 0, gest: 0, gDash: 0, ups: 0, log: [], last: null };
 function swipeStart(vx, vy, x, y, t) {
-  SW.armed = true; SW.out = false; SW.slowT = 0; SW.pts.length = 0; SW.pts.push([t, x, y]); SW.lastT = t; SW.gest++; SW.gDash = 0;
+  SW.pts.length = 0; SW.pts.push([t, x, y, 1]); SW.fastT0 = -1; SW.fastIn = false; SW.lastIn = true; SW.gest++; SW.gDash = 0;
 }
+// the speed of the recent motion: the fastest straight line from a sample inside the last w ms (or the first one
+// just past it) to the newest sample. Works for dense real touch (8-16 ms) and sparse synthetic input alike.
+const _rs = { v: 0, dx: 0, dy: 0, d: 0 };
+function recentSpeed(P, w) {
+  const e = P[P.length - 1]; _rs.v = 0; _rs.dx = 0; _rs.dy = 0; _rs.d = 0;
+  for (let i = P.length - 2; i >= 0; i--) {
+    const q = P[i], dt = e[0] - q[0];
+    if (dt >= 8) { const dx = e[1] - q[1], dy = e[2] - q[2], d = Math.hypot(dx, dy), v = d / (dt / 1000); if (v > _rs.v) { _rs.v = v; _rs.dx = dx; _rs.dy = dy; _rs.d = d; } }
+    if (dt >= w) break;
+  }
+  return _rs;
+}
+// a finger sample while the touch is held: track the motion only (no dash here, ever)
 function swipeCheck(vx, vy, x, y, t) {
   const P = SW.pts;
-  if (P.length && t - P[P.length - 1][0] > SW.WIN) { const q = P[P.length - 1]; P.length = 0; P.push([t - 16, q[1], q[2]]); }   // the finger rested: start the window fresh
-  P.push([t, x, y]);
-  while (P.length > 2 && t - P[1][0] >= SW.WIN) P.shift();
   const ox = vx - input.sx, oy = vy - input.sy, R = stickR(), inside = ox * ox + oy * oy <= R * R;
-  const prevT = SW.lastT; SW.lastT = t;
-  if (inside) { SW.out = false; SW.armed = true; SW.slowT = 0; return; }       // inside the ring: pure steering, re-armed
-  SW.out = true;
-  if (P.length < 2) return;
-  const a = P[0], dx = x - a[1], dy = y - a[2], dt = (t - a[0]) / 1000, d = Math.sqrt(dx * dx + dy * dy), vel = dt > 0 ? d / dt : 0;
-  if (!SW.armed) {                                                            // spent: wait for a real pause outside
-    if (vel < SW.RE) { SW.slowT += Math.max(0, t - prevT); if (SW.slowT >= SW.REt) SW.armed = true; } else SW.slowT = 0;
-    return;
-  }
-  if (d >= SW.D && vel >= SW.V && tryDash(dx, dy)) {
-    SW.n++; SW.gDash++; SW.armed = false; SW.slowT = 0; G.swipeDash = (G.swipeDash | 0) + 1;
-    SW.log.push({ t: Math.round(t), g: SW.gest, v: Math.round(vel) }); if (SW.log.length > 60) SW.log.shift();
+  P.push([t, x, y, inside ? 1 : 0]);
+  while (P.length > 2 && t - P[0][0] > 400) P.shift();
+  // speed over the last VF ms (or since the oldest kept sample)
+  const v = recentSpeed(P, SW.VF).v;
+  if (v >= SW.V) { if (SW.fastT0 < 0) { SW.fastT0 = t; SW.fastIn = SW.lastIn || inside; } else if (inside) SW.fastIn = true; }
+  else if (v < SW.V * 0.5) { SW.fastT0 = -1; SW.fastIn = false; }   // hysteresis: a turn inside a fast drag does not start a new burst
+  SW.lastIn = inside;
+}
+// the lift: the one place a dash can fire
+function swipeRelease(vx, vy, x, y, t) {
+  SW.ups++;
+  if (SW.gDash) return false;
+  const P = SW.pts;
+  if (!P.length) return false;
+  let lp = P[P.length - 1];
+  if (Math.abs(lp[1] - x) > 0.5 || Math.abs(lp[2] - y) > 0.5) { swipeCheck(vx, vy, x, y, t); lp = P[P.length - 1]; }   // the lift moved: one more sample
+  // the motion is measured up to the last finger sample; the lift must follow it closely (a rest, then a lift = no flick)
+  const te = lp[0], rest = t - te;
+  const ox = vx - input.sx, oy = vy - input.sy, R = stickR(), outside = ox * ox + oy * oy > R * R;
+  const rs = recentSpeed(P, SW.WIN), dx = rs.dx, dy = rs.dy, d = rs.d, vel = rs.v;
+  const burst = SW.fastT0 >= 0 ? te - SW.fastT0 : -1;
+  const pass = outside && rest <= SW.REST && d >= SW.D && vel >= SW.V && burst >= 0 && (burst <= SW.BURST || SW.fastIn);
+  SW.last = { t: Math.round(t), rest: Math.round(rest), out: outside, d: Math.round(d), v: Math.round(vel), burst: Math.round(burst), fromIn: SW.fastIn, pass: pass };
+  if (pass && tryDash(dx, dy)) {
+    SW.n++; SW.gDash++; G.swipeDash = (G.swipeDash | 0) + 1;
+    SW.log.push({ t: Math.round(t), g: SW.gest, v: Math.round(vel), b: Math.round(burst) }); if (SW.log.length > 60) SW.log.shift();
     swipeFx(x, y, dx / d, dy / d);
+    return true;
   }
+  return false;
 }
 function swipeFx(x, y, ux, uy) {
   const box = document.getElementById('jfx'); if (!box) return;
@@ -6685,7 +7091,10 @@ function swipeFx(x, y, ux, uy) {
   setTimeout(function () { r.remove(); e.remove(); }, 400);
 }
 function onUp(e) {
-  if (e.pointerId === input.stickId) { input.stickId = -1; input.kx = 0; input.ky = 0; SW.armed = true; SW.out = false; }
+  if (e.pointerId !== input.stickId) return;
+  // a real lift judges the flick; a cancelled touch (system gesture, palm) never dashes
+  if (e.type === 'pointerup' && G.state === ST_RUN) { const p = toView(e); swipeRelease(p[0], p[1], e.clientX, e.clientY, evT(e)); }
+  input.stickId = -1; input.kx = 0; input.ky = 0;
 }
 function stickVector() {
   let mx = 0, my = 0;
@@ -6796,10 +7205,13 @@ window.__ff = {
   dropLoot: dropLoot, spawnGoblin: spawnGoblin, raidWarn: raidWarn, unlocks: function () { return UNLOCKS.map(function (u) { return { id: u.id, cur: u.cur(), need: u.need, ready: !!u.ready, unl: MS.unl[u.id] | 0 }; }); },
   stats: function () { return G.stats; }, dmg: function () { return G.dmg; }, tripleP: runTripleChance, worldToScreen: function (x, y) { return worldToScreen(x, y, [0, 0]); },
   KEEP: KEEP, FT: FT, SAY: SAY, keeperJoin: keeperJoin, keeperFree: keeperFree, oreHave: oreHave, compSay: compSay, keeperBind: keeperBind, torchLight: torchLight, inLight: inLight,
+  BF: BF, BUFF_DEFS: BUFF_DEFS, BUFF_BY: BUFF_BY, buffList: buffList, buffChips: buffChips, bodyOn: bodyOn, buffNumTint: buffNumTint, fountainUse: fountainUse,
   ASK: ASK, askOpen: askOpen, askAnswer: askAnswer, askHold: askHold, askHealSave: askHealSave, PARTY: PARTY, compTaunt: compTaunt, partyScout: partyScout, gearGet: gearGet, gearEquip: gearEquip, lootGet: lootGet, CLS: CLS, clsOpen: clsOpen, clsPick: clsPick, evolveTo: evolveTo, heroDmgMult: heroDmgMult, spawnEnemy: spawnEnemy, hurtHero: hurtHero, ST_CLASS: ST_CLASS,
   tune: function (code) { return eval(code); },   // balance runs (tests/r10c_sim.js) adjust numbers in place
   god: function (on) { H.mhp = on ? 1e6 : H.def.hp; H.hp = H.mhp; },
 };
+Object.defineProperty(window.__ff, 'BUFFS', { get: buffList });   // R12: the effect table, read by automatic QA
+
 
 })();
 </script>

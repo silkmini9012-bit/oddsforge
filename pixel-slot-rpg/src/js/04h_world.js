@@ -352,7 +352,7 @@ function altarOffer(o, i) {
   }
   o.used = true;
   H.hp = Math.max(1, H.hp - H.mhp * 0.25);
-  if (wroll() < 0.7) { G.altarT = 3 * WAVE_T; o.res = 'blood_win'; banner('제단이 응답했다', 'r', '성공(70%) · 3웨이브 동안 슬롯 피해 2배', 'w', 1.8, 'icon_heart', 4); }
+  if (wroll() < 0.7) { G.altarT = 3 * WAVE_T; o.res = 'blood_win'; buffFrom(o.x, o.y); banner('제단이 응답했다', 'r', '성공(70%) · 3웨이브 동안 슬롯 피해 2배', 'w', 1.0, 'icon_heart', 4); }   // R12: a chip appears → 1.0 s banner
   else { o.res = 'blood_lose'; banner('제단이 침묵했다', 'd', '실패(30%) · 체력만 잃었습니다', 'w', 1.8, 'icon_heart', 4); }
   flash(C.R2, 0.3); shake(0.4); sfx('hurt'); ring(o.x, o.y - 6, 4, 40, 0.5, C.R3, 0);
   burst(o.x, o.y - 8, 16, [C.R2, C.R3, C.OR], 60, 0.6);
@@ -413,10 +413,10 @@ function torchOutcome() {
     banner('매복!', 'r', '확률 30% · 모두 쓰러뜨리면 등급 상자', 'w', 1.8, 'icon_kills', 4); sfx('boss'); shake(0.45); flash(C.R2, 0.25);
   } else {
     WD.torchRes = 'curse';
-    G.curseW = G.wave + 2;
+    G.curseW = G.wave + 2; buffFrom(cx, cy);
     const free = RRELICS.filter(function (x) { return !G.rr[x.id]; });
-    if (free.length) { const rel = free[rndi(0, free.length - 1)]; G.rr[rel.id] = 1; powerBump(); banner('저주와 유물', 'p', '확률 20% · ' + rel.n + '(' + rel.d + ') · 3웨이브 동안 받는 피해 +25%', 'w', 2, 'icon_mom', 4); }
-    else { addSouls(40); banner('저주와 유물', 'p', '확률 20% · 영혼 +40 · 3웨이브 동안 받는 피해 +25%', 'w', 2, 'icon_mom', 4); }
+    if (free.length) { const rel = free[rndi(0, free.length - 1)]; G.rr[rel.id] = 1; powerBump(); banner('저주와 유물', 'p', '확률 20% · ' + rel.n + '(' + rel.d + ') · 3웨이브 동안 받는 피해 +25%', 'w', 1.0, 'icon_mom', 4); }
+    else { addSouls(40); banner('저주와 유물', 'p', '확률 20% · 영혼 +40 · 3웨이브 동안 받는 피해 +25%', 'w', 1.0, 'icon_mom', 4); }
     sfx('legend'); flash(C.V2, 0.3); ring(cx, cy - 6, 4, 50, 0.6, C.V2, 0);
   }
 }
@@ -427,8 +427,9 @@ function torchFail() {
 }
 function fountainUse(o) {
   o.used = true;
-  if (H.hp < H.mhp * 0.7) { H.hp = Math.min(H.mhp, H.hp + H.mhp * 0.3); banner('버프 샘', 'g', '체력 30% 회복', 'w', 1.4, 'icon_heart', 4); sfx('buff'); }
-  else { AI.buf.atk = 8; banner('버프 샘', 'c', '8초 동안 공격 +25%', 'w', 1.4, 'icon_atk', 4); sfx('buff'); }
+  // R12: the heal is a popup only (no chip); the attack buff is a chip → popup + fly-in, 1.0 s banner
+  if (H.hp < H.mhp * 0.7) { H.hp = Math.min(H.mhp, H.hp + H.mhp * 0.3); buffPopup(o.x, o.y, '체력 +30%', '#6ff2b0'); banner('버프 샘', 'g', '체력 30% 회복', 'w', 1.4, 'icon_heart', 4); sfx('buff'); }
+  else { AI.buf.atk = 8; buffFrom(o.x, o.y); banner('버프 샘', 'c', '8초 동안 공격 +25%', 'w', 1.0, 'icon_atk', 4); sfx('buff'); }
   ring(o.x, o.y - 2, 4, 30, 0.45, C.B3, 0);
 }
 function bonusEnter(o) {
@@ -438,7 +439,7 @@ function bonusEnter(o) {
   H.x = (BR.x0 + BR.x1) / 2; H.y = BR.y1 - 12; camSnap();
   for (let i = 0; i < 14; i++) { const g = Math.random() < 0.12 ? 4 : Math.random() < 0.35 ? 3 : Math.random() < 0.6 ? 2 : 1; const l = dropLoot(rnd(BR.x0 + 8, BR.x1 - 8), rnd(BR.y0 + 8, BR.y1 - 40), g, 'loot'); if (l) { l.vx = 0; l.vy = 0; } }
   dropLoot((BR.x0 + BR.x1) / 2, BR.y0 + 14, 3, 'chest');
-  banner('보너스 방', 'c', '30초 동안 전리품을 모으세요', 'w', 1.8, 'icon_gold', 4); sfx('legend'); flash(C.B3, 0.3);
+  banner('보너스 방', 'c', '30초 동안 전리품을 모으세요', 'w', 1.0, 'icon_gold', 4); sfx('legend'); flash(C.B3, 0.3);
 }
 function bonusExit() {
   G.bonusT = 0;

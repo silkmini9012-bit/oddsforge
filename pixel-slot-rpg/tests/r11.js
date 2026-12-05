@@ -96,7 +96,7 @@ const keepAlive = (p) => p.evaluate(() => { const F = window.__ff; F.H.hp = F.H.
       await keepAlive(page);
       const a = k / 20 * Math.PI * 2;
       await T.down(page, cx, cy); await T.wait(page, 40);
-      for (let j = 1; j <= 5; j++) { await T.move(page, cx + Math.cos(a) * Rc * 0.8 * j, cy + Math.sin(a) * Rc * 0.8 * j); await T.wait(page, 12); }
+      for (let j = 1; j <= 4; j++) { await T.move(page, cx + Math.cos(a) * Rc * 1.2 * j, cy + Math.sin(a) * Rc * 1.2 * j); await T.wait(page, 12); }   // R12: ≈ 900 px/s at CDP's ~50 ms per move
       await T.up(page); await T.wait(page, 60);
     }
     const t2 = (await dashN(page)) - n0; report.T2 = t2;
@@ -110,7 +110,7 @@ const keepAlive = (p) => p.evaluate(() => { const F = window.__ff; F.H.hp = F.H.
       for (let j = 1; j <= 12; j++) { await T.move(page, cx + Math.cos(a) * Rc * 1.6 * j / 12, cy + Math.sin(a) * Rc * 1.6 * j / 12); await T.wait(page, 25); }   // ~150 px/s
       await T.wait(page, 120);
       const b = a + 1.2, x0 = cx + Math.cos(a) * Rc * 1.6, y0 = cy + Math.sin(a) * Rc * 1.6;
-      for (let j = 1; j <= 4; j++) { await T.move(page, x0 + Math.cos(b) * 22 * j, y0 + Math.sin(b) * 22 * j); await T.wait(page, 12); }
+      for (let j = 1; j <= 4; j++) { await T.move(page, x0 + Math.cos(b) * 45 * j, y0 + Math.sin(b) * 45 * j); await T.wait(page, 12); }   // R12: CDP moves land ~50 ms apart, so 45 px steps ≈ 900 px/s
       await T.up(page); await T.wait(page, 60);
     }
     const t3 = (await dashN(page)) - n0; report.T3 = t3;
@@ -119,8 +119,9 @@ const keepAlive = (p) => p.evaluate(() => { const F = window.__ff; F.H.hp = F.H.
     n0 = await dashN(page); await keepAlive(page);
     await T.down(page, cx, cy); await T.wait(page, 40);
     const st = [10, 14, 18, 22, 22, 20, 16, 12, 9, 7, 5, 3, 2, 1, 1];
-    let x = cx; for (const s of st) { x += s; await T.move(page, x, cy + (x - cx) * 0.2); await T.wait(page, 12); }
-    await T.wait(page, 100); await T.up(page); await T.wait(page, 60);
+    // R12: the dash fires on the lift, so this one is a long fast flick lifted while still moving (one touch = one dash)
+    let x = cx; for (const s of st.slice(0, 6)) { x += s * 2; await T.move(page, x, cy + (x - cx) * 0.2); await T.wait(page, 12); }
+    await T.up(page); await T.wait(page, 60);
     const t4 = (await dashN(page)) - n0; report.T4 = t4;
     ok('D4 T4 one inside → outside flick → exactly 1 dash', t4 === 1, 'dashes=' + t4);
     // T5: two flicks 0.1 s apart
@@ -131,7 +132,7 @@ const keepAlive = (p) => p.evaluate(() => { const F = window.__ff; F.H.hp = F.H.
     const t5 = (await dashN(page)) - n0; report.T5 = t5;
     ok('D5 T5 two flicks 0.1 s apart → 2 dashes (no cooldown)', t5 === 2, 'dashes=' + t5);
     // D6: one source — the ring drawn on the canvas sits at the judging radius
-    const d6 = await page.evaluate(() => { const F = window.__ff; const src = F.tune('drawStick.toString()'); return { ring: /stickR\(\)/.test(src), judge: /stickR\(\)/.test(F.tune('swipeCheck.toString()')), noCd: !/dashCd\s*>\s*0/.test(F.tune('tryDash.toString()')) }; });
+    const d6 = await page.evaluate(() => { const F = window.__ff; const src = F.tune('drawStick.toString()'); return { ring: /stickR\(\)/.test(src), judge: /stickR\(\)/.test(F.tune('swipeCheck.toString()')) && /stickR\(\)/.test(F.tune('swipeRelease.toString()')), noCd: !/dashCd\s*>\s*0/.test(F.tune('tryDash.toString()')) }; });
     ok('D6 the drawn ring and the judge share stickR(); tryDash has no cooldown gate', d6.ring && d6.judge && d6.noCd, JSON.stringify(d6));
     // D7: the ring on screen — hold a finger, screenshot crop check that ring pixels are at R*s css from the touch
     await keepAlive(page);

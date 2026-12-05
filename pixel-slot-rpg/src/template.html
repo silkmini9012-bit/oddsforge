@@ -411,6 +411,46 @@ body.focus #c{filter:saturate(.25) brightness(.65);transition:filter .12s}
 #op button.fk{flex:1 1 140px;max-width:49%;font-size:11.5px;line-height:1.25;padding:4px 7px;border-color:#7dffb0;color:#dfffe9;background:linear-gradient(#173a28,#0d2418)}
 #op button.red{border-color:#ff6b6b;color:#ffd7d7;background:linear-gradient(#4a1418,#2e0c0f)}
 #hud.wide #tut,#hud.wide #hint{right:92px}
+
+/* R12: effect chips (under the HP bar and the wave line), pickup popups / fly-ins, slot x2 */
+#bfc{position:absolute;left:54px;top:calc(56px + var(--sat));display:flex;gap:4px;pointer-events:none;z-index:2}
+.bc{display:none;position:relative;align-items:center;gap:2px;height:19px;padding:0 5px 1px 3px;border-radius:6px;background:rgba(11,10,15,.84);border:1.5px solid var(--bc,#8a7f99);font-size:10px;font-weight:900;color:#f2e8d5;white-space:nowrap;box-sizing:border-box;line-height:1}
+.bc.on{display:flex}
+.bc b{color:var(--bc,#f2e8d5)}
+.bc em{font-style:normal;color:#fff;margin-left:1px}
+.bc s{position:absolute;left:3px;right:3px;bottom:1px;height:1.5px;background:rgba(255,255,255,.14);border-radius:1px;overflow:hidden;text-decoration:none}
+.bc s u{display:block;height:100%;width:0;background:var(--bc,#fff);text-decoration:none}
+.bc.wv s,.bc.nt s,.bc.more s{display:none}
+.bc.de{border-color:#ff4d5e;box-shadow:0 0 6px rgba(255,77,94,.6)}
+.bc.idle{opacity:.45}
+.bc.wait{opacity:.3}
+.bc.pop{animation:bcpop .3s ease-out}
+.bc.bl{animation:bcbl .5s steps(2) infinite}
+.bc.out{opacity:0;transition:opacity .2s}
+.bc.more{padding:0 6px;color:#c9c0d6}
+.bc .spr{flex:none}
+@keyframes bcpop{0%{transform:scale(.6)}60%{transform:scale(1.18)}100%{transform:scale(1)}}
+@keyframes bcbl{50%{opacity:.35}}
+#bff{position:absolute;inset:0;pointer-events:none;z-index:6;overflow:hidden}
+.bfly{position:absolute;left:0;top:0;filter:drop-shadow(0 0 4px rgba(255,255,255,.9))}
+.bpop{position:absolute;left:0;top:0;font-size:18px;font-weight:900;white-space:nowrap;text-shadow:0 2px 0 #000,0 0 6px #000;transform-origin:center}
+.bend{position:absolute;left:0;top:0;font-size:10px;font-weight:900;white-space:nowrap;text-shadow:0 1px 0 #000,0 0 3px #000}
+#slotp.x2{animation:x2p 1.1s ease-in-out infinite}
+#slotp.x2::after{content:'슬롯 ×2';position:absolute;left:50%;top:-30px;transform:translateX(-50%);padding:1px 8px;border-radius:999px;background:#2a0d12;border:1.5px solid #ff5f6d;color:#ff8a94;font-size:11px;font-weight:900;pointer-events:none;white-space:nowrap}
+@keyframes x2p{0%,100%{box-shadow:inset 0 0 0 1px rgba(255,95,109,.35)}50%{box-shadow:inset 0 0 0 2px rgba(255,95,109,.9),0 -4px 16px rgba(255,95,109,.35)}}
+#app.tfon #bfc,#app.tfon #bff{visibility:hidden}
+/* R12: the pause list "내 효과" */
+.bfl{max-height:42vh;overflow-y:auto;text-align:left;margin:6px 0 10px;padding:6px 8px;border-radius:10px;background:rgba(11,10,15,.55);border:1px solid var(--ln)}
+.bfl .cap{font-size:13px;font-weight:900;color:var(--au);margin-bottom:2px}
+.bfl .sub{margin-top:6px;font-size:11px;font-weight:900;color:#a89bb5}
+.bfl .sub.de{color:#ff6b6b}
+.bfl .br{display:flex;align-items:center;gap:5px;padding:2px 0;font-size:12px}
+.bfl .br b{flex:none;font-weight:900}
+.bfl .br span{flex:1;color:#e9e3f2}
+.bfl .br em{flex:none;font-style:normal;color:#c9c0d6;font-size:11px}
+.bfl .br.de span{color:#ff8a8a}.bfl .br.de b{color:#ff6b6b!important}
+.bfl .br.p b{color:#ffd166}
+.bfl .none{font-size:11px;color:#8a7f99}
 </style>
 </head>
 <body>
@@ -427,6 +467,7 @@ body.focus #c{filter:saturate(.25) brightness(.65);transition:filter .12s}
     <div id="fdim"></div>
     <button id="pauseb" data-a="pause"><i></i><i></i></button>
     <div class="hp"><div class="hpbar" id="hpb"><i id="hpf"></i><u id="hps"></u><b id="hpt" class="num"></b></div><div class="wv num" id="wv"></div></div>
+    <div id="bfc"></div>
     <div class="tr"><div class="cur2"><div class="sl num" id="hsl"></div><div class="or num" id="hor"></div></div><div class="pw num" id="hpw"></div></div>
     <div class="boss" id="boss"><div class="t"><span>심연의 폭군</span><em id="enr"></em></div><div class="bar"><i id="bossf"></i></div></div>
     <div id="gl"></div>
@@ -440,6 +481,7 @@ body.focus #c{filter:saturate(.25) brightness(.65);transition:filter .12s}
     <div id="ask"><div class="who"><span class="mo"></span><b>등불지기</b></div><div class="q"></div><div class="bs"><button data-a="ask" data-v="0"><b></b><small></small></button><button data-a="ask" data-v="1"><b></b><small></small></button></div><div class="tm"><i></i></div></div>
     <div id="gearc"><div class="k"></div><div class="nm"></div><div class="rows"></div></div>
     <div id="jfx"></div>
+    <div id="bff"></div>
     <div id="slotp">
       <div id="sres"></div>
       <div id="mult" class="num"></div>

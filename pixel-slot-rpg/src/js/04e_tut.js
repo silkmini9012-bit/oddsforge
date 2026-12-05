@@ -6,7 +6,7 @@
 // practice enemies -> how to read the slot -> clear the practice enemies -> wave 1. Enemies do no damage meanwhile.
 const TUT_STEPS = [
   '화면을 드래그하면 그쪽으로 걸어갑니다. 움직여 보세요',
-  '손가락을 링 밖으로 빠르게 튕기면 회피합니다. 한 번 해 보세요',
+  '링 밖으로 빠르게 튕기면서 손을 떼면 회피합니다. 한 번 해 보세요',
   '게이지가 찼습니다! 아래 빛나는 [돌리기]를 누르세요',
   '연습 적을 모두 쓰러뜨리세요 · 게이지가 차면 또 돌리세요',
 ];

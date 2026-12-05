@@ -25,7 +25,7 @@ const FX = pool(48, function () { return { on: false, m: null, x: 0, y: 0, ang: 
 const RINGS = pool(32, function () { return { on: false, x: 0, y: 0, r0: 0, r1: 0, t: 0, dur: 0, col: 0, k: 0 }; });
 const BOLTS = pool(24, function () { return { on: false, x0: 0, y0: 0, x1: 0, y1: 0, t: 0 }; });
 const HAZ = pool(48, function () { return { on: false, x: 0, y: 0, t: 0, life: 0, tick: 0, dmg: 0 }; });
-const GHOSTS = pool(8, function () { return { on: false, x: 0, y: 0, m: null, fi: 0, flip: false, t: 0 }; });
+const GHOSTS = pool(8, function () { return { on: false, x: 0, y: 0, m: null, fi: 0, flip: false, t: 0, a: 1 }; });
 const SORT = new Array(80);
 let sortN = 0;
 
@@ -50,7 +50,7 @@ G.stats = newStats();
 const H = {
   x: 97, y: 200, cls: 'wanderer', def: CLASSES.wanderer, hp: 100, mhp: 100, shield: 0, face: 1, dir: 0, moving: false,
   st: H_IDLE, at: 0, atkCd: 0, atkAng: 0, struck: false, iT: 0, flash: 0, dashT: 0, dashCd: 0, dx: 1, dy: 0,
-  ghostT: 0, fireT: 0, starT: 0, skullT: 0, swings: 0, buffDmgT: 0, buffCritT: 0, rushT: 0, magnetT: 0, absorbT: 0,
+  ghostT: 0, fireT: 0, starT: 0, skullT: 0, swings: 0, magnetT: 0, absorbT: 0,
   charges: 0, evolved: false, auras: [], auraLv: new Int8Array(6), auraT: new Float32Array(6), auraPh: 0,
   cores: new Int8Array(8), mvx: 0, mvy: 0, counts: new Int16Array(8)
 };
@@ -100,10 +100,11 @@ function burst(x, y, n, cols, spd, life) {
   }
 }
 function num(x, y, val, col, sc) {
-  const n = grab(NUMS); if (!n) return;
-  n.x = x + rnd(-3, 3); n.y = y; n.vy = -24; n.t = 0; n.s = (col === 'g' ? '+' : '') + Math.max(0, Math.round(val)); n.col = col === 'g' ? 'w' : col; n.sc = sc || 1;
+  const n = grab(NUMS); if (!n) return null;
+  n.x = x + rnd(-3, 3); n.y = y; n.vy = -24; n.t = 0; n.s = (col === 'g' ? '+' : '') + Math.max(0, Math.round(val)); n.col = col === 'g' ? 'w' : col; n.sc = sc || 1; n.tri = -1;
+  return n;
 }
-function numS(x, y, s, col) { const n = grab(NUMS); if (!n) return; n.x = x; n.y = y; n.vy = -26; n.t = 0; n.s = s; n.col = col; n.sc = 1; }
+function numS(x, y, s, col) { const n = grab(NUMS); if (!n) return; n.x = x; n.y = y; n.vy = -26; n.t = 0; n.s = s; n.col = col; n.sc = 1; n.tri = -1; }
 function fx(name, x, y, ang, sc, flip, follow) {
   const f = grab(FX); if (!f) return;
   f.m = M[name]; f.x = x; f.y = y; f.ang = ang || 0; f.sc = sc || 1; f.t = 0; f.flip = !!flip; f.follow = !!follow;
@@ -134,11 +135,10 @@ function flash(col, a) { G.flash = Math.max(G.flash, a || 0.25); G.flashCol = co
 
 /* ---------------- hero stats ---------------- */
 function heroDmgMult() {
-  return metaDmgMult() * (1 + 0.08 * H.cores[CO_ATK]) * (H.buffDmgT > 0 ? 1.2 : 1) * (H.rushT > 0 ? 2 : 1) * aiDmgMul() * rrDmg() * gearDmg();
+  return metaDmgMult() * (1 + 0.08 * H.cores[CO_ATK]) * aiDmgMul() * rrDmg() * gearDmg();
 }
-function critChance() { return 0.05 + 0.1 * H.cores[CO_CRIT] + (H.buffCritT > 0 ? 0.25 : 0) + lightCrit(); }
+function critChance() { return 0.05 + 0.1 * H.cores[CO_CRIT] + lightCrit(); }
 function heroSpeed() { return H.def.spd * (1 + 0.15 * H.cores[CO_SWIFT]) * aiSpdMul() * rrSpd(); }
-function enemyTimeScale() { return H.rushT > 0 ? 0.6 : 1; }
 
 const BOSS_ENRAGE_T = 45, BOSS_POW_EXP = 0.15, BOSS_REST_HEAL = 0.05;
 // R6: the tyrant's HP follows forge combat power, so a strong forge cannot burst it in seconds
@@ -164,7 +164,7 @@ function resetRun() {
   clearPool(MINIONS);
   H.x = 97; H.y = 200; H.cls = 'wanderer'; H.def = CLASSES.wanderer; H.mhp = H.def.hp; H.hp = H.mhp; H.shield = 0;
   H.face = 1; H.dir = 0; H.st = H_IDLE; H.at = 0; H.atkCd = 0.4; H.iT = 0; H.flash = 0; H.dashT = 0; H.dashCd = 0; H.lastDash = -9;
-  H.buffDmgT = 0; H.buffCritT = 0; H.rushT = 0; H.magnetT = 0; H.absorbT = 0; H.charges = 0; H.evolved = false; H.guardT = 0;
+  H.magnetT = 0; H.absorbT = 0; H.charges = 0; H.evolved = false; H.guardT = 0;
   H.auras.length = 0; H.auraLv.fill(0); H.auraT.fill(0); H.cores.fill(0); H.counts.fill(0); H.swings = 0; H.starT = 0; H.skullT = 0;
   SLOT.spinning = false; SLOT.killC = 0; SLOT.pity = 0; SLOT.combo = 0; SLOT.resolveT = 0; SLOT.glow = 0; SLOT.lastLabel = '';
   SLOT.gauge = 0; SLOT.mult = 1; SLOT.bank = 0; SLOT.forceSym = -1; SLOT.forced = 0; SLOT.near = false;
@@ -188,6 +188,7 @@ function resetRun() {
   tutStart();
   aiReset(); tfReset(); tfQueueMeta(); G.hitN = 0;
   keeperStart();                                  // R11: alone at first; the cage / the reunion
+  buffReset();                                    // R12: the effect chips start empty
 }
 
 function rollSym() {
@@ -276,9 +277,15 @@ function damageEnemy(e, dmg, crit, kx, ky, melee) {
   e.kx += kx * kb; e.ky += ky * kb;
   const hy = e.y - e.def.h * 0.6;
   // number hierarchy: slot damage = big gold, basic attack = small grey
-  if (DSRC === 1) { num(e.x, hy - 4, dmg, crit ? 'o' : 'y', 2); if (crit) burst(e.x, hy, 6, [C.YL, C.CR, C.OR], 60, 0.35); }
-  else if (DSRC === 0) { num(e.x, hy, dmg, 'd', 1); fx('fx_spark', e.x + rnd(-2, 2), hy + rnd(-2, 2)); }
-  else { num(e.x, hy, dmg, crit ? 'y' : 'w', 1); if (crit) fx('fx_spark', e.x, hy, 0, 1.5); }
+  let nn = null;
+  if (DSRC === 1) { nn = num(e.x, hy - 4, dmg, crit ? 'o' : 'y', 2); if (crit) burst(e.x, hy, 6, [C.YL, C.CR, C.OR], 60, 0.35); }
+  else if (DSRC === 0) { nn = num(e.x, hy, dmg, 'd', 1); fx('fx_spark', e.x + rnd(-2, 2), hy + rnd(-2, 2)); }
+  else { nn = num(e.x, hy, dmg, crit ? 'y' : 'w', 1); if (crit) fx('fx_spark', e.x, hy, 0, 1.5); }
+  if (nn && DSRC !== 3) {   // R12: a buff that really raised this hit tints it (its colour, x1.15, a small up-triangle); a crit in the light = gold "!"
+    const bd = buffNumTint(DSRC);
+    if (bd) { nn.col = bd.num; nn.sc *= 1.15; nn.tri = bd.ci; }
+    if (crit && BUFF_BY.light.on()) { nn.col = 'y'; nn.s += '!'; }
+  }
   if (melee && H.cls === 'reaper') healHero(dmg * 0.15, false);
   if (e.hp <= 0) killEnemy(e);
   else if (e.def.boss) metaOnBossHit(e);
@@ -341,7 +348,7 @@ function hurtHero(dmg, src, fx_, fy_) {
   }
   if (H.st !== H_ATK) { H.st = H_HURT; H.at = 0; }
   shake(0.35); sfx('hurt');
-  if (dmg >= 1) num(H.x, H.y - 20, dmg, 'r', 1);
+  if (dmg >= 1) { if (cursed()) num(H.x, H.y - 22, dmg, 'p', 1.6); else num(H.x, H.y - 20, dmg, 'r', 1); }   // R12: cursed = violet and big
   if (H.cls === 'warden' && src && src.on) {
     const dx = src.x - H.x, dy = src.y - H.y, l = Math.sqrt(dx * dx + dy * dy) || 1;
     damageEnemy(src, orig * 0.6 * heroDmgMult(), false, dx / l * 80, dy / l * 80, false);
@@ -374,14 +381,15 @@ function heroStrike() {
   const half = arc * Math.PI / 360;
   let any = false, anyCrit = false, kills0 = G.kills;
   // visible tier: one smear per hit fanned across the arc, gold (T3) / violet (T5) outer layer
-  const sc = range / 16, n = Math.min(B.hits, 5);
+  const sc = range / 16 * (bodyOn('atk') ? 1.15 : 1), n = Math.min(B.hits, 5);   // R12: the attack buff = a 15% bigger smear (visual only)
   for (let k = 0; k < n; k++) {
     const off = n > 1 ? (k / (n - 1) - 0.5) * Math.min(half * 1.2, 1.6) : 0;
     fx(d.fx, cx, cy, H.atkAng + off, sc * (1 - k * 0.04), k & 1, true);
   }
+  buffSwing(d.fx, cx, cy, H.atkAng, sc / 1.15);   // R12: orange overlay + 2-3 embers while the attack buff is on
   if (T >= 3) fx(T >= 5 ? 'fx_smear_p' : 'fx_smear_y', cx, cy, H.atkAng, sc * 1.15, false, true);
   if (T >= 4) fx('fx_smear_y', cx, cy, H.atkAng + Math.PI, sc, true, true);
-  if (T >= 3) { ring(cx, H.y - 3, 4, 20 + (T - 3) * 8, 0.25, B.col, 0); const gh = grab(GHOSTS); if (gh) { const m = heroMeta(); gh.x = H.x - Math.cos(H.atkAng) * 4; gh.y = H.y; gh.m = m; gh.fi = animFrame(m, H.at); gh.flip = H.face < 0; gh.t = 0; } }
+  if (T >= 3) { ring(cx, H.y - 3, 4, 20 + (T - 3) * 8, 0.25, B.col, 0); const gh = grab(GHOSTS); if (gh) { const m = heroMeta(); gh.x = H.x - Math.cos(H.atkAng) * 4; gh.y = H.y; gh.m = m; gh.fi = animFrame(m, H.at); gh.flip = H.face < 0; gh.t = 0; gh.a = 1; } }
   if (T >= 3) for (let k = 0; k < 4; k++) particle(H.x + rnd(-5, 5), H.y, rnd(-30, 30), rnd(-20, -5), 60, 0.3, C.P2, 1); // ground scuff
   sfx('swing');
   H.swings++;
@@ -457,9 +465,6 @@ function tryDash(sx, sy) {
 function updateHero(dt) {
   if (H.iT > 0) H.iT -= dt;
   if (H.flash > 0) H.flash -= dt;
-  if (H.buffDmgT > 0) H.buffDmgT -= dt;
-  if (H.buffCritT > 0) H.buffCritT -= dt;
-  if (H.rushT > 0) H.rushT -= dt;
   if (H.magnetT > 0) H.magnetT -= dt;
   if (H.absorbT > 0) H.absorbT -= dt;
   H.at += dt;
@@ -483,7 +488,7 @@ function updateHero(dt) {
     if (H.ghostT <= 0) {
       H.ghostT = 0.03;
       const gh = grab(GHOSTS);
-      if (gh) { const m = heroMeta(); gh.x = H.x; gh.y = H.y; gh.m = m; gh.fi = animFrame(m, H.at); gh.flip = H.face < 0 && H.dir === 0; gh.t = 0; }
+      if (gh) { const m = heroMeta(); gh.x = H.x; gh.y = H.y; gh.m = m; gh.fi = animFrame(m, H.at); gh.flip = H.face < 0 && H.dir === 0; gh.t = 0; gh.a = 1; }
       else { for (let i = 0; i < GHOSTS.length; i++) if (GHOSTS[i].t > 0.15) GHOSTS[i].on = false; }
     }
     if (H.cores[CO_EMBER]) {
@@ -676,14 +681,13 @@ function shootEnemy(x, y, ang, spd, dmg, m) {
 
 function d0boss(e) { return e.def.boss || e === G.bossRef; }
 function updateEnemies(dtR) {
-  const ts = enemyTimeScale();
   let alive = 0;
   const slowField = H.cls === 'starseer';
   for (let i = 0; i < ENEMIES.length; i++) {
     const e = ENEMIES[i];
     if (!e.on) continue;
     if (e.flash > 0) e.flash -= dtR;
-    let dt = dtR * ts;
+    let dt = dtR;
     e.at += dt;
     if (e.st === E_DIE) {
       if (e.at >= animLen(e.m.death) + 0.25) { e.on = false; if (e === G.bossRef) G.bossRef = null; }
@@ -810,7 +814,7 @@ function updateBoss(e, dt, dx, dy, dist, sp) {
         let d = Math.max(BOSS_LAST * H.mhp, H.hp - BOSS_BRINK * H.mhp);   // to the brink: at most BOSS_BRINK of max HP is left (above the shield)
         const ab = Math.min(H.shield, d, BOSS_SHIELD * H.mhp); H.shield = 0; d -= ab;   // the shield breaks, soaking at most BOSS_SHIELD
         d = Math.min(d, Math.max(0, H.hp - H.mhp * 0.05));
-        if (d > 0) { H.hp -= d; H.flash = 0.12; num(H.x, H.y - 24, d, 'r', 2); G.lastHit = 'boss'; }
+        if (d > 0) { H.hp -= d; H.flash = 0.12; num(H.x, H.y - 24, d, cursed() ? 'p' : 'r', 2); G.lastHit = 'boss'; }
       }
     }
   }
@@ -877,12 +881,11 @@ function summon(e, n) {
 
 /* ---------------- projectiles, orbs, misc ---------------- */
 function updateProjectiles(dt) {
-  const ts = enemyTimeScale();
   for (let i = 0; i < PROJ.length; i++) {
     const p = PROJ[i];
     if (!p.on) continue;
     const enemy = p.k === 2;
-    const pdt = enemy ? dt * ts : dt;
+    const pdt = dt;
     p.t += pdt;
     if (p.k === 0) { // homing star
       const t = p.tgt;
@@ -1162,6 +1165,7 @@ function update(dt) {
   if (G.sres) G.sres.t += rdt;
   for (let i = G.cards.length - 1; i >= 0; i--) { G.cards[i].t += rdt; if (G.cards[i].t > 1.2) G.cards.splice(i, 1); }
   if (G.triBig) { G.triBig.t += dt; if (G.triBig.t > 1.4) G.triBig = null; }
+  if (G.state !== ST_RUN) buffUpdate(rdt);  // R12: effect chips / pickup fly-ins (real time); in a run: after the frame's logic, below
   if (G.spinPop > 0) G.spinPop -= dt;
   if (G.powerUpT > 0) G.powerUpT -= dt;
   if (G.lineT > 0) G.lineT -= dt;
@@ -1174,7 +1178,7 @@ function update(dt) {
   if (G.state === ST_CLASS) { clsUpdate(rdt); return; }
   askUpdate(rdt); gearTick(rdt);
   if (G.clsPend && G.state === ST_RUN && !TF.on && !EXPL.cur && !G.travel) { G.clsPend = false; if (clsOpen()) return; }
-  if (G.hitstop > 0) { G.hitstop -= dt; return; }
+  if (G.hitstop > 0) { G.hitstop -= dt; buffUpdate(rdt); return; }
   // RUN (G.ct = combat clock: the 30 s triple promise and boom gaps are measured in fighting time)
   G.ct += dt;
   tutUpdate(dt);
@@ -1186,6 +1190,7 @@ function update(dt) {
   updateHero(dt);
   worldUpdate(dt);
   keeperUpdate(dt, rdt);
+  buffTick(dt);                                   // R12: hero expressions (particles, faint afterimages)
   if (!(G.bonusT > 0)) updateEnemies(dt);
   updateMinions(dt);
   updateProjectiles(dt);
@@ -1199,5 +1204,6 @@ function update(dt) {
   if (G.triT > 0) G.triT -= dt;
   if (H.st === H_DEAD) { G.deadT += dt; if (G.deadT > 1.8) endRun(false); }
   if (G.victoryT > 0) { G.victoryT -= dt; if (G.victoryT <= 0) openDecide(); }
+  buffUpdate(rdt);                          // R12: after everything this frame switched on or off, so a chip never lags a frame
 }
 function updateSlotTitleFx(dt) { /* reserved for title idle animation timing */ }

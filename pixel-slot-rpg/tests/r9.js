@@ -145,29 +145,29 @@ const ok = (n, pass, info) => { results.push(pass); console.log((pass ? 'PASS ' 
   await page.mouse.move(cx, cy); await page.mouse.down(); await page.waitForTimeout(150);
   await page.mouse.move(cx + 6, cy); await page.waitForTimeout(16);
   await page.mouse.move(cx + R * 0.8, cy - 4); await page.mouse.move(cx + R + 40, cy - 10);
+  const held = await st();
+  await page.mouse.up();                       // R12: the flick fires on the lift (푸니콘 rule)
   const b = await st();
   await page.waitForTimeout(40);
   await page.screenshot({ path: out + '/6_swipe_ring_fx.png' });
-  await page.waitForTimeout(250);
-  const steer = await page.evaluate(() => ({ stick: window.__ff.input.stickId, mx: +window.__ff.input.mx.toFixed(2) }));
-  await page.mouse.up(); await page.waitForTimeout(450);
+  await page.waitForTimeout(450);
   const gone = await page.evaluate(() => document.querySelectorAll('#jfx > *').length);
-  ok('R2 (b) inside -> outside fast flick dashes at once (invulnerable), the stick keeps steering', b.sw === 1 && b.dashT > 0 && b.iT > 0 && steer.stick >= 0 && steer.mx > 0.5, JSON.stringify([b, steer]));
+  ok('R2 (b) inside -> outside fast flick: nothing while held, one dash on the lift (invulnerable)', held.sw === 0 && b.sw === 1 && b.dashT > 0 && b.iT > 0, JSON.stringify([held.sw, b]));
   ok('R3 (d) fx nodes at the touch point: shock ring + 4 arrow sparks + edge streak, removed after 0.35 s', b.ring === 1 && b.edge === 1 && b.arrows >= 4 && gone === 0, JSON.stringify({ ring: b.ring, edge: b.edge, arrows: b.arrows, gone }));
-  // (c) already moving outside the circle (slow), then a fast flick there; one dash per burst, re-armed after slowing
+  // (c) R12: moving outside the circle never dashes, slow or fast; a short flick there + lift dashes once
   await reset();
   await page.mouse.move(cx, cy); await page.mouse.down(); await page.waitForTimeout(100);
   let x = cx; for (let i = 0; i < 26; i++) { x -= 3; await page.mouse.move(x, cy); await page.waitForTimeout(16); }   // ~190 px/s, ends ~78 px out
   const c0 = await st();
-  await page.mouse.move(x, cy - 20); await page.waitForTimeout(8); await page.mouse.move(x, cy - 60); await page.mouse.move(x, cy - 95);
+  await page.mouse.move(x, cy - 20); await page.waitForTimeout(8); await page.mouse.move(x, cy - 60); await page.mouse.move(x, cy - 95);   // a fast burst, finger still down
   const c1 = await st();
-  for (let i = 0; i < 4; i++) { await page.mouse.move(x, cy - 95 - 30 * (i + 1)); await page.waitForTimeout(16); }   // same burst keeps going
-  const c2 = await st();
-  for (let i = 0; i < 90; i++) { await page.mouse.move(x + (i % 20), cy - 200 + (i % 7)); await page.waitForTimeout(16); }   // slow: re-arm, cooldown passes
+  for (let i = 0; i < 90; i++) { await page.mouse.move(x + (i % 20), cy - 200 + (i % 7)); await page.waitForTimeout(16); }
+  await page.waitForTimeout(150);
   await page.mouse.move(x + 30, cy - 200); await page.waitForTimeout(8); await page.mouse.move(x + 80, cy - 200); await page.mouse.move(x + 115, cy - 200);
+  await page.mouse.up();
   const c3 = await st();
-  await page.mouse.up(); await page.waitForTimeout(450);
-  ok('R4 (c) slow move outside = no dash; a fast flick outside dashes; one per burst; re-armed after slowing -> 2nd dash', c0.sw === 0 && c1.sw === 1 && c1.dashT > 0 && c2.sw === 1 && c3.sw === 2, JSON.stringify([c0.sw, c1, c2.sw, c3.sw]));
+  await page.waitForTimeout(450);
+  ok('R4 (c) moving outside (slow or a fast burst while held) = no dash; a short flick + lift there = exactly 1', c0.sw === 0 && c1.sw === 0 && c3.sw === 1 && c3.dashT > 0, JSON.stringify([c0.sw, c1.sw, c3]));
 
   // ---- fps / console / latin ----
   await page.evaluate(() => { const F = window.__ff; F.god(true); F.spawnMany(30); });

@@ -30,6 +30,7 @@ async function flick(page, x, y, dx, dy) {
   await page.mouse.move(x, y); await page.mouse.down(); await page.waitForTimeout(150);
   await page.mouse.move(x + dx * 0.1, y + dy * 0.1); await page.waitForTimeout(16);
   await page.mouse.move(x + dx * 0.6, y + dy * 0.6); await page.mouse.move(x + dx, y + dy);
+  await page.mouse.up();   // R12: the dash is the lift of the flick (푸니콘 rule)
 }
 const dashState = (page) => page.evaluate(() => { const F = window.__ff; return { sw: F.G.swipeDash | 0, dashT: +F.H.dashT.toFixed(3), iT: +F.H.iT.toFixed(3), cd: +F.H.dashCd.toFixed(2), stick: F.input.stickId }; });
 
@@ -65,12 +66,9 @@ const dashState = (page) => page.evaluate(() => { const F = window.__ff; return 
     // step 2: a real flick dashes at once (invulnerable), cooldown 1.4 s, the stick keeps steering
     await flick(page, 195, 420, 80, -20);
     const d = await dashState(page);
-    await page.waitForTimeout(300);
-    const steer = await page.evaluate(() => ({ mx: +window.__ff.input.mx.toFixed(2), stick: window.__ff.input.stickId }));
-    await page.mouse.up();
-    // R11: the dash has no cooldown any more (tests/r11.js D1-D5 measure the joystick rule with real touch)
-    ok('A3 flick out of the stick ring dashes: dashT/iT > 0, no cooldown, stick still steering', d.sw === 1 && d.dashT > 0 && d.iT > 0 && d.cd === 0 && d.stick >= 0 && steer.stick >= 0 && steer.mx > 0.5, JSON.stringify([d, steer]));
-    await flick(page, 195, 420, -80, 0); const again = await dashState(page); await page.mouse.up();
+    // R12: the dash fires when the flick lifts (tests/r12.js D1-D7 measure the joystick rule with real touch)
+    ok('A3 flick out of the stick ring + lift dashes: dashT/iT > 0, no cooldown', d.sw === 1 && d.dashT > 0 && d.iT > 0 && d.cd === 0, JSON.stringify(d));
+    await flick(page, 195, 420, -80, 0); const again = await dashState(page);
     ok('A4 R11: a second flick right after dashes again (one flick = one dash, no cooldown)', again.sw === 2, JSON.stringify(again));
     ok('T3 step 2 shows the swipe line and passes on the flick', s2a.step === 1 && /튕기면/.test(s2a.txt), JSON.stringify(s2a));
     // step 3: practice enemies + a full gauge; the glowing 돌리기 button is pointed at; a real tap spins

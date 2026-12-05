@@ -327,7 +327,6 @@ function drawKeeperFx() {
     v.globalAlpha = 0.8 * a; ringP(z.x, z.y, z.r, C.YL, 2, G.time * 30, true); v.globalAlpha = 1;
   }
   if (!COMP.on) return;
-  if (FT.cleanT > 0) ringP(H.x, H.y - 6, 14 + Math.sin(G.time * 6) * 1.5, C.CR, 2, -G.time * 50, true);
   const e = FT.icptE;
   if (e && liveFoe(e)) { const mx = Math.round(e.x + camX), my = Math.round(e.y - e.def.h - 5 + camY); rectP(mx - 2, my, 5, 1, C.B3); rectP(mx, my - 2, 1, 5, C.B3); }
   for (const b of ENEMIES) if (b.on && b.bound && b.stunT > 0) lineP(COMP.x, COMP.y - 10, b.x, b.y - b.def.h * 0.5, ((G.time * 10) | 0) & 1 ? C.YL : C.CR, true);

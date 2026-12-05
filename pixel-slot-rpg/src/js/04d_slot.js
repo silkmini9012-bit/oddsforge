@@ -62,7 +62,7 @@ function slotMul(sym) {
 const BASIC_K = 0.8;   // R10: the sword swing only chips; the slot does the real work
 function basicMult() {
   const T = bladeT();
-  return BASIC_K * Math.min(1.5, (1 + 0.1 * (T - 1)) * metaDmgMult() * (1 + 0.08 * H.cores[CO_ATK]) * (H.buffDmgT > 0 ? 1.2 : 1));
+  return BASIC_K * Math.min(1.5, (1 + 0.1 * (T - 1)) * metaDmgMult() * (1 + 0.08 * H.cores[CO_ATK]));
 }
 function gaugeAdd(n) {
   if (G.state !== ST_RUN && G.state !== ST_EVOLVE) return;
@@ -285,13 +285,14 @@ function reelEffect(sym, kind, f, tg) {
   } else if (sym === S_SHIELD) {
     H.shield = Math.min(H.mhp * 0.6, H.shield + H.mhp * 0.3); ring(H.x, H.y - 6, 4, 72, 0.4, C.B3, 0); ring(H.x, H.y - 6, 4, 60, 0.35, C.B2, 2);
     areaDamage(H.x, H.y - 6, 72, 1.5 * U * SM, 160, false); sfx('nova'); shake(0.25);
-  } else if (sym === S_SKULL) { summonMinions(5, 9); G.healKillT = 8; }
+  } else if (sym === S_SKULL) { summonMinions(5, 9); G.healKillT = 8; buffFrom('slot'); }
   else if (sym === S_STAR) { addMult(1.5); sfx('buff'); }
   else if (sym === S_COIN) { goldGain(Math.round(10 * G.wave * f)); if (Math.random() < 0.35) dropLoot(H.x + rnd(-14, 14), H.y - 4, 0, 'treasure'); sfx('coin'); }
   else { SLOT.bank = Math.min(5, SLOT.bank + 3); checkBank(); sfx('buff'); }
 }
 function tripleEffect(a, p) {
   const U = unitU(), SM = slotMul(a) * p;
+  buffFrom('slot');   // R12: a chip this triple starts flies in from the reels
   // full-screen event: white flash 0.08 s, slow motion 0.3x 0.5 s, 6px shake, zoom 1.06, thud + arpeggio
   flash(C.CR, 0.35); G.flashFull = true; G.slowT = Math.max(G.slowT, 0.7); shake(1); G.zoomT = 0.5;
   sfx('thud'); sfx('tri' + a);
@@ -308,7 +309,7 @@ function tripleEffect(a, p) {
   } else if (a === S_STAR) {
     explain('fever');
     G.feverT = 8 + (G.mythic >= 0 && MYTHICS[G.mythic].id === 'starfall' ? 2 : 0); G.feverAcc = 0.5; G.stats.fevers++;
-    H.rushT = 0; musicSet(true, true);
+    musicSet(true, true);
   } else if (a === S_COIN) {
     goldGain(50 * G.wave);
     for (let k = 0; k < 14; k++) orb(0, H.x + rnd(-24, 24), H.y - 6 + rnd(-10, 10), Math.max(1, G.wave), 0);

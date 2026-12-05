@@ -5,11 +5,13 @@ const path = require('path');
 const N = +(process.argv[2] || 16), MODE = process.argv[3] || 'play';
 // R11: KEEPER=new (fresh save: rescue the keeper in the fork room, default) | bond (rescued before: reunion in the camp) | test (keeper from the start)
 // DASH=1: the bot flicks a dash away when a foe touches it (at most one per 0.35 s, a human flick rate)
-const KEEPER = process.env.KEEPER || 'new', DASH = process.env.DASH === '1';
+// R12: DASH=2 models the release flick (푸니콘 rule): a dash needs touch → flick → lift, so at most one per 0.45 s and the
+// stick is empty for 0.15 s after it (the finger is off the screen until the next touch)
+const KEEPER = process.env.KEEPER || 'new', DASH = process.env.DASH === '1' ? 1 : process.env.DASH === '2' ? 2 : 0;
 const BOT = function ([mode, keeper, dash]) {
   const F = window.__ff, G = F.G, H = F.H; F.meta().tutDone = true; F.meta().explOff = true;
   F.KEEP.testOff = keeper !== 'test'; F.meta().keeper = keeper === 'bond' ? 1 : 0; F.meta().keeperHint = 1; F.start(true); G.shareNB = -1;
-  let lastDash = -9, dashes = 0;
+  let lastDash = -9, dashes = 0; const dGap = dash === 2 ? 0.45 : 0.35, dIdle = dash === 2 ? 0.15 : 0;
   let pw = 0, hpBlow = -1, bHurt = 0, bHeal = 0, bPrev = -1, bShield = 0, minHp = 1, hpAt = [], asked = 0, hpWin = -1, bossT0 = -1, bossT = -1, bossMax = 0, bossHp = 0, bossTri = 0;
   for (let i = 0; i < 60 * 900; i++) {
     if (F.EXPL.cur) F.explClose();
@@ -26,12 +28,13 @@ const BOT = function ([mode, keeper, dash]) {
         const bs = F.ENEMIES.find(e => e.on && e.def.boss && e.st !== 4);
         const dodge = bs && (bs.st === 2 || bs.st === 6 || bs.st === 7) && Math.hypot(H.x - bs.x, H.y - bs.y) < 46;
         if (dodge) { mx = H.x - bs.x + (bs.st === 7 ? bs.chy * 40 : 0); my = H.y - bs.y - (bs.st === 7 ? bs.chx * 40 : 0); }
-        else if (ax || ay) { mx = ax; my = ay; if (dash && G.time - lastDash > 0.35 && F.tryDash(ax, ay)) { lastDash = G.time; dashes++; } }
+        else if (ax || ay) { mx = ax; my = ay; if (dash && G.time - lastDash > dGap && F.tryDash(ax, ay)) { lastDash = G.time; dashes++; } }
         else if (F.KEEP.cage && !F.KEEP.cage.used && F.RT.cur === F.KEEP.cage.room && !G.travel) { mx = F.KEEP.cage.x - H.x; my = F.KEEP.cage.y + 2 - H.y; }
         else if (ne && nd > 20) { mx = ne.x - H.x; my = ne.y - H.y; }
         else if (G.travel) { const g = F.routeGoal(); if (g) { mx = g.x - H.x; my = g.y - H.y; } }
         else if (F.ORBS) { let no = null, od = 1e9; for (const o of F.ORBS) { if (!o.on) continue; const d = Math.hypot(o.x - H.x, o.y - H.y); if (d < od) { od = d; no = o; } } if (no && od < 120) { mx = no.x - H.x; my = no.y - H.y; } }
       }
+      if (dIdle && G.time - lastDash < dIdle) { mx = 0; my = 0; }   // the finger is lifted after a release flick
       const l = Math.hypot(mx, my); F.input.mx = l ? mx / l : 0; F.input.my = l ? my / l : 0;
     }
     if (G.state === 1) { const r = H.hp / H.mhp; if (r < minHp) minHp = r; if (!hpAt[G.wave]) hpAt[G.wave] = Math.round(r * 100); }

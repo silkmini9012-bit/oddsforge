@@ -120,6 +120,7 @@ function drawEnemy(e) {
     const w = 20, f = Math.max(0, e.hp / e.mhp);
     rectP(e.x - w / 2 + camX, e.y - d.h - 6 + camY, w, 3, C.K);
     rectP(e.x - w / 2 + 1 + camX, e.y - d.h - 5 + camY, Math.round((w - 2) * f), 1, C.R3);
+    buffEnemyMark(Math.round(e.x + camX), Math.round(e.y - d.h - 10 + camY));   // R12: risky path = a small red up-triangle
     if (e.st === E_ATK && e.at < 3 / m.attack.fps) ringP(e.x + e.face * 10, e.y - 2, 22, C.R3, 1, G.time * 30, true);
   }
   if (d.boss && e.st === E_WIND) {
@@ -132,7 +133,7 @@ function drawHero() {
   // ghosts / afterimages
   for (let i = 0; i < GHOSTS.length; i++) {
     const g = GHOSTS[i]; if (!g.on) continue;
-    v.globalAlpha = 0.45 * (1 - g.t / 0.2);
+    v.globalAlpha = 0.45 * (g.a === undefined ? 1 : g.a) * (1 - g.t / 0.2);
     spr(g.m, g.fi, g.x, g.y, g.flip, true, true);
   }
   v.globalAlpha = 1;
@@ -143,11 +144,10 @@ function drawHero() {
   const blink = H.iT > 0 && H.dashT <= 0 && H.st !== H_DEAD && (((G.time * 16) | 0) & 1);
   const bobX = (H.st === H_RUN && H.dir === 0) ? Math.round(Math.sin(H.at * 12 * Math.PI / 3) * 1.5) * H.face : 0;
   drawGear(false);
+  if (!blink) buffDrawHero(m, flip, bobX);   // R12: white outline blink while invulnerable (철벽 / 보너스 방)
   if (!blink) sprA(m, H.at, H.x + bobX, H.y, flip, H.flash > 0 || (H.absorbT > 0 && (((G.time * 20) | 0) & 1)), true);
   if (!blink) drawGear(true);
   if (H.shield > 0 && H.st !== H_DEAD) ringP(H.x, H.y - 8, 12, C.B3, 2, G.time * 30, true);
-  if (H.guardT > 0 && H.st !== H_DEAD) { ringP(H.x, H.y - 8, 15, C.B3, 1, G.time * 60, true); ringP(H.x, H.y - 8, 17, C.CR, 3, -G.time * 40, true); }
-  if (H.rushT > 0 && Math.random() < 0.5) particle(H.x + rnd(-8, 8), H.y - rnd(0, 20), 0, -20, 0, 0.4, Math.random() < 0.5 ? C.YL : C.V2, 1);
   if (H.absorbT > 0) ringP(H.x, H.y - 8, 4 + H.absorbT * 30, C.V2, 1, G.time * 50, true);
 }
 
@@ -254,6 +254,7 @@ function drawWorld() {
     const pop = n.t < 0.017 ? -1 : 0;
     v.globalAlpha = n.t < 0.25 ? 1 : Math.max(0, 1 - (n.t - 0.25) / 0.25);
     text(n.s, n.x + camX, n.y + camY + pop, n.col, 1, n.sc || 1);
+    if (n.tri >= 0) numTri(Math.round(n.x + camX + textW(n.s, n.sc || 1) / 2 + 4), Math.round(n.y + camY + pop - 2), n.tri);
     v.globalAlpha = 1;
   }
   // absorb combo counter over the hero
@@ -261,11 +262,7 @@ function drawWorld() {
   // vignette + tints
   v.drawImage(vignCv, 0, ARENA_TOP);
   drawEdge();
-  if (H.rushT > 0) {
-    v.globalAlpha = 0.16 + 0.05 * Math.sin(G.time * 10);
-    v.fillStyle = PAL[C.V1]; v.fillRect(0, ARENA_TOP, VW, ARENA_BOT - ARENA_TOP);
-    v.globalAlpha = 1;
-  }
+  buffDrawScreen();   // R12: the faint violet curse vignette
   if (G.lineT > 0) { rectP(0, Math.round(H.y - 8 + camY), VW, 1, C.CR); rectP(0, Math.round(H.y - 6 + camY), VW, 1, C.YL); }
   if (H.hp > 0 && H.hp < H.mhp * 0.25 && (((G.time * 3) | 0) & 1)) { v.globalAlpha = 0.12; v.fillStyle = PAL[C.R1]; v.fillRect(0, ARENA_TOP, VW, ARENA_BOT - ARENA_TOP); v.globalAlpha = 1; }
 }
