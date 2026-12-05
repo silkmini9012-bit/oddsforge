@@ -22,6 +22,7 @@ const EXPLS = {
   goblin:  { ico: 'icon_gold',  t: '황금 고블린', a: '보물을 든 고블린이 도망 다닙니다. 화면 끝 노란 화살표를 따라가세요.', b: '10초 안에 잡으면 상자와 금화. 놓치면 사라집니다.' },
   elite:   { ico: 'icon_kills', t: '정예', a: '크고 강한 적입니다. 슬롯 짝이나 트리플로 노리세요.', b: '쓰러뜨리면 오라(이번 판 동안 계속 도는 공격)를 줍니다.' },
   nemesis: { ico: 'icon_kills', t: '숙적', a: '너를 쓰러뜨린 적이 이름을 얻고 돌아왔습니다. 네가 즐겨 쓰던 공격에 내성이 있습니다.', b: '다른 방식으로 싸워 쓰러뜨리면 주조장에서 각인을 하나 고릅니다.' },
+  joint:   { ico: 'icon_star',  t: '합동 신호', a: '등불지기가 적 무리에 노란 고리를 치고 "지금!"을 외치면, 고리 안으로 대쉬하세요.', b: '합동 일격이 터지고 유대가 쌓입니다. 유대가 깊을수록 신호가 길고 셉니다.' },
   perfect: { ico: 'icon_atk',   t: '간발 회피', a: '적의 공격이 닿기 직전에 대쉬하면 "간발!" 시간이 느려지고 다음 휘두르기가 강타가 됩니다.', b: '연속 대쉬로는 안 됩니다. 빨갛게 기를 모으는 적을 노려 보세요.' },
   combo:   { ico: 'icon_star',  t: '문양 조합', a: '세 그림이 모두 다르면 이름 붙은 조합이 덤으로 터집니다. 모두 10가지.', b: '조합의 세기는 세 문양 중 가장 낮은 단계를 따릅니다. 도감에서 모은 조합을 볼 수 있습니다.' },
   symlv:   { ico: 'icon_star',  t: '문양 단계', a: '릴 조각을 주우면 그 그림의 문양이 한 단계 오릅니다. 1단계는 약하지만 5단계면 화면을 쓸어 버립니다.', b: '릴 위에 단계가 보입니다. 주조장 [문양 연마]로 최고 단계를 올립니다.' },
@@ -41,7 +42,7 @@ const EXPLS = {
   strike:  { ico: 'icon_atk',   t: '대쉬 강타', a: '대쉬 자체가 강타입니다. 지나가는 적을 베고, 끝에서 앞을 한 번 더 벱니다.', b: '적을 향해 대쉬하세요. 연달아 대쉬하면 강타가 없습니다.' },
   comp:    { ico: 'icon_star',  t: '등불지기 (동료)', a: '함께 싸우는 동료입니다. 정예를 도발해 끌고 가고, 다음 방을 미리 정찰합니다.', b: '위험할 때는 질문을 던집니다. 버튼으로 답하면 그대로 전투에 반영됩니다.' },
 };
-const EXPL_ORDER = ['wave', 'path', 'fork', 'spin', 'reels', 'pair', 'triple', 'sword', 'shield', 'skull', 'star', 'coin', 'blank', 'symlv', 'combo', 'perfect', 'fever', 'loot', 'core', 'gamble', 'goldv', 'voidv', 'goblin', 'elite', 'nemesis', 'boss', 'strike', 'comp', 'altar', 'stele', 'chest', 'smith', 'torch', 'fountain'];
+const EXPL_ORDER = ['wave', 'path', 'fork', 'spin', 'reels', 'pair', 'triple', 'sword', 'shield', 'skull', 'star', 'coin', 'blank', 'symlv', 'combo', 'perfect', 'joint', 'fever', 'loot', 'core', 'gamble', 'goldv', 'voidv', 'goblin', 'elite', 'nemesis', 'boss', 'strike', 'comp', 'altar', 'stele', 'chest', 'smith', 'torch', 'fountain'];
 const EXPL = { cur: null, q: [], t: 0, n: 0 };
 const EXPL_AUTO = 9;          // a card closes by itself after 9 s (real time)
 function explSeen(id) { return !!(MS.expl && MS.expl[id]); }

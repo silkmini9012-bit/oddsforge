@@ -215,7 +215,7 @@ function drawWorld() {
   // actors (y-sorted)
   insertSort();
   for (let i = 0; i < sortN; i++) { const a = SORT[i]; if (a === H) drawHero(); else drawEnemy(a); }
-  drawComp();
+  drawComp(); drawMind();
   drawParty();
   drawMinions();
   drawAuras();

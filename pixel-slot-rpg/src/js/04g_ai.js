@@ -79,6 +79,7 @@ function aiRead() {
   const b = G.bossRef && G.bossRef.on && G.bossRef.st !== E_DIE ? G.bossRef : null;
   const SN = { 0: 'title', 1: 'run', 3: 'gameover', 4: 'evolve', 5: 'forge', 7: 'decide', 9: 'event' };
   return {
+    mind: mindRead(), secrets: secRead(),   // R21
     v: 1, t: +G.time.toFixed(2), state: SN[G.state] || String(G.state), paused: !!G.paused,
     hero: { hp: Math.round(H.hp), mhp: Math.round(H.mhp), hpPct: +(H.hp / H.mhp).toFixed(3), x: Math.round(hx), y: Math.round(hy), cls: H.cls, title: CLASSES[H.cls].title, invuln: H.iT > 0 || H.dashT > 0, dashReady: true },
     wave: G.wave, waves: WAVE_COUNT, depth: G.depth || 1,
@@ -189,6 +190,7 @@ function compUpdate(dt, rdt) {
     let best = null, bd = 50 * 50;
     for (const e of ENEMIES) { if (!e.on || e.st === E_DIE || e.st === E_SPAWN) continue; const dx = e.x - COMP.x, dy = e.y - COMP.y, d = dx * dx + dy * dy; if (d < bd) { bd = d; best = e; } }
     if (fightBolt()) { /* R11: the intercepted flanker first */ }
+    else if (mindBolt()) { /* R21: what the keeper decided to snipe */ }
     else if (best) {
       COMP.atkT = 0.8; COMP.beam.t = 0.12; COMP.beam.x = best.x; COMP.beam.y = best.y - best.def.h * 0.5;
       const dx = best.x - COMP.x, dy = best.y - COMP.y, l = Math.sqrt(dx * dx + dy * dy) || 1;

@@ -660,6 +660,17 @@ function syncR9() {
     cb.style.transform = 'translate(' + R9U.cbx + 'px,' + R9U.cby + 'px) translate(-50%,-100%)';
   }
   if (cb._on !== con) { cb._on = con; cb.style.display = con ? 'flex' : 'none'; }
+  // R21: 심연의 눈 (the director's plan) and the keeper's intent tag over its head (hidden while its bubble talks)
+  const mi = $('mind'), mon = run && !!MIND.plan && !TF.on;
+  if (mon && R9U.mplan !== MIND.plan.id) { R9U.mplan = MIND.plan.id; mi.children[1].textContent = planText(); mi.classList.remove('on'); void mi.offsetWidth; }
+  if (mi._on !== mon) { mi._on = mon; mi.classList.toggle('on', mon); if (!mon) R9U.mplan = -1; }
+  const ci = $('cint'), ion = run && COMP.on && !!MIND.intent.s && !con && !TF.on;
+  if (ion) {
+    if (R9U.cint !== MIND.intent.id) { R9U.cint = MIND.intent.id; ci.textContent = MIND.intent.s; }
+    worldToScreen(COMP.x, COMP.y - 20, _ws);
+    ci.style.transform = 'translate(' + Math.round(_ws[0]) + 'px,' + Math.round(_ws[1]) + 'px) translate(-50%,-100%)';
+  }
+  if (ci._on !== ion) { ci._on = ion; ci.style.display = ion ? 'block' : 'none'; }
   // rescue cut-in (0.8 s)
   const cut = COMP.cutT > 0 && run, ce = $('cutin');
   if (cut && !R9U.cut) ce.children[1].children[1].textContent = COMP.bub.s || '내가 지켜 줄게!';

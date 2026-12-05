@@ -175,7 +175,7 @@ function resetRun() {
   for (let i = 0; i < SLOT.pend.length; i++) SLOT.pend[i].on = false;
   sigilResetRun();
   metaResetRun();
-  runInitReels(); symReset(); perfReset();
+  runInitReels(); symReset(); perfReset(); mindReset(); secReset();
   for (let r = 0; r < 3; r++) {
     for (let i = 0; i < 16; i++) SLOT.strips[r][i] = runRollReel(r);
     SLOT.pos[r] = rndi(0, 15); SLOT.stopped[r] = 1;
@@ -307,7 +307,7 @@ function killEnemy(e) {
   particle(e.x, hy - 2, rnd(-4, 4), -22, -6, 0.9, e.vr === 2 ? C.PK : C.B3, 2); // soul wisp
   if (d.boss) { G.bossDie = 0.0001; aiEmit('boss', { phase: 'kill' }); }
   if (G.rr && G.rr.leech && H.st !== H_DEAD) H.hp = Math.min(H.mhp, H.hp + H.mhp * 0.01);
-  metaOnKill(e);
+  metaOnKill(e); mindKill();
   troOnKill(e);
   masterAdd(d.elite || d.boss ? 'elite' : 'kill');
   if (e.nem) nemKilled(e);
@@ -348,7 +348,7 @@ function hurtHero(dmg, src, fx_, fy_) {
     if (ab > 0) numS(H.x, H.y - 28, '-' + Math.round(ab), 'w');
   }
   G.lastHit = src && src.def ? (src.def.boss ? 'boss' : src.def.elite ? 'elite' : src.def.ranged ? 'ranged' : 'swarm') : (fx_ !== undefined ? 'ranged' : G.lastHit);
-  if (dmg > 0) { G.noHitT = 0; aiOnHurt(); G.hitN = (G.hitN | 0) + 1; troOnHurt(src); if (src && src.nem && src.nem.tr.indexOf('vp') >= 0 && src.on) src.hp = Math.min(src.mhp, src.hp + src.mhp * 0.06); }
+  if (dmg > 0) { mindHurt(G.lastHit); G.noHitT = 0; aiOnHurt(); G.hitN = (G.hitN | 0) + 1; troOnHurt(src); if (src && src.nem && src.nem.tr.indexOf('vp') >= 0 && src.on) src.hp = Math.min(src.mhp, src.hp + src.mhp * 0.06); }
   H.hp -= dmg; H.iT = 0.6; H.flash = 0.08;
   { // 3px recoil away from the source
     const sx = src ? src.x : fx_, sy = src ? src.y : fy_;
@@ -389,7 +389,8 @@ function nearestEnemy(x, y, maxD, exclude) {
 function dashCut(e, crit) {
   const B = BLADE[bladeT()], sk = B.sk;
   H.strikeNow = true; DSRC = 0;
-  damageEnemy(e, H.def.dmg * swordMult() * sk * (crit ? 2 : 1) * rnd(0.9, 1.1), crit, H.dx * 60, H.dy * 60, true);
+  damageEnemy(e, H.def.dmg * swordMult() * sk * (crit ? 2 : 1) * rnd(0.9, 1.1), crit, H.dx * 140, H.dy * 140, true);
+  dashBurn(e);
   H.strikeNow = false; DSRC = 2;
   gaugeAdd(GAUGE_HIT * 4);
   if (!H.lungeHit) { G.stats.strikes = (G.stats.strikes | 0) + 1; flash(C.CR, 0.1); }
@@ -401,7 +402,10 @@ function dashCut(e, crit) {
 }
 // R21: the end of a lone dash: an instant strike swing along the dash direction (it may whiff: then it is spent)
 function dashLunge() {
-  H.atkAng = Math.atan2(H.dy, H.dx); H.face = Math.cos(H.atkAng) >= 0 ? 1 : -1;
+  H.atkAng = Math.atan2(H.dy, H.dx);
+  const t = nearestEnemy(H.x, H.y - 7, heroRange() + 16, null);   // a light aim: the nearest foe ahead (within 70 degrees)
+  if (t) { const a = Math.atan2((t.y - t.def.h * 0.4) - (H.y - 7), t.x - H.x); let da = a - H.atkAng; while (da > Math.PI) da -= 6.2832; while (da < -Math.PI) da += 6.2832; if (Math.abs(da) < 1.22) H.atkAng = a; }
+  H.face = Math.cos(H.atkAng) >= 0 ? 1 : -1;
   H.st = H_ATK; H.at = 0; H.struck = true; H.dir = 0; H.atkCd = H.def.cd;
   H.strikeSw = true; heroStrike(true);
 }
@@ -412,6 +416,7 @@ function heroStrike(lunge) {
   const cx = H.x, cy = H.y - 7, range = heroRange() + (sk > 1 ? 8 : 0), arc = heroArc() + (sk > 1 ? 60 : 0);
   if (sk > 1) ring(cx, H.y - 3, 6, range + 4, 0.28, C.CR, 0);
   const half = arc * Math.PI / 360;
+  secReflect(cx, cy, range, half);   // R21: a swing meets a bolt
   let any = false, anyCrit = false, kills0 = G.kills;
   // visible tier: one smear per hit fanned across the arc, gold (T3) / violet (T5) outer layer
   const sc = range / 16 * (bodyOn('atk') ? 1.15 : 1), n = Math.min(B.hits, 5);   // R12: the attack buff = a 15% bigger smear (visual only)
@@ -438,7 +443,7 @@ function heroStrike(lunge) {
     const crit = Math.random() < critChance();
     const dmg = d.dmg * mult * (crit ? 2 : 1) * rnd(0.9, 1.1);
     gaugeAdd(GAUGE_HIT * (sk > 1 ? 4 : 1));
-    const l = dist || 1, kb = B.kb * (sk > 1 ? 2 : 1);
+    const l = dist || 1, kb = B.kb * (sk > 1 ? 4 : 1);
     damageEnemy(e, dmg, crit, dx / l * kb, dy / l * kb, true);
     if (sk > 1) G.stats.strikeHits = (G.stats.strikeHits | 0) + 1;
     const np = (T >= 2 ? 6 : 3) + (crit ? 2 : 0);
@@ -489,7 +494,7 @@ function tryDash(sx, sy) {
   const l = Math.sqrt(dx * dx + dy * dy) || 1;
   H.dx = dx / l; H.dy = dy / l;
   const chain = G.time - (H.lastDash === undefined ? -9 : H.lastDash) < DASH_CHAIN;
-  H.lastDash = G.time; G.dashN = (G.dashN | 0) + 1;
+  H.lastDash = G.time; G.dashN = (G.dashN | 0) + 1; mindDash(H.dx, H.dy);   // R21
   // R21: the dash IS the strike. A lone dash cuts every foe it passes through and ends in a lunge slash ahead
   // (strike damage, wider + farther). No waiting window, no "first swing after". A chained dash only bumps (no strike).
   H.lunge = !chain; H.lungeHit = 0;
@@ -534,7 +539,7 @@ function updateHero(dt) {
     }
     if (H.cores[CO_EMBER]) {
       H.fireT -= dt;
-      if (H.fireT <= 0) { H.fireT = 0.04; const hz = grab(HAZ); if (hz) { hz.x = H.x; hz.y = H.y; hz.t = 0; hz.life = 2.2; hz.tick = 0; hz.dmg = 3 * H.cores[CO_EMBER]; } }
+      if (H.fireT <= 0) { H.fireT = 0.04; const hz = grab(HAZ); if (hz) { hz.x = H.x; hz.y = H.y; hz.t = 0; hz.life = 2.2; hz.tick = 0; hz.dmg = 3 * H.cores[CO_EMBER]; hz.burn = 0; } }
     }
     if (H.lunge && Math.random() < 0.8) particle(H.x + rnd(-2, 2), H.y - 6 + rnd(-2, 2), -H.dx * 40, -H.dy * 40, 0, 0.22, Math.random() < 0.5 ? C.CR : C.YL, 1);   // R21: a striking dash trails orange
     const bm = H.cls === 'blademaster';
@@ -555,8 +560,10 @@ function updateHero(dt) {
     const sp = heroSpeed() * (H.st === H_ATK ? 0.75 : 1);
     H.x += mx * sp * dt; H.y += my * sp * dt;
   }
+  const px_ = H.x, py_ = H.y;
   H.x = clamp(fin(H.x, arenaCX()), HAR.x0, HAR.x1); H.y = clamp(fin(H.y, arenaCY()), HAR.y0, HAR.y1);
   roomBlock(H, true);
+  if (px_ === px_ && py_ === py_ && !(G.bonusT > 0)) secHeroWall(px_, py_);   // R21: a dash into a wall = 쿵
 
   // facing / direction for 8-dir animation
   if (H.st !== H_ATK && H.moving) {
@@ -1050,7 +1057,7 @@ function updateMisc(dt) {
         const e = ENEMIES[j];
         if (!e.on || e.st === E_DIE || e.st === E_SPAWN) continue;
         const dx = e.x - h.x, dy = e.y - h.y;
-        if (dx * dx + dy * dy < 64) damageEnemy(e, h.dmg * heroDmgMult(), false, 0, 0, false);
+        if (dx * dx + dy * dy < 64) { damageEnemy(e, h.dmg * heroDmgMult(), false, 0, 0, false); hazBurn(h, e); }
       }
     }
   }
@@ -1135,14 +1142,14 @@ function updateWaves(dt) {
     if (G.spawnT <= 0 && G.alive < G.maxAlive) { const q = G.queue[G.qIdx++]; spawnEnemy(q.t, q.x, q.y, q.vr); G.spawnT = 1.0; }
   }
   // the stream of small enemies (stops once this wave's count has come out; the boss wave keeps a thin stream)
-  const rate = W.boss ? 0.9 : spawnRate(G.wave) * (G.ease ? 0.85 : 1);
+  const rate = (W.boss ? 0.9 : spawnRate(G.wave) * (G.ease ? 0.85 : 1)) * mindRate();
   if (W.boss || G.waveSp < G.waveN) {
     G.spawnAcc += dt * rate;
     while (G.spawnAcc >= 1) {
       G.spawnAcc -= 1;
       if (G.alive >= G.maxAlive) { G.spawnAcc = Math.min(G.spawnAcc, 1); break; }
-      const q = TMPQ; edgePoint(q);
-      if (spawnEnemy(randomFoe(), q.x, q.y, randomVariant())) { G.alive++; G.waveSp++; }
+      const q = TMPQ; edgePoint(q); const ft = mindFoe(randomFoe(), q);   // R21: the director bends the stream
+      if (spawnEnemy(ft, q.x, q.y, randomVariant())) { G.alive++; G.waveSp++; }
     }
   }
   G.waveT += dt;
@@ -1237,6 +1244,7 @@ function update(dt) {
   compUpdate(dt, rdt);
   partyUpdate(dt); partyTick(dt);
   brainUpdate(dt);
+  mindUpdate(dt); secUpdate(dt);   // R21
   gaugeAdd(GAUGE_TIME * dt);
   updateHero(dt);
   worldUpdate(dt);

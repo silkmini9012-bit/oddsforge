@@ -82,6 +82,7 @@ function compTarget(o) {
   const e = PARTY.tauntE;
   if (PARTY.tauntT > 0 && e && e.on) { o.x = e.x + (e.x < H.x ? -16 : 16); o.y = e.y - 2; return; }
   if (fightTarget(o)) return;                              // R11: between the hero and a flanker
+  if (mindTarget(o)) return;                               // R21: guarding the plan's side / at the call ring / sitting
   o.x = H.x - H.face * 15; o.y = H.y - 3;
 }
 function aiLogPush(k) { AI.log.push({ t: +G.time.toFixed(1), k: 'party:' + k, ok: true }); if (AI.log.length > 60) AI.log.shift(); }

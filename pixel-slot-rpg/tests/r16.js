@@ -1,5 +1,5 @@
 // R16: the hero's own sword. One smooth range curve (tier 1 reaches before the foe does), the sword grows with the wave,
-// and the first swing after a lone dash is a strike (x2.5..x5 by tier, wider, big orange number).
+// and a lone dash is itself the strike (R21: cut-through + lunge) (x2.5..x5 by tier, wider, big orange number).
 // 390x844 DPR 2. Screenshots -> screenshots/r16. Usage: node tests/r16.js
 const { chromium } = require('playwright');
 const path = require('path');
@@ -74,7 +74,7 @@ const lost = `(function () { const F = window.__ff; let d = 0; for (const e of F
   };
   const normal1 = await (async () => { await page.evaluate(`${ARENA}(1, 1)`); await page.evaluate(`${foe}(32, 0)`); await T('H.atkCd = 0'); await page.evaluate(step(30)); return page.evaluate(lost); })();
   const k1 = await strikeRun(1, false);
-  ok('K1 홀로 대쉬 직후 첫 공격 = 강타 ×3', k1.strikes === 1 && Math.abs(k1.d / normal1 - 3) < 0.01 && k1.big >= 1,
+  ok('K1 홀로 대쉬 = 강타 ×3 (끝에서 앞을 벰, 기다림 없음)', k1.strikes === 1 && Math.abs(k1.d / normal1 - 3) < 0.01 && k1.big >= 1,
     '보통 ' + normal1.toFixed(2) + ' → 강타 ' + k1.d.toFixed(2) + ' (×' + (k1.d / normal1).toFixed(2) + ') · 큰 주황 숫자 ' + k1.big + ' · 강타 수 ' + k1.strikes);
   const proj5 = await T('BLADE[5].proj'); await T('BLADE[5].proj = 0');   // melee part only
   const k1b = await strikeRun(5, false);
@@ -93,7 +93,7 @@ const lost = `(function () { const F = window.__ff; let d = 0; for (const e of F
   await page.evaluate(`${foe}(28, 0)`); await page.evaluate(step(30));
   const k3 = await page.evaluate(() => ({ s: window.__ff.stats().strikes | 0 }));
   const k3d = await page.evaluate(lost);
-  ok('K3 0.6초가 지나면 강타 사라짐', k3w <= 0 && k3.s === 0 && Math.abs(k3d - normal1) < 0.01, '대쉬 1초 뒤 남은 시간 ' + k3w.toFixed(2) + ' · 강타 ' + k3.s + ' · 피해 ' + k3d.toFixed(2));
+  ok('K3 헛친 대쉬 강타는 사라짐 (1초 뒤 적은 보통 공격)', k3w <= 0 && k3.s === 0 && Math.abs(k3d - normal1) < 0.01, '대쉬 1초 뒤 남은 시간 ' + k3w.toFixed(2) + ' · 강타 ' + k3.s + ' · 피해 ' + k3d.toFixed(2));
 
   // ---- K4 the strike reaches farther and wider: a foe just past normal reach, beside the aim, is hit only by a strike
   const reach = async (dash) => {
