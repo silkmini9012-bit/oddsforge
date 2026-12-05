@@ -207,12 +207,12 @@ const forkWithNem = (page, id) => page.evaluate((id) => {
   // ---- N14: pacing — loot grades are capped by depth (no mythic handed out in the first rooms) ----
   const cap = await page.evaluate(() => {
     const F = window.__ff, G = F.G, M = F.meta(), roll = F.tune('rollGrade'), out = {};
-    const run = (d, w) => { G.depth = d; G.wave = w; let mx = 0; for (let i = 0; i < 3000; i++) { if (i % 50 === 0) { M.pityL = 70; M.pityH = 50; } mx = Math.max(mx, roll(i % 7 === 0 ? 5 : 0)); } return mx; };
-    out.w3 = run(1, 3); out.w8 = run(1, 8); out.d2 = run(2, 2); out.d3 = run(3, 2); out.pity = [M.pityH, M.pityL];
+    const run = (d, w) => { G.depth = d; G.wave = w; let mx = 0; for (let i = 0; i < 3000; i++) { if (i % 50 === 0) { M.pityL = 70; M.pityH = 50; } mx = Math.max(mx, roll(0)); } return mx; };
+    out.w3 = run(1, 3); out.w8 = run(1, 8); out.d2 = run(2, 2); out.d3 = run(3, 2); out.pity = [M.pityH, M.pityL]; G.depth = 1; G.wave = 2; out.guar = Math.min(...[0,1,2,3,4,5,6,7,8,9].map(() => roll(4)));
     G.depth = 1; G.wave = 1; return out;
   });
-  ok('N14 grade caps: floor 1 waves 1-4 at most 희귀(2), later on floor 1 at most 영웅(3), floor 2 at most 전설(4), floor 3+ 신화(5) — even with pity and a forced floor',
-    cap.w3 === 2 && cap.w8 === 3 && cap.d2 === 4 && cap.d3 === 5, JSON.stringify(cap));
+  ok('N14 grade caps: floor 1 waves 1-4 at most 희귀(2), later on floor 1 at most 영웅(3), floor 2 at most 전설(4), floor 3+ 신화(5) — even with pity; a guaranteed drop (boss / goblin / ambush floor) is kept',
+    cap.w3 === 2 && cap.w8 === 3 && cap.d2 === 4 && cap.d3 === 5 && cap.guar === 4, JSON.stringify(cap));
   ok('N13 latin letters on screen 0', latin.length === 0, latin.slice(0, 4).join(' | '));
   ok('N13 console errors 0', errs.length === 0, errs.slice(0, 3).join(' | '));
   console.log('REPORT ' + JSON.stringify(report));

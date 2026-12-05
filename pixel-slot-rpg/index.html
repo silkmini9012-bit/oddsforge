@@ -2144,7 +2144,7 @@ function startEvolve(r) {
   }
   evolveTo(CLASS_BY_SYM[dom]);
 }
-// R10-3: the class the player picked at wave 4 (the cut is the same as before)
+// R10-3: the class the player picked (the cut is the same as before)
 function evolveTo(cls) {
   if (H.evolved || !CLASSES[cls]) return;
   H.evolved = true; H.charges = 3;
@@ -2387,7 +2387,7 @@ CODEX.push({ k: 'elite_5', g: 0, t: 5, v: 0, n: '붉은 정예', d: ['불꽃·�
 CODEX.push({ k: 'boss', g: 0, t: 7, v: 0, n: '심연의 폭군', d: ['12웨이브마다 나타난다', '오래 끌면 격노한다'] }, { k: 'boss_deep', g: 0, t: 7, v: 0, n: '깊은 폭군', deep: 1, d: ['심연 2층 이하의 폭군', '쓰러뜨리면 히든 해금'] });
 for (let i = 0; i < 6; i++) CODEX.push({ k: 'aura_' + i, g: 1, i: i, n: AB[i].name, d: AB_DESC[i] });
 for (let i = 0; i < 8; i++) CODEX.push({ k: 'core_' + i, g: 2, i: i, n: CORES[i].name, d: CORES[i].l });
-for (let i = 0; i < 5; i++) CODEX.push({ k: 'cls_' + CLASS_IDS[i], g: 3, c: CLASS_IDS[i], n: CLASSES[CLASS_IDS[i]].title, d: i ? CLASS_LINES[CLASS_IDS[i]].slice(0, 2) : ['모든 여정의 시작', '트리플 3번이면 전직'] });
+for (let i = 0; i < 5; i++) CODEX.push({ k: 'cls_' + CLASS_IDS[i], g: 3, c: CLASS_IDS[i], n: CLASSES[CLASS_IDS[i]].title, d: i ? CLASS_LINES[CLASS_IDS[i]].slice(0, 2) : ['모든 여정의 시작', '숙련을 채우면 전직'] });
 const HIDDEN = [
   { id: 'gild', n: '황금손', base: 'wanderer', hint: '한 판에 금화 트리플 세 번', d: ['금화 트리플 세 번으로 해금', '운명이 금빛으로 갚는다'] },
   { id: 'voidr', n: '공허 사신', base: 'reaper', hint: '사신으로 더 깊이 내려가라', d: ['사신으로 심연 2층 도달', '공허를 걷는 낫'] },
@@ -3452,7 +3452,7 @@ function rollGrade(floor) {
   MS.pityH = (MS.pityH | 0) + 1; MS.pityL = (MS.pityL | 0) + 1;
   if (MS.pityL >= 60 && g < 4) g = 4;
   if (MS.pityH >= 40 && g < 3) g = 3;
-  g = Math.min(g, gradeCap());                    // R18 pacing: the best grades are found deeper (pity waits for them)
+  g = Math.max(Math.min(g, gradeCap()), floor);   // R18 pacing: random rolls and pity are capped by depth; a guaranteed floor (boss, goblin, ambush) is earned and kept
   if (g >= 3) MS.pityH = 0;
   if (g >= 4) MS.pityL = 0;
   return g;
@@ -4816,7 +4816,7 @@ const EXPLS = {
   reels:   { ico: 'icon_star',  t: '슬롯 읽는 법', a: '그림 하나 = 기술 하나. 같은 그림 2개면 짝(더 강한 기술), 3개면 트리플(필살기)!', b: '방금 무엇이 나갔는지는 슬롯 바로 위에 한 줄로 적힙니다.', btn: '해 볼게요' },
   spin:    { ico: 'icon_star',  t: '슬롯 = 나의 필살기', a: '게이지가 차면 아래 [돌리기]가 빛납니다. 누르세요.', b: '나온 그림 하나하나가 전장에서 기술로 터집니다.' },
   pair:    { ico: 'icon_star',  t: '짝 · 같은 그림 2개', a: '두 칸이 합쳐져 더 강한 기술 하나가 됩니다.', b: '나머지 한 칸은 따로 자기 기술을 씁니다.' },
-  triple:  { ico: 'icon_star',  t: '트리플 · 같은 그림 3개', a: '화면 전체 필살기입니다. 확률은 슬롯 위 막대에 보입니다.', b: '전직은 4웨이브 시작 때 두 직업 중 하나를 직접 고릅니다.' },
+  triple:  { ico: 'icon_star',  t: '트리플 · 같은 그림 3개', a: '화면 전체 필살기입니다. 확률은 슬롯 위 막대에 보입니다.', b: '트리플마다 숙련이 크게 차고, 가득 차면 전직합니다.' },
   sword:   { ico: 'icon_atk',   t: '검', a: '가까운 적에게 칼날이 떨어집니다.', b: '짝: 앞으로 칼날 12개 · 트리플: 칼날 폭풍' },
   shield:  { ico: 'icon_shield',   t: '방패', a: '보호막(파란 체력)을 얻고 주변을 밀쳐 냅니다.', b: '트리플: 3초 무적 + 모든 적 기절' },
   skull:   { ico: 'icon_kills', t: '해골', a: '해골 병사가 나와 대신 싸웁니다.', b: '트리플: 해골 군단 + 체력 회복' },
@@ -4885,7 +4885,7 @@ function explReset() { EXPL.cur = null; EXPL.q.length = 0; }
       One question at a time, in the message channel's quiet moments; 7 s to answer, then the safer default.
    B) 장비: a 영웅+ spoil also brings a weapon or armour piece. It changes the hero's look (blade glow / cape and
       pauldrons in the grade colour), and a big card shows 전 → 후 numbers. Pillar of light + sound + short slow-mo.
-   C) 전직: on entering wave 4 the battle stops and the player picks one of two classes — one attack, one defence —
+   C) 전직: once 숙련 is full (wave 7+) and a room is cleared, the battle stops and the player picks one of two classes — one attack, one defence —
       with the numbers that change and the situation each one answers. A recommendation follows the run so far.
    ================================================================ */
 
@@ -5087,7 +5087,7 @@ function drawGear(front) {
   }
 }
 
-/* ---------------- C) the class choice at wave 4 ---------------- */
+/* ---------------- C) the earned class choice ---------------- */
 const ST_CLASS = 10;
 const CLS_INFO = {
   blademaster: { role: '공격형', why: '적이 많을 때 · 넓게 빠르게 쓸어 담는다', tag: '무리 사냥' },
@@ -5098,7 +5098,7 @@ const CLS_INFO = {
 const CLS = { on: false, opts: [], rec: 0, t: 0, picked: '' };
 // R18 pacing: the class is earned, not handed out at wave 4. 숙련 fills from the fight (kills, elites, triples, cleared
 // rooms); when it is full (and from wave MASTER_MINW) the choice opens once the room is cleared — never mid-fight.
-let MASTER_NEED = 150, MASTER_MINW = 6;
+let MASTER_NEED = 150, MASTER_MINW = 7;
 const MASTER_PTS = { kill: 0.6, elite: 10, triple: 5, clear: 3 };
 function masterAdd(k) { if (H.evolved || G.daily) return; G.master = Math.min(MASTER_NEED, (G.master || 0) + MASTER_PTS[k]); masterCheck(); }
 function masterCheck() {

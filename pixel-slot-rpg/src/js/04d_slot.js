@@ -471,7 +471,7 @@ function rollGrade(floor) {
   MS.pityH = (MS.pityH | 0) + 1; MS.pityL = (MS.pityL | 0) + 1;
   if (MS.pityL >= 60 && g < 4) g = 4;
   if (MS.pityH >= 40 && g < 3) g = 3;
-  g = Math.min(g, gradeCap());                    // R18 pacing: the best grades are found deeper (pity waits for them)
+  g = Math.max(Math.min(g, gradeCap()), floor);   // R18 pacing: random rolls and pity are capped by depth; a guaranteed floor (boss, goblin, ambush) is earned and kept
   if (g >= 3) MS.pityH = 0;
   if (g >= 4) MS.pityL = 0;
   return g;
