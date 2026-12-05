@@ -6179,6 +6179,10 @@ function syncFx() {
     if (UI.banKey !== key) { UI.banKey = key; ban.children[0].textContent = b.s; ban.children[0].className = 'b1 c-' + (b.col || 'y'); ban.children[1].textContent = b.sub || ''; ban.classList.remove('on'); void ban.offsetWidth; }
   }
   if (ban._on !== bon) { ban._on = bon; ban.classList.toggle('on', bon); }
+  // R14b: while the fork door cards are up (incl. the 1.2 s after a pick) the banner sits right under them, never on them
+  let fkB = 0; for (const r of FKU.rects) fkB = Math.max(fkB, r.b);
+  if (bon && fkB > 0 && ban.offsetParent) { const top = Math.round(fkB - ban.offsetParent.getBoundingClientRect().top + 6) + 'px'; if (ban.style.top !== top) ban.style.top = top; }
+  else if (ban.style.top) ban.style.top = '';
   const t = G.toast, ton = t.t < MSG_TOAST && !!t.s, te = $('toast');
   if (ton) { const key = t.s + '|' + t.id; if (UI.toastKey !== key) { UI.toastKey = key; te.textContent = t.s; te.className = 'c-' + (t.col || 'w'); te._on = false; void te.offsetWidth; } }
   if (te._on !== ton) { te._on = ton; te.classList.toggle('on', ton); }
@@ -6608,7 +6612,7 @@ function syncArrows(run) {
     if (!el._on) { el._on = true; el.style.display = 'flex'; }
   }
   // R10-2: the open path: one arrow toward the next room (none at a fork while both doors are on screen)
-  const g = run && !TF.on && n < 4 ? routeGoal() : null;
+  const g = run && !TF.on && n < 4 && !FKU.rects.length ? routeGoal() : null;   // R14b: no path marker while the fork cards are up
   if (g) {
     worldToScreen(g.x, g.y, _ws);
     const inside = _ws[0] > x0 && _ws[0] < x1 && _ws[1] > y0 && _ws[1] < y1;

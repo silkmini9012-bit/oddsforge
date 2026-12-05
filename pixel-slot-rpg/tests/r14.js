@@ -193,6 +193,31 @@ function cardSpec(c, rm, left) {
   ok('T6 390 / 360 / 320, 8 camera / finger positions each: 2 cards, on screen, apart, clear of minimap / HUD / chips, 8 px above the slot bar, the thumb zone and a live joystick ring; ≤ 49% wide, ≤ 110 px tall, ≥ 44 px, no row cut off',
     lay.every(r => r.n === 2) && flags.every(f => bad[f] === 0), JSON.stringify({ bad, sample: { 390: T6[390][0].rects, 320: T6[320][0].rects } }));
 
+  // ---- T10 (R14b): after a tap, while the cards stay up, they never overlap the banner or a path / edge marker ----
+  const T10 = [];
+  for (const side of [1, 0]) {
+    await toFork(page); await quiet(page); await page.waitForTimeout(300);
+    const box = await page.locator('#fkc .fc >> nth=' + side).boundingBox();
+    const t0 = Date.now();
+    await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+    for (const at of [150, 500, 1000, 1500]) {
+      await page.waitForTimeout(Math.max(0, at - (Date.now() - t0)));
+      const r = await page.evaluate(() => {
+        const vis = e => e.offsetParent !== null && getComputedStyle(e).display !== 'none', R = e => e.getBoundingClientRect(), x = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+        const cards = [...document.querySelectorAll('#fkc .fc')].filter(vis).map(R);
+        const ban = document.getElementById('ban'), banR = vis(ban) ? [...ban.children].filter(c => c.innerText.trim()).map(R) : [];
+        const arw = [...document.querySelectorAll('#arw .aw')].filter(vis).map(R);
+        let hit = 0; for (const c of cards) for (const o of banR.concat(arw)) if (x(c, o)) hit++;
+        return { cards: cards.length, ban: banR.length, arw: arw.length, hit, pick: window.__ff.RT.pick, rc: cards.map(c => [Math.round(c.left), Math.round(c.top), Math.round(c.right), Math.round(c.bottom)]), rb: banR.map(c => [Math.round(c.left), Math.round(c.top), Math.round(c.right), Math.round(c.bottom)]) };
+      });
+      r.at = at; r.side = side; T10.push(r);
+    }
+  }
+  report.T10 = T10;
+  ok('T10 after a card tap (both sides): at 0.15 / 0.5 / 1.0 / 1.5 s the cards overlap the banner and the #arw markers 0 times; 0 cards at 1.5 s',
+    T10.every(r => r.hit === 0 && r.pick >= 0) && T10.filter(r => r.at === 1500).every(r => r.cards === 0) && T10.some(r => r.at === 150 && r.cards === 2 && r.ban > 0),
+    JSON.stringify(T10.map(r => ({ s: r.side, at: r.at, cards: r.cards, ban: r.ban, arw: r.arw, hit: r.hit, rc: r.rc, rb: r.rb }))));
+
   ok('T7 latin letters on screen 0', latin.length === 0, latin.slice(0, 4).join(' | '));
   ok('T7 console errors 0', page._errs.length === 0, page._errs.slice(0, 3).join(' | '));
   ok('T9 screenshots: 390 cards, 320, picked, camera moved', ['1_fork_cards_390', '2_fork_cards_320', '3_fork_picked', '4_fork_camera_moved'].every(f => fs.existsSync(out + '/' + f + '.png')), '');
