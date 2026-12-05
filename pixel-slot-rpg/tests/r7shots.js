@@ -66,7 +66,7 @@ require('fs').mkdirSync(out, { recursive: true });
   // 3b) reel-piece prompt band above the panel, clear of the dash button
   await page.evaluate(() => { const F = window.__ff; F.offerPiece(4); });
   await page.waitForTimeout(250);
-  const pcGap = await page.evaluate(() => { const a = document.getElementById('pc').getBoundingClientRect(), d = document.getElementById('dash').getBoundingClientRect(), p = document.getElementById('slotp').getBoundingClientRect(); return { gap: a.top - d.bottom, h: a.height, toPanel: p.top - a.bottom }; });
+  const pcGap = await page.evaluate(() => { const ea = document.getElementById('pc'), ed = document.getElementById('dash'); if (!ea) return { skipped: 'no #pc (removed in a later round)' }; const a = ea.getBoundingClientRect(), p = document.getElementById('slotp').getBoundingClientRect(); return { gap: ed ? a.top - ed.getBoundingClientRect().bottom : null, h: a.height, toPanel: p.top - a.bottom }; });
   console.log('pcGap', JSON.stringify(pcGap));
   await shot('3b_piece_prompt');
   await page.evaluate(() => { const F = window.__ff; if (F.G.piece) F.placePiece(-1, false); });
