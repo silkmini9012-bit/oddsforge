@@ -390,8 +390,8 @@ const heldN = (p) => p.evaluate(() => window.__ff.tune('SW.n'));
       e.on = false; G.healKillT = 0;
       return r;
     });
-    ok('N1 a buff that really raises the hit tints its number (aura + 공격: orange ×1.15 ▲; slot + 제단: red ×1.15 ▲); no buff = unchanged; the sword is not raised by the fountain so it stays grey',
-      n.aura0.col === 'w' && n.aura0.sc === 1 && n.aura0.tri < 0 && n.aura1.col === 'o' && n.aura1.sc === 1.15 && n.aura1.tri >= 0 && n.slot0.col === 'y' && n.slot0.sc === 2 && n.slot1.col === 'r' && n.slot1.sc === 2.3 && n.sword1.col === 'd' && n.sword1.sc === 1, JSON.stringify(n));
+    ok('N1 a buff that really raises the hit tints its number (aura + 공격: orange ×1.15 ▲; slot + 제단: red ×1.15 ▲); no buff = unchanged; R13: the fountain raises the sword too, so its number is orange ×1.15 ▲',
+      n.aura0.col === 'w' && n.aura0.sc === 1 && n.aura0.tri < 0 && n.aura1.col === 'o' && n.aura1.sc === 1.15 && n.aura1.tri >= 0 && n.slot0.col === 'y' && n.slot0.sc === 2 && n.slot1.col === 'r' && n.slot1.sc === 2.3 && n.sword1.col === 'o' && n.sword1.sc === 1.15 && n.sword1.tri >= 0, JSON.stringify(n));
     ok('N2 crit in the light = gold "!", outside = as before; cursed hits taken = violet and big', n.critIn.col === 'y' && /!$/.test(n.critIn.s) && !/!$/.test(n.critOut.s) && n.hurt0.col === 'r' && n.hurt1.col === 'p' && n.hurt1.sc > 1.4, JSON.stringify({ critIn: n.critIn, critOut: n.critOut, hurt0: n.hurt0, hurt1: n.hurt1 }));
     ok('N3 at most 2 body expressions, by priority (debuff > invulnerable > attack > attack speed > heal)', n.bodyAll.join() === 'curse,inv' && n.bodyNoDebuff.join() === 'atk,as' && n.bodyHeal.join() === 'heal', JSON.stringify({ all: n.bodyAll, noDebuff: n.bodyNoDebuff, heal: n.bodyHeal }));
     // screenshots: aura numbers before / after the attack buff, the same foes
