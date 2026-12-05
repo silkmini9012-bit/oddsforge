@@ -1226,6 +1226,10 @@ function flash(col, a) { G.flash = Math.max(G.flash, a || 0.25); G.flashCol = co
 function heroDmgMult() {
   return metaDmgMult() * (1 + 0.08 * H.cores[CO_ATK]) * aiDmgMul() * rrDmg() * gearDmg();
 }
+// R16: the sword grows with the wave (it used to stay flat while foes grew 1.18x a wave, fading to 1-5% of damage)
+let SW_EXP = 0.75, STRIKE_WIN = 0.6;
+function swordScale() { return Math.pow(Math.max(1, unitU() / 18), SW_EXP); }
+function swordMult() { return basicMult() * swordScale(); }
 function critChance() { return 0.05 + 0.1 * H.cores[CO_CRIT] + lightCrit(); }
 function heroSpeed() { return H.def.spd * (1 + 0.15 * H.cores[CO_SWIFT]) * aiSpdMul() * rrSpd(); }
 
@@ -1252,7 +1256,7 @@ function resetRun() {
   G.evOrder = shuffleEvents(); G.evIdx = 0; G.combo = 0; G.comboT = 0; G.gobPending = 0; G.raidT = 0; G.raidWarn = 0; G.lootShow = null; G.cards = []; G.triBig = null; G.multPop = 0; G.nearT = 0; G.reelHi = null;
   clearPool(MINIONS);
   H.x = 97; H.y = 200; H.cls = 'wanderer'; H.def = CLASSES.wanderer; H.mhp = H.def.hp; H.hp = H.mhp; H.shield = 0;
-  H.face = 1; H.dir = 0; H.st = H_IDLE; H.at = 0; H.atkCd = 0.4; H.iT = 0; H.flash = 0; H.dashT = 0; H.dashCd = 0; H.lastDash = -9;
+  H.face = 1; H.dir = 0; H.st = H_IDLE; H.at = 0; H.atkCd = 0.4; H.iT = 0; H.flash = 0; H.dashT = 0; H.dashCd = 0; H.lastDash = -9; H.strikeT = 0; H.strikeSw = false; H.strikeNow = false;
   H.magnetT = 0; H.absorbT = 0; H.charges = 0; H.evolved = false; H.guardT = 0;
   H.auras.length = 0; H.auraLv.fill(0); H.auraT.fill(0); H.cores.fill(0); H.counts.fill(0); H.swings = 0; H.starT = 0; H.skullT = 0;
   SLOT.spinning = false; SLOT.killC = 0; SLOT.pity = 0; SLOT.combo = 0; SLOT.resolveT = 0; SLOT.glow = 0; SLOT.lastLabel = '';
@@ -1368,6 +1372,7 @@ function damageEnemy(e, dmg, crit, kx, ky, melee) {
   // number hierarchy: slot damage = big gold, basic attack = small grey
   let nn = null;
   if (DSRC === 1) { nn = num(e.x, hy - 4, dmg, crit ? 'o' : 'y', 2); if (crit) burst(e.x, hy, 6, [C.YL, C.CR, C.OR], 60, 0.35); }
+  else if (DSRC === 0 && H.strikeNow) { nn = num(e.x, hy - 2, dmg, 'o', 1.6); fx('fx_spark', e.x, hy, 0, 1.6); }   // R16: a dash strike = big orange
   else if (DSRC === 0) { nn = num(e.x, hy, dmg, 'd', 1); fx('fx_spark', e.x + rnd(-2, 2), hy + rnd(-2, 2)); }
   else { nn = num(e.x, hy, dmg, crit ? 'y' : 'w', 1); if (crit) fx('fx_spark', e.x, hy, 0, 1.5); }
   if (nn && DSRC !== 3) {   // R12: a buff that really raised this hit tints it (its colour, x1.15, a small up-triangle); a crit in the light = gold "!"
@@ -1464,9 +1469,11 @@ function nearestEnemy(x, y, maxD, exclude) {
 }
 
 function heroStrike() {
-  const d = H.def, mult = basicMult(), T = bladeT(), B = BLADE[T];
+  const d = H.def, T = bladeT(), B = BLADE[T], sk = H.strikeSw ? B.sk : 1, mult = swordMult() * sk;
+  H.strikeSw = false; H.strikeNow = sk > 1;
   DSRC = 0;
-  const cx = H.x, cy = H.y - 7, range = heroRange(), arc = heroArc();
+  const cx = H.x, cy = H.y - 7, range = heroRange() + (sk > 1 ? 8 : 0), arc = heroArc() + (sk > 1 ? 60 : 0);
+  if (sk > 1) { G.stats.strikes = (G.stats.strikes | 0) + 1; ring(cx, H.y - 3, 6, range + 4, 0.28, C.CR, 0); flash(C.CR, 0.12); }
   const half = arc * Math.PI / 360;
   let any = false, anyCrit = false, kills0 = G.kills;
   // visible tier: one smear per hit fanned across the arc, gold (T3) / violet (T5) outer layer
@@ -1493,9 +1500,10 @@ function heroStrike() {
     if (Math.abs(da) > half && dist > e.def.r + 4) continue;
     const crit = Math.random() < critChance();
     const dmg = d.dmg * mult * (crit ? 2 : 1) * rnd(0.9, 1.1);
-    gaugeAdd(GAUGE_HIT);
-    const l = dist || 1;
-    damageEnemy(e, dmg, crit, dx / l * B.kb, dy / l * B.kb, true);
+    gaugeAdd(GAUGE_HIT * (sk > 1 ? 4 : 1));
+    const l = dist || 1, kb = B.kb * (sk > 1 ? 2 : 1);
+    damageEnemy(e, dmg, crit, dx / l * kb, dy / l * kb, true);
+    if (sk > 1) G.stats.strikeHits = (G.stats.strikeHits | 0) + 1;
     const np = (T >= 2 ? 6 : 3) + (crit ? 2 : 0);
     for (let s = 0; s < np; s++) particle(e.x - dx / l * 3, e.y - e.def.h * 0.45, rnd(-50, 50), rnd(-60, 10), 120, 0.25, s & 1 ? C.CR : (T >= 3 ? C.YL : C.L2), 1);
     any = true; if (crit) anyCrit = true;
@@ -1505,13 +1513,15 @@ function heroStrike() {
     const pr = grabP(); if (!pr) break;
     const ang = H.atkAng + (B.proj > 1 ? (k / (B.proj - 1) - 0.5) * 0.9 : 0);
     pr.k = 1; pr.src = 0; pr.x = cx; pr.y = cy; pr.vx = Math.cos(ang) * 150; pr.vy = Math.sin(ang) * 150; pr.t = 0; pr.life = 0.45;
-    pr.dmg = d.dmg * 0.8 * mult; pr.m = M.fx_slash; pr.hn = 0; pr.tgt = null;
+    pr.dmg = d.dmg * 0.8 * swordMult(); pr.m = M.fx_slash; pr.hn = 0; pr.tgt = null;
   }
   if (H.cls === 'warden' && H.swings % 3 === 0) {
     ring(H.x, H.y - 4, 4, 32, 0.3, C.B3, 0);
     sfx('nova');
-    areaDamage(H.x, H.y - 4, 32, d.dmg * mult * 0.6, 120, false);
+    areaDamage(H.x, H.y - 4, 32, d.dmg * swordMult() * 0.6, 120, false);
   }
+  if (any && sk > 1) { G.hitstop = Math.max(G.hitstop, 0.1); shake(0.3); explain('strike'); }
+  H.strikeNow = false;
   if (any) {
     G.hitstop = Math.max(G.hitstop, anyCrit ? B.hs + 0.09 : B.hs);
     shake((anyCrit ? 0.35 : 0.15) + 0.04 * (T - 1));
@@ -1543,6 +1553,7 @@ function tryDash(sx, sy) {
   H.dx = dx / l; H.dy = dy / l;
   const chain = G.time - (H.lastDash === undefined ? -9 : H.lastDash) < DASH_CHAIN;
   H.lastDash = G.time; G.dashN = (G.dashN | 0) + 1;
+  if (!chain) { H.strikeT = 0.18 + STRIKE_WIN; H.atkCd = Math.min(H.atkCd, 0); }   // R16: the first swing after a lone dash is a strike (a chained dash has no cover and no strike)
   H.dashT = 0.18; H.dashCd = 0; H.dashInv = !chain; if (!chain) H.iT = Math.max(H.iT, DASH_IF); G.dashId++;   // a chained dash moves but gives no cover
   if (Math.abs(H.dx) > 0.2) H.face = H.dx > 0 ? 1 : -1;
   sfx('dash');
@@ -1553,6 +1564,7 @@ function tryDash(sx, sy) {
 
 function updateHero(dt) {
   if (H.iT > 0) H.iT -= dt;
+  if (H.strikeT > 0) H.strikeT -= dt;
   if (H.flash > 0) H.flash -= dt;
   if (H.magnetT > 0) H.magnetT -= dt;
   if (H.absorbT > 0) H.absorbT -= dt;
@@ -1593,7 +1605,7 @@ function updateHero(dt) {
       if (dx * dx + dy * dy < rr * rr) {
         e.dashHit = G.dashId;
         const crit = Math.random() < critChance();
-        DSRC = 0; damageEnemy(e, H.def.dmg * basicMult() * (bm ? 1.6 : 0.8) * (crit ? 2 : 1), crit, H.dx * 20, H.dy * 20, true); DSRC = 2;
+        DSRC = 0; damageEnemy(e, H.def.dmg * swordMult() * (bm ? 1.6 : 0.8) * (crit ? 2 : 1), crit, H.dx * 20, H.dy * 20, true); DSRC = 2;
       }
     }
   } else if (H.moving) {
@@ -1620,9 +1632,10 @@ function updateHero(dt) {
     const want = H.moving ? H_RUN : H_IDLE;
     if (H.st !== want) { H.st = want; H.at = 0; }
     if (H.atkCd <= 0 && H.dashT <= 0) {
-      const t = nearestEnemy(H.x, H.y - 7, heroRange() + 10, null);
+      const t = nearestEnemy(H.x, H.y - 7, heroRange() + (H.strikeT > 0 ? 16 : 10), null);
       if (t) {
         H.st = H_ATK; H.at = 0; H.struck = false; H.dir = 0;
+        H.strikeSw = H.strikeT > 0; H.strikeT = 0;
         H.atkAng = Math.atan2((t.y - t.def.h * 0.4) - (H.y - 7), t.x - H.x);
         H.face = Math.cos(H.atkAng) >= 0 ? 1 : -1;
         H.atkCd = H.def.cd;
@@ -2307,12 +2320,14 @@ const ST_FORGE = 5, ST_CODEX = 6, ST_DECIDE = 7, ST_DUMMY = 8; // 6/8 are legacy
 const META_KEY = 'fatefoundry.meta', META_V = 3;
 
 // ---- blade tiers (index = tier) ----
+// R16: one smooth curve (was 20/28/38/48/58 range and 30-200 deg arc: too short at tier 1, an automatic near-circle
+// at tier 5). Higher tiers no longer widen the swing much; they make the dash strike (sk = x damage) stronger.
 const BLADE = [null,
-  { arc: 30, range: 20, hits: 1, proj: 0, hs: 0.05, kb: 18, col: C.L1, ring: 0, d: '30° 참격 · 1명 타격' },
-  { arc: 45, range: 28, hits: 2, proj: 0, hs: 0.06, kb: 22, col: C.L1, ring: C.L1, d: '45° 참격 · 2명 타격' },
-  { arc: 90, range: 38, hits: 3, proj: 1, hs: 0.07, kb: 28, col: C.YL, ring: C.YL, d: '90° 참격 · 검기 1개' },
-  { arc: 180, range: 48, hits: 5, proj: 3, hs: 0.08, kb: 34, col: C.OR, ring: C.OR, d: '180° 참격 · 검기 3개' },
-  { arc: 200, range: 58, hits: 8, proj: 5, hs: 0.05, kb: 40, col: C.V2, ring: C.V2, d: '200° 참격 · 검기 5개' },
+  { arc: 60, range: 34, hits: 2, proj: 0, sk: 3, hs: 0.05, kb: 18, col: C.L1, ring: 0, d: '60° 참격 · 강타 ×3' },
+  { arc: 75, range: 36, hits: 2, proj: 0, sk: 3.5, hs: 0.06, kb: 22, col: C.L1, ring: C.L1, d: '75° 참격 · 강타 ×3.5' },
+  { arc: 90, range: 38, hits: 3, proj: 1, sk: 4, hs: 0.07, kb: 28, col: C.YL, ring: C.YL, d: '검기 1개 · 강타 ×4' },
+  { arc: 120, range: 40, hits: 4, proj: 2, sk: 4.5, hs: 0.08, kb: 34, col: C.OR, ring: C.OR, d: '검기 2개 · 강타 ×4.5' },
+  { arc: 150, range: 44, hits: 5, proj: 3, sk: 5, hs: 0.05, kb: 40, col: C.V2, ring: C.V2, d: '검기 3개 · 강타 ×5' },
 ];
 const BLADE_COST = [0, 0, 180, 900, 2200, 4500];
 const CLASS_BONUS = { wanderer: [0, 0], blademaster: [30, 4], warden: [15, 1], reaper: [45, 3], starseer: [0, -1] };
@@ -4775,9 +4790,10 @@ const EXPLS = {
   fountain:{ ico: 'icon_heart', t: '버프 샘', a: '밟으면 한 번만 효과가 납니다.', b: '체력이 70% 미만이면 30% 회복, 아니면 8초 공격 +25%.' },
   path:    { ico: 'icon_star',  t: '길이 열렸다', a: '방의 적을 모두 쓰러뜨리면 문이 열립니다. 서두를 필요는 없습니다.', b: '초록 화살표를 따라 다음 방에 들어가면 다음 웨이브가 시작됩니다.' },
   fork:    { ico: 'icon_star',  t: '갈림길', a: '문 위 카드에 그 방의 보상과 위험이 적혀 있습니다. 카드를 누르거나 그 문으로 걸어 들어가면 됩니다.', b: '한쪽 문을 지나면 다른 쪽은 닫힙니다.' },
+  strike:  { ico: 'icon_atk',   t: '대쉬 강타', a: '대쉬한 직후 첫 공격은 강타가 됩니다. 더 넓고 몇 배 셉니다.', b: '적 쪽으로 대쉬해 들어가세요. 운명검 단계가 오를수록 세집니다.' },
   comp:    { ico: 'icon_star',  t: '등불지기 (동료)', a: '함께 싸우는 동료입니다. 정예를 도발해 끌고 가고, 다음 방을 미리 정찰합니다.', b: '위험할 때는 질문을 던집니다. 버튼으로 답하면 그대로 전투에 반영됩니다.' },
 };
-const EXPL_ORDER = ['wave', 'path', 'fork', 'spin', 'reels', 'pair', 'triple', 'sword', 'shield', 'skull', 'star', 'coin', 'blank', 'fever', 'loot', 'core', 'gamble', 'goldv', 'voidv', 'goblin', 'elite', 'boss', 'comp', 'altar', 'stele', 'chest', 'smith', 'torch', 'fountain'];
+const EXPL_ORDER = ['wave', 'path', 'fork', 'spin', 'reels', 'pair', 'triple', 'sword', 'shield', 'skull', 'star', 'coin', 'blank', 'fever', 'loot', 'core', 'gamble', 'goldv', 'voidv', 'goblin', 'elite', 'boss', 'strike', 'comp', 'altar', 'stele', 'chest', 'smith', 'torch', 'fountain'];
 const EXPL = { cur: null, q: [], t: 0, n: 0 };
 const EXPL_AUTO = 9;          // a card closes by itself after 9 s (real time)
 function explSeen(id) { return !!(MS.expl && MS.expl[id]); }
@@ -5552,6 +5568,7 @@ function drawHero() {
   }
   v.globalAlpha = 1;
   drawTierAura();
+  if (H.strikeT > 0 && H.dashT <= 0 && H.st !== H_DEAD) ringP(H.x, H.y - 2, 12, C.CR, 1, G.time * 30, true);   // R16: a strike is ready
   drawMythicFx();
   const m = heroMeta();
   const flip = H.face < 0 && (H.dir === 0 || H.st === H_ATK || H.st === H_HURT || H.st === H_DEAD || H.st === H_IDLE);

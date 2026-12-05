@@ -8,12 +8,14 @@ const ST_FORGE = 5, ST_CODEX = 6, ST_DECIDE = 7, ST_DUMMY = 8; // 6/8 are legacy
 const META_KEY = 'fatefoundry.meta', META_V = 3;
 
 // ---- blade tiers (index = tier) ----
+// R16: one smooth curve (was 20/28/38/48/58 range and 30-200 deg arc: too short at tier 1, an automatic near-circle
+// at tier 5). Higher tiers no longer widen the swing much; they make the dash strike (sk = x damage) stronger.
 const BLADE = [null,
-  { arc: 30, range: 20, hits: 1, proj: 0, hs: 0.05, kb: 18, col: C.L1, ring: 0, d: '30° 참격 · 1명 타격' },
-  { arc: 45, range: 28, hits: 2, proj: 0, hs: 0.06, kb: 22, col: C.L1, ring: C.L1, d: '45° 참격 · 2명 타격' },
-  { arc: 90, range: 38, hits: 3, proj: 1, hs: 0.07, kb: 28, col: C.YL, ring: C.YL, d: '90° 참격 · 검기 1개' },
-  { arc: 180, range: 48, hits: 5, proj: 3, hs: 0.08, kb: 34, col: C.OR, ring: C.OR, d: '180° 참격 · 검기 3개' },
-  { arc: 200, range: 58, hits: 8, proj: 5, hs: 0.05, kb: 40, col: C.V2, ring: C.V2, d: '200° 참격 · 검기 5개' },
+  { arc: 60, range: 34, hits: 2, proj: 0, sk: 3, hs: 0.05, kb: 18, col: C.L1, ring: 0, d: '60° 참격 · 강타 ×3' },
+  { arc: 75, range: 36, hits: 2, proj: 0, sk: 3.5, hs: 0.06, kb: 22, col: C.L1, ring: C.L1, d: '75° 참격 · 강타 ×3.5' },
+  { arc: 90, range: 38, hits: 3, proj: 1, sk: 4, hs: 0.07, kb: 28, col: C.YL, ring: C.YL, d: '검기 1개 · 강타 ×4' },
+  { arc: 120, range: 40, hits: 4, proj: 2, sk: 4.5, hs: 0.08, kb: 34, col: C.OR, ring: C.OR, d: '검기 2개 · 강타 ×4.5' },
+  { arc: 150, range: 44, hits: 5, proj: 3, sk: 5, hs: 0.05, kb: 40, col: C.V2, ring: C.V2, d: '검기 3개 · 강타 ×5' },
 ];
 const BLADE_COST = [0, 0, 180, 900, 2200, 4500];
 const CLASS_BONUS = { wanderer: [0, 0], blademaster: [30, 4], warden: [15, 1], reaper: [45, 3], starseer: [0, -1] };

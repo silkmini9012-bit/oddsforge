@@ -138,6 +138,7 @@ function drawHero() {
   }
   v.globalAlpha = 1;
   drawTierAura();
+  if (H.strikeT > 0 && H.dashT <= 0 && H.st !== H_DEAD) ringP(H.x, H.y - 2, 12, C.CR, 1, G.time * 30, true);   // R16: a strike is ready
   drawMythicFx();
   const m = heroMeta();
   const flip = H.face < 0 && (H.dir === 0 || H.st === H_ATK || H.st === H_HURT || H.st === H_DEAD || H.st === H_IDLE);

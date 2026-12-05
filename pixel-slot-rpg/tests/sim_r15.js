@@ -12,11 +12,13 @@
 //   move   : walks to the nearest foe and stands in it; no stepping away, no dash
 //   step   : dodge without the dash (separates footwork from dash invulnerability)
 //   dodge  : steps out of crowds, side-steps foe shots, steps out of the tyrant's wind-ups, release-flick dash
-//            (DASH=2 rule: one per 0.45 s, empty stick 0.15 s after), stays in the keeper's light when it is near
+//            (DASH=2 rule: one per 0.45 s, empty stick 0.15 s after), stays in the keeper's light when it is near;
+//            R16 builds (STRIKE_WIN exists): also dashes in at a lone foe 30-70 px away for the dash strike
+// R15OUT=dir writes to tests/out/dir instead of tests/out/r15
 const { chromium } = require('playwright');
 const fs = require('fs');
 const path = require('path');
-const OUT = path.resolve(__dirname, 'out', 'r15'), PRE = path.resolve(__dirname, 'presets');
+const OUT = path.resolve(__dirname, 'out', process.env.R15OUT || 'r15'), PRE = path.resolve(__dirname, 'presets');
 fs.mkdirSync(OUT, { recursive: true }); fs.mkdirSync(PRE, { recursive: true });
 const CMD = process.argv[2] || 'cell';
 
@@ -62,7 +64,7 @@ const BOT = function ([bot, preset, descend, depthCap]) {
   F.setMeta(JSON.parse(preset)); F.meta().tutDone = true; F.meta().explOff = true;
   F.KEEP.testOff = true; F.start(true);
   R.w = {};
-  const PROJ = F.tune('PROJ'), STEP = F.STEP;
+  const PROJ = F.tune('PROJ'), STEP = F.STEP, DASHIN = bot === 'dodge' && F.tune('typeof STRIKE_WIN') !== 'undefined';
   let lastDash = -9, dashes = 0, cleared = false, clearT = -1, clearHp = -1, maxDepth = 1, lightF = 0, battleF = 0;
   for (let i = 0; i < 60 * 3600; i++) {
     if (F.EXPL.cur) F.explClose();
@@ -102,6 +104,7 @@ const BOT = function ([bot, preset, descend, depthCap]) {
         else if (px || py) { mx = px; my = py; }
         else if (ax || ay) { mx = ax; my = ay; if (dashOk && F.tryDash(ax, ay)) { lastDash = G.time; dashes++; } }
         else if (cage()) { }
+        else if (DASHIN && dashOk && ne && !ne.def.boss && nd > 30 && nd < 70 && F.tryDash(ne.x - H.x, ne.y - H.y)) { lastDash = G.time; dashes++; mx = ne.x - H.x; my = ne.y - H.y; }   // R16: dash in for the strike
         else if (zoneNear && nd > 14) { mx = z.x - H.x; my = z.y - H.y; }
         else if (ne && nd > 20) { mx = ne.x - H.x; my = ne.y - H.y; }
         else if (!ne) { travel() || orbs(); }
@@ -114,7 +117,7 @@ const BOT = function ([bot, preset, descend, depthCap]) {
   }
   const W = {};
   for (const k in R.w) { const w = R.w[k]; W[k] = Object.assign({}, w); }
-  return { win: cleared, wave: G.wave, depth: maxDepth, deadDepth: cleared ? G.depth : 1, t: Math.round(G.time), clearT, clearHp, cls: H.cls, dashes, light: battleF ? +(lightF / battleF).toFixed(3) : 0, keeper: F.KEEP.st === 'joined', blade: F.meta().blade, W };
+  return { win: cleared, wave: G.wave, depth: maxDepth, deadDepth: cleared ? G.depth : 1, t: Math.round(G.time), clearT, clearHp, cls: H.cls, dashes, light: battleF ? +(lightF / battleF).toFixed(3) : 0, keeper: F.KEEP.st === 'joined', strikes: G.stats.strikes | 0, strikeHits: G.stats.strikeHits | 0, blade: F.meta().blade, W };
 };
 
 async function newPage(browser) {
