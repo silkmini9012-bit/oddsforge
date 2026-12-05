@@ -153,7 +153,7 @@ const ok = (n, pass, info) => { results.push(pass); console.log((pass ? 'PASS ' 
   await page.waitForTimeout(450);
   const gone = await page.evaluate(() => document.querySelectorAll('#jfx > *').length);
   ok('R2 (b) inside -> outside fast flick: nothing while held, one dash on the lift (invulnerable)', held.sw === 0 && b.sw === 1 && b.dashT > 0 && b.iT > 0, JSON.stringify([held.sw, b]));
-  ok('R3 (d) fx nodes at the touch point: shock ring + 4 arrow sparks + edge streak, removed after 0.35 s', b.ring === 1 && b.edge === 1 && b.arrows >= 4 && gone === 0, JSON.stringify({ ring: b.ring, edge: b.edge, arrows: b.arrows, gone }));
+  ok('R3 (d) fx nodes at the touch point: shock ring + 4 arrow sparks, and NO streak at the screen edge (R20: it read as something spawning there), removed after 0.35 s', b.ring === 1 && b.edge === 0 && b.arrows >= 4 && gone === 0, JSON.stringify({ ring: b.ring, edge: b.edge, arrows: b.arrows, gone }));
   // (c) R12: moving outside the circle never dashes, slow or fast; a short flick there + lift dashes once
   await reset();
   await page.mouse.move(cx, cy); await page.mouse.down(); await page.waitForTimeout(100);

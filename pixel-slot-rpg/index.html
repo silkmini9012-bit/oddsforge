@@ -379,8 +379,6 @@ body.focus #c{filter:saturate(.25) brightness(.65);transition:filter .12s}
 .jring .ar i.c{background:#8ee6ff;box-shadow:0 0 6px #8ee6ff}
 .jring .ar b{position:absolute;top:-8px;width:0;height:0;border:8px solid transparent;border-right:0;border-left:12px solid #ffd166;animation:js .35s ease-out forwards}
 @keyframes js{0%{transform:translateX(0);opacity:1}100%{transform:translateX(36px);opacity:0}}
-.jedge{position:absolute;left:0;top:0;width:46px;height:6px;margin:-3px 0 0 -23px;border-radius:3px;background:linear-gradient(90deg,rgba(142,230,255,0),#8ee6ff 60%,#ffd166);animation:je .35s ease-out forwards}
-@keyframes je{0%{opacity:.95}100%{opacity:0}}
 
 /* R9-2 minimap (tap = 3x for 2.5 s) and the one-line object prompt */
 #mm{box-sizing:border-box;pointer-events:auto;position:absolute;right:8px;top:calc(60px + var(--sat));width:76px;height:76px;border-radius:8px;border:1.5px solid rgba(168,155,181,.55);background:rgba(11,10,15,.55);transform-origin:100% 0;transition:transform .18s;z-index:3;overflow:hidden}
@@ -7580,12 +7578,9 @@ function swipeFx(x, y, ux, uy) {
   let ar = '<div class="ar" style="transform:rotate(' + ang.toFixed(1) + 'deg)">';
   ar += '<b style="left:22px"></b><i style="left:14px;width:14px;transform:translateY(-7px)"></i><i class="c" style="left:10px;width:18px"></i><i style="left:14px;width:14px;transform:translateY(7px)"></i>';
   r.innerHTML = '<div class="r1"></div><div class="r2"></div>' + ar + '</div>';
-  // edge streak: where the ray from the touch point leaves the screen (inset 10 px)
-  const W = window.innerWidth, Hh = window.innerHeight, tx = ux > 0 ? (W - 10 - x) / ux : ux < 0 ? (10 - x) / ux : 1e9, ty = uy > 0 ? (Hh - 10 - y) / uy : uy < 0 ? (10 - y) / uy : 1e9, k = Math.min(tx, ty);
-  const e = document.createElement('div'); e.className = 'jedge';
-  e.style.transform = 'translate(' + Math.round(x + ux * k - ux * 24) + 'px,' + Math.round(y + uy * k - uy * 24) + 'px) rotate(' + ang.toFixed(1) + 'deg)';
-  box.appendChild(r); box.appendChild(e); SW.fx++;
-  setTimeout(function () { r.remove(); e.remove(); }, 400);
+  // R20: no edge streak any more (a light at the screen edge in the dash direction read as something spawning there)
+  box.appendChild(r); SW.fx++;
+  setTimeout(function () { r.remove(); }, 400);
 }
 function onUp(e) {
   if (e.pointerId !== input.stickId) return;

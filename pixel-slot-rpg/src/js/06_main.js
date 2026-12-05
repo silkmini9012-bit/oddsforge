@@ -119,12 +119,9 @@ function swipeFx(x, y, ux, uy) {
   let ar = '<div class="ar" style="transform:rotate(' + ang.toFixed(1) + 'deg)">';
   ar += '<b style="left:22px"></b><i style="left:14px;width:14px;transform:translateY(-7px)"></i><i class="c" style="left:10px;width:18px"></i><i style="left:14px;width:14px;transform:translateY(7px)"></i>';
   r.innerHTML = '<div class="r1"></div><div class="r2"></div>' + ar + '</div>';
-  // edge streak: where the ray from the touch point leaves the screen (inset 10 px)
-  const W = window.innerWidth, Hh = window.innerHeight, tx = ux > 0 ? (W - 10 - x) / ux : ux < 0 ? (10 - x) / ux : 1e9, ty = uy > 0 ? (Hh - 10 - y) / uy : uy < 0 ? (10 - y) / uy : 1e9, k = Math.min(tx, ty);
-  const e = document.createElement('div'); e.className = 'jedge';
-  e.style.transform = 'translate(' + Math.round(x + ux * k - ux * 24) + 'px,' + Math.round(y + uy * k - uy * 24) + 'px) rotate(' + ang.toFixed(1) + 'deg)';
-  box.appendChild(r); box.appendChild(e); SW.fx++;
-  setTimeout(function () { r.remove(); e.remove(); }, 400);
+  // R20: no edge streak any more (a light at the screen edge in the dash direction read as something spawning there)
+  box.appendChild(r); SW.fx++;
+  setTimeout(function () { r.remove(); }, 400);
 }
 function onUp(e) {
   if (e.pointerId !== input.stickId) return;
