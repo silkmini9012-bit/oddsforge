@@ -124,8 +124,8 @@ const quiet = (page) => page.evaluate(() => { const F = window.__ff; F.tfSkip();
   const in3 = await page.evaluate(() => { const F = window.__ff; return { wave: F.G.wave, travel: F.G.travel, room: F.RT.cur >= 0 ? F.RT.rooms[F.RT.cur].kind : '-', doors: F.RT.cors.filter(c => c.open).length, back: F.walkIn(F.RT.cors[0].cx, (F.RT.cors[0].y0 + F.RT.cors[0].y1) / 2) }; });
   ok('D3 nothing spawns while the path is open; walking (real drags) into the fork starts wave 3 and the door behind closes', calm.n === 0 && calm.wave === 2 && in3.wave === 3 && !in3.travel && in3.room === 'fork' && in3.doors === 0 && !in3.back, JSON.stringify([calm, in3]));
 
-  // the fork: clear wave 3 -> R14: one door card over each door (where / 보상 / 위험 + "이 문으로"), nothing else;
-  // a real tap on the right card shuts the other door
+  // the fork: clear wave 3 -> R17: the choice is written on the floor under each door (where / 보상 / 위험), nothing else;
+  // a tap on the floor text does nothing; walking into the right door shuts the other one
   await clearWave(page);
   await page.waitForTimeout(300); await quiet(page);
   await page.evaluate(() => { const F = window.__ff, f = F.RT.rooms[F.RT.from]; F.H.x = f.cx; F.H.y = f.cy + 10; F.camSnap(); });
@@ -141,17 +141,25 @@ const quiet = (page) => page.evaluate(() => { const F = window.__ff; F.tfSkip();
   await page.screenshot({ path: out + '/3_fork_tags_odds.png' }); await grab(page, 'fork');
   const cardOk = fk.cards.length === 2 && fk.cards.every((c, i) => {
     const el = fk.scouted[i] && fk.elPre[i] !== undefined ? (fk.elPre[i] ? '정예 나옴!' : '정예 없음') : fk.els[i] >= 1 ? '정예 나옴!' : fk.els[i] <= 0 ? '정예 없음' : '정예 ' + Math.round(fk.els[i] * 100) + '%';
-    return c.length === 4 && c[0].includes(fk.names[i]) && c[1] === '보상 ' + fk.rew[i] && c[2].startsWith('위험 ' + el) && (!fk.scouted[i] || !/\d+%/.test(c.join(' '))) && c[3] === '이 문으로';
+    return c.length === 3 && c[0].includes(fk.names[i]) && c[1] === '보상 ' + fk.rew[i] && c[2].startsWith('위험 ' + el) && (!fk.scouted[i] || !/\d+%/.test(c.join(' ')));
   });
-  ok('F1 fork (R14): both doors open; one door card over each — name, 보상 (the zone reward), 위험 (elite: scouted truth or the zone %, never both) — and no other fork UI (no tags, no #op buttons)', fk.kind === 'fork' && fk.open.every(Boolean) && cardOk && fk.tags === 0 && fk.opBtns === 0 && !fk.opOn, JSON.stringify(fk));
+  ok('F1 fork (R17): both doors open; floor text under each door — name, 보상 (the zone reward), 위험 (elite: scouted truth or the zone %, never both) — and no other fork UI (no tags, no #op buttons)', fk.kind === 'fork' && fk.open.every(Boolean) && cardOk && fk.tags === 0 && fk.opBtns === 0 && !fk.opOn, JSON.stringify(fk));
   const rb = await page.locator('#fkc .fc >> nth=1').boundingBox();
   await page.mouse.click(rb.x + rb.width / 2, rb.y + rb.height / 2);
-  await page.waitForTimeout(250);
+  await page.waitForTimeout(150);
+  const tapPick = await page.evaluate(() => window.__ff.RT.pick);
+  await page.evaluate((right) => {   // walk into the right door
+    const F = window.__ff, H = F.H, f = F.RT.rooms[F.RT.from], c = F.RT.cors[f.exits[right]];
+    for (let i = 0; i < 60 * 10 && F.RT.pick < 0; i++) { const tx = c.cx, ty = Math.abs(H.x - c.cx) > 3 ? H.y : (c.y0 + c.y1) / 2, dx = tx - H.x, dy = ty - H.y, d = Math.hypot(dx, dy) || 1; F.input.mx = dx / d; F.input.my = dy / d; F.update(F.STEP); }
+    F.input.mx = F.input.my = 0;
+  }, fk.right);
+  await page.waitForTimeout(100);
   const pk = await page.evaluate((right) => { const F = window.__ff, f = F.RT.rooms[F.RT.from], a = F.RT.cors[f.exits[0]], b = F.RT.cors[f.exits[1]]; return { pick: F.RT.pick, right, shut: [a.shut, b.shut], open: [a.open, b.open], walk: [F.walkIn(a.cx, (a.y0 + a.y1) / 2), F.walkIn(b.cx, (b.y0 + b.y1) / 2)], ban: document.getElementById('ban').innerText }; }, fk.right);
   await page.screenshot({ path: out + '/4_fork_picked.png' }); await grab(page, 'pick');
-  ok('F2 a real tap on the right door\'s card: the other door shuts for good (red bars, not walkable), banner says where you go', pk.pick === pk.right && pk.shut[1 - pk.right] && !pk.shut[pk.right] && !pk.walk[1 - pk.right] && pk.walk[pk.right] && pk.open[pk.right] && /로 갑니다/.test(pk.ban), JSON.stringify(pk));
+  pk.tapPick = tapPick;
+  ok('F2 a click on the floor text picks nothing; walking into the right door: the other door shuts for good (red bars, not walkable), banner says where you go', tapPick === -1 && pk.pick === pk.right && pk.shut[1 - pk.right] && !pk.shut[pk.right] && !pk.walk[1 - pk.right] && pk.walk[pk.right] && pk.open[pk.right] && /로 갑니다/.test(pk.ban), JSON.stringify(pk));
   const w4 = await walkOn(page, -1);
-  await page.waitForTimeout(200);
+  await page.waitForFunction(() => /4 웨이브/.test(document.getElementById('ban').innerText), null, { timeout: 4000 }).catch(() => {});   // R17: picked at the door, so "…로 갑니다" is still up for a moment
   const z4 = await page.evaluate(() => { const F = window.__ff, r = F.RT.rooms[F.RT.cur]; return { side: r.side, zone: r.zone, el: F.ZONES[r.zone].el, roll: r.elRoll, ban: document.getElementById('ban').innerText, queueEl: F.G.qLen }; });
   await page.screenshot({ path: out + '/5_zone_enter.png' }); await grab(page, 'zone');
   ok('F3 entering the chosen room starts wave 4 there; the banner names the room and whether its elite (by its %) came', w4.wave === 4 && z4.side === 1 && /4 웨이브/.test(z4.ban) && /정예 (출현|없음)/.test(z4.ban) && (z4.el === 0 ? !z4.roll : z4.el === 1 ? z4.roll : true), JSON.stringify([w4, z4]));
@@ -301,12 +309,13 @@ const quiet = (page) => page.evaluate(() => { const F = window.__ff; F.tfSkip();
         }
         F.update(F.STEP);
       }
-      return { wave: G.wave, dead: G.state === 3, win: G.state === 7 || G.state === 8, t: Math.round(G.time), spins: G.stats.spins };
+      return { wave: G.wave, dead: G.state === 3, win: G.state === 7 || G.state === 8, t: Math.round(G.time), spins: G.stats.spins, hp: Math.round(F.H.hp / F.H.mhp * 100) };
     }, mode);
     const idle = [await sim('idle'), await sim('idle'), await sim('idle')];
     const play = []; for (let i = 0; i < 5; i++) play.push(await sim('play'));
     const pw = play.map(r => r.win ? 13 : r.wave).sort((a, b) => a - b);
-    ok('B1 standing still (never spinning) still loses in the camp (wave ≤ 3)', idle.every(r => r.dead && r.wave <= 3), JSON.stringify(idle.map(r => r.wave)));
+    // R16 spec: the auto sword can clear the camp, but an idle hero never walks on: it stays in the camp (wave ≤ 2: never enters the first fork room) and never wins
+    ok('B1 standing still (never spinning, never walking) never leaves the camp (wave ≤ 2, never reaches the fork) and never wins', idle.every(r => !r.win && r.wave <= 2), JSON.stringify(idle.map(r => [r.wave, r.dead, r.hp])));
     ok('B2 a player who spins and walks the path gets through the early game (5 runs: every run reaches wave 5, median ≥ wave 6)', pw[0] >= 5 && pw[2] >= 6, JSON.stringify(play));
     await p.context().close();
   }

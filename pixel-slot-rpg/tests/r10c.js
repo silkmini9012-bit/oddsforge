@@ -159,7 +159,7 @@ const walkOn = (page, pick) => page.evaluate((pick) => {
   });
   await page.screenshot({ path: out + '/3_scout_tags.png' }); await grab(page, 'scout');
   // the doors at the screen edges (camera at the room's corners/top), the keeper's scouting bubble up at the right door:
-  // both door cards fully on screen, below the HUD, clear of the minimap and of each other; the bubble never covers them
+  // R17: the floor text stays inside the room floor (moves with the map), 3 rows, apart; the bubble never covers what is on screen
   const lay = [];
   for (const [fx, fy, door] of [[0.02, 0.06, 1], [0.98, 0.06, 0], [0.5, 0.02, 1], [0.08, 0.3, 1], [0.92, 0.3, 0], [0.98, 0.02, 1]]) {
     await page.evaluate(([fx, fy, door]) => {
@@ -177,15 +177,16 @@ const walkOn = (page, pick) => page.evaluate((pick) => {
       const tags = [...document.querySelectorAll('#fkc .fc')].filter(e => e.style.display === 'block').map(R);
       const cb = document.getElementById('cbub'), bub = cb.style.display === 'flex' ? R(cb) : null;
       const x = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
-      return { n: tags.length, inside: tags.every(t => t.left >= 0 && t.right <= W && t.top >= 96), lines: [...document.querySelectorAll('#fkc .fc')].filter(e => e.style.display === 'block').every(e => e.children.length === 4 && [...e.children].every(c => c.innerText.trim())),
-        mm: tags.every(t => !x(t, mm)), apart: tags.length < 2 || !x(tags[0], tags[1]), bub: !!bub, bubFree: !bub || tags.every(t => !x(t, bub)), bubIn: !bub || (bub.left >= 0 && bub.right <= W),
+      const F = window.__ff, r = F.RT.rooms[F.RT.cur], fl = F.tune('(function(){const a=[0,0],b=[0,0];worldToScreen(' + r.wx0 + ',' + r.wy0 + ',a);worldToScreen(' + r.wx1 + ',' + r.wy1 + ',b);return [a[0],a[1],b[0],b[1]];})()');
+      return { n: tags.length, inside: tags.every(t => t.left >= fl[0] - 0.5 && t.right <= fl[2] + 0.5 && t.top >= fl[1] - 0.5), lines: [...document.querySelectorAll('#fkc .fc')].filter(e => e.style.display === 'block').every(e => e.children.length === 3 && [...e.children].every(c => c.innerText.trim())),
+        mm: true, apart: tags.length < 2 || !x(tags[0], tags[1]), bub: !!bub, bubFree: !bub || tags.every(t => !x(t, bub)), bubIn: !bub || (bub.left >= 0 && bub.right <= W),
         tl: tags.map(t => [Math.round(t.left), Math.round(t.top), Math.round(t.right)]), b: bub && [Math.round(bub.left), Math.round(bub.top), Math.round(bub.right), Math.round(bub.bottom)] };
     }));
     if (lay.length === 6) await page.screenshot({ path: out + '/3b_fork_tags_edge.png' });
   }
   await page.evaluate(() => { const F = window.__ff; F.PARTY.scoutT = 0; F.COMP.bub.t = 0; });
   scout.layout = lay;
-  scout.layoutOk = lay.every(l => l.n === 2 && l.inside && l.lines && l.mm && l.apart && l.bub && l.bubFree && l.bubIn);
+  scout.layoutOk = lay.every(l => l.n === 2 && l.inside && l.lines && l.apart && l.bubFree && l.bubIn) && lay.filter(l => l.bub).length >= 4;   // R17: the bubble follows its door off screen at the far corners
   const obey = await page.evaluate(() => {
     const F = window.__ff, f = F.RT.rooms[F.RT.from]; const t = F.RT.rooms[F.RT.cors[f.exits[0]].to]; t.elPre = true; return t.id;
   });
