@@ -933,10 +933,10 @@ function syncParty(st) {
     if (gc) {
       const css = GRADES[gc.g].css;
       ge.style.borderColor = css; ge.style.setProperty('--gc', css);
-      ge.children[0].textContent = GRADES[gc.g].n + ' 장비 착용 · 외형 변화'; ge.children[0].style.color = css;
+      ge.children[0].textContent = GRADES[gc.g].n + ' 장비';   // R21b: a slim pill like every loot card ge.children[0].style.color = css;
       ge.children[1].textContent = gc.name; ge.children[1].style.color = css;
       let h = '';
-      for (const r of gc.rows) h += '<div class="r"><span>' + r[0] + '</span><span><span class="a">' + r[1] + '</span> → <span class="up">' + r[2] + '</span></span></div>';
+      { const r = gc.rows[0]; h = '<div class="r"><span>' + r[0] + '</span><span class="a">' + r[1] + '</span>→<span class="up">' + r[2] + '</span></div>'; }
       ge.children[2].innerHTML = h;
     }
     ge.classList.toggle('on', !!gc);

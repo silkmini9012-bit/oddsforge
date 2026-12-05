@@ -393,13 +393,14 @@ body.focus #c{filter:saturate(.25) brightness(.65);transition:filter .12s}
 #ask button b{font-size:14px;font-weight:900}#ask button small{font-size:11px;font-weight:700;opacity:.9;line-height:1.2}
 #ask button.df{border-color:var(--au);color:#fff3cf;background:linear-gradient(#3a2d14,#2a1f0d)}
 #ask .tm{height:4px;border-radius:2px;background:#0b0a0f;overflow:hidden}#ask .tm i{display:block;height:100%;background:#8ee6ff}
-#gearc{position:absolute;left:50%;top:150px;transform:translateX(-50%);min-width:220px;max-width:300px;display:none;flex-direction:column;align-items:center;gap:4px;padding:10px 16px 12px;border-radius:14px;background:rgba(20,16,26,.96);border:2.5px solid var(--au);box-shadow:0 0 24px var(--gc,#ffd166),0 4px 0 #000;pointer-events:none;animation:gpop .35s cubic-bezier(.2,1.6,.4,1)}
+#gearc{position:absolute;left:8px;bottom:calc(var(--pb) + 70px);max-width:78%;display:none;flex-direction:row;align-items:center;gap:5px;padding:2px 9px 2px 7px;border-radius:9px;background:rgba(11,10,15,.9);border:1.5px solid var(--au);box-shadow:0 0 10px var(--gc,#ffd166);pointer-events:none;white-space:nowrap;animation:lcdi .2s ease-out}
+#hud.big #gearc{bottom:calc(var(--pb) + 140px)}#hud.sr #gearc{visibility:hidden}
 #gearc.on{display:flex}
-#gearc .k{font-size:12px;font-weight:800;letter-spacing:1px}
-#gearc .nm{font-size:21px;font-weight:900}
-#gearc .rows{display:flex;flex-direction:column;gap:3px;width:100%}
-#gearc .r{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-size:13px;color:#d8cfe0}
-#gearc .r b{font-size:16px;color:#fff}#gearc .r .a{color:#9a90a8;font-size:14px}#gearc .r .up{color:#7dffb0;font-size:18px;font-weight:900}
+#gearc .k{font-size:10.5px;font-weight:800}
+#gearc .nm{font-size:12.5px;font-weight:900}
+#gearc .rows{display:flex;flex-direction:row;gap:6px}
+#gearc .r{display:flex;align-items:baseline;gap:3px;font-size:10.5px;color:#cfc6dd}
+#gearc .r b{font-size:11px;color:#fff}#gearc .r .a{color:#9a90a8;font-size:11px}#gearc .r .up{color:#7dffb0;font-size:12px;font-weight:900}
 @keyframes gpop{0%{transform:translateX(-50%) scale(.4);opacity:0}100%{transform:translateX(-50%) scale(1);opacity:1}}
 #cls{pointer-events:auto;position:absolute;left:0;right:0;top:0;bottom:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:0 10px;box-sizing:border-box;background:rgba(8,6,12,.78)}
 #cls.on{display:flex}
@@ -477,6 +478,32 @@ body.focus #c{filter:saturate(.25) brightness(.65);transition:filter .12s}
 @keyframes mindin{0%{transform:translateX(-50%) scale(1.4);opacity:0}100%{transform:translateX(-50%) scale(1);opacity:1}}
 #cint{position:absolute;left:0;top:0;display:none;padding:0 4px;border-radius:5px;background:rgba(20,16,28,.78);border:1px solid #ffd166;color:#ffd166;font-size:10px;font-weight:900;white-space:nowrap;pointer-events:none;will-change:transform}
 #app.tfon #mind,#app.tfon #cint{visibility:hidden}
+
+/* ===== R21b: one choice language. Every choice (keeper question, event, altar, class) = the same sheet:
+   dark panel, gold rim, title line, option buttons (recommended / default = gold, others = neutral), gold timer bar. ===== */
+:root{--sh-bg:rgba(18,15,24,.96);--sh-rim:#e8b04a;--op-bg:linear-gradient(#2a2333,#1c1724);--op-rim:#6b5d82;--op-tx:#efe8f7;--op-df-bg:linear-gradient(#3a2d14,#2a1f0d);--op-df-tx:#fff3cf}
+#ask{background:var(--sh-bg);border-color:var(--sh-rim)}
+#ask .who{color:var(--sh-rim)}
+#ask button{border-color:var(--op-rim);background:var(--op-bg);color:var(--op-tx)}
+#ask button.df{border-color:var(--sh-rim);background:var(--op-df-bg);color:var(--op-df-tx)}
+#ask .tm i{background:var(--sh-rim)}
+#evt{align-items:flex-end;padding:0 10px calc(30px) 10px}
+.evb{max-width:none;gap:6px;padding:9px 10px 8px;border-radius:13px;border:2px solid var(--sh-rim);background:var(--sh-bg);box-shadow:0 4px 0 #000;text-align:left}
+.evb .h1{font-size:15px;font-weight:900}
+.evb .cap{margin-top:0 !important;font-size:11.5px}
+.evb .btn{min-height:46px;border-radius:10px;font-size:14px;border:1.5px solid var(--op-rim);background:var(--op-bg);color:var(--op-tx);box-shadow:0 2px 0 #000}
+.evb .btn.gold{border-color:var(--sh-rim);background:var(--op-df-bg);color:var(--op-df-tx)}
+.evb .btn small{font-size:11px}
+.evb .auto{height:4px}
+#op button{border-color:var(--op-rim);background:var(--op-bg);color:var(--op-tx)}
+#op button.fk{border-color:var(--sh-rim);background:var(--op-df-bg);color:var(--op-df-tx)}
+#op button.red{border-color:#ff6b6b;background:var(--op-bg);color:#ffd7d7}
+#op .s{background:var(--sh-bg);border-color:var(--sh-rim)}
+#cls .cc{--cc:#b9a6d6;border-color:var(--op-rim);background:var(--sh-bg)}
+#cls .cc:has(.rec){border-color:var(--sh-rim)}
+#cls .cc .pick{border-color:var(--op-rim);background:var(--op-bg);color:var(--op-tx)}
+#cls .cc:has(.rec) .pick{border-color:var(--sh-rim);background:var(--op-df-bg);color:var(--op-df-tx)}
+#cls .vs{background:var(--sh-bg);border:1px solid var(--op-rim);color:#e8dff3}
 </style>
 </head>
 <body>
@@ -1526,6 +1553,7 @@ function heroStrike(lunge) {
   if (sk > 1) ring(cx, H.y - 3, 6, range + 4, 0.28, C.CR, 0);
   const half = arc * Math.PI / 360;
   secReflect(cx, cy, range, half);   // R21: a swing meets a bolt
+  propArc(cx, cy, range, half);      // R21b: and whatever stands in the arc
   let any = false, anyCrit = false, kills0 = G.kills;
   // visible tier: one smear per hit fanned across the arc, gold (T3) / violet (T5) outer layer
   const sc = range / 16 * (bodyOn('atk') ? 1.15 : 1), n = Math.min(B.hits, 5);   // R12: the attack buff = a 15% bigger smear (visual only)
@@ -1583,6 +1611,7 @@ function heroStrike(lunge) {
 }
 
 function areaDamage(x, y, r, dmg, knock, melee) {
+  propBlast(x, y, r);   // R21b: blasts break things
   for (let i = 0; i < ENEMIES.length; i++) {
     const e = ENEMIES[i];
     if (!e.on || e.st === E_DIE || e.st === E_SPAWN) continue;
@@ -2353,7 +2382,7 @@ function update(dt) {
   compUpdate(dt, rdt);
   partyUpdate(dt); partyTick(dt);
   brainUpdate(dt);
-  mindUpdate(dt); secUpdate(dt);   // R21
+  mindUpdate(dt); secUpdate(dt); propsUpdate(dt);   // R21
   gaugeAdd(GAUGE_TIME * dt);
   updateHero(dt);
   worldUpdate(dt);
@@ -2421,10 +2450,11 @@ const REEL_SWAP = 60, REEL_UP = 120, REEL_MAX = 3;
 const FEAT_BASE = 0.25, FEAT_STEP = 0.06;
 const SYM_EFFECT = ['트리플: 칼날 폭풍 8방향', '트리플: 방어막과 충격파', '트리플: 흡수 폭발 · 체력 회복', '트리플: 전직 또는 운명 질주', '트리플: 영혼 대량 획득', '트리플: 작은 회복'];
 
-const DEPTH_HP = [1, 1, 2.2, 4.0, 7.0], DEPTH_DMG = [1, 1, 1.4, 1.8, 2.3];
+// R21b: floor 2 was a copy of floor 1 (x1) while the hero walked in fully built. Now every floor is a real step up.
+const DEPTH_HP = [1, 1, 3.5, 9, 20], DEPTH_DMG = [1, 1, 1.8, 2.8, 4.2];
 // R17 endless: past floor 4 the floors keep getting harder (no cap)
-function depthHp(d) { d = d || 1; return d <= 4 ? DEPTH_HP[d] : DEPTH_HP[4] * Math.pow(1.5, d - 4); }
-function depthDmg(d) { d = d || 1; return d <= 4 ? DEPTH_DMG[d] : DEPTH_DMG[4] * Math.pow(1.2, d - 4); }
+function depthHp(d) { d = d || 1; return d <= 4 ? DEPTH_HP[d] : DEPTH_HP[4] * Math.pow(2, d - 4); }
+function depthDmg(d) { d = d || 1; return d <= 4 ? DEPTH_DMG[d] : DEPTH_DMG[4] * Math.pow(1.4, d - 4); }
 // the wave number the player sees: it never resets (floor 2 starts at wave 13)
 function waveNo() { return (G.wave | 0) + ((G.depth || 1) - 1) * WAVE_COUNT; }
 const DEPTH_MOD = ['', '', '가속된 적', '폭발하는 적', '심연의 적'];
@@ -3063,7 +3093,7 @@ function sigilResetRun() {
    - loot: 6 grades, light pillars, magnet + wave-end absorb, combo pitch
    - events: golden goblin / elite raid (in combat), crossroads / cursed altar / chest roulette (5 s auto)
    ================================================================ */
-const GAUGE_TIME = 10, GAUGE_HIT = 0.3, GAUGE_KILL = 3, GAUGE_ELITE = 50, GAUGE_GOB = 100, GAUGE_BLANK = 15;
+const GAUGE_TIME = 7, GAUGE_HIT = 0.3, GAUGE_KILL = 2, GAUGE_ELITE = 50, GAUGE_GOB = 100, GAUGE_BLANK = 15;   // R21b: time 10 -> 7, kill 3 -> 2 (the slot comes from fighting, slower)
 const PITY_N = 6, BOOM_WATCH = 1e9;   // R10: no timer-forced triples; a triple is guaranteed only after 6 misses in a row
 // R8: auto spin by default; one spin every ~6.5 s (mostly time-driven, so the rhythm is steady) that hits ~1.9x harder
 const GAUGE_K = 1, SPIN_POW = 1.8, FEVER_GAP = 1.3;
@@ -3128,7 +3158,8 @@ function symUp(s) {
 }
 
 /* ---------------- numbers ---------------- */
-function unitU() { return unitHp(G.wave) * depthHp(G.depth); }
+const DEPTH_FOLLOW = 0.55;   // R21b: slot + sword grow with the floor only partly (3.5x tougher foes on floor 2 -> x2 damage)
+function unitU() { return unitHp(G.wave) * Math.pow(depthHp(G.depth), DEPTH_FOLLOW); }
 function slotMul(sym) {
   let m = SPIN_POW * wakeMul() * rrSlot() * SLOT_BLADE[bladeT()] * metaDmgMult() * (1 + 0.08 * H.cores[CO_ATK]) * (G.altarT > 0 ? 2 : 1) * aiDmgMul();   // R13: the fountain's attack buff, once
   if (sym !== undefined && CLASS_SYM[H.cls] === sym) m *= 1.3;
@@ -3609,7 +3640,7 @@ function lootGet(g, x, y, chest) {
     markBoom();
     sfx(g >= 5 ? 'myth' : g >= 4 ? 'legend' : 'hero');
     if (g >= 4) shake(0.45);
-    if (g >= 5) { G.slowT = Math.max(G.slowT, 0.5); flash(C.R3, 0.4); G.flashFull = true; }
+    if (g >= 5) { G.slowT = Math.max(G.slowT, 0.5); ring(x, y, 6, 70, 0.6, C.R3, 0); }   // R21b: no full-screen flash
     ring(x, y, 4, 40, 0.5, GRADES[g].pc, 0);
   } else sfx(g >= 2 ? 'rare' : 'ding');
   if (g >= 1) burst(x, y - 4, 6 + g * 3, [GRADES[g].pc, C.CR], 50, 0.4);
@@ -3804,7 +3835,7 @@ function hint(id) {
 }
 function hintUpdate(rdt) {
   if (HINT.cur) { HINT.t -= rdt; if (HINT.t <= 0) HINT.cur = null; }
-  if (!HINT.cur && HINT.q.length && !TUT.on && !MSG.cur && !EXPL.cur && !ASK.cur && !G.gearCard) { HINT.cur = HINT.q.shift(); HINT.t = 3; HINT.id++; }
+  if (!HINT.cur && HINT.q.length && !TUT.on && !MSG.cur && !EXPL.cur && !ASK.cur) { HINT.cur = HINT.q.shift(); HINT.t = 3; HINT.id++; }
 }
 function hintReset() { HINT.q.length = 0; HINT.cur = null; }
 
@@ -4510,6 +4541,7 @@ function worldReset() {
   routeBuild();
   buildWorldFloor();
   objPlace();
+  propsBuild();                                   // R21b: pots, crates, barrels, bones, candles, webs, puddles
   nemPlace();                                     // R18: nemeses of this floor wait in zone rooms
   G.bonusT = 0; G.bonusRet = null; G.rr = {}; G.travel = false; G.curseW = 0; WD.near = null; WD.nearKey = ''; WD.amb = null; WD.roll = -1; WD.torchRes = '';
   WD.torch.t = 0; WD.torch.cd = 0; WD.torch.lit = 0;
@@ -4866,7 +4898,7 @@ const MSG = { q: [], cur: null, hist: [], gap: 0, shown: 0, dropped: 0 };
 const MSG_GAP = 0.35, MSG_TOAST = 2.4, MSG_PER10 = 3;
 function msgLive() { return G.state === ST_RUN || G.state === ST_EVENT || G.state === ST_EVOLVE; }
 function msgReset() { MSG.q.length = 0; MSG.cur = null; MSG.hist.length = 0; MSG.gap = 0; }
-function msgBusy() { return !!MSG.cur || !!HINT.cur || (TUT.on && G.state === ST_RUN) || !!EXPL.cur || !!ASK.cur || !!G.gearCard; }   // R10-3: the keeper's question holds the channel too
+function msgBusy() { return !!MSG.cur || !!HINT.cur || (TUT.on && G.state === ST_RUN) || !!EXPL.cur || !!ASK.cur; }   // R21b: the gear pill no longer holds the channel   // R10-3: the keeper's question holds the channel too
 function msgPush(kind, prio, d) {
   const key = kind + '|' + d.s + '|' + (d.sub || '');
   if (!msgLive()) { msgShow({ kind: kind, prio: prio, d: d, key: key }); return; }
@@ -5166,7 +5198,7 @@ function gearEquip(slot, g, x, y) {
   G.gearCard = { g: g, slot: slot, name: name, rows: rows, t: 0, id: (G.gearCard ? G.gearCard.id : 0) + 1 };
   G.gearBeam = { x: H.x, y: H.y, t: 0, g: g };
   G.lootSlowT = Math.max(G.lootSlowT || 0, 0.45);
-  sfx(g >= 5 ? 'myth' : g >= 4 ? 'legend' : 'hero'); flash(GRADES[g].pc, 0.3); shake(0.35);
+  sfx(g >= 5 ? 'myth' : g >= 4 ? 'legend' : 'hero'); shake(0.35);   // R21b: no screen flash (it covered the whole field)
   ring(H.x, H.y - 8, 4, 50, 0.55, GRADES[g].pc, 0);
   for (let k = 0; k < 16; k++) particle(H.x + rnd(-6, 6), H.y - rnd(0, 20), rnd(-30, 30), rnd(-110, -40), 0, 0.8, k & 1 ? GRADES[g].pc : C.CR, 1);
   powerBump();
@@ -5402,7 +5434,7 @@ function compSay(key, text, mood, prio) {
 }
 function dirWord(dx, dy) { return Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? '왼쪽' : '오른쪽') : (dy < 0 ? '위쪽' : '아래쪽'); }
 function objActive(o) { return o.room < 0 || !!RT.act[o.room]; }
-function sayFree() { return !MSG.cur && !MSG.q.length && !ASK.cur && !EXPL.cur && !TUT.on && !G.gearCard && SAY.gap <= 0; }
+function sayFree() { return !MSG.cur && !MSG.q.length && !ASK.cur && !EXPL.cur && !TUT.on && SAY.gap <= 0; }
 // the facts right now -> at most one line (highest first). Every branch says only what is true at this moment.
 function keeperLines(dt) {
   if (SAY.gap > 0) SAY.gap -= dt;
@@ -5925,7 +5957,6 @@ function skillRecord() {
   add('무피격 방', G.cleanN | 0, 'bestClean');
   rows.push({ k: '문양 조합', v: combosFound(), best: COMBOS.length, nb: (G.comboNew | 0) > 0, total: true });
   add('합동 일격', MIND.callHits | 0, 'bestJoint');   // R21
-  rows.push({ k: '비밀 발견', v: secretsFound(), best: SECRETS.length, nb: SEC.found.some(function (id) { return SEC.n[id] > 0 && G.secNew && G.secNew[id]; }), total: true });
   return rows;
 }
 
@@ -6184,7 +6215,7 @@ function drawMind() {
 
 /* ================================================================
    R21: hidden gimmicks. Nothing on screen tells you about them; the world just behaves the way it would.
-   Each one is found by doing it once (MS.secrets, "비밀 발견 n/8" + the keeper reacts), and listed on the run's end.
+   R21b: nothing counts them or announces them. They are just how the world behaves (the keeper sometimes notices).
      fire    불붙은 발   step on a lit torch: your feet catch fire, you leave burning steps (stand still to put it out)
      spread  불 번짐     a burning dash sets foes alight; a burning foe sets the ones it touches alight
      wet     젖은 발     step in a fountain: dripping footprints, and it puts out fire with a hiss of steam
@@ -6209,20 +6240,14 @@ const _sq = { x: 0, y: 0 };
 function secReset() {
   SEC.found.length = 0; SEC.bonks.length = 0; SEC.crackRoom = {}; SEC.trailT = 0; SEC.stillT = 0; SEC.stepT = 0;
   for (const k in SEC.n) SEC.n[k] = 0;
-  H.burnT = 0; H.wetT = 0; G.secNew = {};
+  H.burnT = 0; H.wetT = 0;
 }
-function secretsFound() { let n = 0; for (const s of SECRETS) if (MS.secrets && MS.secrets[s.id]) n++; return n; }
-// every gimmick goes through here: counted per run, the first time ever = "비밀 발견"
+function secretsFound() { return SEC.found.length; }   // this run only (internal: tests, FateAI)
+// every gimmick goes through here (counted for tests / FateAI only)
 function secret(id, x, y) {
+  // R21b: no counter, no "found" text. The world just behaves; the keeper sometimes notices (once a run per kind).
   SEC.n[id] = (SEC.n[id] | 0) + 1;
-  const S = SECRETS.find(function (s) { return s.id === id; });
-  if (SEC.found.indexOf(id) < 0) SEC.found.push(id);
-  if (!MS.secrets) MS.secrets = {};
-  if (MS.secrets[id]) { if (SEC.n[id] === 1) compSay('sec_' + id, S.say, 'cheer', 1); return false; }
-  MS.secrets[id] = 1; saveMeta(); G.secNew = G.secNew || {}; G.secNew[id] = 1;
-  numS(x === undefined ? H.x : x, (y === undefined ? H.y : y) - 34, S.n + ' ' + secretsFound() + '/' + SECRETS.length, 'y');   // on the field only: no toast (the channel belongs to the fight)
-  compSay('sec_' + id, S.say, 'wow', 1);   // flavor: the toast already took the slot
-  sfx('rare');
+  if (SEC.found.indexOf(id) < 0) { SEC.found.push(id); const S = SECRETS.find(function (s) { return s.id === id; }); if (S && Math.random() < 0.6) compSay('sec_' + id, S.say, 'cheer', 1); }
   return true;
 }
 
@@ -6373,6 +6398,187 @@ function secUpdate(dt) {
   secFoes(dt);
 }
 function secRead() { const o = {}; for (const s of SECRETS) o[s.id] = SEC.n[s.id] | 0; return o; }
+
+/* ================================================================
+   R21b: the room is made of things, and things react. No counters, no "found n/8": it is just there, the way a
+   real place would behave, for the player to notice (or not).
+     pot     항아리   a swing, a dash, a slot blast or a flung foe breaks it: shards, a clink, sometimes a coin
+     crate   나무 상자  walk into it and it slides (heavy, slower than you); a dash or a strike splinters it; fire burns it
+     barrel  통      hit it and it rolls the way it was hit, bowling foes over, thuds into the wall; on fire it bursts into flame
+     bones   뼈 더미   walking through scatters them with a clatter; the skull rolls off on its own
+     candle  촛대     a dash past it blows it out (a wisp of smoke); it lights again after a while; burning feet relight it
+     web     거미줄    walking through tears it; strands trail behind you for a moment
+     puddle  물웅덩이   footsteps splash, a dash sends a sheet of water up; fire steps hiss out in it
+   ================================================================ */
+const RPROPS = [];
+const RPROP_R = { pot: 4, crate: 6, barrel: 5, bones: 6, candle: 3, web: 7, puddle: 9 };
+const RPROP_W = [['pot', 3], ['crate', 2], ['barrel', 1.5], ['bones', 2], ['candle', 1.5], ['web', 1], ['puddle', 1.2]];
+function propKind() { let t = 0; for (const w of RPROP_W) t += w[1]; let r = Math.random() * t; for (const w of RPROP_W) { r -= w[1]; if (r < 0) return w[0]; } return 'pot'; }
+function propAdd(k, x, y, room) { const p = { k: k, x: x, y: y, room: room, vx: 0, vy: 0, hp: k === 'barrel' ? 2 : 1, broke: false, t: 0, off: 0, fire: 0, sx: 0, sy: 0, ang: 0 }; RPROPS.push(p); return p; }
+// along the walls and in the corners, away from objects and doors
+function propsBuild() {
+  RPROPS.length = 0;
+  for (const r of RT.rooms) {
+    if (r.kind === 'boss') continue;
+    const n = 4 + ((Math.random() * 4) | 0);
+    for (let i = 0; i < n; i++) {
+      const k = propKind();
+      for (let tries = 0; tries < 20; tries++) {
+        const side = (Math.random() * 4) | 0, m = k === 'puddle' ? 30 : 9;
+        let x = rnd(r.wx0 + m, r.wx1 - m), y = rnd(r.wy0 + 16, r.wy1 - m);
+        if (k !== 'puddle') { if (side === 0) x = r.wx0 + m; else if (side === 1) x = r.wx1 - m; else if (side === 2) y = r.wy0 + 16; else y = r.wy1 - m; }
+        if (k === 'web') { x = Math.random() < 0.5 ? r.wx0 + 6 : r.wx1 - 6; y = r.wy0 + 12; }
+        if (Math.abs(x - r.cx) < 20 && (y < r.wy0 + 24 || y > r.wy1 - 20)) continue;   // keep doorways clear
+        if (!objFree(x, y, 22)) continue;
+        if (RPROPS.some(function (p) { return Math.abs(p.x - x) < 12 && Math.abs(p.y - y) < 12; })) continue;
+        propAdd(k, x, y, r.id); break;
+      }
+    }
+  }
+}
+function propsReset() { for (const p of RPROPS) { p.vx = p.vy = 0; } }
+
+/* ---------------- breaking things ---------------- */
+function shards(x, y, n, c1, c2, spd) { for (let k = 0; k < n; k++) particle(x + rnd(-2, 2), y - rnd(1, 6), rnd(-spd, spd), rnd(-spd * 1.2, -10), 200, rnd(0.35, 0.7), k & 1 ? c1 : c2, k % 3 ? 1 : 2); }
+function propBreak(p, dx, dy) {
+  if (p.broke) return;
+  if (p.k === 'pot') {
+    p.broke = true; shards(p.x, p.y, 12, C.BR2, C.BR1, 50); sfx('hit');
+    if (Math.random() < 0.3) { const o = orb(0, p.x, p.y - 3, Math.max(1, G.wave), 0); if (o) o.vz = 50; }
+  } else if (p.k === 'crate') {
+    p.broke = true; shards(p.x, p.y, 14, C.BR2, C.BR3, 60); for (let k = 0; k < 4; k++) particle(p.x, p.y - 4, rnd(-50, 50), rnd(-70, -20), 220, 0.8, C.BR1, 2); sfx('hit');
+    if (Math.random() < 0.2) { const o = orb(0, p.x, p.y - 3, Math.max(1, G.wave) * 2, 0); if (o) o.vz = 60; }
+  } else if (p.k === 'barrel') {
+    const l = Math.sqrt(dx * dx + dy * dy) || 1;
+    if (p.fire > 0) { propBurst(p); return; }
+    p.hp--;
+    if (p.hp <= 0 && Math.abs(p.vx) + Math.abs(p.vy) < 20) { p.broke = true; shards(p.x, p.y, 14, C.BR2, C.BR1, 60); sfx('hit'); return; }
+    p.vx = dx / l * 150; p.vy = dy / l * 150; sfx('swing');
+  } else if (p.k === 'bones') { bonesScatter(p, dx, dy, 1.6); }
+  else if (p.k === 'candle') { candleOut(p); }
+  else if (p.k === 'web') { webTear(p); }
+}
+function propBurst(p) {
+  p.broke = true; p.fire = 0;
+  for (let k = 0; k < 6; k++) { const hz = grab(HAZ); if (hz) { const a = k / 6 * 6.283; hz.x = p.x + Math.cos(a) * 9; hz.y = p.y + Math.sin(a) * 6; hz.t = 0; hz.life = 2.5; hz.tick = 0; hz.dmg = H.def.dmg * 0.5; hz.burn = 1; } }
+  burst(p.x, p.y - 4, 16, [C.OR, C.YL, C.R3], 70, 0.5); ring(p.x, p.y - 4, 4, 26, 0.35, C.OR, 0); shake(0.4); sfx('nova');
+  DSRC = 2; areaDamage(p.x, p.y - 4, 26, H.def.dmg * swordMult() * 1.5, 140, false);
+}
+function bonesScatter(p, dx, dy, k) {
+  const l = Math.sqrt(dx * dx + dy * dy) || 1;
+  for (let i = 0; i < 6; i++) particle(p.x + rnd(-4, 4), p.y - 1, dx / l * rnd(20, 60) * k + rnd(-20, 20), rnd(-40, -10), 220, rnd(0.4, 0.7), i & 1 ? C.L1 : C.L2, 2);
+  if (!p.broke) { p.broke = true; const s = propAdd('skull', p.x, p.y, p.room); s.vx = dx / l * 60 * k + rnd(-10, 10); s.vy = dy / l * 40 * k + rnd(-8, 8); }
+  sfx('tick');
+}
+function candleOut(p) { if (p.off > 0) return; p.off = 6 + Math.random() * 3; for (let i = 0; i < 4; i++) particle(p.x, p.y - 9, rnd(-4, 4), rnd(-24, -12), -8, rnd(0.6, 1.0), C.L2, 1); }
+function webTear(p) { if (p.broke) return; p.broke = true; p.t = 1.2; for (let i = 0; i < 8; i++) particle(p.x + rnd(-5, 5), p.y - rnd(0, 6), rnd(-20, 20), rnd(-10, 20), 30, 0.8, C.L1, 1); }
+
+/* ---------------- hooks from the fight ---------------- */
+// the sword arc (heroStrike)
+function propArc(cx, cy, range, half) {
+  for (const p of RPROPS) {
+    if (p.broke || p.k === 'puddle' || p.k === 'skull') continue;
+    const dx = p.x - cx, dy = (p.y - 4) - cy, d = Math.sqrt(dx * dx + dy * dy);
+    if (d > range + RPROP_R[p.k]) continue;
+    let da = Math.atan2(dy, dx) - H.atkAng; while (da > Math.PI) da -= 6.2832; while (da < -Math.PI) da += 6.2832;
+    if (Math.abs(da) > half + 0.2) continue;
+    if (p.k === 'crate' && !H.strikeNow && !H.strikeSw) { p.vx += dx / (d || 1) * 30; p.vy += dy / (d || 1) * 30; sfx('tick'); continue; }   // a plain swing only nudges a crate
+    propBreak(p, dx, dy);
+  }
+}
+// a blast (slot, joint strike, burst barrel): everything fragile inside breaks, barrels are flung
+function propBlast(x, y, r) {
+  for (const p of RPROPS) {
+    if (p.broke || p.k === 'puddle') continue;
+    const dx = p.x - x, dy = p.y - y; if (dx * dx + dy * dy > (r + 4) * (r + 4)) continue;
+    if (p.k === 'skull') { const l = Math.sqrt(dx * dx + dy * dy) || 1; p.vx += dx / l * 80; p.vy += dy / l * 60; continue; }
+    propBreak(p, dx || 1, dy);
+  }
+}
+/* ---------------- per frame ---------------- */
+function propsUpdate(dt) {
+  if (G.state !== ST_RUN || H.st === H_DEAD) return;
+  const dash = H.dashT > 0, mv = H.moving || dash;
+  for (const p of RPROPS) {
+    if (p.t > 0) p.t -= dt;
+    if (p.off > 0) { p.off -= dt; if (H.burnT > 0 && Math.abs(H.x - p.x) < 8 && Math.abs(H.y - p.y) < 8) p.off = 0; }
+    // moving things (pushed crates, rolling barrels, a loose skull)
+    if (p.vx || p.vy) {
+      const nx = p.x + p.vx * dt, ny = p.y + p.vy * dt;
+      _sq.x = nx; _sq.y = ny; walkFix(_sq);
+      if (Math.abs(_sq.x - nx) + Math.abs(_sq.y - ny) > 0.5) {   // hit a wall
+        if (p.k === 'barrel' && Math.abs(p.vx) + Math.abs(p.vy) > 60) { shake(0.2); sfx('hit'); shards(_sq.x, _sq.y, 5, C.L2, C.BR2, 30); if (p.fire > 0) { propBurst(p); continue; } }
+        p.vx *= -0.25; p.vy *= -0.25;
+      }
+      p.x = _sq.x; p.y = _sq.y;
+      const fr = p.k === 'barrel' ? 0.6 : p.k === 'skull' ? 0.15 : 0.02;   // barrels roll on, crates scrape to a stop
+      const kf = Math.pow(fr, dt); p.vx *= kf; p.vy *= kf;
+      p.ang += (p.vx + p.vy) * dt * 0.2;
+      if (Math.abs(p.vx) + Math.abs(p.vy) < 3) { p.vx = 0; p.vy = 0; }
+      // a rolling barrel bowls foes over
+      if (p.k === 'barrel' && Math.abs(p.vx) + Math.abs(p.vy) > 50) {
+        for (const e of ENEMIES) {
+          if (!liveFoe(e) || e.def.boss || e.slamCd > 0) continue;
+          const dx = e.x - p.x, dy = e.y - p.y, rr = e.def.r + 5;
+          if (dx * dx + dy * dy < rr * rr) { e.slamCd = 0.4; DSRC = 2; damageEnemy(e, H.def.dmg * swordMult() * 1.0, false, p.vx * 0.8, p.vy * 0.8, false); if (p.fire > 0 && !e.def.boss) e.burnT = 2.5; numS(e.x, e.y - e.def.h - 6, '퍽!', 'w'); p.vx *= 0.7; p.vy *= 0.7; }
+        }
+      }
+    }
+    if (p.broke && p.k !== 'web') continue;
+    // fire catches wood
+    if ((p.k === 'crate' || p.k === 'barrel') && !(p.fire > 0)) {
+      for (const h of HAZ) { if (h.on && h.burn && Math.abs(h.x - p.x) < 7 && Math.abs(h.y - p.y) < 6) { p.fire = 2.2; break; } }
+    }
+    if (p.fire > 0) {
+      p.fire -= dt;
+      if (Math.random() < 0.5) particle(p.x + rnd(-3, 3), p.y - rnd(4, 10), rnd(-4, 4), -26, -20, 0.4, Math.random() < 0.5 ? C.OR : C.YL, 1);
+      if (p.fire <= 0) { if (p.k === 'barrel') propBurst(p); else { p.broke = true; shards(p.x, p.y, 10, C.K, C.BR1, 30); } continue; }
+    }
+    // the hero touching it
+    const dx = p.x - H.x, dy = p.y - H.y, rr = RPROP_R[p.k] + 3;
+    const touch = dx * dx + dy * dy < rr * rr;
+    if (p.k === 'candle' && dash && !(p.off > 0) && dx * dx + dy * dy < 16 * 16) candleOut(p);   // the wind of a dash
+    if (!touch) continue;
+    if (p.k === 'pot') { if (dash) propBreak(p, H.dx, H.dy); }
+    else if (p.k === 'crate') {
+      if (dash && H.lunge) propBreak(p, H.dx, H.dy);
+      else if (mv) { const l = Math.sqrt(dx * dx + dy * dy) || 1; p.vx = dx / l * heroSpeed() * 0.45; p.vy = dy / l * heroSpeed() * 0.45; H.x = p.x - dx / l * rr; H.y = p.y - dy / l * rr; if (Math.random() < 0.08) particle(p.x - dx / l * 5, p.y, rnd(-8, 8), -6, 0, 0.4, C.L2, 1); }
+    }
+    else if (p.k === 'barrel') { if (dash) propBreak(p, H.dx, H.dy); else if (mv) { const l = Math.sqrt(dx * dx + dy * dy) || 1; p.vx = dx / l * 40; p.vy = dy / l * 40; } }
+    else if (p.k === 'bones') { if (mv) bonesScatter(p, H.mvx || H.dx, H.mvy || H.dy, dash ? 1.8 : 0.7); }
+    else if (p.k === 'skull') { if (mv) { const l = Math.sqrt(dx * dx + dy * dy) || 1; p.vx = dx / l * (dash ? 120 : 50); p.vy = dy / l * (dash ? 90 : 35); sfx('tick'); } }
+    else if (p.k === 'web') { if (!p.broke && mv) webTear(p); }
+    else if (p.k === 'puddle') {
+      if (mv && Math.random() < (dash ? 0.9 : 0.25)) for (let i = 0; i < (dash ? 3 : 1); i++) particle(H.x + rnd(-3, 3), H.y, rnd(-30, 30) * (dash ? 1.6 : 1), rnd(-50, -20), 220, 0.4, i & 1 ? C.B3 : C.B2, 1);
+      if (H.burnT > 0) { H.burnT = 0; steam(H.x, H.y); }
+    }
+  }
+  // strands trail behind the hero after tearing a web
+  for (const p of RPROPS) if (p.k === 'web' && p.t > 0 && Math.random() < 0.5) particle(H.x + rnd(-3, 3), H.y - rnd(3, 10), -H.mvx * 10, 6, 0, 0.5, C.L1, 1);
+  // foes flung hard into fragile things
+  for (const e of ENEMIES) {
+    if (!liveFoe(e)) continue; const sp = Math.abs(e.kx) + Math.abs(e.ky); if (sp < 90) continue;
+    for (const p of RPROPS) { if (p.broke || p.k === 'puddle' || p.k === 'web') continue; const dx = p.x - e.x, dy = p.y - e.y, rr = RPROP_R[p.k] + e.def.r; if (dx * dx + dy * dy < rr * rr) propBreak(p, e.kx, e.ky); }
+  }
+}
+
+/* ---------------- drawing (under the actors) ---------------- */
+function drawProps() {
+  for (const p of RPROPS) {
+    if (!onScreen(p.x, p.y, 20)) continue;
+    const x = Math.round(p.x + camX), y = Math.round(p.y + camY);
+    if (p.k === 'puddle') { v.globalAlpha = 0.55; v.fillStyle = PAL[C.B1]; for (let yy = -3; yy <= 3; yy++) { const w = Math.round(9 * Math.sqrt(1 - (yy * yy) / 10)); v.fillRect(x - w, y + yy, w * 2, 1); } v.globalAlpha = 0.35; rectP(x - 4, y - 1, 3, 1, C.B3); v.globalAlpha = 1; continue; }
+    if (p.k === 'web') { if (p.broke) { v.globalAlpha = 0.4; lineP(p.x - 5, p.y - 6, p.x - 2, p.y + 2, C.L2, true); v.globalAlpha = 1; continue; } v.globalAlpha = 0.6; for (let k = 0; k < 4; k++) lineP(p.x, p.y - 8, p.x - 7 + k * 4.6, p.y + 3, C.L1, true); lineP(p.x - 5, p.y - 2, p.x + 5, p.y - 2, C.L1, true); lineP(p.x - 3, p.y - 5, p.x + 3, p.y - 5, C.L1, true); v.globalAlpha = 1; continue; }
+    if (p.broke && p.k !== 'skull') { rectP(x - 3, y, 2, 1, p.k === 'bones' ? C.L2 : C.BR1); rectP(x + 1, y - 1, 2, 1, p.k === 'bones' ? C.L1 : C.BR2); continue; }
+    if (p.k === 'pot') { rectP(x - 3, y - 6, 6, 6, C.BR2); rectP(x - 2, y - 8, 4, 2, C.BR1); rectP(x - 2, y - 5, 1, 3, C.BR3); rectP(x - 3, y, 6, 1, C.K); }
+    else if (p.k === 'crate') { rectP(x - 5, y - 9, 10, 9, C.BR1); rectP(x - 5, y - 9, 10, 1, C.BR3); rectP(x - 5, y - 5, 10, 1, C.BR2); lineP(p.x - 5, p.y - 9, p.x + 4, p.y - 1, C.BR2, true); rectP(x - 5, y, 10, 1, C.K); }
+    else if (p.k === 'barrel') { const sh = (((p.ang * 4) | 0) & 1); rectP(x - 4, y - 9, 8, 9, C.BR2); rectP(x - 4, y - 8 + sh, 8, 1, C.L2); rectP(x - 4, y - 3 + sh, 8, 1, C.L2); rectP(x - 3, y - 9, 6, 1, C.BR3); rectP(x - 4, y, 8, 1, C.K); }
+    else if (p.k === 'bones') { rectP(x - 5, y - 2, 4, 1, C.L1); rectP(x + 1, y - 1, 4, 1, C.L2); rectP(x - 2, y - 4, 4, 3, C.L1); rectP(x - 1, y - 3, 1, 1, C.K); rectP(x + 1, y - 3, 1, 1, C.K); }
+    else if (p.k === 'skull') { rectP(x - 2, y - 4, 4, 3, C.L1); rectP(x - 1, y - 3, 1, 1, C.K); rectP(x + 1, y - 3, 1, 1, C.K); rectP(x - 1, y - 1, 2, 1, C.L2); }
+    else if (p.k === 'candle') { rectP(x - 2, y - 1, 4, 1, C.BR1); rectP(x, y - 7, 1, 6, C.L1); if (!(p.off > 0)) { const fl = ((G.time * 9 + p.x) | 0) & 1; rectP(x, y - 9 - fl, 1, 2, fl ? C.YL : C.OR); v.globalAlpha = 0.12; ringP(p.x, p.y - 8, 6, C.YL, 1, 0, true); v.globalAlpha = 1; } }
+    if (p.fire > 0) { const fl = ((G.time * 12) | 0) & 1; rectP(x - 2, y - 12 - fl, 4, 3, fl ? C.OR : C.YL); }
+  }
+}
 
 /* ================================================================
    Rendering (canvas = battle art only; HUD, menus and every word are DOM)
@@ -6579,6 +6785,7 @@ function drawWorld() {
     sprA(m, o.t + i * 0.1, o.x, o.y - o.z - (o.k === 4 ? 4 + Math.sin(G.time * 4) * 2 : 0), false, false, true);
     if (o.k === 5) ringP(o.x, o.y - o.z - 3, 5, C.V2, 2, G.time * 40, true);
   }
+  drawProps();   // R21b
   // rings beneath actors
   for (let i = 0; i < RINGS.length; i++) {
     const r = RINGS[i]; if (!r.on) continue;
@@ -7725,10 +7932,10 @@ function syncParty(st) {
     if (gc) {
       const css = GRADES[gc.g].css;
       ge.style.borderColor = css; ge.style.setProperty('--gc', css);
-      ge.children[0].textContent = GRADES[gc.g].n + ' 장비 착용 · 외형 변화'; ge.children[0].style.color = css;
+      ge.children[0].textContent = GRADES[gc.g].n + ' 장비';   // R21b: a slim pill like every loot card ge.children[0].style.color = css;
       ge.children[1].textContent = gc.name; ge.children[1].style.color = css;
       let h = '';
-      for (const r of gc.rows) h += '<div class="r"><span>' + r[0] + '</span><span><span class="a">' + r[1] + '</span> → <span class="up">' + r[2] + '</span></span></div>';
+      { const r = gc.rows[0]; h = '<div class="r"><span>' + r[0] + '</span><span class="a">' + r[1] + '</span>→<span class="up">' + r[2] + '</span></div>'; }
       ge.children[2].innerHTML = h;
     }
     ge.classList.toggle('on', !!gc);

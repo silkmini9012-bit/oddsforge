@@ -129,7 +129,7 @@ function compSay(key, text, mood, prio) {
 }
 function dirWord(dx, dy) { return Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? '왼쪽' : '오른쪽') : (dy < 0 ? '위쪽' : '아래쪽'); }
 function objActive(o) { return o.room < 0 || !!RT.act[o.room]; }
-function sayFree() { return !MSG.cur && !MSG.q.length && !ASK.cur && !EXPL.cur && !TUT.on && !G.gearCard && SAY.gap <= 0; }
+function sayFree() { return !MSG.cur && !MSG.q.length && !ASK.cur && !EXPL.cur && !TUT.on && SAY.gap <= 0; }
 // the facts right now -> at most one line (highest first). Every branch says only what is true at this moment.
 function keeperLines(dt) {
   if (SAY.gap > 0) SAY.gap -= dt;

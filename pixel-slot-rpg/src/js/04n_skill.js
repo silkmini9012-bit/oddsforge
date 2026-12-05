@@ -76,6 +76,5 @@ function skillRecord() {
   add('무피격 방', G.cleanN | 0, 'bestClean');
   rows.push({ k: '문양 조합', v: combosFound(), best: COMBOS.length, nb: (G.comboNew | 0) > 0, total: true });
   add('합동 일격', MIND.callHits | 0, 'bestJoint');   // R21
-  rows.push({ k: '비밀 발견', v: secretsFound(), best: SECRETS.length, nb: SEC.found.some(function (id) { return SEC.n[id] > 0 && G.secNew && G.secNew[id]; }), total: true });
   return rows;
 }

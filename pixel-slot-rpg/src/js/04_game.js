@@ -417,6 +417,7 @@ function heroStrike(lunge) {
   if (sk > 1) ring(cx, H.y - 3, 6, range + 4, 0.28, C.CR, 0);
   const half = arc * Math.PI / 360;
   secReflect(cx, cy, range, half);   // R21: a swing meets a bolt
+  propArc(cx, cy, range, half);      // R21b: and whatever stands in the arc
   let any = false, anyCrit = false, kills0 = G.kills;
   // visible tier: one smear per hit fanned across the arc, gold (T3) / violet (T5) outer layer
   const sc = range / 16 * (bodyOn('atk') ? 1.15 : 1), n = Math.min(B.hits, 5);   // R12: the attack buff = a 15% bigger smear (visual only)
@@ -474,6 +475,7 @@ function heroStrike(lunge) {
 }
 
 function areaDamage(x, y, r, dmg, knock, melee) {
+  propBlast(x, y, r);   // R21b: blasts break things
   for (let i = 0; i < ENEMIES.length; i++) {
     const e = ENEMIES[i];
     if (!e.on || e.st === E_DIE || e.st === E_SPAWN) continue;
@@ -1244,7 +1246,7 @@ function update(dt) {
   compUpdate(dt, rdt);
   partyUpdate(dt); partyTick(dt);
   brainUpdate(dt);
-  mindUpdate(dt); secUpdate(dt);   // R21
+  mindUpdate(dt); secUpdate(dt); propsUpdate(dt);   // R21
   gaugeAdd(GAUGE_TIME * dt);
   updateHero(dt);
   worldUpdate(dt);

@@ -1,6 +1,6 @@
 /* ================================================================
    R21: hidden gimmicks. Nothing on screen tells you about them; the world just behaves the way it would.
-   Each one is found by doing it once (MS.secrets, "비밀 발견 n/8" + the keeper reacts), and listed on the run's end.
+   R21b: nothing counts them or announces them. They are just how the world behaves (the keeper sometimes notices).
      fire    불붙은 발   step on a lit torch: your feet catch fire, you leave burning steps (stand still to put it out)
      spread  불 번짐     a burning dash sets foes alight; a burning foe sets the ones it touches alight
      wet     젖은 발     step in a fountain: dripping footprints, and it puts out fire with a hiss of steam
@@ -25,20 +25,14 @@ const _sq = { x: 0, y: 0 };
 function secReset() {
   SEC.found.length = 0; SEC.bonks.length = 0; SEC.crackRoom = {}; SEC.trailT = 0; SEC.stillT = 0; SEC.stepT = 0;
   for (const k in SEC.n) SEC.n[k] = 0;
-  H.burnT = 0; H.wetT = 0; G.secNew = {};
+  H.burnT = 0; H.wetT = 0;
 }
-function secretsFound() { let n = 0; for (const s of SECRETS) if (MS.secrets && MS.secrets[s.id]) n++; return n; }
-// every gimmick goes through here: counted per run, the first time ever = "비밀 발견"
+function secretsFound() { return SEC.found.length; }   // this run only (internal: tests, FateAI)
+// every gimmick goes through here (counted for tests / FateAI only)
 function secret(id, x, y) {
+  // R21b: no counter, no "found" text. The world just behaves; the keeper sometimes notices (once a run per kind).
   SEC.n[id] = (SEC.n[id] | 0) + 1;
-  const S = SECRETS.find(function (s) { return s.id === id; });
-  if (SEC.found.indexOf(id) < 0) SEC.found.push(id);
-  if (!MS.secrets) MS.secrets = {};
-  if (MS.secrets[id]) { if (SEC.n[id] === 1) compSay('sec_' + id, S.say, 'cheer', 1); return false; }
-  MS.secrets[id] = 1; saveMeta(); G.secNew = G.secNew || {}; G.secNew[id] = 1;
-  numS(x === undefined ? H.x : x, (y === undefined ? H.y : y) - 34, S.n + ' ' + secretsFound() + '/' + SECRETS.length, 'y');   // on the field only: no toast (the channel belongs to the fight)
-  compSay('sec_' + id, S.say, 'wow', 1);   // flavor: the toast already took the slot
-  sfx('rare');
+  if (SEC.found.indexOf(id) < 0) { SEC.found.push(id); const S = SECRETS.find(function (s) { return s.id === id; }); if (S && Math.random() < 0.6) compSay('sec_' + id, S.say, 'cheer', 1); }
   return true;
 }
 

@@ -393,13 +393,14 @@ body.focus #c{filter:saturate(.25) brightness(.65);transition:filter .12s}
 #ask button b{font-size:14px;font-weight:900}#ask button small{font-size:11px;font-weight:700;opacity:.9;line-height:1.2}
 #ask button.df{border-color:var(--au);color:#fff3cf;background:linear-gradient(#3a2d14,#2a1f0d)}
 #ask .tm{height:4px;border-radius:2px;background:#0b0a0f;overflow:hidden}#ask .tm i{display:block;height:100%;background:#8ee6ff}
-#gearc{position:absolute;left:50%;top:150px;transform:translateX(-50%);min-width:220px;max-width:300px;display:none;flex-direction:column;align-items:center;gap:4px;padding:10px 16px 12px;border-radius:14px;background:rgba(20,16,26,.96);border:2.5px solid var(--au);box-shadow:0 0 24px var(--gc,#ffd166),0 4px 0 #000;pointer-events:none;animation:gpop .35s cubic-bezier(.2,1.6,.4,1)}
+#gearc{position:absolute;left:8px;bottom:calc(var(--pb) + 70px);max-width:78%;display:none;flex-direction:row;align-items:center;gap:5px;padding:2px 9px 2px 7px;border-radius:9px;background:rgba(11,10,15,.9);border:1.5px solid var(--au);box-shadow:0 0 10px var(--gc,#ffd166);pointer-events:none;white-space:nowrap;animation:lcdi .2s ease-out}
+#hud.big #gearc{bottom:calc(var(--pb) + 140px)}#hud.sr #gearc{visibility:hidden}
 #gearc.on{display:flex}
-#gearc .k{font-size:12px;font-weight:800;letter-spacing:1px}
-#gearc .nm{font-size:21px;font-weight:900}
-#gearc .rows{display:flex;flex-direction:column;gap:3px;width:100%}
-#gearc .r{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-size:13px;color:#d8cfe0}
-#gearc .r b{font-size:16px;color:#fff}#gearc .r .a{color:#9a90a8;font-size:14px}#gearc .r .up{color:#7dffb0;font-size:18px;font-weight:900}
+#gearc .k{font-size:10.5px;font-weight:800}
+#gearc .nm{font-size:12.5px;font-weight:900}
+#gearc .rows{display:flex;flex-direction:row;gap:6px}
+#gearc .r{display:flex;align-items:baseline;gap:3px;font-size:10.5px;color:#cfc6dd}
+#gearc .r b{font-size:11px;color:#fff}#gearc .r .a{color:#9a90a8;font-size:11px}#gearc .r .up{color:#7dffb0;font-size:12px;font-weight:900}
 @keyframes gpop{0%{transform:translateX(-50%) scale(.4);opacity:0}100%{transform:translateX(-50%) scale(1);opacity:1}}
 #cls{pointer-events:auto;position:absolute;left:0;right:0;top:0;bottom:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:0 10px;box-sizing:border-box;background:rgba(8,6,12,.78)}
 #cls.on{display:flex}
@@ -477,6 +478,32 @@ body.focus #c{filter:saturate(.25) brightness(.65);transition:filter .12s}
 @keyframes mindin{0%{transform:translateX(-50%) scale(1.4);opacity:0}100%{transform:translateX(-50%) scale(1);opacity:1}}
 #cint{position:absolute;left:0;top:0;display:none;padding:0 4px;border-radius:5px;background:rgba(20,16,28,.78);border:1px solid #ffd166;color:#ffd166;font-size:10px;font-weight:900;white-space:nowrap;pointer-events:none;will-change:transform}
 #app.tfon #mind,#app.tfon #cint{visibility:hidden}
+
+/* ===== R21b: one choice language. Every choice (keeper question, event, altar, class) = the same sheet:
+   dark panel, gold rim, title line, option buttons (recommended / default = gold, others = neutral), gold timer bar. ===== */
+:root{--sh-bg:rgba(18,15,24,.96);--sh-rim:#e8b04a;--op-bg:linear-gradient(#2a2333,#1c1724);--op-rim:#6b5d82;--op-tx:#efe8f7;--op-df-bg:linear-gradient(#3a2d14,#2a1f0d);--op-df-tx:#fff3cf}
+#ask{background:var(--sh-bg);border-color:var(--sh-rim)}
+#ask .who{color:var(--sh-rim)}
+#ask button{border-color:var(--op-rim);background:var(--op-bg);color:var(--op-tx)}
+#ask button.df{border-color:var(--sh-rim);background:var(--op-df-bg);color:var(--op-df-tx)}
+#ask .tm i{background:var(--sh-rim)}
+#evt{align-items:flex-end;padding:0 10px calc(30px) 10px}
+.evb{max-width:none;gap:6px;padding:9px 10px 8px;border-radius:13px;border:2px solid var(--sh-rim);background:var(--sh-bg);box-shadow:0 4px 0 #000;text-align:left}
+.evb .h1{font-size:15px;font-weight:900}
+.evb .cap{margin-top:0 !important;font-size:11.5px}
+.evb .btn{min-height:46px;border-radius:10px;font-size:14px;border:1.5px solid var(--op-rim);background:var(--op-bg);color:var(--op-tx);box-shadow:0 2px 0 #000}
+.evb .btn.gold{border-color:var(--sh-rim);background:var(--op-df-bg);color:var(--op-df-tx)}
+.evb .btn small{font-size:11px}
+.evb .auto{height:4px}
+#op button{border-color:var(--op-rim);background:var(--op-bg);color:var(--op-tx)}
+#op button.fk{border-color:var(--sh-rim);background:var(--op-df-bg);color:var(--op-df-tx)}
+#op button.red{border-color:#ff6b6b;background:var(--op-bg);color:#ffd7d7}
+#op .s{background:var(--sh-bg);border-color:var(--sh-rim)}
+#cls .cc{--cc:#b9a6d6;border-color:var(--op-rim);background:var(--sh-bg)}
+#cls .cc:has(.rec){border-color:var(--sh-rim)}
+#cls .cc .pick{border-color:var(--op-rim);background:var(--op-bg);color:var(--op-tx)}
+#cls .cc:has(.rec) .pick{border-color:var(--sh-rim);background:var(--op-df-bg);color:var(--op-df-tx)}
+#cls .vs{background:var(--sh-bg);border:1px solid var(--op-rim);color:#e8dff3}
 </style>
 </head>
 <body>

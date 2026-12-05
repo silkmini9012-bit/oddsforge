@@ -12,7 +12,7 @@ const MSG = { q: [], cur: null, hist: [], gap: 0, shown: 0, dropped: 0 };
 const MSG_GAP = 0.35, MSG_TOAST = 2.4, MSG_PER10 = 3;
 function msgLive() { return G.state === ST_RUN || G.state === ST_EVENT || G.state === ST_EVOLVE; }
 function msgReset() { MSG.q.length = 0; MSG.cur = null; MSG.hist.length = 0; MSG.gap = 0; }
-function msgBusy() { return !!MSG.cur || !!HINT.cur || (TUT.on && G.state === ST_RUN) || !!EXPL.cur || !!ASK.cur || !!G.gearCard; }   // R10-3: the keeper's question holds the channel too
+function msgBusy() { return !!MSG.cur || !!HINT.cur || (TUT.on && G.state === ST_RUN) || !!EXPL.cur || !!ASK.cur; }   // R21b: the gear pill no longer holds the channel   // R10-3: the keeper's question holds the channel too
 function msgPush(kind, prio, d) {
   const key = kind + '|' + d.s + '|' + (d.sub || '');
   if (!msgLive()) { msgShow({ kind: kind, prio: prio, d: d, key: key }); return; }

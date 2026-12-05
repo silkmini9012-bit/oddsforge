@@ -253,6 +253,7 @@ function worldReset() {
   routeBuild();
   buildWorldFloor();
   objPlace();
+  propsBuild();                                   // R21b: pots, crates, barrels, bones, candles, webs, puddles
   nemPlace();                                     // R18: nemeses of this floor wait in zone rooms
   G.bonusT = 0; G.bonusRet = null; G.rr = {}; G.travel = false; G.curseW = 0; WD.near = null; WD.nearKey = ''; WD.amb = null; WD.roll = -1; WD.torchRes = '';
   WD.torch.t = 0; WD.torch.cd = 0; WD.torch.lit = 0;

@@ -43,10 +43,11 @@ const REEL_SWAP = 60, REEL_UP = 120, REEL_MAX = 3;
 const FEAT_BASE = 0.25, FEAT_STEP = 0.06;
 const SYM_EFFECT = ['트리플: 칼날 폭풍 8방향', '트리플: 방어막과 충격파', '트리플: 흡수 폭발 · 체력 회복', '트리플: 전직 또는 운명 질주', '트리플: 영혼 대량 획득', '트리플: 작은 회복'];
 
-const DEPTH_HP = [1, 1, 2.2, 4.0, 7.0], DEPTH_DMG = [1, 1, 1.4, 1.8, 2.3];
+// R21b: floor 2 was a copy of floor 1 (x1) while the hero walked in fully built. Now every floor is a real step up.
+const DEPTH_HP = [1, 1, 3.5, 9, 20], DEPTH_DMG = [1, 1, 1.8, 2.8, 4.2];
 // R17 endless: past floor 4 the floors keep getting harder (no cap)
-function depthHp(d) { d = d || 1; return d <= 4 ? DEPTH_HP[d] : DEPTH_HP[4] * Math.pow(1.5, d - 4); }
-function depthDmg(d) { d = d || 1; return d <= 4 ? DEPTH_DMG[d] : DEPTH_DMG[4] * Math.pow(1.2, d - 4); }
+function depthHp(d) { d = d || 1; return d <= 4 ? DEPTH_HP[d] : DEPTH_HP[4] * Math.pow(2, d - 4); }
+function depthDmg(d) { d = d || 1; return d <= 4 ? DEPTH_DMG[d] : DEPTH_DMG[4] * Math.pow(1.4, d - 4); }
 // the wave number the player sees: it never resets (floor 2 starts at wave 13)
 function waveNo() { return (G.wave | 0) + ((G.depth || 1) - 1) * WAVE_COUNT; }
 const DEPTH_MOD = ['', '', '가속된 적', '폭발하는 적', '심연의 적'];

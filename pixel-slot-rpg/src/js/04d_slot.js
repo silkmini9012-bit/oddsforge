@@ -7,7 +7,7 @@
    - loot: 6 grades, light pillars, magnet + wave-end absorb, combo pitch
    - events: golden goblin / elite raid (in combat), crossroads / cursed altar / chest roulette (5 s auto)
    ================================================================ */
-const GAUGE_TIME = 10, GAUGE_HIT = 0.3, GAUGE_KILL = 3, GAUGE_ELITE = 50, GAUGE_GOB = 100, GAUGE_BLANK = 15;
+const GAUGE_TIME = 7, GAUGE_HIT = 0.3, GAUGE_KILL = 2, GAUGE_ELITE = 50, GAUGE_GOB = 100, GAUGE_BLANK = 15;   // R21b: time 10 -> 7, kill 3 -> 2 (the slot comes from fighting, slower)
 const PITY_N = 6, BOOM_WATCH = 1e9;   // R10: no timer-forced triples; a triple is guaranteed only after 6 misses in a row
 // R8: auto spin by default; one spin every ~6.5 s (mostly time-driven, so the rhythm is steady) that hits ~1.9x harder
 const GAUGE_K = 1, SPIN_POW = 1.8, FEVER_GAP = 1.3;
@@ -72,7 +72,8 @@ function symUp(s) {
 }
 
 /* ---------------- numbers ---------------- */
-function unitU() { return unitHp(G.wave) * depthHp(G.depth); }
+const DEPTH_FOLLOW = 0.55;   // R21b: slot + sword grow with the floor only partly (3.5x tougher foes on floor 2 -> x2 damage)
+function unitU() { return unitHp(G.wave) * Math.pow(depthHp(G.depth), DEPTH_FOLLOW); }
 function slotMul(sym) {
   let m = SPIN_POW * wakeMul() * rrSlot() * SLOT_BLADE[bladeT()] * metaDmgMult() * (1 + 0.08 * H.cores[CO_ATK]) * (G.altarT > 0 ? 2 : 1) * aiDmgMul();   // R13: the fountain's attack buff, once
   if (sym !== undefined && CLASS_SYM[H.cls] === sym) m *= 1.3;
@@ -553,7 +554,7 @@ function lootGet(g, x, y, chest) {
     markBoom();
     sfx(g >= 5 ? 'myth' : g >= 4 ? 'legend' : 'hero');
     if (g >= 4) shake(0.45);
-    if (g >= 5) { G.slowT = Math.max(G.slowT, 0.5); flash(C.R3, 0.4); G.flashFull = true; }
+    if (g >= 5) { G.slowT = Math.max(G.slowT, 0.5); ring(x, y, 6, 70, 0.6, C.R3, 0); }   // R21b: no full-screen flash
     ring(x, y, 4, 40, 0.5, GRADES[g].pc, 0);
   } else sfx(g >= 2 ? 'rare' : 'ding');
   if (g >= 1) burst(x, y - 4, 6 + g * 3, [GRADES[g].pc, C.CR], 50, 0.4);

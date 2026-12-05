@@ -92,8 +92,8 @@ const clearFloor = (page) => page.evaluate(() => {
   const sc = await page.evaluate(() => { const F = window.__ff; return [1, 2, 3, 4, 5, 6, 8, 10].map(d => [d, +F.depthHp(d).toFixed(2), +F.depthDmg(d).toFixed(2)]); });
   const foe = await page.evaluate(() => { const F = window.__ff, G = F.G; const hp = []; for (const d of [4, 5, 6]) { G.depth = d; const e = F.tune('spawnEnemy')(0, 100, 100, 0); hp.push(Math.round(e.mhp || e.hp)); e.on = false; } G.depth = 6; return hp; });
   report.E4 = { sc, foe };
-  ok('E4 floors keep getting harder: enemy HP and damage multipliers rise every floor (no cap after floor 4); a spawned foe on floor 6 > floor 5 > floor 4',
-    sc.every((r, i) => i === 0 || (r[1] >= sc[i - 1][1] && r[2] >= sc[i - 1][2])) && sc[5][1] > sc[4][1] && sc[7][2] > sc[5][2] && foe[2] > foe[1] && foe[1] > foe[0], JSON.stringify(report.E4));
+  ok('E4 floors keep getting harder: enemy HP and damage multipliers rise every floor, floor 2 included (R21b; no cap after floor 4); a spawned foe on floor 6 > floor 5 > floor 4',
+    sc.every((r, i) => i === 0 || (r[1] > sc[i - 1][1] && r[2] > sc[i - 1][2])) && sc[5][1] > sc[4][1] && sc[7][2] > sc[5][2] && foe[2] > foe[1] && foe[1] > foe[0], JSON.stringify(report.E4));
 
   // ---- E5: the run ends only when the hero falls; all souls kept; the record counts the total wave ----
   const s5 = await page.evaluate(() => {

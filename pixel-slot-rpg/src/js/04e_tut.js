@@ -82,7 +82,7 @@ function hint(id) {
 }
 function hintUpdate(rdt) {
   if (HINT.cur) { HINT.t -= rdt; if (HINT.t <= 0) HINT.cur = null; }
-  if (!HINT.cur && HINT.q.length && !TUT.on && !MSG.cur && !EXPL.cur && !ASK.cur && !G.gearCard) { HINT.cur = HINT.q.shift(); HINT.t = 3; HINT.id++; }
+  if (!HINT.cur && HINT.q.length && !TUT.on && !MSG.cur && !EXPL.cur && !ASK.cur) { HINT.cur = HINT.q.shift(); HINT.t = 3; HINT.id++; }
 }
 function hintReset() { HINT.q.length = 0; HINT.cur = null; }
 

@@ -176,7 +176,7 @@ function gearEquip(slot, g, x, y) {
   G.gearCard = { g: g, slot: slot, name: name, rows: rows, t: 0, id: (G.gearCard ? G.gearCard.id : 0) + 1 };
   G.gearBeam = { x: H.x, y: H.y, t: 0, g: g };
   G.lootSlowT = Math.max(G.lootSlowT || 0, 0.45);
-  sfx(g >= 5 ? 'myth' : g >= 4 ? 'legend' : 'hero'); flash(GRADES[g].pc, 0.3); shake(0.35);
+  sfx(g >= 5 ? 'myth' : g >= 4 ? 'legend' : 'hero'); shake(0.35);   // R21b: no screen flash (it covered the whole field)
   ring(H.x, H.y - 8, 4, 50, 0.55, GRADES[g].pc, 0);
   for (let k = 0; k < 16; k++) particle(H.x + rnd(-6, 6), H.y - rnd(0, 20), rnd(-30, 30), rnd(-110, -40), 0, 0.8, k & 1 ? GRADES[g].pc : C.CR, 1);
   powerBump();

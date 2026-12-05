@@ -218,15 +218,15 @@ const walkOn = (page, pick) => page.evaluate((pick) => {
     return { atk0, atk1, hp0, hp1: Math.round(H.mhp), pw0, pw1: F.power(), gear: F.G.gear, c1, c2 };
   });
   await page.waitForTimeout(250);
-  const cardUi = await page.evaluate(() => { const c = document.getElementById('gearc'); return { on: c.classList.contains('on'), t: c.innerText.replace(/\n/g, ' | ') }; });
+  const cardUi = await page.evaluate(() => { const c = document.getElementById('gearc'); const r = c.getBoundingClientRect(); return { on: c.classList.contains('on'), t: c.innerText.replace(/\n/g, ' | '), small: r.width * r.height < innerWidth * innerHeight * 0.03 }; });
   await page.screenshot({ path: out + '/4_gear_card.png' }); await grab(page, 'gear');
   await page.evaluate(() => { window.__ff.G.gearCard = null; window.__ff.G.gearBeam = null; });
   const after = await shotHero('4b_hero_after.png');
   let diff = 0; { const a = before, b = after; const n = Math.min(a.length, b.length); for (let i = 0; i < n; i++) if (a[i] !== b[i]) diff++; diff += Math.abs(a.length - b.length); }
   ok('B1 영웅+ spoils equip gear: weapon raises 공격력 (×1.45 for 전설), armour raises 최대 체력 (+25) and cuts damage taken; 전투력 goes up',
     g1.gear.w === 4 && g1.gear.a === 3 && Math.abs(g1.atk1 / g1.atk0 - 1.45) < 0.03 && g1.hp1 === g1.hp0 + 25 && g1.pw1 > g1.pw0, JSON.stringify(g1));
-  ok('B2 the card says 전 → 후 with the real numbers (공격력 a → b, 최대 체력 a → b, 받는 피해 감소 0% → 8%) in the grade colour',
-    g1.c1.rows[0][0] === '공격력' && g1.c1.rows[0][1] === g1.atk0 && g1.c1.rows[0][2] === g1.atk1 && g1.c2.rows[0][0] === '최대 체력' && g1.c2.rows[0][1] === g1.hp0 && g1.c2.rows[0][2] === g1.hp1 && g1.c2.rows[1][2] === '8%' && cardUi.on && /→/.test(cardUi.t) && /외형 변화/.test(cardUi.t),
+  ok('B2 the slim gear pill (R21b: like the loot cards, < 3% of the screen, no flash) says 전 → 후 with the real numbers (공격력 a → b, 최대 체력 a → b, 받는 피해 감소 0% → 8%) in the grade colour',
+    g1.c1.rows[0][0] === '공격력' && g1.c1.rows[0][1] === g1.atk0 && g1.c1.rows[0][2] === g1.atk1 && g1.c2.rows[0][0] === '최대 체력' && g1.c2.rows[0][1] === g1.hp0 && g1.c2.rows[0][2] === g1.hp1 && g1.c2.rows[1][2] === '8%' && cardUi.on && /→/.test(cardUi.t) && /장비/.test(cardUi.t) && cardUi.small,
     JSON.stringify({ c1: g1.c1.rows, c2: g1.c2.rows, cardUi }));
   ok('B3 the hero really looks different with gear on (glowing blade, cape and pauldrons in the grade colour): the hero pixels change', diff > 200, 'changed bytes ' + diff);
   const fxg = await page.evaluate(() => {

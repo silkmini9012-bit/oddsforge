@@ -203,6 +203,7 @@ function drawWorld() {
     sprA(m, o.t + i * 0.1, o.x, o.y - o.z - (o.k === 4 ? 4 + Math.sin(G.time * 4) * 2 : 0), false, false, true);
     if (o.k === 5) ringP(o.x, o.y - o.z - 3, 5, C.V2, 2, G.time * 40, true);
   }
+  drawProps();   // R21b
   // rings beneath actors
   for (let i = 0; i < RINGS.length; i++) {
     const r = RINGS[i]; if (!r.on) continue;
