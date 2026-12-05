@@ -11,40 +11,58 @@ function onDown(e) {
   const p = toView(e), x = p[0], y = p[1];
   if (input.stickId < 0) {
     input.stickId = e.pointerId; input.sx = x; input.sy = y; input.kx = 0; input.ky = 0;
-    SW.cx = e.clientX; SW.cy = e.clientY; SW.armed = true; SW.pts.length = 0; SW.pts.push([performance.now(), e.clientX, e.clientY]);
+    swipeStart(x, y, e.clientX, e.clientY, evT(e));
     try { canvas.setPointerCapture && canvas.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
   }
 }
 function onMove(e) {
   if (e.pointerId !== input.stickId) return;
   if (e.cancelable) e.preventDefault();
-  const p = toView(e);
-  let dx = p[0] - input.sx, dy = p[1] - input.sy;
-  const l = Math.sqrt(dx * dx + dy * dy), R = 16;
-  if (l > R) { dx = dx / l * R; dy = dy / l * R; }
-  input.kx = dx; input.ky = dy;
-  swipeCheck(e.clientX, e.clientY);
+  // every coalesced sample counts (a fast flick can pack several finger positions into one event)
+  const L = e.getCoalescedEvents ? e.getCoalescedEvents() : null, list = L && L.length ? L : [e];
+  for (let i = 0; i < list.length; i++) {
+    const q = list[i], p = toView(q);
+    let dx = p[0] - input.sx, dy = p[1] - input.sy;
+    const l = Math.sqrt(dx * dx + dy * dy), R = stickR();
+    if (l > R) { dx = dx / l * R; dy = dy / l * R; }
+    input.kx = dx; input.ky = dy;
+    swipeCheck(p[0], p[1], q.clientX, q.clientY, evT(q));
+  }
 }
-// R8c swipe dash (stick-circle rule): inside the stick circle (dist <= R, the knob's travel radius) the finger only
-// steers — no speed, turn or spin there ever dashes. A dash fires only while the finger is OUTSIDE the circle:
-// (a) a fast flick from inside out across the rim, or (b) a fast flick while already moving outside it.
-// "Fast" = >= 450 css px/s over >= 32 px within the last ~90 ms, in that direction. One dash per burst: re-armed
-// only after the finger slows below 250 px/s (or rests). Cooldown 1.4 s; the stick keeps steering.
-const SW = { pts: [], cx: 0, cy: 0, D: 32, WIN: 90, V: 450, RE: 250, armed: true, n: 0, fx: 0 };
-function stickRcss() { return 16 * VIEWP.s; }
-function swipeCheck(x, y) {
-  const t = performance.now(), P = SW.pts;
-  if (P.length && t - P[P.length - 1][0] > 50) { const q = P[P.length - 1]; P.length = 0; P.push([t - 16, q[1], q[2]]); SW.armed = true; }
+function evT(e) { const t = e && e.timeStamp; return t > 0 && t < 1e12 ? t : performance.now(); }
+/* R11 joystick dash. ONE radius (stickR, view px) is both the judge and the ring drawStick draws; toView() already
+   folds in the viewport scale and devicePixelRatio, so what the finger crosses is exactly what the eye sees.
+   - finger inside the ring: steering only. No speed, turn or spin there ever dashes (the first steps after the
+     touch included).
+   - a fast flick that ends outside the ring fires exactly one dash: from inside across the rim, or while already out.
+     "Fast" = >= 360 css px/s over the last 70 ms with >= 14 css px of travel in that window (a sloppy real flick is
+     1000+ px/s; slow steering outside the ring is under 300).
+   - one flick = one dash: after a dash the gesture is spent until the finger lifts, comes back inside the ring, or
+     slows below 200 px/s for 60 ms outside it. No cooldown: lift and flick again and it dashes again at once. */
+const STICK_R = 16;
+function stickR() { return STICK_R; }
+const SW = { pts: [], WIN: 70, V: 360, D: 14, RE: 200, REt: 60, armed: true, out: false, slowT: 0, n: 0, fx: 0, lastT: 0, gest: 0, gDash: 0, log: [] };
+function swipeStart(vx, vy, x, y, t) {
+  SW.armed = true; SW.out = false; SW.slowT = 0; SW.pts.length = 0; SW.pts.push([t, x, y]); SW.lastT = t; SW.gest++; SW.gDash = 0;
+}
+function swipeCheck(vx, vy, x, y, t) {
+  const P = SW.pts;
+  if (P.length && t - P[P.length - 1][0] > SW.WIN) { const q = P[P.length - 1]; P.length = 0; P.push([t - 16, q[1], q[2]]); }   // the finger rested: start the window fresh
   P.push([t, x, y]);
   while (P.length > 2 && t - P[1][0] >= SW.WIN) P.shift();
-  if (t - P[0][0] > SW.WIN) P.shift();
+  const ox = vx - input.sx, oy = vy - input.sy, R = stickR(), inside = ox * ox + oy * oy <= R * R;
+  const prevT = SW.lastT; SW.lastT = t;
+  if (inside) { SW.out = false; SW.armed = true; SW.slowT = 0; return; }       // inside the ring: pure steering, re-armed
+  SW.out = true;
   if (P.length < 2) return;
   const a = P[0], dx = x - a[1], dy = y - a[2], dt = (t - a[0]) / 1000, d = Math.sqrt(dx * dx + dy * dy), vel = dt > 0 ? d / dt : 0;
-  if (!SW.armed) { if (vel < SW.RE) SW.armed = true; return; }
-  const ox = x - SW.cx, oy = y - SW.cy, R = stickRcss();
-  if (ox * ox + oy * oy <= R * R) return;           // inside the circle: pure movement
+  if (!SW.armed) {                                                            // spent: wait for a real pause outside
+    if (vel < SW.RE) { SW.slowT += Math.max(0, t - prevT); if (SW.slowT >= SW.REt) SW.armed = true; } else SW.slowT = 0;
+    return;
+  }
   if (d >= SW.D && vel >= SW.V && tryDash(dx, dy)) {
-    SW.n++; SW.armed = false; G.swipeDash = (G.swipeDash | 0) + 1;
+    SW.n++; SW.gDash++; SW.armed = false; SW.slowT = 0; G.swipeDash = (G.swipeDash | 0) + 1;
+    SW.log.push({ t: Math.round(t), g: SW.gest, v: Math.round(vel) }); if (SW.log.length > 60) SW.log.shift();
     swipeFx(x, y, dx / d, dy / d);
   }
 }
@@ -63,7 +81,7 @@ function swipeFx(x, y, ux, uy) {
   setTimeout(function () { r.remove(); e.remove(); }, 400);
 }
 function onUp(e) {
-  if (e.pointerId === input.stickId) { input.stickId = -1; input.kx = 0; input.ky = 0; }
+  if (e.pointerId === input.stickId) { input.stickId = -1; input.kx = 0; input.ky = 0; SW.armed = true; SW.out = false; }
 }
 function stickVector() {
   let mx = 0, my = 0;
@@ -155,7 +173,7 @@ requestAnimationFrame(frame);
 window.__ff = {
   G: G, H: H, SLOT: SLOT, ENEMIES: ENEMIES, PARTS: PARTS, ORBS: ORBS, input: input, META: META,
   trySpin: trySpin, tryDash: tryDash, startWave: startWave, heroMeta: function () { const m = heroMeta(); return { name: Object.keys(META).find(function (k) { return META[k] === m; }), frame: animFrame(m, H.at) }; },
-  start: function (tut) { CLS.testAuto = CLS.testAuto !== false; if (!tut) MS.tutDone = true; if (MS.explOff === undefined) MS.explOff = true; resetRun(); },   // tests skip the first-run tutorial unless asked, and the first-time cards unless explOff is set false
+  start: function (tut) { KEEP.testJoin = !KEEP.testOff; CLS.testAuto = CLS.testAuto !== false; if (!tut) MS.tutDone = true; if (MS.explOff === undefined) MS.explOff = true; resetRun(); },   // tests skip the first-run tutorial unless asked, and the first-time cards unless explOff is set false
   MSG: MSG, EXPL: EXPL, EXPLS: EXPLS, explain: explain, explClose: explClose, msgPush: msgPush, OBJ: OBJ, WD: WD, CAM: CAM, VIS: VIS, WORLD: WORLD, objAct: objAct, RT: RT, ZONES: ZONES, routeGoal: routeGoal, forkPick: forkPick, enterRoom: enterRoom, roomAt: roomAt, walkIn: walkIn, AR: AR, cursed: cursed, rrTaken: rrTaken, smithBuy: smithBuy, bonusEnter: bonusEnter, camSnap: camSnap, TUT: TUT, HINT: HINT, SW: SW, TF: TF, COMP: COMP, AI: AI, BRAIN: BRAIN, tfStart: tfStart, tfBlade: tfBlade, tfEvolve: tfEvolve, tfMythic: tfMythic, tfWake: tfWake, tfSkip: tfSkip, startEvolve: startEvolve, compJoint: compJoint, pauseOpen: pauseOpen, tutEnd: tutEnd, hint: hint,
   spawnMany: function (n) {
     let c = 0;
@@ -173,6 +191,7 @@ window.__ff = {
   AR: AR, BVIEW: BVIEW, RUNP: RUNP, fatePick: fatePick, placePiece: placePiece, setAutoSpin: setAutoSpin, autoSpin: autoSpinOn, panelPx: panelPx, checkBank: checkBank, offerPiece: offerPiece, eventChoose: eventChoose, openEvent: openEvent, chestPull: chestPull, startDaily: startDaily,
   dropLoot: dropLoot, spawnGoblin: spawnGoblin, raidWarn: raidWarn, unlocks: function () { return UNLOCKS.map(function (u) { return { id: u.id, cur: u.cur(), need: u.need, ready: !!u.ready, unl: MS.unl[u.id] | 0 }; }); },
   stats: function () { return G.stats; }, dmg: function () { return G.dmg; }, tripleP: runTripleChance, worldToScreen: function (x, y) { return worldToScreen(x, y, [0, 0]); },
+  KEEP: KEEP, FT: FT, SAY: SAY, keeperJoin: keeperJoin, keeperFree: keeperFree, oreHave: oreHave, compSay: compSay, keeperBind: keeperBind, torchLight: torchLight, inLight: inLight,
   ASK: ASK, askOpen: askOpen, askAnswer: askAnswer, askHold: askHold, askHealSave: askHealSave, PARTY: PARTY, compTaunt: compTaunt, partyScout: partyScout, gearGet: gearGet, gearEquip: gearEquip, lootGet: lootGet, CLS: CLS, clsOpen: clsOpen, clsPick: clsPick, evolveTo: evolveTo, heroDmgMult: heroDmgMult, spawnEnemy: spawnEnemy, hurtHero: hurtHero, ST_CLASS: ST_CLASS,
   tune: function (code) { return eval(code); },   // balance runs (tests/r10c_sim.js) adjust numbers in place
   god: function (on) { H.mhp = on ? 1e6 : H.def.hp; H.hp = H.mhp; },

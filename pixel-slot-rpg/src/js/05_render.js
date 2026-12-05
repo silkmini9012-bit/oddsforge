@@ -138,7 +138,6 @@ function drawHero() {
   v.globalAlpha = 1;
   drawTierAura();
   drawMythicFx();
-  drawDashGauge();
   const m = heroMeta();
   const flip = H.face < 0 && (H.dir === 0 || H.st === H_ATK || H.st === H_HURT || H.st === H_DEAD || H.st === H_IDLE);
   const blink = H.iT > 0 && H.dashT <= 0 && H.st !== H_DEAD && (((G.time * 16) | 0) & 1);
@@ -152,19 +151,6 @@ function drawHero() {
   if (H.absorbT > 0) ringP(H.x, H.y - 8, 4 + H.absorbT * 30, C.V2, 1, G.time * 50, true);
 }
 
-// R8: the dash button is gone; its cooldown is a thin ring under the hero's feet (fills clockwise, flashes when ready)
-function drawDashGauge() {
-  if (H.st === H_DEAD || G.state !== ST_RUN) return;
-  const cd = H.dashCd, rdy = G.dashReadyT > 0;
-  if (cd <= 0 && !rdy) return;
-  const x = H.x + camX, y = H.y + 1 + camY, n = 28, f = cd > 0 ? 1 - cd / 1.4 : 1;
-  for (let i = 0; i < n; i++) {
-    const a = -Math.PI / 2 + i / n * Math.PI * 2, on = i / n < f;
-    if (!on && (i & 1)) continue;
-    v.fillStyle = PAL[on ? (rdy ? C.CR : C.B3) : C.K];
-    v.fillRect(Math.round(x + Math.cos(a) * 9), Math.round(y + Math.sin(a) * 3.5), 1, 1);
-  }
-}
 function drawAuras() {
   if (H.st === H_DEAD) return;
   if (H.cls === 'reaper') { ringP(H.x, H.y - 4, 22, C.G1, 2, G.time * 25, true); spr(M.fx_skull, ((G.time * 6) | 0) & 1, H.x + Math.cos(G.time * 2) * 22, H.y - 4 + Math.sin(G.time * 2) * 17, false, false, true); }
@@ -223,6 +209,7 @@ function drawWorld() {
     if (rr > 6) ringP(r.x, r.y, rr - 2, r.col === C.B3 ? C.B2 : r.col === C.G3 ? C.G2 : C.CR, 2, r.t * 60, true);
   }
   drawObjects();
+  drawKeeperFx();
   // actors (y-sorted)
   insertSort();
   for (let i = 0; i < sortN; i++) { const a = SORT[i]; if (a === H) drawHero(); else drawEnemy(a); }
@@ -299,6 +286,10 @@ function drawMythicFx() {
 function drawStick() {
   if (input.stickId < 0) return;
   spr(M.ui_stick_base, 0, input.sx, input.sy);
+  // R11: the dash line. Same radius the input judges with (stickR); crossing it fast = a dash, inside = steering only
+  const R = stickR(); v.globalAlpha = 0.6; v.fillStyle = PAL[C.CR];
+  for (let i = 0; i < 40; i += 2) { const a = i / 40 * Math.PI * 2; v.fillRect(Math.round(input.sx + Math.cos(a) * R), Math.round(input.sy + Math.sin(a) * R), 1, 1); }
+  v.globalAlpha = 1;
   spr(M.ui_stick_knob, 0, input.sx + input.kx, input.sy + input.ky);
 }
 function dimAll(a) { v.globalAlpha = a; rectP(0, 0, VW, VH, C.K); v.globalAlpha = 1; }

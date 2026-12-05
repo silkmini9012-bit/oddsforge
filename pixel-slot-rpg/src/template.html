@@ -163,6 +163,11 @@ background:radial-gradient(ellipse 55% 38% at 50% 64%,rgba(122,92,255,.22),trans
 .hpbar.low{border-color:var(--bl);animation:pulse .8s infinite}
 #hud .tr{position:absolute;right:12px;top:calc(10px + var(--sat));display:flex;flex-direction:column;align-items:flex-end;gap:4px;text-shadow:0 1px 0 #000,0 0 4px #000}
 .tr .sl{display:flex;align-items:center;gap:5px;font-size:15px;font-weight:900;color:#c9b8ff}
+.tr .cur2{display:flex;align-items:center;gap:10px}
+.tr .or{display:flex;align-items:center;gap:4px;font-size:15px;font-weight:900;color:#ffd166;transform-origin:right center}
+.tr .or.pop{animation:pop .6s ease-out}
+@media (max-width:359px){.tr .cur2{gap:6px}.tr .sl,.tr .or{font-size:13px}.tr .or .w{display:none}}
+#op .short{color:#ff6b6b;font-weight:900}
 .tr .pw{font-size:13px;font-weight:800;color:var(--tx);transform-origin:right center}
 .tr .pw.pop{animation:pop .6s ease-out;color:var(--mi)}
 @keyframes pop{0%{transform:scale(1)}30%{transform:scale(1.35)}100%{transform:scale(1)}}
@@ -422,7 +427,7 @@ body.focus #c{filter:saturate(.25) brightness(.65);transition:filter .12s}
     <div id="fdim"></div>
     <button id="pauseb" data-a="pause"><i></i><i></i></button>
     <div class="hp"><div class="hpbar" id="hpb"><i id="hpf"></i><u id="hps"></u><b id="hpt" class="num"></b></div><div class="wv num" id="wv"></div></div>
-    <div class="tr"><div class="sl num" id="hsl"></div><div class="pw num" id="hpw"></div></div>
+    <div class="tr"><div class="cur2"><div class="sl num" id="hsl"></div><div class="or num" id="hor"></div></div><div class="pw num" id="hpw"></div></div>
     <div class="boss" id="boss"><div class="t"><span>심연의 폭군</span><em id="enr"></em></div><div class="bar"><i id="bossf"></i></div></div>
     <div id="gl"></div>
     <div id="pinl"><div></div><div></div><div></div></div>

@@ -50,6 +50,7 @@ function aiUpdate(dt) {
   if (AI.buf.regen > 0 && H.st !== H_DEAD) H.hp = Math.min(H.mhp, H.hp + H.mhp * 0.03 * dt);
   for (let i = AI.pins.length - 1; i >= 0; i--) {
     const p = AI.pins[i], dx = p.x - H.x, dy = p.y - H.y;
+    if (p.keep) continue;                                  // R11: the rescue pin stays until the keeper is free
     p.t -= dt;
     if (dx * dx + dy * dy < 22 * 22) { AI.pins.splice(i, 1); AI.pinHit++; sfx('ding'); continue; }   // the hero reached it
     if (p.t <= 0) AI.pins.splice(i, 1);
@@ -79,7 +80,7 @@ function aiRead() {
   const SN = { 0: 'title', 1: 'run', 3: 'gameover', 4: 'evolve', 5: 'forge', 7: 'decide', 9: 'event' };
   return {
     v: 1, t: +G.time.toFixed(2), state: SN[G.state] || String(G.state), paused: !!G.paused,
-    hero: { hp: Math.round(H.hp), mhp: Math.round(H.mhp), hpPct: +(H.hp / H.mhp).toFixed(3), x: Math.round(hx), y: Math.round(hy), cls: H.cls, title: CLASSES[H.cls].title, invuln: H.iT > 0 || H.dashT > 0, dashReady: H.dashCd <= 0 },
+    hero: { hp: Math.round(H.hp), mhp: Math.round(H.mhp), hpPct: +(H.hp / H.mhp).toFixed(3), x: Math.round(hx), y: Math.round(hy), cls: H.cls, title: CLASSES[H.cls].title, invuln: H.iT > 0 || H.dashT > 0, dashReady: true },
     wave: G.wave, waves: WAVE_COUNT, depth: G.depth || 1,
     camera: { x: Math.round(CAM.x), y: Math.round(CAM.y), w: BVIEW.bw, h: BVIEW.bh },  // world coords, same space as hero.x/y
     build: { class: H.cls, blade: bladeT(), wake: wakeLv(), mythic: G.mythic >= 0 ? MYTHICS[G.mythic].id : null, cores: Array.from(H.cores), auras: Array.from(H.auraLv), reels: MS.reels.map(function (r) { return { sym: r.s, lv: r.l }; }), relics: Object.assign({}, MS.relics) },
@@ -97,6 +98,7 @@ function aiAct(c) {
   const k = c.cmd, run = G.state === ST_RUN && H.st !== H_DEAD;
   if (k === 'say') {
     const s = aiText(c.text, 24); if (!s) return aiLog(k, false, 'empty_text');
+    if (!COMP.on) return aiLog(k, false, 'no_companion');   // R11: no keeper yet, no lines
     const mood = AI_MOODS[c.mood] ? c.mood : 'calm';
     msgPush('bub', c.prio >= 1 && c.prio <= 3 ? c.prio | 0 : 1, { s: s, mood: mood });   // R10: chatter 1, reactions 2, rescue 3
     return aiLog(k, true);
@@ -107,6 +109,7 @@ function aiAct(c) {
     HINT.q.push(s); return aiLog(k, true);
   }
   if (!run) return aiLog(k, false, 'not_in_battle');
+  if ((k === 'joint' || k === 'rescue') && !COMP.on) return aiLog(k, false, 'no_companion');
   if (k === 'joint') {
     if (c.skillId !== 'lantern_strike') return aiLog(k, false, 'unknown_skill');
     if (COMP.tri < 3) return aiLog(k, false, 'not_ready');
@@ -185,17 +188,18 @@ function compUpdate(dt, rdt) {
   if (COMP.atkT <= 0) {
     let best = null, bd = 50 * 50;
     for (const e of ENEMIES) { if (!e.on || e.st === E_DIE || e.st === E_SPAWN) continue; const dx = e.x - COMP.x, dy = e.y - COMP.y, d = dx * dx + dy * dy; if (d < bd) { bd = d; best = e; } }
-    if (best) {
+    if (fightBolt()) { /* R11: the intercepted flanker first */ }
+    else if (best) {
       COMP.atkT = 0.8; COMP.beam.t = 0.12; COMP.beam.x = best.x; COMP.beam.y = best.y - best.def.h * 0.5;
       const dx = best.x - COMP.x, dy = best.y - COMP.y, l = Math.sqrt(dx * dx + dy * dy) || 1;
-      damageEnemy(best, H.def.dmg * heroDmgMult() * 0.6, false, dx / l * 30, dy / l * 30, false);
+      DSRC = 3; damageEnemy(best, H.def.dmg * heroDmgMult() * (keeperLit() ? KEEP_BOLT : 0.6), false, dx / l * 30, dy / l * 30, false); DSRC = 2;
     } else COMP.atkT = 0.25;
   }
   if (COMP.jointT > 0) {
     const t0 = COMP.jointT; COMP.jointT -= dt;
     if (t0 > 0.45 && COMP.jointT <= 0.45) { // the strike lands
       const r = 80, dmg = H.def.dmg * heroDmgMult() * 9 * SLOT_BLADE[bladeT()];
-      areaDamage(H.x, H.y - 6, r, dmg, 160, false);
+      DSRC = 3; areaDamage(H.x, H.y - 6, r, dmg, 160, false); DSRC = 2;
       ring(H.x, H.y - 6, 6, r, 0.5, C.YL, 0); ring(COMP.x, COMP.y - 10, 4, r * 0.8, 0.45, C.OR, 0);
       G.flashFull = true; flash(C.CR, 0.35); shake(0.8); sfx('nova'); G.hitstop = 0.06;
     }
@@ -215,7 +219,7 @@ function compRescue() {
   G.slowT = Math.max(G.slowT || 0, 0.8);
   ring(H.x, H.y - 8, 4, 50, 0.5, C.OR, 0); areaDamage(H.x, H.y - 6, 40, 0.01, 180, false);
   flash(C.OR, 0.3); sfx('fate');
-  aiAct({ cmd: 'say', text: '내가 지켜 줄게!', mood: 'worry', prio: 3 });
+  compSay('rescue', '내가 지켜 줄게!', 'worry', 3);
 }
 // game hooks
 function aiOnHurt() { COMP.noHit = Math.min(COMP.noHit, 0); if (COMP.noHit > 0) COMP.noHit = 0; }
@@ -239,9 +243,7 @@ const BRAIN_LINES = {
   survive: ['휴, 살았다!', 'joy'], jackpot: ['금화가 쏟아진다!', 'wow'], triple3: ['세 번 연속이야!', 'cheer'], nohit: ['한 대도 안 맞네!', 'joy'],
 };
 function brainSay(key) {
-  if (COMP.said[key] && G.time - COMP.said[key] < 12) return;
-  COMP.said[key] = G.time;
-  const L = BRAIN_LINES[key]; FateAI.act({ cmd: 'say', text: L[0], mood: L[1], prio: 2 });
+  const L = BRAIN_LINES[key]; compSay('ev_' + key, L[0], L[1], 2);
 }
 function brainInit() {
   FateAI.on('lowhp', function () { if (BRAIN.on) FateAI.act({ cmd: 'rescue' }); });   // event-driven so a killing blow is caught
@@ -253,19 +255,14 @@ function brainInit() {
   FateAI.on('nohit', function () { brainSay('nohit'); });
 }
 function brainUpdate(dt) {
-  if (!BRAIN.on || G.state !== ST_RUN) return;
+  if (!BRAIN.on || G.state !== ST_RUN || !COMP.on) return;
+  keeperLines(dt);                                       // R11: situational lines (replaces the fixed discovery lines)
   BRAIN.t -= dt; if (BRAIN.pinT > 0) BRAIN.pinT -= dt; if (BRAIN.discT > 0) BRAIN.discT -= dt;
   if (BRAIN.t > 0) return;
   BRAIN.t = 0.5;
   const s = FateAI.read();
   if (s.hero.hpPct <= 0.2 && s.companion.rescueReady) FateAI.act({ cmd: 'rescue' });
   if (s.companion.jointReady && (s.enemyCount >= 4 || s.boss)) FateAI.act({ cmd: 'joint', skillId: 'lantern_strike' });
-  // R9-2 discovery: an unused, undiscovered object within 200 of the keeper -> pin it + a line (one per 3 s)
-  if (BRAIN.discT <= 0 && !TUT.on) {
-    let best = null, bd = 1e9;
-    for (const o of s.objects) { if (!o.name || o.used || o.found) continue; const d = Math.hypot(o.x - s.companion.x, o.y - s.companion.y); if (d <= 200 && d < bd) { bd = d; best = o; } }
-    if (best) { FateAI.act({ cmd: 'pin', x: best.x, y: best.y, label: OBJ_PIN[best.kind] }); FateAI.act({ cmd: 'say', text: OBJ_LINE[best.kind], mood: 'cheer' }); BRAIN.discT = 3; }
-  }
   if (BRAIN.pinT <= 0) { // discovery pin: a rare+ spoil the hero has walked away from
     const o = s.objects.find(function (o) { return !o.name && o.grade >= 2 && o.dist > 45; });
     if (o && !s.pins.some(function (p) { return p.x === o.x && p.y === o.y; })) { FateAI.act({ cmd: 'pin', x: o.x, y: o.y, label: GRADES[o.grade].n + ' 전리품' }); BRAIN.pinT = 6; }

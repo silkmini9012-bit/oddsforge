@@ -122,6 +122,7 @@ const quiet = (page) => page.evaluate(() => { const F = window.__ff; F.tfSkip();
 
   // ---- 7) torch puzzle: fail (15 s retry), then light 3 -> portal -> 30 s bonus room ----
   await quiet(page);
+  await page.evaluate(() => { window.__ff.KEEP.noTorch = true; });   // R11: the keeper lights one torch by itself (tests/r11.js C6); here the hero lights all three
   const t0 = await goTo(page, 'torch', 4); await page.waitForTimeout(250);
   await page.evaluate(() => { window.__ff.WD.torch.t = 0.05; }); await page.waitForTimeout(200);
   const tf = await page.evaluate(() => ({ lit: window.__ff.WD.torch.lit, cd: +window.__ff.WD.torch.cd.toFixed(1) }));

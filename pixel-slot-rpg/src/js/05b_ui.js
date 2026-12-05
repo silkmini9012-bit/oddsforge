@@ -257,6 +257,7 @@ function progBlock() {
 
 /* ---------------- per-frame sync ---------------- */
 function show(id, on) { const el = $(id); if (el._on !== on) { el._on = on; el.classList.toggle('on', on); } }
+function escH(t) { return String(t).replace(/[&<>]/g, function (c) { return c === '&' ? '&amp;' : c === '<' ? '&lt;' : '&gt;'; }); }
 function setTxt(el, k, v) { if (UI.hud[k] !== v) { UI.hud[k] = v; el.textContent = v; } }
 function setSty(el, k, prop, v) { if (UI.hud[k] !== v) { UI.hud[k] = v; el.style[prop] = v; } }
 function uiSync() {
@@ -317,6 +318,9 @@ function syncHud() {
   if (h.low !== low) { h.low = low; $('hpb').classList.toggle('low', low); }
   setTxt($('wv'), 'wv', (G.depth > 1 ? '심연 ' + G.depth + '층 · ' : '') + G.wave + ' / ' + WAVE_COUNT + ' 웨이브' + (G.travel ? ' · 다음 방으로' : G.breakT > 0 ? ' · 숨 고르기' : TUT.on ? '' : ' · 남은 적 ' + (G.waveLeft | 0)));
   if (h.souls !== (G.souls | 0)) { h.souls = G.souls | 0; $('hsl').innerHTML = ICO.soul() + fmt(h.souls); }
+  // R11: the ore you can spend right now (bank + this run), always on the battle HUD; pops when it changes
+  const ore = oreHave();
+  if (h.ore !== ore) { const ch = h.ore !== undefined; h.ore = ore; const el = $('hor'); el.innerHTML = ICO.ore() + '<span class="w">광석 </span>' + fmt(ore); if (ch) { el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); } }
   const p = powerValue();
   if (h.pw !== p) { const up = h.pw !== undefined && p > h.pw; h.pw = p; const el = $('hpw'); el.textContent = '전투력 ' + fmt(p); if (up) { el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); } }
   // boss
@@ -732,7 +736,7 @@ function syncWorld() {
   if (MMU.opKey !== k) {
     MMU.opKey = k;
     if (n) {
-      op.children[0].textContent = n.s;
+      if (n.short) op.children[0].innerHTML = escH(n.s) + '<b class="short">' + escH(n.short) + '</b>'; else op.children[0].textContent = n.s;
       let h = ''; if (n.b) for (const b of n.b) h += '<button data-a="' + b[0] + '" data-v="' + b[1] + '"' + (b[0] === 'objact' || b[0] === 'altar' ? ' class="red"' : b[0] === 'fork' ? ' class="fk"' : '') + '>' + b[2] + '</button>';
       op.children[1].innerHTML = h;
     }
@@ -765,6 +769,7 @@ function syncWorld() {
   c.globalAlpha = 1;
   c.fillStyle = '#ff5050';
   for (const e of ENEMIES) { if (!e.on || e.st === E_DIE) continue; if (e.def.boss) { c.fillRect(X(e.x) - 6, Y(e.y) - 6, 12, 12); continue; } c.fillRect(X(e.x) - 2, Y(e.y) - 2, 4, 4); }
+  if (KEEP.cage && !KEEP.cage.used && RT.rooms[KEEP.cage.room] && RT.rooms[KEEP.cage.room].seen) { const o = KEEP.cage; c.strokeStyle = (MMU.n >> 3) & 1 ? '#8ee6ff' : '#ffffff'; c.lineWidth = 2.5; c.beginPath(); c.arc(X(o.x), Y(o.y), 9, 0, 6.283); c.stroke(); }
   if (COMP.on) { c.fillStyle = '#8ee6ff'; c.fillRect(X(COMP.x) - 3, Y(COMP.y) - 3, 6, 6); }
   c.fillStyle = '#ffe14d'; for (const p of AI.pins) { c.beginPath(); c.moveTo(X(p.x), Y(p.y) + 2); c.lineTo(X(p.x) - 6, Y(p.y) - 10); c.lineTo(X(p.x) + 6, Y(p.y) - 10); c.fill(); }
   c.fillStyle = '#ffd166'; c.fillRect(X(H.x) - 5, Y(H.y) - 5, 10, 10); c.strokeStyle = '#000'; c.lineWidth = 2; c.strokeRect(X(H.x) - 5, Y(H.y) - 5, 10, 10);

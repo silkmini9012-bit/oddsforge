@@ -68,9 +68,10 @@ const dashState = (page) => page.evaluate(() => { const F = window.__ff; return 
     await page.waitForTimeout(300);
     const steer = await page.evaluate(() => ({ mx: +window.__ff.input.mx.toFixed(2), stick: window.__ff.input.stickId }));
     await page.mouse.up();
-    ok('A3 flick (>=450 px/s, outside 34 px) dashes: dashT/iT > 0, cooldown 1.4 s, stick still steering', d.sw === 1 && d.dashT > 0 && d.iT > 0 && d.cd > 1.2 && d.cd <= 1.4 && d.stick >= 0 && steer.stick >= 0 && steer.mx > 0.5, JSON.stringify([d, steer]));
+    // R11: the dash has no cooldown any more (tests/r11.js D1-D5 measure the joystick rule with real touch)
+    ok('A3 flick out of the stick ring dashes: dashT/iT > 0, no cooldown, stick still steering', d.sw === 1 && d.dashT > 0 && d.iT > 0 && d.cd === 0 && d.stick >= 0 && steer.stick >= 0 && steer.mx > 0.5, JSON.stringify([d, steer]));
     await flick(page, 195, 420, -80, 0); const again = await dashState(page); await page.mouse.up();
-    ok('A4 a second flick inside the cooldown does nothing', again.sw === 1, JSON.stringify(again));
+    ok('A4 R11: a second flick right after dashes again (one flick = one dash, no cooldown)', again.sw === 2, JSON.stringify(again));
     ok('T3 step 2 shows the swipe line and passes on the flick', s2a.step === 1 && /튕기면/.test(s2a.txt), JSON.stringify(s2a));
     // step 3: practice enemies + a full gauge; the glowing 돌리기 button is pointed at; a real tap spins
     await page.waitForFunction(() => window.__ff.TUT.step === 2 && window.__ff.TUT.ok <= 0, null, { timeout: 6000 }).catch(() => { });

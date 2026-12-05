@@ -33,7 +33,7 @@ const ET = [
   { id: 'wraith', hp: 20, spd: 32, dmg: 5, r: 4.5, atkR: 74, atkCd: 3.0, gold: 2, ranged: 1, sh: 'shadow_s', h: 14, deb: [C.P2, C.P3, C.B3] },
   { id: 'elite_a', hp: 240, spd: 30, dmg: 13, r: 8, atkR: 20, atkCd: 2.3, gold: 12, elite: 1, sh: 'shadow_m', h: 20, deb: [C.R1, C.R2, C.SV] },
   { id: 'elite_b', hp: 240, spd: 30, dmg: 13, r: 8, atkR: 20, atkCd: 2.3, gold: 12, elite: 1, sh: 'shadow_m', h: 20, deb: [C.B0, C.B1, C.SV] },
-  { id: 'boss', hp: 5000, spd: 24, dmg: 20, r: 14, atkR: 28, atkCd: 2.0, gold: 40, boss: 1, sh: 'shadow_xl', h: 34, deb: [C.D3, C.P1, C.OR] },
+  { id: 'boss', hp: 5000, spd: 24, dmg: 24, r: 14, atkR: 28, atkCd: 2.0, gold: 40, boss: 1, sh: 'shadow_xl', h: 34, deb: [C.D3, C.P1, C.OR] },
 ];
 const T_ELITE_A = 5, T_ELITE_B = 6, T_BOSS = 7;
 
@@ -90,7 +90,7 @@ const WAVE_N = [8, 9, 10, 12, 14, 15, 18, 20, 22, 24, 26, 30];   // R10-2: gentl
 function waveCap(w) { return Math.min(14, 5 + w); }       // enemies on the field at once
 const WAVE_BREAK = 3;
 // R10-3 final balance: one smooth curve (the old one jumped x2 between waves 6 and 7 — the wall). Tuned by bot runs (tests/r10c_sim.js).
-const DMG_CURVE = [1, 0.42, 0.62, 0.75, 0.9, 1.06, 1.25, 1.44, 1.62, 1.74, 1.7, 1.65, 1.9];
+const DMG_CURVE = [1, 0.521, 0.769, 0.93, 1.116, 1.314, 1.55, 1.786, 2.009, 2.158, 2.108, 2.046, 2.356];
 // the tension director: from wave 3, damage taken leans on the HP you have (full HP x1.45 · half x1.0 · 20% x0.75),
 // so a strong build still has to fight and a beaten one still has a chance — every run ends close
 // the tyrant: its blow = 15% of the hero's max HP · it takes at most 6% of its HP per second (bursts beyond that at 5%)
@@ -101,3 +101,8 @@ function tensionMul(hpR, w) { if (w < TENSION[2]) return 1; const b = w >= 12 ? 
 function waveDmgM(w) { return DMG_CURVE[clamp(w | 0, 1, 12)]; }
 let HP_GROW = 0.09;
 function waveSpdM(w) { return 1 + 0.02 * (w - 1); }
+
+// R11 dash: no cooldown. Invulnerability of a lone dash, and the window in which a follow-up dash gets travel-only cover
+const DASH_IF = 0.22, DASH_CHAIN = 0.8;
+// R11 keeper: the plain bolt (x hero damage)
+const KEEP_BOLT = 3.0, KEEP_ICPT = 3.2;

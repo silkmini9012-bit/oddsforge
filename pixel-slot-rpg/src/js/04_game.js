@@ -42,7 +42,7 @@ const G = {
   toast: { s: '', col: 'p', t: 0, icon: 'icon_gem' }, bossDie: 0, flashFull: false, burst: 0, deadT: 0, victory: false, victoryT: 0, goT: 0, debug: false,
   eid: 1, dashId: 1, alive: 0, best: lsGet('fatefoundry.best', null), newBest: false, bossRef: null,
   echoT: 0, echo: new Int8Array(3), stats: null, waveT: 0, spawnAcc: 0, lastBoom: 0, lastSpinT: -1,
-  dmg: new Float64Array(3), feverT: 0, feverAcc: 0, stormT: 0, chainT: 0, healKillT: 0, altarT: 0, riskT: 0, zoomT: 0, lootSlowT: 0, cards: [],
+  dmg: new Float64Array(4), feverT: 0, feverAcc: 0, stormT: 0, chainT: 0, healKillT: 0, altarT: 0, riskT: 0, zoomT: 0, lootSlowT: 0, cards: [],
   pick: null, piece: null, pieceQ: 0, pieceNext: [], ev: null, evOrder: [0, 1, 2], evIdx: 0, absorbT: 0, combo: 0, comboT: 0
 };
 function newStats() { return { spins: 0, triples: 0, pairs: 0, jackpots: 0, tripleT: [], boomMax: 0, boomGaps: [], spinGap: 0, choices: 0, prompts: 0, pieces: 0, events: 0, evClosed: 0, fevers: 0, skullT: 0, loot: [0, 0, 0, 0, 0, 0] }; }
@@ -136,7 +136,7 @@ function flash(col, a) { G.flash = Math.max(G.flash, a || 0.25); G.flashCol = co
 function heroDmgMult() {
   return metaDmgMult() * (1 + 0.08 * H.cores[CO_ATK]) * (H.buffDmgT > 0 ? 1.2 : 1) * (H.rushT > 0 ? 2 : 1) * aiDmgMul() * rrDmg() * gearDmg();
 }
-function critChance() { return 0.05 + 0.1 * H.cores[CO_CRIT] + (H.buffCritT > 0 ? 0.25 : 0); }
+function critChance() { return 0.05 + 0.1 * H.cores[CO_CRIT] + (H.buffCritT > 0 ? 0.25 : 0) + lightCrit(); }
 function heroSpeed() { return H.def.spd * (1 + 0.15 * H.cores[CO_SWIFT]) * aiSpdMul() * rrSpd(); }
 function enemyTimeScale() { return H.rushT > 0 ? 0.6 : 1; }
 
@@ -157,13 +157,13 @@ function resetRun() {
   clearPool(FX); clearPool(RINGS); clearPool(BOLTS); clearPool(HAZ); clearPool(GHOSTS);
   G.time = 0; G.wave = 1; G.kills = 0; G.gold = 0; G.score = 0; G.hitstop = 0; G.trauma = 0; G.flash = 0;
   G.deadT = 0; G.victory = false; G.victoryT = 0; G.bossDie = 0; G.flashFull = false; G.burst = 0; G.goT = 0; G.newBest = false; G.bossRef = null; G.echoT = 0;
-  G.banner.t = 99; G.toast.t = 99; msgReset(); explReset(); G.focusT = 0; G.sres = null; G.breakT = 0; G.stats = newStats(); G.dmg.fill(0);
+  G.banner.t = 99; G.toast.t = 99; msgReset(); explReset(); G.focusT = 0; G.sres = null; G.breakT = 0; G.stats = newStats(); G.dmg.fill(0); G.spinAt = 0;
   G.waveT = 0; G.spawnAcc = 0; G.ct = 0; G.lastBoom = 0; G.lastTriT = 0; G.lastSpinT = -1; G.lastGSpin = -1; G.feverT = 0; G.feverAcc = 0; G.stormT = 0; G.stormN = 0; G.chainT = 0; G.healKillT = 0;
   G.altarT = 0; G.riskT = 0; G.zoomT = 0; G.lootSlowT = 0; G.slowT = 0; G.pick = null; G.piece = null; G.pieceQ = 0; G.pieceNext.length = 0; G.ev = null; partyReset(); gearReset(); clsReset(); G.clsPend = false;
   G.evOrder = shuffleEvents(); G.evIdx = 0; G.combo = 0; G.comboT = 0; G.gobPending = 0; G.raidT = 0; G.raidWarn = 0; G.lootShow = null; G.cards = []; G.triBig = null; G.multPop = 0; G.nearT = 0; G.reelHi = null;
   clearPool(MINIONS);
   H.x = 97; H.y = 200; H.cls = 'wanderer'; H.def = CLASSES.wanderer; H.mhp = H.def.hp; H.hp = H.mhp; H.shield = 0;
-  H.face = 1; H.dir = 0; H.st = H_IDLE; H.at = 0; H.atkCd = 0.4; H.iT = 0; H.flash = 0; H.dashT = 0; H.dashCd = 0;
+  H.face = 1; H.dir = 0; H.st = H_IDLE; H.at = 0; H.atkCd = 0.4; H.iT = 0; H.flash = 0; H.dashT = 0; H.dashCd = 0; H.lastDash = -9;
   H.buffDmgT = 0; H.buffCritT = 0; H.rushT = 0; H.magnetT = 0; H.absorbT = 0; H.charges = 0; H.evolved = false; H.guardT = 0;
   H.auras.length = 0; H.auraLv.fill(0); H.auraT.fill(0); H.cores.fill(0); H.counts.fill(0); H.swings = 0; H.starT = 0; H.skullT = 0;
   SLOT.spinning = false; SLOT.killC = 0; SLOT.pity = 0; SLOT.combo = 0; SLOT.resolveT = 0; SLOT.glow = 0; SLOT.lastLabel = '';
@@ -186,7 +186,8 @@ function resetRun() {
   musicSet(true, false);
   powerBump();
   tutStart();
-  aiReset(); tfReset(); tfQueueMeta();
+  aiReset(); tfReset(); tfQueueMeta(); G.hitN = 0;
+  keeperStart();                                  // R11: alone at first; the cage / the reunion
 }
 
 function rollSym() {
@@ -242,7 +243,8 @@ function spawnEnemy(t, x, y, vr) {
   e.prac = false; e.fateA = false; e.lastS = 0; e.tauntT = 0; e.bt = 0; e.enr = 0; e.dmg0 = e.dmg; e.stunT = 0; e.gob = false; e.gobT = 0;
   e.st = E_SPAWN; e.at = 0; e.cd = rnd(0.3, 1); e.struck = false; e.flash = 0; e.face = x < H.x ? 1 : -1;
   e.chest = 0; e.skip = 0;
-  e.slowT = 0; e.auraCd.fill(0); e.dashHit = -1; e.wob = Math.random() * 6.28; e.pulse = 2.2; e.ph = 1;
+  e.slowT = 0; e.auraCd.fill(0); e.dashHit = -1; e.icpt = false; e.bound = false; e.annc = false; e.cage = 0;   // R11 flags (pooled objects)
+  e.wob = Math.random() * 6.28; e.pulse = 2.2; e.ph = 1;
   e.tA = d.boss ? 5 : 0; e.tB = 0; e.hitHero = false; e.spark = 0;
   e.ab = t === T_ELITE_A ? [0, 2, 5][rndi(0, 2)] : t === T_ELITE_B ? [1, 3, 4][rndi(0, 2)] : rndi(0, 5);
   if (G.bonusT <= 0) walkFix(e);                  // R10-2: never inside a wall
@@ -318,7 +320,7 @@ function healHero(a, show) {
 }
 
 function hurtHero(dmg, src, fx_, fy_) {
-  if (H.st === H_DEAD || H.iT > 0 || H.dashT > 0 || H.guardT > 0 || G.state !== ST_RUN || tutHold() || G.bonusT > 0) return;
+  if (H.st === H_DEAD || H.iT > 0 || (H.dashT > 0 && H.dashInv !== false) || H.guardT > 0 || G.state !== ST_RUN || tutHold() || G.bonusT > 0) return;
   dmg = fin(dmg, 0);
   const orig = dmg;
   dmg *= mythicDmgTaken() * wardMul() * rrTaken() * gearTaken() * tensionMul(H.hp / H.mhp, G.wave);   // R10-3: multipliers first, then the shield
@@ -328,7 +330,7 @@ function hurtHero(dmg, src, fx_, fy_) {
     if (ab > 0) numS(H.x, H.y - 28, '-' + Math.round(ab), 'w');
   }
   G.lastHit = src && src.def ? (src.def.boss ? 'boss' : src.def.elite ? 'elite' : src.def.ranged ? 'ranged' : 'swarm') : (fx_ !== undefined ? 'ranged' : G.lastHit);
-  if (dmg > 0) { G.noHitT = 0; aiOnHurt(); }
+  if (dmg > 0) { G.noHitT = 0; aiOnHurt(); G.hitN = (G.hitN | 0) + 1; }
   H.hp -= dmg; H.iT = 0.6; H.flash = 0.08;
   { // 3px recoil away from the source
     const sx = src ? src.x : fx_, sy = src ? src.y : fy_;
@@ -434,13 +436,17 @@ function areaDamage(x, y, r, dmg, knock, melee) {
 }
 
 function tryDash(sx, sy) {
-  if (G.state !== ST_RUN || H.st === H_DEAD || H.dashCd > 0 || H.dashT > 0) return false;
+  // R11: no cooldown — every flick dashes, even mid-dash (it re-aims). What keeps it honest is the invulnerability:
+  // a lone dash gets DASH_IF; a dash within DASH_CHAIN s of the previous one only covers its own 0.18 s of travel.
+  if (G.state !== ST_RUN || H.st === H_DEAD) return false;
   let dx = H.mvx, dy = H.mvy;
   if (sx || sy) { dx = sx; dy = sy; }            // swipe direction
   if (!dx && !dy) { dx = H.face; dy = 0; }
   const l = Math.sqrt(dx * dx + dy * dy) || 1;
   H.dx = dx / l; H.dy = dy / l;
-  H.dashT = 0.18; H.dashCd = 1.4; H.iT = Math.max(H.iT, 0.3); G.dashId++;
+  const chain = G.time - (H.lastDash === undefined ? -9 : H.lastDash) < DASH_CHAIN;
+  H.lastDash = G.time; G.dashN = (G.dashN | 0) + 1;
+  H.dashT = 0.18; H.dashCd = 0; H.dashInv = !chain; if (!chain) H.iT = Math.max(H.iT, DASH_IF); G.dashId++;   // a chained dash moves but gives no cover
   if (Math.abs(H.dx) > 0.2) H.face = H.dx > 0 ? 1 : -1;
   sfx('dash');
   fx(H.def.fx, H.x + H.dx * 4, H.y - 7 + H.dy * 4, Math.atan2(H.dy, H.dx), 0.8, false, true);
@@ -451,14 +457,13 @@ function tryDash(sx, sy) {
 function updateHero(dt) {
   if (H.iT > 0) H.iT -= dt;
   if (H.flash > 0) H.flash -= dt;
-  if (H.dashCd > 0) { H.dashCd -= dt; if (H.dashCd <= 0) G.dashReadyT = 0.3; }
-  if (G.dashReadyT > 0) G.dashReadyT -= dt;
   if (H.buffDmgT > 0) H.buffDmgT -= dt;
   if (H.buffCritT > 0) H.buffCritT -= dt;
   if (H.rushT > 0) H.rushT -= dt;
   if (H.magnetT > 0) H.magnetT -= dt;
   if (H.absorbT > 0) H.absorbT -= dt;
   H.at += dt;
+  if (H.st === H_ATK) H.at += dt * (lightAs() - 1);   // R11: the keeper's light speeds the swing
   if (H.st === H_DEAD) return;
 
   // movement (8 directions, constant speed)
@@ -511,7 +516,7 @@ function updateHero(dt) {
   }
 
   // auto attack
-  if (H.atkCd > 0) H.atkCd -= dt;
+  if (H.atkCd > 0) H.atkCd -= dt * lightAs();
   if (H.st === H_ATK) {
     if (!H.struck && H.at >= 1 / 16) { H.struck = true; heroStrike(); }
     if (H.at >= animLen(HM[H.cls].attack)) { H.st = H.moving ? H_RUN : H_IDLE; H.at = 0; }
@@ -527,6 +532,7 @@ function updateHero(dt) {
         H.atkAng = Math.atan2((t.y - t.def.h * 0.4) - (H.y - 7), t.x - H.x);
         H.face = Math.cos(H.atkAng) >= 0 ? 1 : -1;
         H.atkCd = H.def.cd;
+        if (inLight()) FT.swIn++; else FT.swOut++;
       }
     }
   }
@@ -1179,6 +1185,7 @@ function update(dt) {
   gaugeAdd(GAUGE_TIME * dt);
   updateHero(dt);
   worldUpdate(dt);
+  keeperUpdate(dt, rdt);
   if (!(G.bonusT > 0)) updateEnemies(dt);
   updateMinions(dt);
   updateProjectiles(dt);

@@ -8,10 +8,9 @@
    Enemies spawn inside the hero's current room. The bonus room (secret portal) is a walled room off the route.
    ================================================================ */
 const OBJ = [];
-const OBJ_NAME = { altar: '피의 제단', stele: '고대 비석', chest: '봉인된 보물상자', smith: '떠돌이 대장장이', torch: '횃불', fountain: '버프 샘', portal: '비밀 포탈' };
-const OBJ_PIN = { altar: '피의 제단', stele: '고대 비석', chest: '보물상자', smith: '대장장이', torch: '횃불 퍼즐', fountain: '버프 샘', portal: '비밀 포탈' };
-const OBJ_LINE = { altar: '저기 제단이 있어!', stele: '비석이 보여!', chest: '보물상자 발견!', smith: '대장장이가 있네!', torch: '횃불을 밝혀 봐!', fountain: '샘을 찾았어!', portal: '포탈이 열렸어!' };
-const OBJ_CSS = { altar: '#ff6b6b', stele: '#a68cff', chest: '#ffd166', smith: '#ff8a5b', torch: '#ffb347', fountain: '#4aa8ff', portal: '#8ee6ff' };
+const OBJ_NAME = { altar: '피의 제단', stele: '고대 비석', chest: '봉인된 보물상자', smith: '떠돌이 대장장이', torch: '횃불', fountain: '버프 샘', portal: '비밀 포탈', cage: '갇힌 등불지기' };
+const OBJ_PIN = { altar: '피의 제단', stele: '고대 비석', chest: '보물상자', smith: '대장장이', torch: '횃불 퍼즐', fountain: '버프 샘', portal: '비밀 포탈', cage: '갇힌 등불지기' };
+const OBJ_CSS = { altar: '#ff6b6b', stele: '#a68cff', chest: '#ffd166', smith: '#ff8a5b', torch: '#ffb347', fountain: '#4aa8ff', portal: '#8ee6ff', cage: '#8ee6ff' };
 // the walled bonus room (feet rect) and its walls: set per run, bottom-left, off the route
 const BR = { x0: 22, y0: 0, x1: 142, y1: 0 }, BRW = { x0: 12, y0: 0, x1: 152, y1: 0 };
 // run-only relics sold by the wandering smith (ore 50, pick 1 of 3, auto after 5 s)
@@ -23,10 +22,14 @@ const RRELICS = [
   { id: 'plate', n: '두꺼운 갑옷', d: '받는 피해 -15%' },
 ];
 const SMITH_COST = 50;
+// R11: the ore you can spend in a run = the bank + what this run already picked up (run ore is always banked at the
+// end, so it is yours already). The battle HUD shows this number; the smith spends run ore first.
+function oreHave() { return (MS.ore | 0) + (G.oreRun | 0); }
+function orePay(n) { const r = Math.min(G.oreRun | 0, n); G.oreRun -= r; MS.ore -= n - r; }
 function rrDmg() { return G.rr && G.rr.ember ? 1.2 : 1; }
 function rrSpd() { return G.rr && G.rr.gale ? 1.15 : 1; }
 function rrSlot() { return G.rr && G.rr.coin ? 1.15 : 1; }
-function cursed() { return !!(G.curseW && G.wave <= G.curseW); }
+function cursed() { return !!(G.curseW && G.wave <= G.curseW) && !(FT.cleanT > 0 && COMP.on); }   // R11: the keeper lifts it for a while
 function rrTaken() { return (G.rr && G.rr.plate ? 0.85 : 1) * (cursed() ? 1.25 : 1); }
 
 const WD = { built: false, cv: null, torch: { t: 0, cd: 0, lit: 0 }, near: null, nearKey: '', id: 1, props: [], braz: [], amb: null, roll: -1, torchRes: '' };
@@ -45,7 +48,7 @@ const ZONE_KEYS = ['ruin', 'vault', 'shrine', 'spring', 'nest'];
 // wave -> tier (0 camp, odd = fork, 2/4/6 = zone room, 7 = the tyrant's room); TIER_END: that wave opens the path
 const TIER_OF = [0, 0, 0, 1, 2, 2, 3, 4, 4, 5, 6, 6, 7];
 const TIER_END = [0, 0, 1, 1, 0, 1, 1, 0, 1, 1, 0, 1, 0];
-let ROOM_HEAL = 0.2;
+let ROOM_HEAL = 0.13;   // R11: the keeper fights now (about 9% of the damage, intercepts, light) -> rooms heal less
 const RT = { rooms: [], cors: [], walk: [], act: {}, node: 0, cur: 0, from: -1, pick: -1, start: { x: 300, y: 300 } };
 function shuf(a) { for (let i = a.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; const t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
 function rmk(kind, tier, x0, y0, w, h, extra) {
@@ -157,7 +160,8 @@ function routeEnd(w) {
   if (r.zone === 'nest') { dropLoot(H.x, H.y - 10, rndi(2, 3), 'chest'); }
   healHero(H.mhp * ROOM_HEAL, true);              // a cleared room = a short rest
   const fork = r.kind === 'fork', gate = r.tier === 6;
-  banner(w + ' 웨이브 클리어', 'g', r.zone === 'nest' ? '둥지 보상 · 등급 상자 · 체력 20% 회복' : fork ? '체력 20% 회복 · 두 문 중 하나를 고르세요' : gate ? '체력 20% 회복 · 폭군의 문이 열렸습니다' : '체력 20% 회복 · 길이 열렸습니다', 'w', 1.8, 'icon_star', 3);
+  const hl = '체력 ' + Math.round(ROOM_HEAL * 100) + '% 회복';
+  banner(w + ' 웨이브 클리어', 'g', r.zone === 'nest' ? '둥지 보상 · 등급 상자 · ' + hl : fork ? hl + ' · 두 문 중 하나를 고르세요' : gate ? hl + ' · 폭군의 문이 열렸습니다' : hl + ' · 길이 열렸습니다', 'w', 1.8, 'icon_star', 3);
   explain(fork ? 'fork' : 'path');
   partyScout(r);                                  // R10-3: the keeper flies ahead and reports
   return true;
@@ -230,6 +234,7 @@ function objPlace() {
   OBJ.length = 0; WD.id = 1;
   for (const r of RT.rooms) {
     if (r.kind === 'camp') objIn('smith', r, 0.5, 0.18, { opts: pick3() });
+    else if (r.kind === 'fork' && r.tier === 1) objIn('cage', r, 0.5, 0.32);   // R11: the keeper waits here (removed when not needed)
     else if (r.zone === 'ruin') { objIn('torch', r, 0.12, 0.2); objIn('torch', r, 0.88, 0.32); objIn('torch', r, 0.5, 0.85); objIn('stele', r, 0.1, 0.9); }
     else if (r.zone === 'vault') { objIn('chest', r, 0.25, 0.35); objIn('chest', r, 0.75, 0.6); }
     else if (r.zone === 'shrine') { objIn('altar', r, 0.5, 0.3); objIn('stele', r, 0.18, 0.78); }
@@ -300,11 +305,17 @@ function worldUpdate(dt) {
         if (n === 0) chestOpen(o);
       }
     } else if (o.k === 'smith' && nearObj(o, 26)) {
-      const can = MS.ore >= SMITH_COST;
-      if (can) o.t += dt; else o.t = 0;
-      const b = o.opts.map(function (id, i) { const r = RRELICS.find(function (x) { return x.id === id; }); return ['smith', i, r.n + ' · ' + r.d]; });
-      WD.near = { key: 'smith' + o.id + (can ? Math.ceil(5 - o.t) : 'x'), s: '떠돌이 대장장이 · 광석 ' + SMITH_COST + ' · 런 한정 유물 ' + (can ? '· ' + Math.max(1, Math.ceil(5 - o.t)) + '초 뒤 자동' : '· 광석이 부족합니다 (보유 ' + (MS.ore | 0) + ')'), b: b, smith: true };
-      if (can && o.t >= 5) smithBuy(o, 0);
+      const have = oreHave(), can = have >= SMITH_COST;
+      if (can) {
+        o.t += dt;
+        const b = o.opts.map(function (id, i) { const r = RRELICS.find(function (x) { return x.id === id; }); return ['smith', i, r.n + ' · ' + r.d]; });
+        WD.near = { key: 'smith' + o.id + Math.ceil(5 - o.t) + '_' + have, s: '떠돌이 대장장이 · 광석 ' + SMITH_COST + ' · 런 한정 유물 · ' + Math.max(1, Math.ceil(5 - o.t)) + '초 뒤 자동', b: b, smith: true };
+        if (o.t >= 5) smithBuy(o, 0);
+      } else {
+        // R11: not enough ore -> no buttons, nothing to tap; one line with the real numbers, the shortfall in colour
+        o.t = 0;
+        WD.near = { key: 'smithx' + o.id + '_' + have, s: '광석 ' + SMITH_COST + ' 필요 · 현재 ' + have + ' 보유 · ', short: (SMITH_COST - have) + ' 부족', smith: true, poor: true };
+      }
     } else if (o.k === 'smith') o.t = 0;
     else if (o.k === 'torch' && T.cd <= 0 && !o.used && nearObj(o, 16)) torchLight(o);
     else if (o.k === 'torch' && T.cd <= 0 && !o.used && T.lit === 0 && nearObj(o, 40)) WD.near = { key: 'tq' + o.id, s: '횃불 퍼즐 · 3개를 20초 안에 · 포탈 50% · 매복 30% · 저주+유물 20%' };
@@ -352,12 +363,13 @@ function steleRead(o) {
   const s = 15 + 5 * G.wave; addSouls(s); MS.frag = (MS.frag | 0) + 1; saveMeta();
   toast('비석 해독 · 영혼 +' + s + ' · 도감 조각 +1', 'p', 'icon_gem', 4);
   ring(o.x, o.y - 10, 4, 34, 0.45, C.V2, 0); sfx('rare');
-  FateAI.act({ cmd: 'say', text: '옛 글씨를 읽었어!', mood: 'wow', prio: 2 });
+  compSay('stele', '옛 글씨를 읽었어!', 'wow', 2);
 }
 function chestUnseal(o) {
   o.st = 1;
   for (let i = 0; i < 3; i++) { const a = i / 3 * 6.283 + 0.5, e = spawnEnemy(2, o.x + Math.cos(a) * 26, o.y + Math.sin(a) * 20, i === 0 ? 1 : 0); if (e) e.chest = o.id; }
   banner('봉인 해제', 'y', '수호자 3기를 물리치면 열립니다', 'w', 1.6, 'icon_kills', 4);
+  keeperBind(o);
   sfx('boss'); shake(0.3);
 }
 function chestOpen(o) {
@@ -369,9 +381,9 @@ function chestOpen(o) {
 }
 function smithBuy(o, i) {
   if (!o || o.used || G.state !== ST_RUN) return false;
-  if (MS.ore < SMITH_COST) { toast('광석이 부족합니다 · ' + SMITH_COST + ' 필요', 'd', undefined, 4); return false; }
+  if (oreHave() < SMITH_COST) return false;
   const r = RRELICS.find(function (x) { return x.id === o.opts[i | 0]; }); if (!r) return false;
-  MS.ore -= SMITH_COST; saveMeta();
+  orePay(SMITH_COST); saveMeta();
   G.rr[r.id] = 1; o.used = true;
   banner(r.n, 'y', '이번 판 유물 · ' + r.d, 'w', 1.8, 'icon_mom', 4); sfx('buy'); powerBump();
   for (let k = 0; k < 10; k++) particle(o.x + rnd(-4, 4), o.y - 10, rnd(-50, 50), rnd(-80, -30), 160, 0.5, k & 1 ? C.OR : C.YL, 1);
@@ -565,6 +577,8 @@ function drawObjects() {
       if (o.used) continue;
       for (let k = 0; k < 3; k++) ringP(o.x, o.y - 8, 6 + k * 3 + Math.sin(t * 4 + k) * 1.5, k & 1 ? C.V2 : C.B3, 1, t * (60 + k * 30), true);
       rectP(x - 1, y - 9, 2, 2, C.CR);
+    } else if (o.k === 'cage') {
+      drawCage(o, x, y, t);
     } else if (o.k === 'fountain') {
       rectP(x - 9, y - 4, 18, 5, C.P2); rectP(x - 8, y - 5, 16, 1, C.P3); rectP(x - 7, y - 4, 14, 3, o.used ? C.D3 : (fl ? C.B2 : C.B3));
       if (!o.used) { rectP(x - 1, y - 10, 2, 6, C.B3); rectP(x - 1, y - 12 - fl, 2, 2, C.B4 || C.CR); }

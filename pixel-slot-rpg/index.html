@@ -163,6 +163,11 @@ background:radial-gradient(ellipse 55% 38% at 50% 64%,rgba(122,92,255,.22),trans
 .hpbar.low{border-color:var(--bl);animation:pulse .8s infinite}
 #hud .tr{position:absolute;right:12px;top:calc(10px + var(--sat));display:flex;flex-direction:column;align-items:flex-end;gap:4px;text-shadow:0 1px 0 #000,0 0 4px #000}
 .tr .sl{display:flex;align-items:center;gap:5px;font-size:15px;font-weight:900;color:#c9b8ff}
+.tr .cur2{display:flex;align-items:center;gap:10px}
+.tr .or{display:flex;align-items:center;gap:4px;font-size:15px;font-weight:900;color:#ffd166;transform-origin:right center}
+.tr .or.pop{animation:pop .6s ease-out}
+@media (max-width:359px){.tr .cur2{gap:6px}.tr .sl,.tr .or{font-size:13px}.tr .or .w{display:none}}
+#op .short{color:#ff6b6b;font-weight:900}
 .tr .pw{font-size:13px;font-weight:800;color:var(--tx);transform-origin:right center}
 .tr .pw.pop{animation:pop .6s ease-out;color:var(--mi)}
 @keyframes pop{0%{transform:scale(1)}30%{transform:scale(1.35)}100%{transform:scale(1)}}
@@ -422,7 +427,7 @@ body.focus #c{filter:saturate(.25) brightness(.65);transition:filter .12s}
     <div id="fdim"></div>
     <button id="pauseb" data-a="pause"><i></i><i></i></button>
     <div class="hp"><div class="hpbar" id="hpb"><i id="hpf"></i><u id="hps"></u><b id="hpt" class="num"></b></div><div class="wv num" id="wv"></div></div>
-    <div class="tr"><div class="sl num" id="hsl"></div><div class="pw num" id="hpw"></div></div>
+    <div class="tr"><div class="cur2"><div class="sl num" id="hsl"></div><div class="or num" id="hor"></div></div><div class="pw num" id="hpw"></div></div>
     <div class="boss" id="boss"><div class="t"><span>심연의 폭군</span><em id="enr"></em></div><div class="bar"><i id="bossf"></i></div></div>
     <div id="gl"></div>
     <div id="pinl"><div></div><div></div><div></div></div>
@@ -953,7 +958,7 @@ const ET = [
   { id: 'wraith', hp: 20, spd: 32, dmg: 5, r: 4.5, atkR: 74, atkCd: 3.0, gold: 2, ranged: 1, sh: 'shadow_s', h: 14, deb: [C.P2, C.P3, C.B3] },
   { id: 'elite_a', hp: 240, spd: 30, dmg: 13, r: 8, atkR: 20, atkCd: 2.3, gold: 12, elite: 1, sh: 'shadow_m', h: 20, deb: [C.R1, C.R2, C.SV] },
   { id: 'elite_b', hp: 240, spd: 30, dmg: 13, r: 8, atkR: 20, atkCd: 2.3, gold: 12, elite: 1, sh: 'shadow_m', h: 20, deb: [C.B0, C.B1, C.SV] },
-  { id: 'boss', hp: 5000, spd: 24, dmg: 20, r: 14, atkR: 28, atkCd: 2.0, gold: 40, boss: 1, sh: 'shadow_xl', h: 34, deb: [C.D3, C.P1, C.OR] },
+  { id: 'boss', hp: 5000, spd: 24, dmg: 24, r: 14, atkR: 28, atkCd: 2.0, gold: 40, boss: 1, sh: 'shadow_xl', h: 34, deb: [C.D3, C.P1, C.OR] },
 ];
 const T_ELITE_A = 5, T_ELITE_B = 6, T_BOSS = 7;
 
@@ -1010,7 +1015,7 @@ const WAVE_N = [8, 9, 10, 12, 14, 15, 18, 20, 22, 24, 26, 30];   // R10-2: gentl
 function waveCap(w) { return Math.min(14, 5 + w); }       // enemies on the field at once
 const WAVE_BREAK = 3;
 // R10-3 final balance: one smooth curve (the old one jumped x2 between waves 6 and 7 — the wall). Tuned by bot runs (tests/r10c_sim.js).
-const DMG_CURVE = [1, 0.42, 0.62, 0.75, 0.9, 1.06, 1.25, 1.44, 1.62, 1.74, 1.7, 1.65, 1.9];
+const DMG_CURVE = [1, 0.521, 0.769, 0.93, 1.116, 1.314, 1.55, 1.786, 2.009, 2.158, 2.108, 2.046, 2.356];
 // the tension director: from wave 3, damage taken leans on the HP you have (full HP x1.45 · half x1.0 · 20% x0.75),
 // so a strong build still has to fight and a beaten one still has a chance — every run ends close
 // the tyrant: its blow = 15% of the hero's max HP · it takes at most 6% of its HP per second (bursts beyond that at 5%)
@@ -1021,6 +1026,11 @@ function tensionMul(hpR, w) { if (w < TENSION[2]) return 1; const b = w >= 12 ? 
 function waveDmgM(w) { return DMG_CURVE[clamp(w | 0, 1, 12)]; }
 let HP_GROW = 0.09;
 function waveSpdM(w) { return 1 + 0.02 * (w - 1); }
+
+// R11 dash: no cooldown. Invulnerability of a lone dash, and the window in which a follow-up dash gets travel-only cover
+const DASH_IF = 0.22, DASH_CHAIN = 0.8;
+// R11 keeper: the plain bolt (x hero damage)
+const KEEP_BOLT = 3.0, KEEP_ICPT = 3.2;
 
 /* ================================================================
    Simulation: pools, hero, enemies, slot, waves, cards, evolution
@@ -1066,7 +1076,7 @@ const G = {
   toast: { s: '', col: 'p', t: 0, icon: 'icon_gem' }, bossDie: 0, flashFull: false, burst: 0, deadT: 0, victory: false, victoryT: 0, goT: 0, debug: false,
   eid: 1, dashId: 1, alive: 0, best: lsGet('fatefoundry.best', null), newBest: false, bossRef: null,
   echoT: 0, echo: new Int8Array(3), stats: null, waveT: 0, spawnAcc: 0, lastBoom: 0, lastSpinT: -1,
-  dmg: new Float64Array(3), feverT: 0, feverAcc: 0, stormT: 0, chainT: 0, healKillT: 0, altarT: 0, riskT: 0, zoomT: 0, lootSlowT: 0, cards: [],
+  dmg: new Float64Array(4), feverT: 0, feverAcc: 0, stormT: 0, chainT: 0, healKillT: 0, altarT: 0, riskT: 0, zoomT: 0, lootSlowT: 0, cards: [],
   pick: null, piece: null, pieceQ: 0, pieceNext: [], ev: null, evOrder: [0, 1, 2], evIdx: 0, absorbT: 0, combo: 0, comboT: 0
 };
 function newStats() { return { spins: 0, triples: 0, pairs: 0, jackpots: 0, tripleT: [], boomMax: 0, boomGaps: [], spinGap: 0, choices: 0, prompts: 0, pieces: 0, events: 0, evClosed: 0, fevers: 0, skullT: 0, loot: [0, 0, 0, 0, 0, 0] }; }
@@ -1160,7 +1170,7 @@ function flash(col, a) { G.flash = Math.max(G.flash, a || 0.25); G.flashCol = co
 function heroDmgMult() {
   return metaDmgMult() * (1 + 0.08 * H.cores[CO_ATK]) * (H.buffDmgT > 0 ? 1.2 : 1) * (H.rushT > 0 ? 2 : 1) * aiDmgMul() * rrDmg() * gearDmg();
 }
-function critChance() { return 0.05 + 0.1 * H.cores[CO_CRIT] + (H.buffCritT > 0 ? 0.25 : 0); }
+function critChance() { return 0.05 + 0.1 * H.cores[CO_CRIT] + (H.buffCritT > 0 ? 0.25 : 0) + lightCrit(); }
 function heroSpeed() { return H.def.spd * (1 + 0.15 * H.cores[CO_SWIFT]) * aiSpdMul() * rrSpd(); }
 function enemyTimeScale() { return H.rushT > 0 ? 0.6 : 1; }
 
@@ -1181,13 +1191,13 @@ function resetRun() {
   clearPool(FX); clearPool(RINGS); clearPool(BOLTS); clearPool(HAZ); clearPool(GHOSTS);
   G.time = 0; G.wave = 1; G.kills = 0; G.gold = 0; G.score = 0; G.hitstop = 0; G.trauma = 0; G.flash = 0;
   G.deadT = 0; G.victory = false; G.victoryT = 0; G.bossDie = 0; G.flashFull = false; G.burst = 0; G.goT = 0; G.newBest = false; G.bossRef = null; G.echoT = 0;
-  G.banner.t = 99; G.toast.t = 99; msgReset(); explReset(); G.focusT = 0; G.sres = null; G.breakT = 0; G.stats = newStats(); G.dmg.fill(0);
+  G.banner.t = 99; G.toast.t = 99; msgReset(); explReset(); G.focusT = 0; G.sres = null; G.breakT = 0; G.stats = newStats(); G.dmg.fill(0); G.spinAt = 0;
   G.waveT = 0; G.spawnAcc = 0; G.ct = 0; G.lastBoom = 0; G.lastTriT = 0; G.lastSpinT = -1; G.lastGSpin = -1; G.feverT = 0; G.feverAcc = 0; G.stormT = 0; G.stormN = 0; G.chainT = 0; G.healKillT = 0;
   G.altarT = 0; G.riskT = 0; G.zoomT = 0; G.lootSlowT = 0; G.slowT = 0; G.pick = null; G.piece = null; G.pieceQ = 0; G.pieceNext.length = 0; G.ev = null; partyReset(); gearReset(); clsReset(); G.clsPend = false;
   G.evOrder = shuffleEvents(); G.evIdx = 0; G.combo = 0; G.comboT = 0; G.gobPending = 0; G.raidT = 0; G.raidWarn = 0; G.lootShow = null; G.cards = []; G.triBig = null; G.multPop = 0; G.nearT = 0; G.reelHi = null;
   clearPool(MINIONS);
   H.x = 97; H.y = 200; H.cls = 'wanderer'; H.def = CLASSES.wanderer; H.mhp = H.def.hp; H.hp = H.mhp; H.shield = 0;
-  H.face = 1; H.dir = 0; H.st = H_IDLE; H.at = 0; H.atkCd = 0.4; H.iT = 0; H.flash = 0; H.dashT = 0; H.dashCd = 0;
+  H.face = 1; H.dir = 0; H.st = H_IDLE; H.at = 0; H.atkCd = 0.4; H.iT = 0; H.flash = 0; H.dashT = 0; H.dashCd = 0; H.lastDash = -9;
   H.buffDmgT = 0; H.buffCritT = 0; H.rushT = 0; H.magnetT = 0; H.absorbT = 0; H.charges = 0; H.evolved = false; H.guardT = 0;
   H.auras.length = 0; H.auraLv.fill(0); H.auraT.fill(0); H.cores.fill(0); H.counts.fill(0); H.swings = 0; H.starT = 0; H.skullT = 0;
   SLOT.spinning = false; SLOT.killC = 0; SLOT.pity = 0; SLOT.combo = 0; SLOT.resolveT = 0; SLOT.glow = 0; SLOT.lastLabel = '';
@@ -1210,7 +1220,8 @@ function resetRun() {
   musicSet(true, false);
   powerBump();
   tutStart();
-  aiReset(); tfReset(); tfQueueMeta();
+  aiReset(); tfReset(); tfQueueMeta(); G.hitN = 0;
+  keeperStart();                                  // R11: alone at first; the cage / the reunion
 }
 
 function rollSym() {
@@ -1266,7 +1277,8 @@ function spawnEnemy(t, x, y, vr) {
   e.prac = false; e.fateA = false; e.lastS = 0; e.tauntT = 0; e.bt = 0; e.enr = 0; e.dmg0 = e.dmg; e.stunT = 0; e.gob = false; e.gobT = 0;
   e.st = E_SPAWN; e.at = 0; e.cd = rnd(0.3, 1); e.struck = false; e.flash = 0; e.face = x < H.x ? 1 : -1;
   e.chest = 0; e.skip = 0;
-  e.slowT = 0; e.auraCd.fill(0); e.dashHit = -1; e.wob = Math.random() * 6.28; e.pulse = 2.2; e.ph = 1;
+  e.slowT = 0; e.auraCd.fill(0); e.dashHit = -1; e.icpt = false; e.bound = false; e.annc = false; e.cage = 0;   // R11 flags (pooled objects)
+  e.wob = Math.random() * 6.28; e.pulse = 2.2; e.ph = 1;
   e.tA = d.boss ? 5 : 0; e.tB = 0; e.hitHero = false; e.spark = 0;
   e.ab = t === T_ELITE_A ? [0, 2, 5][rndi(0, 2)] : t === T_ELITE_B ? [1, 3, 4][rndi(0, 2)] : rndi(0, 5);
   if (G.bonusT <= 0) walkFix(e);                  // R10-2: never inside a wall
@@ -1342,7 +1354,7 @@ function healHero(a, show) {
 }
 
 function hurtHero(dmg, src, fx_, fy_) {
-  if (H.st === H_DEAD || H.iT > 0 || H.dashT > 0 || H.guardT > 0 || G.state !== ST_RUN || tutHold() || G.bonusT > 0) return;
+  if (H.st === H_DEAD || H.iT > 0 || (H.dashT > 0 && H.dashInv !== false) || H.guardT > 0 || G.state !== ST_RUN || tutHold() || G.bonusT > 0) return;
   dmg = fin(dmg, 0);
   const orig = dmg;
   dmg *= mythicDmgTaken() * wardMul() * rrTaken() * gearTaken() * tensionMul(H.hp / H.mhp, G.wave);   // R10-3: multipliers first, then the shield
@@ -1352,7 +1364,7 @@ function hurtHero(dmg, src, fx_, fy_) {
     if (ab > 0) numS(H.x, H.y - 28, '-' + Math.round(ab), 'w');
   }
   G.lastHit = src && src.def ? (src.def.boss ? 'boss' : src.def.elite ? 'elite' : src.def.ranged ? 'ranged' : 'swarm') : (fx_ !== undefined ? 'ranged' : G.lastHit);
-  if (dmg > 0) { G.noHitT = 0; aiOnHurt(); }
+  if (dmg > 0) { G.noHitT = 0; aiOnHurt(); G.hitN = (G.hitN | 0) + 1; }
   H.hp -= dmg; H.iT = 0.6; H.flash = 0.08;
   { // 3px recoil away from the source
     const sx = src ? src.x : fx_, sy = src ? src.y : fy_;
@@ -1458,13 +1470,17 @@ function areaDamage(x, y, r, dmg, knock, melee) {
 }
 
 function tryDash(sx, sy) {
-  if (G.state !== ST_RUN || H.st === H_DEAD || H.dashCd > 0 || H.dashT > 0) return false;
+  // R11: no cooldown — every flick dashes, even mid-dash (it re-aims). What keeps it honest is the invulnerability:
+  // a lone dash gets DASH_IF; a dash within DASH_CHAIN s of the previous one only covers its own 0.18 s of travel.
+  if (G.state !== ST_RUN || H.st === H_DEAD) return false;
   let dx = H.mvx, dy = H.mvy;
   if (sx || sy) { dx = sx; dy = sy; }            // swipe direction
   if (!dx && !dy) { dx = H.face; dy = 0; }
   const l = Math.sqrt(dx * dx + dy * dy) || 1;
   H.dx = dx / l; H.dy = dy / l;
-  H.dashT = 0.18; H.dashCd = 1.4; H.iT = Math.max(H.iT, 0.3); G.dashId++;
+  const chain = G.time - (H.lastDash === undefined ? -9 : H.lastDash) < DASH_CHAIN;
+  H.lastDash = G.time; G.dashN = (G.dashN | 0) + 1;
+  H.dashT = 0.18; H.dashCd = 0; H.dashInv = !chain; if (!chain) H.iT = Math.max(H.iT, DASH_IF); G.dashId++;   // a chained dash moves but gives no cover
   if (Math.abs(H.dx) > 0.2) H.face = H.dx > 0 ? 1 : -1;
   sfx('dash');
   fx(H.def.fx, H.x + H.dx * 4, H.y - 7 + H.dy * 4, Math.atan2(H.dy, H.dx), 0.8, false, true);
@@ -1475,14 +1491,13 @@ function tryDash(sx, sy) {
 function updateHero(dt) {
   if (H.iT > 0) H.iT -= dt;
   if (H.flash > 0) H.flash -= dt;
-  if (H.dashCd > 0) { H.dashCd -= dt; if (H.dashCd <= 0) G.dashReadyT = 0.3; }
-  if (G.dashReadyT > 0) G.dashReadyT -= dt;
   if (H.buffDmgT > 0) H.buffDmgT -= dt;
   if (H.buffCritT > 0) H.buffCritT -= dt;
   if (H.rushT > 0) H.rushT -= dt;
   if (H.magnetT > 0) H.magnetT -= dt;
   if (H.absorbT > 0) H.absorbT -= dt;
   H.at += dt;
+  if (H.st === H_ATK) H.at += dt * (lightAs() - 1);   // R11: the keeper's light speeds the swing
   if (H.st === H_DEAD) return;
 
   // movement (8 directions, constant speed)
@@ -1535,7 +1550,7 @@ function updateHero(dt) {
   }
 
   // auto attack
-  if (H.atkCd > 0) H.atkCd -= dt;
+  if (H.atkCd > 0) H.atkCd -= dt * lightAs();
   if (H.st === H_ATK) {
     if (!H.struck && H.at >= 1 / 16) { H.struck = true; heroStrike(); }
     if (H.at >= animLen(HM[H.cls].attack)) { H.st = H.moving ? H_RUN : H_IDLE; H.at = 0; }
@@ -1551,6 +1566,7 @@ function updateHero(dt) {
         H.atkAng = Math.atan2((t.y - t.def.h * 0.4) - (H.y - 7), t.x - H.x);
         H.face = Math.cos(H.atkAng) >= 0 ? 1 : -1;
         H.atkCd = H.def.cd;
+        if (inLight()) FT.swIn++; else FT.swOut++;
       }
     }
   }
@@ -2203,6 +2219,7 @@ function update(dt) {
   gaugeAdd(GAUGE_TIME * dt);
   updateHero(dt);
   worldUpdate(dt);
+  keeperUpdate(dt, rdt);
   if (!(G.bonusT > 0)) updateEnemies(dt);
   updateMinions(dt);
   updateProjectiles(dt);
@@ -2936,7 +2953,7 @@ function trySpin(free) {
     SLOT.mom--;
     if (full) SLOT.gauge = 0;
   }
-  G.stats.spins++;
+  G.stats.spins++; G.spinAt = G.time;   // R11: the keeper's lantern burns on turned fate
   if (G.lastSpinT >= 0) G.stats.spinGap += G.ct - G.lastSpinT;
   G.lastSpinT = G.ct;
   if (!free && autoSpinOn() && (G.stats.gSpins | 0) >= 5) hint('auto');
@@ -3481,7 +3498,7 @@ function updateEvent(dt) {
 // practice enemies -> how to read the slot -> clear the practice enemies -> wave 1. Enemies do no damage meanwhile.
 const TUT_STEPS = [
   '화면을 드래그하면 그쪽으로 걸어갑니다. 움직여 보세요',
-  '손가락을 빠르게 튕기면 회피합니다. 한 번 해 보세요',
+  '손가락을 링 밖으로 빠르게 튕기면 회피합니다. 한 번 해 보세요',
   '게이지가 찼습니다! 아래 빛나는 [돌리기]를 누르세요',
   '연습 적을 모두 쓰러뜨리세요 · 게이지가 차면 또 돌리세요',
 ];
@@ -3767,6 +3784,7 @@ function aiUpdate(dt) {
   if (AI.buf.regen > 0 && H.st !== H_DEAD) H.hp = Math.min(H.mhp, H.hp + H.mhp * 0.03 * dt);
   for (let i = AI.pins.length - 1; i >= 0; i--) {
     const p = AI.pins[i], dx = p.x - H.x, dy = p.y - H.y;
+    if (p.keep) continue;                                  // R11: the rescue pin stays until the keeper is free
     p.t -= dt;
     if (dx * dx + dy * dy < 22 * 22) { AI.pins.splice(i, 1); AI.pinHit++; sfx('ding'); continue; }   // the hero reached it
     if (p.t <= 0) AI.pins.splice(i, 1);
@@ -3796,7 +3814,7 @@ function aiRead() {
   const SN = { 0: 'title', 1: 'run', 3: 'gameover', 4: 'evolve', 5: 'forge', 7: 'decide', 9: 'event' };
   return {
     v: 1, t: +G.time.toFixed(2), state: SN[G.state] || String(G.state), paused: !!G.paused,
-    hero: { hp: Math.round(H.hp), mhp: Math.round(H.mhp), hpPct: +(H.hp / H.mhp).toFixed(3), x: Math.round(hx), y: Math.round(hy), cls: H.cls, title: CLASSES[H.cls].title, invuln: H.iT > 0 || H.dashT > 0, dashReady: H.dashCd <= 0 },
+    hero: { hp: Math.round(H.hp), mhp: Math.round(H.mhp), hpPct: +(H.hp / H.mhp).toFixed(3), x: Math.round(hx), y: Math.round(hy), cls: H.cls, title: CLASSES[H.cls].title, invuln: H.iT > 0 || H.dashT > 0, dashReady: true },
     wave: G.wave, waves: WAVE_COUNT, depth: G.depth || 1,
     camera: { x: Math.round(CAM.x), y: Math.round(CAM.y), w: BVIEW.bw, h: BVIEW.bh },  // world coords, same space as hero.x/y
     build: { class: H.cls, blade: bladeT(), wake: wakeLv(), mythic: G.mythic >= 0 ? MYTHICS[G.mythic].id : null, cores: Array.from(H.cores), auras: Array.from(H.auraLv), reels: MS.reels.map(function (r) { return { sym: r.s, lv: r.l }; }), relics: Object.assign({}, MS.relics) },
@@ -3814,6 +3832,7 @@ function aiAct(c) {
   const k = c.cmd, run = G.state === ST_RUN && H.st !== H_DEAD;
   if (k === 'say') {
     const s = aiText(c.text, 24); if (!s) return aiLog(k, false, 'empty_text');
+    if (!COMP.on) return aiLog(k, false, 'no_companion');   // R11: no keeper yet, no lines
     const mood = AI_MOODS[c.mood] ? c.mood : 'calm';
     msgPush('bub', c.prio >= 1 && c.prio <= 3 ? c.prio | 0 : 1, { s: s, mood: mood });   // R10: chatter 1, reactions 2, rescue 3
     return aiLog(k, true);
@@ -3824,6 +3843,7 @@ function aiAct(c) {
     HINT.q.push(s); return aiLog(k, true);
   }
   if (!run) return aiLog(k, false, 'not_in_battle');
+  if ((k === 'joint' || k === 'rescue') && !COMP.on) return aiLog(k, false, 'no_companion');
   if (k === 'joint') {
     if (c.skillId !== 'lantern_strike') return aiLog(k, false, 'unknown_skill');
     if (COMP.tri < 3) return aiLog(k, false, 'not_ready');
@@ -3902,17 +3922,18 @@ function compUpdate(dt, rdt) {
   if (COMP.atkT <= 0) {
     let best = null, bd = 50 * 50;
     for (const e of ENEMIES) { if (!e.on || e.st === E_DIE || e.st === E_SPAWN) continue; const dx = e.x - COMP.x, dy = e.y - COMP.y, d = dx * dx + dy * dy; if (d < bd) { bd = d; best = e; } }
-    if (best) {
+    if (fightBolt()) { /* R11: the intercepted flanker first */ }
+    else if (best) {
       COMP.atkT = 0.8; COMP.beam.t = 0.12; COMP.beam.x = best.x; COMP.beam.y = best.y - best.def.h * 0.5;
       const dx = best.x - COMP.x, dy = best.y - COMP.y, l = Math.sqrt(dx * dx + dy * dy) || 1;
-      damageEnemy(best, H.def.dmg * heroDmgMult() * 0.6, false, dx / l * 30, dy / l * 30, false);
+      DSRC = 3; damageEnemy(best, H.def.dmg * heroDmgMult() * (keeperLit() ? KEEP_BOLT : 0.6), false, dx / l * 30, dy / l * 30, false); DSRC = 2;
     } else COMP.atkT = 0.25;
   }
   if (COMP.jointT > 0) {
     const t0 = COMP.jointT; COMP.jointT -= dt;
     if (t0 > 0.45 && COMP.jointT <= 0.45) { // the strike lands
       const r = 80, dmg = H.def.dmg * heroDmgMult() * 9 * SLOT_BLADE[bladeT()];
-      areaDamage(H.x, H.y - 6, r, dmg, 160, false);
+      DSRC = 3; areaDamage(H.x, H.y - 6, r, dmg, 160, false); DSRC = 2;
       ring(H.x, H.y - 6, 6, r, 0.5, C.YL, 0); ring(COMP.x, COMP.y - 10, 4, r * 0.8, 0.45, C.OR, 0);
       G.flashFull = true; flash(C.CR, 0.35); shake(0.8); sfx('nova'); G.hitstop = 0.06;
     }
@@ -3932,7 +3953,7 @@ function compRescue() {
   G.slowT = Math.max(G.slowT || 0, 0.8);
   ring(H.x, H.y - 8, 4, 50, 0.5, C.OR, 0); areaDamage(H.x, H.y - 6, 40, 0.01, 180, false);
   flash(C.OR, 0.3); sfx('fate');
-  aiAct({ cmd: 'say', text: '내가 지켜 줄게!', mood: 'worry', prio: 3 });
+  compSay('rescue', '내가 지켜 줄게!', 'worry', 3);
 }
 // game hooks
 function aiOnHurt() { COMP.noHit = Math.min(COMP.noHit, 0); if (COMP.noHit > 0) COMP.noHit = 0; }
@@ -3956,9 +3977,7 @@ const BRAIN_LINES = {
   survive: ['휴, 살았다!', 'joy'], jackpot: ['금화가 쏟아진다!', 'wow'], triple3: ['세 번 연속이야!', 'cheer'], nohit: ['한 대도 안 맞네!', 'joy'],
 };
 function brainSay(key) {
-  if (COMP.said[key] && G.time - COMP.said[key] < 12) return;
-  COMP.said[key] = G.time;
-  const L = BRAIN_LINES[key]; FateAI.act({ cmd: 'say', text: L[0], mood: L[1], prio: 2 });
+  const L = BRAIN_LINES[key]; compSay('ev_' + key, L[0], L[1], 2);
 }
 function brainInit() {
   FateAI.on('lowhp', function () { if (BRAIN.on) FateAI.act({ cmd: 'rescue' }); });   // event-driven so a killing blow is caught
@@ -3970,19 +3989,14 @@ function brainInit() {
   FateAI.on('nohit', function () { brainSay('nohit'); });
 }
 function brainUpdate(dt) {
-  if (!BRAIN.on || G.state !== ST_RUN) return;
+  if (!BRAIN.on || G.state !== ST_RUN || !COMP.on) return;
+  keeperLines(dt);                                       // R11: situational lines (replaces the fixed discovery lines)
   BRAIN.t -= dt; if (BRAIN.pinT > 0) BRAIN.pinT -= dt; if (BRAIN.discT > 0) BRAIN.discT -= dt;
   if (BRAIN.t > 0) return;
   BRAIN.t = 0.5;
   const s = FateAI.read();
   if (s.hero.hpPct <= 0.2 && s.companion.rescueReady) FateAI.act({ cmd: 'rescue' });
   if (s.companion.jointReady && (s.enemyCount >= 4 || s.boss)) FateAI.act({ cmd: 'joint', skillId: 'lantern_strike' });
-  // R9-2 discovery: an unused, undiscovered object within 200 of the keeper -> pin it + a line (one per 3 s)
-  if (BRAIN.discT <= 0 && !TUT.on) {
-    let best = null, bd = 1e9;
-    for (const o of s.objects) { if (!o.name || o.used || o.found) continue; const d = Math.hypot(o.x - s.companion.x, o.y - s.companion.y); if (d <= 200 && d < bd) { bd = d; best = o; } }
-    if (best) { FateAI.act({ cmd: 'pin', x: best.x, y: best.y, label: OBJ_PIN[best.kind] }); FateAI.act({ cmd: 'say', text: OBJ_LINE[best.kind], mood: 'cheer' }); BRAIN.discT = 3; }
-  }
   if (BRAIN.pinT <= 0) { // discovery pin: a rare+ spoil the hero has walked away from
     const o = s.objects.find(function (o) { return !o.name && o.grade >= 2 && o.dist > 45; });
     if (o && !s.pins.some(function (p) { return p.x === o.x && p.y === o.y; })) { FateAI.act({ cmd: 'pin', x: o.x, y: o.y, label: GRADES[o.grade].n + ' 전리품' }); BRAIN.pinT = 6; }
@@ -4019,10 +4033,9 @@ function drawComp() {
    Enemies spawn inside the hero's current room. The bonus room (secret portal) is a walled room off the route.
    ================================================================ */
 const OBJ = [];
-const OBJ_NAME = { altar: '피의 제단', stele: '고대 비석', chest: '봉인된 보물상자', smith: '떠돌이 대장장이', torch: '횃불', fountain: '버프 샘', portal: '비밀 포탈' };
-const OBJ_PIN = { altar: '피의 제단', stele: '고대 비석', chest: '보물상자', smith: '대장장이', torch: '횃불 퍼즐', fountain: '버프 샘', portal: '비밀 포탈' };
-const OBJ_LINE = { altar: '저기 제단이 있어!', stele: '비석이 보여!', chest: '보물상자 발견!', smith: '대장장이가 있네!', torch: '횃불을 밝혀 봐!', fountain: '샘을 찾았어!', portal: '포탈이 열렸어!' };
-const OBJ_CSS = { altar: '#ff6b6b', stele: '#a68cff', chest: '#ffd166', smith: '#ff8a5b', torch: '#ffb347', fountain: '#4aa8ff', portal: '#8ee6ff' };
+const OBJ_NAME = { altar: '피의 제단', stele: '고대 비석', chest: '봉인된 보물상자', smith: '떠돌이 대장장이', torch: '횃불', fountain: '버프 샘', portal: '비밀 포탈', cage: '갇힌 등불지기' };
+const OBJ_PIN = { altar: '피의 제단', stele: '고대 비석', chest: '보물상자', smith: '대장장이', torch: '횃불 퍼즐', fountain: '버프 샘', portal: '비밀 포탈', cage: '갇힌 등불지기' };
+const OBJ_CSS = { altar: '#ff6b6b', stele: '#a68cff', chest: '#ffd166', smith: '#ff8a5b', torch: '#ffb347', fountain: '#4aa8ff', portal: '#8ee6ff', cage: '#8ee6ff' };
 // the walled bonus room (feet rect) and its walls: set per run, bottom-left, off the route
 const BR = { x0: 22, y0: 0, x1: 142, y1: 0 }, BRW = { x0: 12, y0: 0, x1: 152, y1: 0 };
 // run-only relics sold by the wandering smith (ore 50, pick 1 of 3, auto after 5 s)
@@ -4034,10 +4047,14 @@ const RRELICS = [
   { id: 'plate', n: '두꺼운 갑옷', d: '받는 피해 -15%' },
 ];
 const SMITH_COST = 50;
+// R11: the ore you can spend in a run = the bank + what this run already picked up (run ore is always banked at the
+// end, so it is yours already). The battle HUD shows this number; the smith spends run ore first.
+function oreHave() { return (MS.ore | 0) + (G.oreRun | 0); }
+function orePay(n) { const r = Math.min(G.oreRun | 0, n); G.oreRun -= r; MS.ore -= n - r; }
 function rrDmg() { return G.rr && G.rr.ember ? 1.2 : 1; }
 function rrSpd() { return G.rr && G.rr.gale ? 1.15 : 1; }
 function rrSlot() { return G.rr && G.rr.coin ? 1.15 : 1; }
-function cursed() { return !!(G.curseW && G.wave <= G.curseW); }
+function cursed() { return !!(G.curseW && G.wave <= G.curseW) && !(FT.cleanT > 0 && COMP.on); }   // R11: the keeper lifts it for a while
 function rrTaken() { return (G.rr && G.rr.plate ? 0.85 : 1) * (cursed() ? 1.25 : 1); }
 
 const WD = { built: false, cv: null, torch: { t: 0, cd: 0, lit: 0 }, near: null, nearKey: '', id: 1, props: [], braz: [], amb: null, roll: -1, torchRes: '' };
@@ -4056,7 +4073,7 @@ const ZONE_KEYS = ['ruin', 'vault', 'shrine', 'spring', 'nest'];
 // wave -> tier (0 camp, odd = fork, 2/4/6 = zone room, 7 = the tyrant's room); TIER_END: that wave opens the path
 const TIER_OF = [0, 0, 0, 1, 2, 2, 3, 4, 4, 5, 6, 6, 7];
 const TIER_END = [0, 0, 1, 1, 0, 1, 1, 0, 1, 1, 0, 1, 0];
-let ROOM_HEAL = 0.2;
+let ROOM_HEAL = 0.13;   // R11: the keeper fights now (about 9% of the damage, intercepts, light) -> rooms heal less
 const RT = { rooms: [], cors: [], walk: [], act: {}, node: 0, cur: 0, from: -1, pick: -1, start: { x: 300, y: 300 } };
 function shuf(a) { for (let i = a.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; const t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
 function rmk(kind, tier, x0, y0, w, h, extra) {
@@ -4168,7 +4185,8 @@ function routeEnd(w) {
   if (r.zone === 'nest') { dropLoot(H.x, H.y - 10, rndi(2, 3), 'chest'); }
   healHero(H.mhp * ROOM_HEAL, true);              // a cleared room = a short rest
   const fork = r.kind === 'fork', gate = r.tier === 6;
-  banner(w + ' 웨이브 클리어', 'g', r.zone === 'nest' ? '둥지 보상 · 등급 상자 · 체력 20% 회복' : fork ? '체력 20% 회복 · 두 문 중 하나를 고르세요' : gate ? '체력 20% 회복 · 폭군의 문이 열렸습니다' : '체력 20% 회복 · 길이 열렸습니다', 'w', 1.8, 'icon_star', 3);
+  const hl = '체력 ' + Math.round(ROOM_HEAL * 100) + '% 회복';
+  banner(w + ' 웨이브 클리어', 'g', r.zone === 'nest' ? '둥지 보상 · 등급 상자 · ' + hl : fork ? hl + ' · 두 문 중 하나를 고르세요' : gate ? hl + ' · 폭군의 문이 열렸습니다' : hl + ' · 길이 열렸습니다', 'w', 1.8, 'icon_star', 3);
   explain(fork ? 'fork' : 'path');
   partyScout(r);                                  // R10-3: the keeper flies ahead and reports
   return true;
@@ -4241,6 +4259,7 @@ function objPlace() {
   OBJ.length = 0; WD.id = 1;
   for (const r of RT.rooms) {
     if (r.kind === 'camp') objIn('smith', r, 0.5, 0.18, { opts: pick3() });
+    else if (r.kind === 'fork' && r.tier === 1) objIn('cage', r, 0.5, 0.32);   // R11: the keeper waits here (removed when not needed)
     else if (r.zone === 'ruin') { objIn('torch', r, 0.12, 0.2); objIn('torch', r, 0.88, 0.32); objIn('torch', r, 0.5, 0.85); objIn('stele', r, 0.1, 0.9); }
     else if (r.zone === 'vault') { objIn('chest', r, 0.25, 0.35); objIn('chest', r, 0.75, 0.6); }
     else if (r.zone === 'shrine') { objIn('altar', r, 0.5, 0.3); objIn('stele', r, 0.18, 0.78); }
@@ -4311,11 +4330,17 @@ function worldUpdate(dt) {
         if (n === 0) chestOpen(o);
       }
     } else if (o.k === 'smith' && nearObj(o, 26)) {
-      const can = MS.ore >= SMITH_COST;
-      if (can) o.t += dt; else o.t = 0;
-      const b = o.opts.map(function (id, i) { const r = RRELICS.find(function (x) { return x.id === id; }); return ['smith', i, r.n + ' · ' + r.d]; });
-      WD.near = { key: 'smith' + o.id + (can ? Math.ceil(5 - o.t) : 'x'), s: '떠돌이 대장장이 · 광석 ' + SMITH_COST + ' · 런 한정 유물 ' + (can ? '· ' + Math.max(1, Math.ceil(5 - o.t)) + '초 뒤 자동' : '· 광석이 부족합니다 (보유 ' + (MS.ore | 0) + ')'), b: b, smith: true };
-      if (can && o.t >= 5) smithBuy(o, 0);
+      const have = oreHave(), can = have >= SMITH_COST;
+      if (can) {
+        o.t += dt;
+        const b = o.opts.map(function (id, i) { const r = RRELICS.find(function (x) { return x.id === id; }); return ['smith', i, r.n + ' · ' + r.d]; });
+        WD.near = { key: 'smith' + o.id + Math.ceil(5 - o.t) + '_' + have, s: '떠돌이 대장장이 · 광석 ' + SMITH_COST + ' · 런 한정 유물 · ' + Math.max(1, Math.ceil(5 - o.t)) + '초 뒤 자동', b: b, smith: true };
+        if (o.t >= 5) smithBuy(o, 0);
+      } else {
+        // R11: not enough ore -> no buttons, nothing to tap; one line with the real numbers, the shortfall in colour
+        o.t = 0;
+        WD.near = { key: 'smithx' + o.id + '_' + have, s: '광석 ' + SMITH_COST + ' 필요 · 현재 ' + have + ' 보유 · ', short: (SMITH_COST - have) + ' 부족', smith: true, poor: true };
+      }
     } else if (o.k === 'smith') o.t = 0;
     else if (o.k === 'torch' && T.cd <= 0 && !o.used && nearObj(o, 16)) torchLight(o);
     else if (o.k === 'torch' && T.cd <= 0 && !o.used && T.lit === 0 && nearObj(o, 40)) WD.near = { key: 'tq' + o.id, s: '횃불 퍼즐 · 3개를 20초 안에 · 포탈 50% · 매복 30% · 저주+유물 20%' };
@@ -4363,12 +4388,13 @@ function steleRead(o) {
   const s = 15 + 5 * G.wave; addSouls(s); MS.frag = (MS.frag | 0) + 1; saveMeta();
   toast('비석 해독 · 영혼 +' + s + ' · 도감 조각 +1', 'p', 'icon_gem', 4);
   ring(o.x, o.y - 10, 4, 34, 0.45, C.V2, 0); sfx('rare');
-  FateAI.act({ cmd: 'say', text: '옛 글씨를 읽었어!', mood: 'wow', prio: 2 });
+  compSay('stele', '옛 글씨를 읽었어!', 'wow', 2);
 }
 function chestUnseal(o) {
   o.st = 1;
   for (let i = 0; i < 3; i++) { const a = i / 3 * 6.283 + 0.5, e = spawnEnemy(2, o.x + Math.cos(a) * 26, o.y + Math.sin(a) * 20, i === 0 ? 1 : 0); if (e) e.chest = o.id; }
   banner('봉인 해제', 'y', '수호자 3기를 물리치면 열립니다', 'w', 1.6, 'icon_kills', 4);
+  keeperBind(o);
   sfx('boss'); shake(0.3);
 }
 function chestOpen(o) {
@@ -4380,9 +4406,9 @@ function chestOpen(o) {
 }
 function smithBuy(o, i) {
   if (!o || o.used || G.state !== ST_RUN) return false;
-  if (MS.ore < SMITH_COST) { toast('광석이 부족합니다 · ' + SMITH_COST + ' 필요', 'd', undefined, 4); return false; }
+  if (oreHave() < SMITH_COST) return false;
   const r = RRELICS.find(function (x) { return x.id === o.opts[i | 0]; }); if (!r) return false;
-  MS.ore -= SMITH_COST; saveMeta();
+  orePay(SMITH_COST); saveMeta();
   G.rr[r.id] = 1; o.used = true;
   banner(r.n, 'y', '이번 판 유물 · ' + r.d, 'w', 1.8, 'icon_mom', 4); sfx('buy'); powerBump();
   for (let k = 0; k < 10; k++) particle(o.x + rnd(-4, 4), o.y - 10, rnd(-50, 50), rnd(-80, -30), 160, 0.5, k & 1 ? C.OR : C.YL, 1);
@@ -4576,6 +4602,8 @@ function drawObjects() {
       if (o.used) continue;
       for (let k = 0; k < 3; k++) ringP(o.x, o.y - 8, 6 + k * 3 + Math.sin(t * 4 + k) * 1.5, k & 1 ? C.V2 : C.B3, 1, t * (60 + k * 30), true);
       rectP(x - 1, y - 9, 2, 2, C.CR);
+    } else if (o.k === 'cage') {
+      drawCage(o, x, y, t);
     } else if (o.k === 'fountain') {
       rectP(x - 9, y - 4, 18, 5, C.P2); rectP(x - 8, y - 5, 16, 1, C.P3); rectP(x - 7, y - 4, 14, 3, o.used ? C.D3 : (fl ? C.B2 : C.B3));
       if (!o.used) { rectP(x - 1, y - 10, 2, 6, C.B3); rectP(x - 1, y - 12 - fl, 2, 2, C.B4 || C.CR); }
@@ -4787,14 +4815,16 @@ function compTaunt(e) {
   PARTY.tauntE = e; PARTY.tauntT = 4; PARTY.tauntCd = 16; PARTY.taunts++;
   e.tauntT = 4;
   ring(e.x, e.y - e.def.h * 0.6, 4, 26, 0.4, C.R3, 0); sfx('nova');
-  FateAI.act({ cmd: 'say', text: '정예는 내가 끌게! 그동안 때려!', mood: 'worry', prio: 2 });
+  compSay('taunt', '정예는 내가 끌게! 그동안 때려!', 'worry', 2);
   aiLogPush('taunt');
 }
 // where the keeper stands: next to the taunted elite, at the scouted door, or behind the hero
 function compTarget(o) {
   if (PARTY.scoutT > 0) { o.x = PARTY.scoutX; o.y = PARTY.scoutY; return; }
+  if (FT.torchO) { fightTarget(o); return; }               // R11: lighting a torch
   const e = PARTY.tauntE;
   if (PARTY.tauntT > 0 && e && e.on) { o.x = e.x + (e.x < H.x ? -16 : 16); o.y = e.y - 2; return; }
+  if (fightTarget(o)) return;                              // R11: between the hero and a flanker
   o.x = H.x - H.face * 15; o.y = H.y - 3;
 }
 function aiLogPush(k) { AI.log.push({ t: +G.time.toFixed(1), k: 'party:' + k, ok: true }); if (AI.log.length > 60) AI.log.shift(); }
@@ -4847,7 +4877,7 @@ function partyScout(from) {
   const c0 = RT.cors[from.exits.find(function (id) { return !RT.cors[id].shut; })];
   PARTY.scoutT = 2.2; PARTY.scoutX = c0.cx; PARTY.scoutY = from.wy0 + 6; PARTY.scouts++;
   PARTY.scoutMsg = '정찰: ' + lines.join(' · ');
-  FateAI.act({ cmd: 'say', text: PARTY.scoutMsg, mood: 'cheer', prio: 3 });
+  compSay('scout' + from.id, PARTY.scoutMsg, 'cheer', 3);
   aiLogPush('scout');
 }
 function partyTick(dt) { if (PARTY.scoutT > 0) PARTY.scoutT -= dt; }
@@ -4981,6 +5011,341 @@ function drawParty() {
     rectP(mx - 1, my - 6, 3, 5, C.R3); rectP(mx - 1, my + 1, 3, 2, C.R3); rectP(mx - 2, my - 7, 5, 1, C.K);
   }
   if (PARTY.scoutT > 0 && Math.random() < 0.5) particle(COMP.x + rnd(-3, 3), COMP.y - 8 + rnd(-3, 3), 0, 6, 0, 0.5, C.YL, 1);
+}
+
+/* ================================================================
+   R11: the lantern keeper (등불지기) is earned, reads the room, and fights.
+   1) 해금: every run starts with the hero alone (no lines, taunts, questions or scouting). On a new save the keeper
+      sits in a cage in the fork room (the 2nd room, waves 2-3): two guardians wake when the hero comes close; pick the
+      lock (stand on the cage 2 s) or beat the guardians -> a short join scene (light, a line, the name) and it joins.
+      Once rescued the bond is saved (MS.keeper): later runs still start alone, and the keeper catches up in the camp a
+      few seconds in ("재회") — so the first room never feels like it was always there, and the rescue is never repeated.
+   2) 상황 대사: one line at a time, read from real state (ore vs the smith's price, HP, foes around, elites and where,
+      what each object does right now, open doors, torches, curse). The same line at most once per 12 s, never the same
+      line twice in a row, and a line that calls for going somewhere only when that thing can be used.
+   3) 전투: intercepts foes on the hero's flank / back (moves between, real damage, knockback + slow), cuts an elite's
+      heavy blow on the hero (taunt + knockback), plants a light zone (attack speed + crit inside), lifts the curse for a
+      while, lights one torch of the puzzle, binds one chest guardian, and pins the fountain / an affordable smith.
+   ================================================================ */
+const KEEP = { hintTxt: '', st: 'alone', testJoin: false, testOff: false, cage: null, reunT: 0, sceneT: 0, joinW: 0, joinT: -1, how: '', hintDone: false, noIcpt: false };
+const KEEP_LIGHT = { as: 1.5, crit: 0.15, r: 30, life: 6, every: 13 };
+function keeperStart() {
+  KEEP.st = 'alone'; KEEP.cage = null; KEEP.reunT = 0; KEEP.sceneT = 0; KEEP.joinW = 0; KEEP.joinT = -1; KEEP.how = ''; KEEP.hintDone = false; KEEP.hintTxt = '';
+  COMP.on = false;
+  sayReset(); fightReset();
+  const cage = OBJ.find(function (o) { return o.k === 'cage'; });
+  if (KEEP.testJoin) {                                  // tests that are about something else start with the keeper at hand
+    if (cage) OBJ.splice(OBJ.indexOf(cage), 1);
+    keeperJoin(true, 'test');
+    return;
+  }
+  if (MS.keeper) { if (cage) OBJ.splice(OBJ.indexOf(cage), 1); KEEP.reunT = 3.5; return; }
+  KEEP.cage = cage || null;
+}
+// R11 balance: the lantern burns on fate. If no spin was made for KEEP_DIM s the keeper only throws its old weak bolt
+// (no intercepts, no light zone) — an idle player is not carried through the camp by the keeper.
+const KEEP_DIM = 20;
+function keeperLit() { return G.time - (G.spinAt || 0) < KEEP_DIM; }
+function keeperJoin(instant, how, x, y) {
+  if (KEEP.st === 'joined') return false;
+  KEEP.st = 'joined'; KEEP.how = how; KEEP.joinW = G.wave; KEEP.joinT = G.time;
+  COMP.on = true;
+  COMP.x = x !== undefined ? x : H.x - 14; COMP.y = y !== undefined ? y : H.y - 2;
+  COMP.atkT = 1; COMP.bub.t = 0;
+  PARTY.tauntCd = Math.max(PARTY.tauntCd, 6); ASK.cd = Math.max(ASK.cd, 14);
+  if (how !== 'test' && !MS.keeper) { MS.keeper = 1; saveMeta(); }
+  if (instant) return true;
+  KEEP.sceneT = 1.8;
+  G.slowT = Math.max(G.slowT || 0, 0.6);
+  flash(C.YL, 0.3); sfx('legend');
+  for (let k = 0; k < 3; k++) ring(COMP.x, COMP.y - 8, 4 + k * 3, 46 + k * 14, 0.6 + k * 0.15, k & 1 ? C.OR : C.YL, 0);
+  burst(COMP.x, COMP.y - 10, 22, [C.YL, C.OR, C.CR], 70, 0.7);
+  banner('등불지기 합류', 'y', how === 'reunion' ? '다시 만난 등불지기가 함께 갑니다' : '갇혀 있던 등불지기가 동료가 되었습니다', 'w', 1.8, 'icon_star', 3);
+  compSay('join', how === 'reunion' ? '또 만났네! 오늘도 길을 밝혀 줄게' : '고마워! 이제부터 내가 길을 밝힐게', 'joy', 3);
+  return true;
+}
+// the cage (new save) / the reunion (bonded save)
+function keeperUpdate(dt, rdt) {
+  if (rdt === undefined) rdt = dt;
+  if (KEEP.sceneT > 0) KEEP.sceneT -= dt;
+  if (G.state !== ST_RUN || H.st === H_DEAD) return;
+  if (KEEP.st === 'joined') { fightUpdate(dt); return; }
+  if (KEEP.reunT > 0) {
+    const camp = RT.rooms[0];
+    if (!TUT.on && camp && RT.cur === camp.id && G.bonusT <= 0) { KEEP.reunT -= dt; if (KEEP.reunT <= 0) keeperJoin(false, 'reunion', camp.cx, camp.wy1 - 6); }
+    return;
+  }
+  const o = KEEP.cage; if (!o || o.used) return;
+  // first run: when the camp opens, a pin on the cage and one guiding line (the keeper is not here to say it)
+  if (!KEEP.hintDone && G.travel && RT.from === 0 && RT.rooms[o.room]) {
+    KEEP.hintDone = true;
+    AI.pins.push({ x: o.x, y: o.y, label: '갇힌 등불지기', t: 1e9, id: -1, keep: true });
+    if (!MS.keeperHint) { MS.keeperHint = 1; saveMeta(); KEEP.hintTxt = '갈림길 방에 등불지기가 갇혀 있다 · 핀 쪽으로 가서 구해 주세요'; HINT.q.push(KEEP.hintTxt); }
+  }
+  if (RT.cur !== o.room) { o.t = Math.max(0, o.t - dt); return; }
+  const dx = o.x - H.x, dy = o.y - H.y, d = Math.sqrt(dx * dx + dy * dy);
+  if (o.st === 0 && d < 90) {
+    o.st = 1;
+    for (let i = 0; i < 2; i++) { const a = i * 3.1416 + 0.3, e = spawnEnemy(2, o.x + Math.cos(a) * 26, o.y + Math.sin(a) * 18, i === 0 ? 1 : 0); if (e) e.cage = o.id; }
+    banner('갇힌 등불지기', 'c', '자물쇠를 2초 풀거나 수호자 2기를 물리치세요', 'w', 1.6, 'icon_star', 3);
+    sfx('boss'); shake(0.25);
+  }
+  let left = 0; if (o.st === 1) for (const e of ENEMIES) if (e.on && e.cage === o.id && e.st !== E_DIE) left++;
+  if (d < 22) {
+    o.t += rdt;                                   // real seconds: slow-motion never stretches the lock
+    if (!WD.near) WD.near = { key: 'cage' + o.id + '_' + Math.ceil((2 - o.t) * 10), s: '갇힌 등불지기 · 자물쇠 푸는 중 ' + Math.max(0, 2 - o.t).toFixed(1) + '초' };
+    if (o.t >= 2) return keeperFree(o, 'lock');
+  } else {
+    o.t = Math.max(0, o.t - rdt * 0.5);             // a bump off the cage does not throw the progress away
+    if (!WD.near && d < 70) WD.near = { key: 'cagef' + o.id + '_' + left, s: '갇힌 등불지기 · 우리 위에 2초 서 있거나 수호자 ' + left + '기를 물리치세요' };
+  }
+  if (o.st === 1 && left === 0) keeperFree(o, 'guards');
+}
+function keeperFree(o, how) {
+  o.used = true; o.st = 2; o.res = how;
+  for (let i = AI.pins.length - 1; i >= 0; i--) if (AI.pins[i].keep) AI.pins.splice(i, 1);
+  keeperJoin(false, 'rescue', o.x, o.y + 4);
+  return true;
+}
+function drawCage(o, x, y, t) {
+  const fl = ((t * 6) | 0) & 1;
+  if (!o.used) {
+    // the keeper inside, lantern dim
+    rectP(x - 3, y - 12, 7, 10, C.V1); rectP(x - 3, y - 14, 7, 3, C.V2); rectP(x - 2, y - 11, 5, 3, C.K); rectP(x, y - 10, 2, 1, C.YL);
+    rectP(x + 5, y - 9, 2, 3, fl ? C.OR : C.BR2);
+    for (let k = -7; k <= 7; k += 3) rectP(x + k, y - 20, 1, 20, C.SV);
+    rectP(x - 8, y - 21, 17, 2, C.SV); rectP(x - 8, y - 1, 17, 2, C.D3);
+    if (o.t > 0) { const n = Math.round(o.t / 2 * 24); for (let i = 0; i < n; i++) { const a = -Math.PI / 2 + i / 24 * 6.283; rectP(x + Math.cos(a) * 13, y - 10 + Math.sin(a) * 13, 1, 1, C.YL); } }
+    // the rescue pin, always over the cage
+    const py = y - 30 - Math.round(Math.abs(Math.sin(t * 4)) * 3);
+    rectP(x - 3, py - 6, 7, 6, C.B3); rectP(x - 2, py - 5, 5, 4, C.CR); rectP(x - 1, py, 3, 2, C.B3); rectP(x, py + 2, 1, 2, C.B3);
+  } else {
+    rectP(x - 8, y - 1, 17, 2, C.D3); for (let k = -7; k <= 7; k += 3) rectP(x + k, y - 4 - (k & 2), 1, 3 + (k & 2), C.SV);
+  }
+}
+
+/* ---------------- 2) situational lines ---------------- */
+const SAY = { k: {}, tx: {}, lastK: '', lastTx: '', log: [], gap: 0, t: 0 };
+function sayReset() { SAY.k = {}; SAY.tx = {}; SAY.lastK = ''; SAY.lastTx = ''; SAY.log.length = 0; SAY.gap = 2; SAY.t = 0; }
+// every keeper line goes through here: the same line (by key or by text) at most once per 12 s, never twice in a row
+function compSay(key, text, mood, prio) {
+  if (!COMP.on) return false;
+  const now = G.time, s = aiText(text, 24);
+  if (!s || key === SAY.lastK || s === SAY.lastTx) return false;
+  // chatter (prio 1) only into a quiet channel, so it never crowds out a reaction (prio 2+) in the 3-per-10 s budget
+  if ((prio || 1) <= 1 && (msgBusy() || MSG.q.length || MSG.hist.length >= 2)) return false;
+  if (SAY.k[key] !== undefined && now - SAY.k[key] < 12) return false;
+  if (SAY.tx[s] !== undefined && now - SAY.tx[s] < 12) return false;
+  const r = aiAct({ cmd: 'say', text: s, mood: mood || 'calm', prio: prio || 1 });
+  if (!r.ok) return false;
+  SAY.k[key] = now; SAY.tx[s] = now; SAY.lastK = key; SAY.lastTx = s; SAY.gap = 3;
+  SAY.log.push({ t: +now.toFixed(1), k: key, s: s }); if (SAY.log.length > 80) SAY.log.shift();
+  return true;
+}
+function dirWord(dx, dy) { return Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? '왼쪽' : '오른쪽') : (dy < 0 ? '위쪽' : '아래쪽'); }
+function objActive(o) { return o.room < 0 || !!RT.act[o.room]; }
+function sayFree() { return !MSG.cur && !MSG.q.length && !ASK.cur && !EXPL.cur && !TUT.on && !G.gearCard && SAY.gap <= 0; }
+// the facts right now -> at most one line (highest first). Every branch says only what is true at this moment.
+function keeperLines(dt) {
+  if (SAY.gap > 0) SAY.gap -= dt;
+  SAY.t -= dt; if (SAY.t > 0) return; SAY.t = 0.5;
+  if (!COMP.on || G.state !== ST_RUN || H.st === H_DEAD || KEEP.sceneT > 0 || !sayFree()) return;
+  // walking to the next room: the room's own banner comes at the door, so the keeper only explains a fork it stands at
+  if (G.travel) {
+    const f = RT.rooms[RT.from];
+    if (f && f.kind === 'fork' && RT.pick < 0 && RT.cur === f.id) compSay('fork' + f.id, '문 두 개야, 한쪽을 지나면 다른 쪽은 닫혀', 'calm', 1);
+    return;
+  }
+  const hp = H.hp / H.mhp, pct = Math.round(hp * 100), have = oreHave();
+  let foes = 0, q = [0, 0, 0, 0], elite = null;
+  for (const e of ENEMIES) {
+    if (!e.on || e.st === E_DIE || e.st === E_SPAWN) continue;
+    const dx = e.x - H.x, dy = e.y - H.y, d2 = dx * dx + dy * dy;
+    if (d2 < 48 * 48) { foes++; q[(dx < 0 ? 0 : 1) + (dy < 0 ? 0 : 2)] = 1; }
+    if (e.def.elite && !e.annc && d2 < 160 * 160) elite = e;
+  }
+  const quads = q[0] + q[1] + q[2] + q[3];
+  // HP low: the fountain if one is usable nearby, else a plain warning
+  if (hp < 0.35) {
+    const f = OBJ.find(function (o) { return o.k === 'fountain' && !o.used && objActive(o) && nearObj(o, 260); });
+    if (f) { if (compSay('hpf', '체력 ' + pct + '%야, 샘 쪽으로 붙자', 'worry', 2)) aiAct({ cmd: 'pin', x: f.x, y: f.y, label: '버프 샘' }); return; }
+    if (foes >= 2 && compSay('hp', '체력 ' + pct + '%야, 한 대도 아껴', 'worry', 2)) return;
+  }
+  // surrounded: the keeper really pulls the closest three
+  if (foes >= 4 && quads >= 3 && FT.mobCd <= 0) { if (compSay('mob', '사방에서 몰렸어, 내가 끌게', 'worry', 2)) fightMobTaunt(); return; }
+  if (elite) { elite.annc = true; if (compSay('elite', '정예다, ' + dirWord(elite.x - H.x, elite.y - H.y) + '!', 'worry', 2)) return; }
+  // objects near the hero, each said once, only what it does right now
+  for (const o of OBJ) {
+    if (o.talked || !objActive(o) || !nearObj(o, 200)) continue;
+    if (o.k === 'smith' && !o.used) {
+      if (have < SMITH_COST) { if (compSay('smithx', '광석 ' + (SMITH_COST - have) + '개 모자라서 대장장이는 아직 못 써', 'calm', 1)) { o.talked = true; return; } }
+      else if (compSay('smith', '광석 ' + have + ' 있으니 대장장이한테 가자', 'cheer', 1)) { o.talked = true; aiAct({ cmd: 'pin', x: o.x, y: o.y, label: '대장장이' }); return; }
+      continue;
+    }
+    if (o.used || o.k === 'cage') continue;
+    let s = '', k = 'o_' + o.k;
+    if (o.k === 'altar') s = '피의 제단이야, 성공 확률 70%';
+    else if (o.k === 'stele') s = '비석 앞에 2초 서 있으면 읽혀';
+    else if (o.k === 'chest' && o.st === 0) s = '봉인 상자야, 건드리면 수호자 3기';
+    else if (o.k === 'fountain') { s = hp < 0.7 ? '샘을 쓰면 체력 30% 회복돼' : '샘은 지금 쓰면 공격 +25%야'; k += hp < 0.7 ? 'h' : 'a'; }
+    else if (o.k === 'torch' && WD.torch.cd <= 0 && WD.torch.lit === 0) s = '횃불 3개를 20초 안에 밝혀야 해';
+    else if (o.k === 'portal') s = '포탈이 열렸어, 들어가자';
+    if (s && compSay(k, s, 'cheer', 1)) { o.talked = true; o.found = true; aiAct({ cmd: 'pin', x: o.x, y: o.y, label: OBJ_PIN[o.k] }); return; }
+  }
+  const T = WD.torch;
+  if (T.t > 0 && T.t < 9 && T.lit < 3 && compSay('torcht', '횃불 ' + (3 - T.lit) + '개 남았어, ' + Math.ceil(T.t) + '초!', 'worry', 1)) return;
+  if (cursed() && !(FT.cleanT > 0) && compSay('curse', '저주 중이야, 받는 피해가 25% 늘었어', 'worry', 1)) return;
+}
+
+/* ---------------- 3) the keeper fights ---------------- */
+const FT = { icpt: 0, icptE: null, icptT: 0, icptCd: 0, intr: 0, intrCd: 0, zone: null, zoneCd: 6, zones: 0, cleanT: 0, cleanCd: 0, cleans: 0, torchO: null, torchDone: false, torchLit: 0, binds: 0, mobCd: 0, mobs: 0, swIn: 0, swOut: 0, tIn: 0, tOut: 0 };
+function fightReset() {
+  FT.icpt = 0; FT.icptE = null; FT.icptT = 0; FT.icptCd = 0; FT.intr = 0; FT.intrCd = 0; FT.zone = null; FT.zoneCd = 6; FT.zones = 0;
+  FT.cleanT = 0; FT.cleanCd = 0; FT.cleans = 0; FT.torchO = null; FT.torchDone = false; FT.torchLit = 0; FT.binds = 0; FT.mobCd = 0; FT.mobs = 0;
+  FT.swIn = 0; FT.swOut = 0; FT.tIn = 0; FT.tOut = 0;
+}
+function liveFoe(e) { return e && e.on && e.st !== E_DIE && e.st !== E_SPAWN; }
+// a foe on the hero's flank or back: within 56 of the hero, at least 70 degrees off where the hero faces
+function flanker() {
+  let fx = H.mvx, fy = H.mvy; if (!fx && !fy) { fx = H.face; fy = 0; }
+  const fl = Math.sqrt(fx * fx + fy * fy) || 1; fx /= fl; fy /= fl;
+  let best = null, bd = 56 * 56;
+  for (const e of ENEMIES) {
+    if (!liveFoe(e) || e.def.boss || e.stunT > 0 || (e.tauntT > 0.3 && e !== FT.icptE)) continue;   // already pulled off the hero
+    const dx = e.x - H.x, dy = e.y - H.y, d2 = dx * dx + dy * dy;
+    if (d2 >= bd) continue;
+    const d = Math.sqrt(d2) || 1;
+    if ((dx * fx + dy * fy) / d > 0.34) continue;          // in front: the hero handles it
+    best = e; bd = d2;
+  }
+  return best;
+}
+function inLight() { const z = FT.zone; if (!z || !COMP.on) return false; const dx = H.x - z.x, dy = H.y - z.y; return dx * dx + dy * dy < z.r * z.r; }
+function lightAs() { return inLight() ? KEEP_LIGHT.as : 1; }
+function lightCrit() { return inLight() ? KEEP_LIGHT.crit : 0; }
+function fightUpdate(dt) {
+  if (tutHold()) return;
+  if (FT.icptCd > 0) FT.icptCd -= dt;
+  if (FT.intrCd > 0) FT.intrCd -= dt;
+  if (FT.mobCd > 0) FT.mobCd -= dt;
+  if (FT.cleanCd > 0) FT.cleanCd -= dt;
+  if (FT.cleanT > 0) FT.cleanT -= dt;
+  const anyFoe = ENEMIES.some(liveFoe);
+  // intercept the flank / the back
+  if (FT.icptE && (!liveFoe(FT.icptE) || FT.icptT <= 0)) FT.icptE = null;
+  // pulled away from the hero (chasing the keeper, 50+ px off): move on to the next flanker
+  if (FT.icptE && FT.icptE.tauntT > 0.3 && Math.hypot(FT.icptE.x - H.x, FT.icptE.y - H.y) > 50) FT.icptE = null;
+  if (FT.icptT > 0) FT.icptT -= dt;
+  const lit = keeperLit();
+  if (!lit) FT.icptE = null;
+  if (!lit && !FT.dimSaid && anyFoe && !G.travel && compSay('dim', '슬롯을 돌려 줘, 등불이 꺼져 가', 'worry', 1)) FT.dimSaid = true;
+  if (lit) FT.dimSaid = false;
+  if (lit && !FT.icptE && !KEEP.noIcpt && PARTY.scoutT <= 0 && !FT.torchO) {
+    const e = flanker();
+    if (e) {
+      FT.icptE = e; FT.icptT = 2.2;
+      if (e.icpt !== true) { e.icpt = true; FT.icpt++; }
+      if (FT.icptCd <= 0) { FT.icptCd = 10; compSay('icpt', '뒤는 내가 막을게', 'worry', 1); }
+    }
+  }
+  // cut an elite's heavy blow aimed at the hero: taunt + knockback, the swing never lands
+  if (FT.intrCd <= 0) {
+    for (const e of ENEMIES) {
+      if (!liveFoe(e) || !e.def.elite || e.st !== E_ATK || e.struck || e.tauntT > 0) continue;
+      const dx = e.x - H.x, dy = e.y - H.y, d = Math.sqrt(dx * dx + dy * dy) || 1;
+      if (d > 34) continue;
+      e.st = E_MOVE; e.at = 0; e.cd = 1.6; e.tauntT = 2.5;
+      e.kx += dx / d * 260; e.ky += dy / d * 260;
+      COMP.x = e.x - dx / d * 10; COMP.y = e.y - dy / d * 6;
+      ring(e.x, e.y - e.def.h * 0.6, 4, 28, 0.4, C.YL, 0); burst(e.x, e.y - 8, 10, [C.YL, C.CR], 60, 0.4); sfx('nova'); shake(0.2);
+      FT.intr++; FT.intrCd = 6;
+      compSay('intr', '정예 공격 끊었어!', 'cheer', 2);
+      aiLogPush('interrupt');
+      break;
+    }
+  }
+  // the light zone: in a fight, every KEEP_LIGHT.every s, where the hero stands
+  if (FT.zone) { FT.zone.t -= dt; if (FT.zone.t <= 0) FT.zone = null; }
+  if (FT.zoneCd > 0) FT.zoneCd -= dt;
+  else if (lit && anyFoe && !G.travel && foesNear(90) >= 2) {
+    FT.zone = { x: H.x, y: H.y, r: KEEP_LIGHT.r, t: KEEP_LIGHT.life }; FT.zoneCd = KEEP_LIGHT.every; FT.zones++;
+    ring(H.x, H.y, 4, KEEP_LIGHT.r, 0.4, C.YL, 0); sfx('buff');
+    compSay('zone', '빛 안에서 싸워, 공격이 빨라져', 'cheer', 1);
+  }
+  if (inLight()) FT.tIn += dt; else FT.tOut += dt;
+  // the curse: lifted for 6 s every 16 s
+  if (G.curseW && G.wave <= G.curseW && FT.cleanCd <= 0 && FT.cleanT <= 0) {
+    FT.cleanT = 6; FT.cleanCd = 16; FT.cleans++;
+    ring(H.x, H.y - 6, 4, 36, 0.5, C.CR, 0); sfx('buff');
+    compSay('clean', '저주를 6초 동안 걷어 낼게', 'calm', 2);
+  }
+  // the torch puzzle: once it is running, the keeper lights the unlit torch farthest from the hero (once per attempt)
+  const T = WD.torch;
+  if (T.lit === 0) FT.torchDone = false;
+  if (!FT.torchO && !FT.torchDone && !KEEP.noTorch && T.t > 0 && T.lit >= 1 && T.lit < 3) {
+    let best = null, bd = -1;
+    for (const o of OBJ) { if (o.k !== 'torch' || o.used || !objActive(o)) continue; const d = (o.x - H.x) * (o.x - H.x) + (o.y - H.y) * (o.y - H.y); if (d > bd) { bd = d; best = o; } }
+    if (best) { FT.torchO = best; FT.torchDone = true; compSay('torch', '횃불 하나는 내가 붙일게', 'cheer', 2); }
+  }
+  if (FT.torchO) {
+    const o = FT.torchO;
+    if (o.used || T.t <= 0) FT.torchO = null;
+    else if (Math.abs(COMP.x - o.x) < 7 && Math.abs(COMP.y - (o.y + 2)) < 7) { FT.torchO = null; FT.torchLit++; torchLight(o); }
+  }
+}
+// called from compUpdate's target choice: the torch errand, then the interception spot
+function fightTarget(o) {
+  if (FT.torchO) { o.x = FT.torchO.x; o.y = FT.torchO.y + 2; return true; }
+  const e = FT.icptE;
+  if (e && liveFoe(e)) { const dx = H.x - e.x, dy = H.y - e.y, d = Math.sqrt(dx * dx + dy * dy) || 1; o.x = e.x + dx / d * 9; o.y = e.y + dy / d * 6; return true; }
+  return false;
+}
+// the keeper's bolt: the intercepted foe first (faster, harder, pushes it off the hero), else the nearest
+function fightBolt() {
+  const e = FT.icptE;
+  if (e && liveFoe(e)) {
+    const dx = e.x - COMP.x, dy = e.y - COMP.y, d = Math.sqrt(dx * dx + dy * dy) || 1;
+    if (d < 60) {
+      const hx = e.x - H.x, hy = e.y - H.y, hl = Math.sqrt(hx * hx + hy * hy) || 1;
+      COMP.atkT = 0.55; COMP.beam.t = 0.12; COMP.beam.x = e.x; COMP.beam.y = e.y - e.def.h * 0.5;
+      DSRC = 3; damageEnemy(e, H.def.dmg * heroDmgMult() * KEEP_ICPT, false, hx / hl * 70, hy / hl * 70, false); DSRC = 2;
+      e.slowT = Math.max(e.slowT, 0.8);
+      e.tauntT = Math.max(e.tauntT || 0, 1.0);          // it turns on the keeper instead of the hero's back
+      return true;
+    }
+  }
+  return false;
+}
+// surrounded: the three closest non-elite foes chase the keeper for 2.5 s
+function fightMobTaunt() {
+  const L = ENEMIES.filter(function (e) { return liveFoe(e) && !e.def.boss && !e.def.elite; }).sort(function (a, b) { return Math.hypot(a.x - H.x, a.y - H.y) - Math.hypot(b.x - H.x, b.y - H.y); }).slice(0, 3);
+  for (const e of L) { e.tauntT = 2.5; ring(e.x, e.y - 6, 3, 14, 0.3, C.R3, 0); }
+  FT.mobCd = 14; FT.mobs++;
+  aiLogPush('mob');
+}
+// a sealed chest: one guardian is bound in light for 7 s
+function keeperBind(o) {
+  if (!COMP.on) return false;
+  const e = ENEMIES.find(function (e) { return e.on && e.chest === o.id && e.st !== E_DIE; });
+  if (!e) return false;
+  e.stunT = 7; e.bound = true; FT.binds++;
+  if (e.st === E_SPAWN) { e.st = E_MOVE; e.at = 0; }   // a stunned foe skips its spawn step: it must stay hittable
+  compSay('bind', '수호자 하나는 내가 묶어 둘게', 'cheer', 2);
+  return true;
+}
+function drawKeeperFx() {
+  const z = FT.zone;
+  if (z && COMP.on) {
+    const a = Math.min(1, z.t / 0.6);
+    v.globalAlpha = 0.18 * a; v.fillStyle = PAL[C.YL];
+    for (let yy = -z.r; yy <= z.r; yy += 2) { const w = Math.sqrt(z.r * z.r - yy * yy); v.fillRect(Math.round(z.x - w + camX), Math.round(z.y + yy * 0.8 + camY), Math.round(w * 2), 1); }
+    v.globalAlpha = 0.8 * a; ringP(z.x, z.y, z.r, C.YL, 2, G.time * 30, true); v.globalAlpha = 1;
+  }
+  if (!COMP.on) return;
+  if (FT.cleanT > 0) ringP(H.x, H.y - 6, 14 + Math.sin(G.time * 6) * 1.5, C.CR, 2, -G.time * 50, true);
+  const e = FT.icptE;
+  if (e && liveFoe(e)) { const mx = Math.round(e.x + camX), my = Math.round(e.y - e.def.h - 5 + camY); rectP(mx - 2, my, 5, 1, C.B3); rectP(mx, my - 2, 1, 5, C.B3); }
+  for (const b of ENEMIES) if (b.on && b.bound && b.stunT > 0) lineP(COMP.x, COMP.y - 10, b.x, b.y - b.def.h * 0.5, ((G.time * 10) | 0) & 1 ? C.YL : C.CR, true);
 }
 
 /* ================================================================
@@ -5123,7 +5488,6 @@ function drawHero() {
   v.globalAlpha = 1;
   drawTierAura();
   drawMythicFx();
-  drawDashGauge();
   const m = heroMeta();
   const flip = H.face < 0 && (H.dir === 0 || H.st === H_ATK || H.st === H_HURT || H.st === H_DEAD || H.st === H_IDLE);
   const blink = H.iT > 0 && H.dashT <= 0 && H.st !== H_DEAD && (((G.time * 16) | 0) & 1);
@@ -5137,19 +5501,6 @@ function drawHero() {
   if (H.absorbT > 0) ringP(H.x, H.y - 8, 4 + H.absorbT * 30, C.V2, 1, G.time * 50, true);
 }
 
-// R8: the dash button is gone; its cooldown is a thin ring under the hero's feet (fills clockwise, flashes when ready)
-function drawDashGauge() {
-  if (H.st === H_DEAD || G.state !== ST_RUN) return;
-  const cd = H.dashCd, rdy = G.dashReadyT > 0;
-  if (cd <= 0 && !rdy) return;
-  const x = H.x + camX, y = H.y + 1 + camY, n = 28, f = cd > 0 ? 1 - cd / 1.4 : 1;
-  for (let i = 0; i < n; i++) {
-    const a = -Math.PI / 2 + i / n * Math.PI * 2, on = i / n < f;
-    if (!on && (i & 1)) continue;
-    v.fillStyle = PAL[on ? (rdy ? C.CR : C.B3) : C.K];
-    v.fillRect(Math.round(x + Math.cos(a) * 9), Math.round(y + Math.sin(a) * 3.5), 1, 1);
-  }
-}
 function drawAuras() {
   if (H.st === H_DEAD) return;
   if (H.cls === 'reaper') { ringP(H.x, H.y - 4, 22, C.G1, 2, G.time * 25, true); spr(M.fx_skull, ((G.time * 6) | 0) & 1, H.x + Math.cos(G.time * 2) * 22, H.y - 4 + Math.sin(G.time * 2) * 17, false, false, true); }
@@ -5208,6 +5559,7 @@ function drawWorld() {
     if (rr > 6) ringP(r.x, r.y, rr - 2, r.col === C.B3 ? C.B2 : r.col === C.G3 ? C.G2 : C.CR, 2, r.t * 60, true);
   }
   drawObjects();
+  drawKeeperFx();
   // actors (y-sorted)
   insertSort();
   for (let i = 0; i < sortN; i++) { const a = SORT[i]; if (a === H) drawHero(); else drawEnemy(a); }
@@ -5284,6 +5636,10 @@ function drawMythicFx() {
 function drawStick() {
   if (input.stickId < 0) return;
   spr(M.ui_stick_base, 0, input.sx, input.sy);
+  // R11: the dash line. Same radius the input judges with (stickR); crossing it fast = a dash, inside = steering only
+  const R = stickR(); v.globalAlpha = 0.6; v.fillStyle = PAL[C.CR];
+  for (let i = 0; i < 40; i += 2) { const a = i / 40 * Math.PI * 2; v.fillRect(Math.round(input.sx + Math.cos(a) * R), Math.round(input.sy + Math.sin(a) * R), 1, 1); }
+  v.globalAlpha = 1;
   spr(M.ui_stick_knob, 0, input.sx + input.kx, input.sy + input.ky);
 }
 function dimAll(a) { v.globalAlpha = a; rectP(0, 0, VW, VH, C.K); v.globalAlpha = 1; }
@@ -5668,6 +6024,7 @@ function progBlock() {
 
 /* ---------------- per-frame sync ---------------- */
 function show(id, on) { const el = $(id); if (el._on !== on) { el._on = on; el.classList.toggle('on', on); } }
+function escH(t) { return String(t).replace(/[&<>]/g, function (c) { return c === '&' ? '&amp;' : c === '<' ? '&lt;' : '&gt;'; }); }
 function setTxt(el, k, v) { if (UI.hud[k] !== v) { UI.hud[k] = v; el.textContent = v; } }
 function setSty(el, k, prop, v) { if (UI.hud[k] !== v) { UI.hud[k] = v; el.style[prop] = v; } }
 function uiSync() {
@@ -5728,6 +6085,9 @@ function syncHud() {
   if (h.low !== low) { h.low = low; $('hpb').classList.toggle('low', low); }
   setTxt($('wv'), 'wv', (G.depth > 1 ? '심연 ' + G.depth + '층 · ' : '') + G.wave + ' / ' + WAVE_COUNT + ' 웨이브' + (G.travel ? ' · 다음 방으로' : G.breakT > 0 ? ' · 숨 고르기' : TUT.on ? '' : ' · 남은 적 ' + (G.waveLeft | 0)));
   if (h.souls !== (G.souls | 0)) { h.souls = G.souls | 0; $('hsl').innerHTML = ICO.soul() + fmt(h.souls); }
+  // R11: the ore you can spend right now (bank + this run), always on the battle HUD; pops when it changes
+  const ore = oreHave();
+  if (h.ore !== ore) { const ch = h.ore !== undefined; h.ore = ore; const el = $('hor'); el.innerHTML = ICO.ore() + '<span class="w">광석 </span>' + fmt(ore); if (ch) { el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); } }
   const p = powerValue();
   if (h.pw !== p) { const up = h.pw !== undefined && p > h.pw; h.pw = p; const el = $('hpw'); el.textContent = '전투력 ' + fmt(p); if (up) { el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); } }
   // boss
@@ -6143,7 +6503,7 @@ function syncWorld() {
   if (MMU.opKey !== k) {
     MMU.opKey = k;
     if (n) {
-      op.children[0].textContent = n.s;
+      if (n.short) op.children[0].innerHTML = escH(n.s) + '<b class="short">' + escH(n.short) + '</b>'; else op.children[0].textContent = n.s;
       let h = ''; if (n.b) for (const b of n.b) h += '<button data-a="' + b[0] + '" data-v="' + b[1] + '"' + (b[0] === 'objact' || b[0] === 'altar' ? ' class="red"' : b[0] === 'fork' ? ' class="fk"' : '') + '>' + b[2] + '</button>';
       op.children[1].innerHTML = h;
     }
@@ -6176,6 +6536,7 @@ function syncWorld() {
   c.globalAlpha = 1;
   c.fillStyle = '#ff5050';
   for (const e of ENEMIES) { if (!e.on || e.st === E_DIE) continue; if (e.def.boss) { c.fillRect(X(e.x) - 6, Y(e.y) - 6, 12, 12); continue; } c.fillRect(X(e.x) - 2, Y(e.y) - 2, 4, 4); }
+  if (KEEP.cage && !KEEP.cage.used && RT.rooms[KEEP.cage.room] && RT.rooms[KEEP.cage.room].seen) { const o = KEEP.cage; c.strokeStyle = (MMU.n >> 3) & 1 ? '#8ee6ff' : '#ffffff'; c.lineWidth = 2.5; c.beginPath(); c.arc(X(o.x), Y(o.y), 9, 0, 6.283); c.stroke(); }
   if (COMP.on) { c.fillStyle = '#8ee6ff'; c.fillRect(X(COMP.x) - 3, Y(COMP.y) - 3, 6, 6); }
   c.fillStyle = '#ffe14d'; for (const p of AI.pins) { c.beginPath(); c.moveTo(X(p.x), Y(p.y) + 2); c.lineTo(X(p.x) - 6, Y(p.y) - 10); c.lineTo(X(p.x) + 6, Y(p.y) - 10); c.fill(); }
   c.fillStyle = '#ffd166'; c.fillRect(X(H.x) - 5, Y(H.y) - 5, 10, 10); c.strokeStyle = '#000'; c.lineWidth = 2; c.strokeRect(X(H.x) - 5, Y(H.y) - 5, 10, 10);
@@ -6254,40 +6615,58 @@ function onDown(e) {
   const p = toView(e), x = p[0], y = p[1];
   if (input.stickId < 0) {
     input.stickId = e.pointerId; input.sx = x; input.sy = y; input.kx = 0; input.ky = 0;
-    SW.cx = e.clientX; SW.cy = e.clientY; SW.armed = true; SW.pts.length = 0; SW.pts.push([performance.now(), e.clientX, e.clientY]);
+    swipeStart(x, y, e.clientX, e.clientY, evT(e));
     try { canvas.setPointerCapture && canvas.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
   }
 }
 function onMove(e) {
   if (e.pointerId !== input.stickId) return;
   if (e.cancelable) e.preventDefault();
-  const p = toView(e);
-  let dx = p[0] - input.sx, dy = p[1] - input.sy;
-  const l = Math.sqrt(dx * dx + dy * dy), R = 16;
-  if (l > R) { dx = dx / l * R; dy = dy / l * R; }
-  input.kx = dx; input.ky = dy;
-  swipeCheck(e.clientX, e.clientY);
+  // every coalesced sample counts (a fast flick can pack several finger positions into one event)
+  const L = e.getCoalescedEvents ? e.getCoalescedEvents() : null, list = L && L.length ? L : [e];
+  for (let i = 0; i < list.length; i++) {
+    const q = list[i], p = toView(q);
+    let dx = p[0] - input.sx, dy = p[1] - input.sy;
+    const l = Math.sqrt(dx * dx + dy * dy), R = stickR();
+    if (l > R) { dx = dx / l * R; dy = dy / l * R; }
+    input.kx = dx; input.ky = dy;
+    swipeCheck(p[0], p[1], q.clientX, q.clientY, evT(q));
+  }
 }
-// R8c swipe dash (stick-circle rule): inside the stick circle (dist <= R, the knob's travel radius) the finger only
-// steers — no speed, turn or spin there ever dashes. A dash fires only while the finger is OUTSIDE the circle:
-// (a) a fast flick from inside out across the rim, or (b) a fast flick while already moving outside it.
-// "Fast" = >= 450 css px/s over >= 32 px within the last ~90 ms, in that direction. One dash per burst: re-armed
-// only after the finger slows below 250 px/s (or rests). Cooldown 1.4 s; the stick keeps steering.
-const SW = { pts: [], cx: 0, cy: 0, D: 32, WIN: 90, V: 450, RE: 250, armed: true, n: 0, fx: 0 };
-function stickRcss() { return 16 * VIEWP.s; }
-function swipeCheck(x, y) {
-  const t = performance.now(), P = SW.pts;
-  if (P.length && t - P[P.length - 1][0] > 50) { const q = P[P.length - 1]; P.length = 0; P.push([t - 16, q[1], q[2]]); SW.armed = true; }
+function evT(e) { const t = e && e.timeStamp; return t > 0 && t < 1e12 ? t : performance.now(); }
+/* R11 joystick dash. ONE radius (stickR, view px) is both the judge and the ring drawStick draws; toView() already
+   folds in the viewport scale and devicePixelRatio, so what the finger crosses is exactly what the eye sees.
+   - finger inside the ring: steering only. No speed, turn or spin there ever dashes (the first steps after the
+     touch included).
+   - a fast flick that ends outside the ring fires exactly one dash: from inside across the rim, or while already out.
+     "Fast" = >= 360 css px/s over the last 70 ms with >= 14 css px of travel in that window (a sloppy real flick is
+     1000+ px/s; slow steering outside the ring is under 300).
+   - one flick = one dash: after a dash the gesture is spent until the finger lifts, comes back inside the ring, or
+     slows below 200 px/s for 60 ms outside it. No cooldown: lift and flick again and it dashes again at once. */
+const STICK_R = 16;
+function stickR() { return STICK_R; }
+const SW = { pts: [], WIN: 70, V: 360, D: 14, RE: 200, REt: 60, armed: true, out: false, slowT: 0, n: 0, fx: 0, lastT: 0, gest: 0, gDash: 0, log: [] };
+function swipeStart(vx, vy, x, y, t) {
+  SW.armed = true; SW.out = false; SW.slowT = 0; SW.pts.length = 0; SW.pts.push([t, x, y]); SW.lastT = t; SW.gest++; SW.gDash = 0;
+}
+function swipeCheck(vx, vy, x, y, t) {
+  const P = SW.pts;
+  if (P.length && t - P[P.length - 1][0] > SW.WIN) { const q = P[P.length - 1]; P.length = 0; P.push([t - 16, q[1], q[2]]); }   // the finger rested: start the window fresh
   P.push([t, x, y]);
   while (P.length > 2 && t - P[1][0] >= SW.WIN) P.shift();
-  if (t - P[0][0] > SW.WIN) P.shift();
+  const ox = vx - input.sx, oy = vy - input.sy, R = stickR(), inside = ox * ox + oy * oy <= R * R;
+  const prevT = SW.lastT; SW.lastT = t;
+  if (inside) { SW.out = false; SW.armed = true; SW.slowT = 0; return; }       // inside the ring: pure steering, re-armed
+  SW.out = true;
   if (P.length < 2) return;
   const a = P[0], dx = x - a[1], dy = y - a[2], dt = (t - a[0]) / 1000, d = Math.sqrt(dx * dx + dy * dy), vel = dt > 0 ? d / dt : 0;
-  if (!SW.armed) { if (vel < SW.RE) SW.armed = true; return; }
-  const ox = x - SW.cx, oy = y - SW.cy, R = stickRcss();
-  if (ox * ox + oy * oy <= R * R) return;           // inside the circle: pure movement
+  if (!SW.armed) {                                                            // spent: wait for a real pause outside
+    if (vel < SW.RE) { SW.slowT += Math.max(0, t - prevT); if (SW.slowT >= SW.REt) SW.armed = true; } else SW.slowT = 0;
+    return;
+  }
   if (d >= SW.D && vel >= SW.V && tryDash(dx, dy)) {
-    SW.n++; SW.armed = false; G.swipeDash = (G.swipeDash | 0) + 1;
+    SW.n++; SW.gDash++; SW.armed = false; SW.slowT = 0; G.swipeDash = (G.swipeDash | 0) + 1;
+    SW.log.push({ t: Math.round(t), g: SW.gest, v: Math.round(vel) }); if (SW.log.length > 60) SW.log.shift();
     swipeFx(x, y, dx / d, dy / d);
   }
 }
@@ -6306,7 +6685,7 @@ function swipeFx(x, y, ux, uy) {
   setTimeout(function () { r.remove(); e.remove(); }, 400);
 }
 function onUp(e) {
-  if (e.pointerId === input.stickId) { input.stickId = -1; input.kx = 0; input.ky = 0; }
+  if (e.pointerId === input.stickId) { input.stickId = -1; input.kx = 0; input.ky = 0; SW.armed = true; SW.out = false; }
 }
 function stickVector() {
   let mx = 0, my = 0;
@@ -6398,7 +6777,7 @@ requestAnimationFrame(frame);
 window.__ff = {
   G: G, H: H, SLOT: SLOT, ENEMIES: ENEMIES, PARTS: PARTS, ORBS: ORBS, input: input, META: META,
   trySpin: trySpin, tryDash: tryDash, startWave: startWave, heroMeta: function () { const m = heroMeta(); return { name: Object.keys(META).find(function (k) { return META[k] === m; }), frame: animFrame(m, H.at) }; },
-  start: function (tut) { CLS.testAuto = CLS.testAuto !== false; if (!tut) MS.tutDone = true; if (MS.explOff === undefined) MS.explOff = true; resetRun(); },   // tests skip the first-run tutorial unless asked, and the first-time cards unless explOff is set false
+  start: function (tut) { KEEP.testJoin = !KEEP.testOff; CLS.testAuto = CLS.testAuto !== false; if (!tut) MS.tutDone = true; if (MS.explOff === undefined) MS.explOff = true; resetRun(); },   // tests skip the first-run tutorial unless asked, and the first-time cards unless explOff is set false
   MSG: MSG, EXPL: EXPL, EXPLS: EXPLS, explain: explain, explClose: explClose, msgPush: msgPush, OBJ: OBJ, WD: WD, CAM: CAM, VIS: VIS, WORLD: WORLD, objAct: objAct, RT: RT, ZONES: ZONES, routeGoal: routeGoal, forkPick: forkPick, enterRoom: enterRoom, roomAt: roomAt, walkIn: walkIn, AR: AR, cursed: cursed, rrTaken: rrTaken, smithBuy: smithBuy, bonusEnter: bonusEnter, camSnap: camSnap, TUT: TUT, HINT: HINT, SW: SW, TF: TF, COMP: COMP, AI: AI, BRAIN: BRAIN, tfStart: tfStart, tfBlade: tfBlade, tfEvolve: tfEvolve, tfMythic: tfMythic, tfWake: tfWake, tfSkip: tfSkip, startEvolve: startEvolve, compJoint: compJoint, pauseOpen: pauseOpen, tutEnd: tutEnd, hint: hint,
   spawnMany: function (n) {
     let c = 0;
@@ -6416,6 +6795,7 @@ window.__ff = {
   AR: AR, BVIEW: BVIEW, RUNP: RUNP, fatePick: fatePick, placePiece: placePiece, setAutoSpin: setAutoSpin, autoSpin: autoSpinOn, panelPx: panelPx, checkBank: checkBank, offerPiece: offerPiece, eventChoose: eventChoose, openEvent: openEvent, chestPull: chestPull, startDaily: startDaily,
   dropLoot: dropLoot, spawnGoblin: spawnGoblin, raidWarn: raidWarn, unlocks: function () { return UNLOCKS.map(function (u) { return { id: u.id, cur: u.cur(), need: u.need, ready: !!u.ready, unl: MS.unl[u.id] | 0 }; }); },
   stats: function () { return G.stats; }, dmg: function () { return G.dmg; }, tripleP: runTripleChance, worldToScreen: function (x, y) { return worldToScreen(x, y, [0, 0]); },
+  KEEP: KEEP, FT: FT, SAY: SAY, keeperJoin: keeperJoin, keeperFree: keeperFree, oreHave: oreHave, compSay: compSay, keeperBind: keeperBind, torchLight: torchLight, inLight: inLight,
   ASK: ASK, askOpen: askOpen, askAnswer: askAnswer, askHold: askHold, askHealSave: askHealSave, PARTY: PARTY, compTaunt: compTaunt, partyScout: partyScout, gearGet: gearGet, gearEquip: gearEquip, lootGet: lootGet, CLS: CLS, clsOpen: clsOpen, clsPick: clsPick, evolveTo: evolveTo, heroDmgMult: heroDmgMult, spawnEnemy: spawnEnemy, hurtHero: hurtHero, ST_CLASS: ST_CLASS,
   tune: function (code) { return eval(code); },   // balance runs (tests/r10c_sim.js) adjust numbers in place
   god: function (on) { H.mhp = on ? 1e6 : H.def.hp; H.hp = H.mhp; },
