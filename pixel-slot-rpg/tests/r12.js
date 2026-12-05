@@ -165,6 +165,58 @@ const heldN = (p) => p.evaluate(() => window.__ff.tune('SW.n'));
     await page.evaluate(() => { document.querySelector('canvas').dispatchEvent(new PointerEvent('pointercancel', { pointerId: 77, clientX: 295, clientY: 380, bubbles: true, pointerType: 'touch' })); });
     const d7 = (await dashN(page)) - n0;
     ok('D7 a cancelled touch (pointercancel) after a flick → 0 dashes', d7 === 0, 'dashes=' + d7);
+    // D8: 120 Hz / 60 Hz finger streams with exact timestamps, fed to the same judge the pointer handlers call
+    // (swipeStart → swipeCheck per sample → swipeRelease). A sure 1750 px/s flick at 8 ms = 14 px a sample.
+    const d8 = await page.evaluate(() => {
+      const F = window.__ff, tune = F.tune, inp = F.input, s = tune('VIEWP.s'), R = tune('stickR()') * s, cx = 195, cy = 380;
+      let T0 = performance.now() + 5000;
+      const run = (pts) => {   // pts: [t, x, y] css; pts[0] = down, the rest = moves, lift = last + rest
+        F.H.hp = F.H.mhp; F.G.state = 1; F.H.st = 0;
+        const v = (x, y) => [inp.sx + (x - pts[0][1]) / s, inp.sy + (y - pts[0][2]) / s];
+        inp.stickId = 99; inp.sx = 120; inp.sy = 200;
+        const n0 = tune('SW.n'); tune('swipeStart')(inp.sx, inp.sy, pts[0][1], pts[0][2], pts[0][0]);
+        for (let i = 1; i < pts.length - 1; i++) { const q = v(pts[i][1], pts[i][2]); tune('swipeCheck')(q[0], q[1], pts[i][1], pts[i][2], pts[i][0]); }
+        const e = pts[pts.length - 1], q = v(e[1], e[2]); tune('swipeRelease')(q[0], q[1], e[1], e[2], e[0]);
+        inp.stickId = -1; T0 += 3000;
+        return { n: tune('SW.n') - n0, last: tune('SW.last') };
+      };
+      const jit = (k, i) => ((k * 7 + i * 13) % 5 - 2) * 0.4;     // ±0.8 ms timestamp jitter
+      // a flick: hold, optional slow walk out of the ring, then n samples of `step` px every dt ms, lift dt ms later
+      const flick = (k, dt, step) => {
+        const a = k * 0.83, P = [], t0 = T0; let t = t0, x = cx, y = cy; P.push([t, x, y]);
+        const hold = 40 + (k % 3) * 50; for (let h = dt; h <= hold; h += dt) P.push([t0 + h + jit(k, h), x + jit(k, h) * 0.5, y]);
+        t = t0 + hold;
+        if (k % 2) { const b = a + 1.1; for (let w = 0; w < 300; w += dt) { t += dt; x += Math.cos(b) * 200 * dt / 1000; y += Math.sin(b) * 200 * dt / 1000; P.push([t + jit(k, w), x, y]); } }
+        const n = Math.ceil(R / step) + 1 + (k % 5);
+        for (let i = 0; i < n; i++) { t += dt; x += Math.cos(a) * step; y += Math.sin(a) * step; P.push([t + jit(k, i), x, y]); }
+        P.push([t + dt, x, y]); return P;
+      };
+      const slide = (k, dt) => {   // 560 px/s from the centre out, 300-480 ms, lifted while moving
+        const a = k * 0.83, P = [[T0, cx, cy]]; let t = T0 + 60, x = cx, y = cy; const dur = 300 + k * 20;
+        for (let w = 0; w < dur; w += dt) { t += dt; x += Math.cos(a) * 560 * dt / 1000; y += Math.sin(a) * 560 * dt / 1000; P.push([t + jit(k, w), x, y]); }
+        P.push([t + dt, x, y]); return P;
+      };
+      const drag = (k, dt) => {   // walk out slowly, then drag outside 500-680 ms at 750 / 1750 px/s with turns, lift moving
+        const a = k * 0.83, P = [[T0, cx, cy]]; let t = T0 + 40, x = cx, y = cy;
+        for (let w = 0; w < 260; w += dt) { t += dt; x += Math.cos(a) * 250 * dt / 1000; y += Math.sin(a) * 250 * dt / 1000; P.push([t, x, y]); }
+        const sp = k % 2 ? 1750 : 750, dur = 500 + k * 20; let dir = a + 1.4;
+        for (let w = 0; w < dur; w += dt) {
+          if (Math.floor(w / 60) !== Math.floor((w - dt) / 60)) dir += (Math.floor(w / 60) % 2 ? -1.3 : 1.3);
+          t += dt; x += Math.cos(dir) * sp * dt / 1000; y += Math.sin(dir) * sp * dt / 1000;
+          const ox = x - cx, oy = y - cy, d = Math.hypot(ox, oy); if (d < R * 1.3) { x = cx + ox / d * R * 1.3; y = cy + oy / d * R * 1.3; }
+          P.push([t + jit(k, w), x, y]);
+        }
+        P.push([t + dt, x, y]); return P;
+      };
+      const cnt = (mk) => { let n = 0; const miss = []; for (let k = 0; k < 10; k++) { const r = run(mk(k)); n += r.n; if (r.n !== 1) miss.push(r.last); } return { n, miss: miss.slice(0, 2) }; };
+      return {
+        f8_14: cnt((k) => flick(k, 8, 14)), f8_24: cnt((k) => flick(k, 8, 24)), f16_28: cnt((k) => flick(k, 16, 28)),
+        slide: cnt((k) => slide(k, k % 2 ? 16 : 8)), drag: cnt((k) => drag(k, k % 2 ? 16 : 8)),
+      };
+    });
+    report.D8 = { f8_14: d8.f8_14.n, f8_24: d8.f8_24.n, f16_28: d8.f16_28.n, slide560: d8.slide.n, drag500: d8.drag.n };
+    ok('D8 120 Hz flick 8 ms·14 px (1750 px/s) 10/10, 8 ms·24 px 10/10, 16 ms·28 px 10/10; 560 px/s slide 0/10; ≥500 ms drag outside 0/10',
+      d8.f8_14.n === 10 && d8.f8_24.n === 10 && d8.f16_28.n === 10 && d8.slide.n === 0 && d8.drag.n === 0, JSON.stringify(report.D8) + ' ' + JSON.stringify([d8.f8_14.miss, d8.slide.miss, d8.drag.miss]));
   }
 
   // ================= B) the effect table, chips, pickup fly-in =================

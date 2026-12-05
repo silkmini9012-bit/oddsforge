@@ -38,13 +38,15 @@ function evT(e) { const t = e && e.timeStamp; return t > 0 && t < 1e12 ? t : per
    - the dash is judged once, at pointerup, from the last motion before the lift:
        the finger lifts outside the ring (distance from the touch origin > stickR)
        AND the finger was still moving when it lifted (last sample <= REST ms before the lift)
-       AND the last WIN ms moved >= D css px at >= V css px/s (a flick, not a rest-then-lift)
+       AND the flick moved >= D css px, measured over the whole fast burst (the sample before it turned fast →
+           the last sample; never one sample pair, which is only 8 ms of travel on a 120 Hz screen)
+       AND it reached >= VR css px/s (the fastest pair in the last WIN ms, or the burst average): a 560 px/s slide is not a flick
        AND that fast burst is short (<= BURST ms) or it started inside the ring (a flick from the centre out):
            a long fast drag around the screen that happens to end in a lift is steering, not a flick.
    - one touch (pointerdown..pointerup) = at most one dash. No cooldown: the next touch can flick at once. */
 const STICK_R = 16;
 function stickR() { return STICK_R; }
-const SW = { pts: [], WIN: 80, V: 520, D: 16, VF: 40, BURST: 260, REST: 90, fastT0: -1, fastIn: false, lastIn: true, n: 0, fx: 0, gest: 0, gDash: 0, ups: 0, log: [], last: null };
+const SW = { pts: [], WIN: 80, V: 520, VR: 650, D: 16, VF: 40, BURST: 260, REST: 90, fastT0: -1, fastIn: false, lastIn: true, n: 0, fx: 0, gest: 0, gDash: 0, ups: 0, log: [], last: null };
 function swipeStart(vx, vy, x, y, t) {
   SW.pts.length = 0; SW.pts.push([t, x, y, 1]); SW.fastT0 = -1; SW.fastIn = false; SW.lastIn = true; SW.gest++; SW.gDash = 0;
 }
@@ -83,14 +85,24 @@ function swipeRelease(vx, vy, x, y, t) {
   // the motion is measured up to the last finger sample; the lift must follow it closely (a rest, then a lift = no flick)
   const te = lp[0], rest = t - te;
   const ox = vx - input.sx, oy = vy - input.sy, R = stickR(), outside = ox * ox + oy * oy > R * R;
-  const rs = recentSpeed(P, SW.WIN), dx = rs.dx, dy = rs.dy, d = rs.d, vel = rs.v;
+  const rs = recentSpeed(P, SW.WIN);
   const burst = SW.fastT0 >= 0 ? te - SW.fastT0 : -1;
-  const pass = outside && rest <= SW.REST && d >= SW.D && vel >= SW.V && burst >= 0 && (burst <= SW.BURST || SW.fastIn);
-  SW.last = { t: Math.round(t), rest: Math.round(rest), out: outside, d: Math.round(d), v: Math.round(vel), burst: Math.round(burst), fromIn: SW.fastIn, pass: pass };
+  // the flick's length is the whole burst (the last sample before it turned fast → the last sample), not the
+  // fastest pair: at 120 Hz one pair is only 8 ms of finger travel (a sure 1750 px/s flick = 14 px a pair)
+  let bd = 0, bv = 0, bdx = 0, bdy = 0;
+  if (burst >= 0) {
+    let b = P[0];
+    for (let i = P.length - 1; i >= 0; i--) if (P[i][0] < SW.fastT0) { b = P[i]; break; }
+    bdx = lp[1] - b[1]; bdy = lp[2] - b[2]; bd = Math.hypot(bdx, bdy); bv = te > b[0] ? bd / ((te - b[0]) / 1000) : 0;
+  }
+  const d = Math.max(rs.d, bd), vel = Math.max(rs.v, bv);
+  const dx = rs.d > 0 ? rs.dx : bdx, dy = rs.d > 0 ? rs.dy : bdy, dl = Math.hypot(dx, dy) || 1;
+  const pass = outside && rest <= SW.REST && d >= SW.D && vel >= SW.VR && burst >= 0 && (burst <= SW.BURST || SW.fastIn);
+  SW.last = { t: Math.round(t), rest: Math.round(rest), out: outside, d: Math.round(d), pd: Math.round(rs.d), bd: Math.round(bd), v: Math.round(vel), burst: Math.round(burst), fromIn: SW.fastIn, pass: pass };
   if (pass && tryDash(dx, dy)) {
     SW.n++; SW.gDash++; G.swipeDash = (G.swipeDash | 0) + 1;
     SW.log.push({ t: Math.round(t), g: SW.gest, v: Math.round(vel), b: Math.round(burst) }); if (SW.log.length > 60) SW.log.shift();
-    swipeFx(x, y, dx / d, dy / d);
+    swipeFx(x, y, dx / dl, dy / dl);
     return true;
   }
   return false;
