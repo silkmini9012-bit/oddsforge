@@ -208,15 +208,20 @@ const heldN = (p) => p.evaluate(() => window.__ff.tune('SW.n'));
         }
         P.push([t + dt, x, y]); return P;
       };
+      // the field report (8 ms·14 px flick, SW.last v 520 / burst 153 / d 84): the 14 px samples landed ~26 ms apart,
+      // so the measured speed is only ~540 px/s. 6 samples from the centre, lift ~21 ms after the last one
+      const late = (k) => { const a = k * 0.83, P = [[T0, cx, cy]]; let t = T0 + 60, x = cx, y = cy;
+        for (let i = 0; i < 6; i++) { t += 26 + (k + i) % 3; x += Math.cos(a) * 14; y += Math.sin(a) * 14; P.push([t, x, y]); }
+        P.push([t + 21, x, y]); return P; };
       const cnt = (mk) => { let n = 0; const miss = []; for (let k = 0; k < 10; k++) { const r = run(mk(k)); n += r.n; if (r.n !== 1) miss.push(r.last); } return { n, miss: miss.slice(0, 2) }; };
       return {
-        f8_14: cnt((k) => flick(k, 8, 14)), f8_24: cnt((k) => flick(k, 8, 24)), f16_28: cnt((k) => flick(k, 16, 28)),
+        f8_14: cnt((k) => flick(k, 8, 14)), f8_24: cnt((k) => flick(k, 8, 24)), f16_28: cnt((k) => flick(k, 16, 28)), late: cnt(late),
         slide: cnt((k) => slide(k, k % 2 ? 16 : 8)), drag: cnt((k) => drag(k, k % 2 ? 16 : 8)),
       };
     });
-    report.D8 = { f8_14: d8.f8_14.n, f8_24: d8.f8_24.n, f16_28: d8.f16_28.n, slide560: d8.slide.n, drag500: d8.drag.n };
-    ok('D8 120 Hz flick 8 ms·14 px (1750 px/s) 10/10, 8 ms·24 px 10/10, 16 ms·28 px 10/10; 560 px/s slide 0/10; ≥500 ms drag outside 0/10',
-      d8.f8_14.n === 10 && d8.f8_24.n === 10 && d8.f16_28.n === 10 && d8.slide.n === 0 && d8.drag.n === 0, JSON.stringify(report.D8) + ' ' + JSON.stringify([d8.f8_14.miss, d8.slide.miss, d8.drag.miss]));
+    report.D8 = { f8_14: d8.f8_14.n, f8_24: d8.f8_24.n, f16_28: d8.f16_28.n, late8_14: d8.late.n, slide560: d8.slide.n, drag500: d8.drag.n };
+    ok('D8 120 Hz flick 8 ms·14 px (1750 px/s) 10/10, 8 ms·24 px 10/10, 16 ms·28 px 10/10, field 8 ms·14 px late samples (v≈540) 10/10; 560 px/s slide 0/10; ≥500 ms drag outside 0/10',
+      d8.f8_14.n === 10 && d8.f8_24.n === 10 && d8.f16_28.n === 10 && d8.late.n === 10 && d8.slide.n === 0 && d8.drag.n === 0, JSON.stringify(report.D8) + ' ' + JSON.stringify([d8.f8_14.miss, d8.late.miss, d8.slide.miss, d8.drag.miss]));
   }
 
   // ================= B) the effect table, chips, pickup fly-in =================
