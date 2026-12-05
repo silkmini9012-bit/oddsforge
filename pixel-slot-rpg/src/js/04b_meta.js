@@ -18,6 +18,8 @@ const BLADE = [null,
   { arc: 150, range: 44, hits: 5, proj: 3, sk: 5, hs: 0.05, kb: 40, col: C.V2, ring: C.V2, d: '검기 3개 · 강타 ×5' },
 ];
 const BLADE_COST = [0, 0, 180, 900, 2200, 4500];
+const SYM_COST = [150, 600, 1600, 3600];
+const SYM_CAP0 = 3, SYM_CAP_MAX = 7;   // R19: 문양 연마 1..4 (cap 4..7)
 const CLASS_BONUS = { wanderer: [0, 0], blademaster: [30, 4], warden: [15, 1], reaper: [45, 3], starseer: [0, -1] };
 
 // ---- body tracks (souls) ----
@@ -71,7 +73,7 @@ const CODEX_TOTAL = CODEX.length + HIDDEN.length;
 
 function defaultMeta() {
   return {
-    v: META_V, souls: 0, ore: 0, blade: 1, life: 0, ward: 0,
+    v: META_V, souls: 0, ore: 0, blade: 1, life: 0, ward: 0, symc: 0,
     relics: { fate: 0, breath: 0, furnace: 0 },
     reels: [{ s: 0, l: 0 }, { s: 0, l: 0 }, { s: 0, l: 0 }],
     codex: {}, hidden: { gild: 0, voidr: 0, breaker: 0 }, mythic: {},
@@ -119,6 +121,7 @@ function migrateMeta(raw) {
   m.mythic = raw.mythic && typeof raw.mythic === 'object' ? raw.mythic : {};
   m.souls = Math.max(0, fin(+m.souls, 0) | 0); m.ore = Math.max(0, fin(+m.ore, 0) | 0);
   m.blade = clamp(m.blade | 0, 1, 5);
+  m.symc = clamp(raw.symc | 0, 0, SYM_CAP_MAX - SYM_CAP0);   // R19: 문양 연마
   if (raw.v === 1) { m.life = 0; m.ward = 0; m.reels = defaultMeta().reels; migrateV1(raw, m); }
   else {
     const r = raw.relics || {};
@@ -265,7 +268,7 @@ function metaOnBossHit(e) {
 /* ---------------- combat power (전투력) ---------------- */
 const BLADE_OFF = [0, 1, 1.6, 2.6, 4.2, 6.5];
 function metaPowerOf(m) {
-  const off = BLADE_OFF[clamp(m.blade | 0, 1, 5)] * (1 + 0.08 * (m.relics.breath | 0));
+  const off = BLADE_OFF[clamp(m.blade | 0, 1, 5)] * (1 + 0.08 * (m.relics.breath | 0)) * (1 + 0.06 * (m.symc | 0));
   const def = (100 + 20 * (m.life | 0)) / 100 / Math.pow(0.92, m.ward | 0) * (1 + 0.06 * (m.relics.fate | 0));
   return Math.round(100 * off * def);
 }
@@ -466,6 +469,8 @@ function upOptions() {
   const o = [];
   const t = bladeT();
   o.push({ id: 'blade', name: '운명검', lv: t, max: 5, cost: t < 5 ? BLADE_COST[t + 1] : 0, cur: 'S', apply: function () { MS.blade = t + 1; } });
+  const sc = MS.symc | 0;   // R19: 문양 연마 lifts every symbol's top level (3 -> 7)
+  o.push({ id: 'sym', name: '문양 연마', lv: sc, max: SYM_CAP_MAX - SYM_CAP0, cost: SYM_COST[sc] || 0, cur: 'S', apply: function () { MS.symc = sc + 1; } });
   o.push({ id: 'life', name: '생명', lv: MS.life, max: LIFE_MAX, cost: LIFE_COST[MS.life] || 0, cur: 'S', apply: function () { MS.life++; } });
   o.push({ id: 'ward', name: '수호', lv: MS.ward, max: WARD_MAX, cost: WARD_COST[MS.ward] || 0, cur: 'S', apply: function () { MS.ward++; } });
   for (const R of RELICS) { const lv = MS.relics[R.id]; o.push({ id: R.id, name: R.name, lv: lv, max: R.max, cost: R.cost[lv] || 0, cur: 'O', apply: function () { MS.relics[R.id] = lv + 1; } }); }
@@ -506,7 +511,7 @@ function buyBest() { // [한 번에 강화]
   if (!op) { toast('살 수 있는 강화가 없습니다', 'd'); sfx('miss'); return false; }
   return buyUpgrade(op.id);
 }
-const UP_SHORT = { blade: '운명검', life: '생명', ward: '수호', fate: '운명의 손', breath: '숨결', furnace: '화로' };
+const UP_SHORT = { sym: '문양', blade: '운명검', life: '생명', ward: '수호', fate: '운명의 손', breath: '숨결', furnace: '화로' };
 function buyAll() { // [전부 강화]
   const from = {}, to = {};
   for (let guard = 0; guard < 60; guard++) {

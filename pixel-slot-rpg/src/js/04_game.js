@@ -175,7 +175,7 @@ function resetRun() {
   for (let i = 0; i < SLOT.pend.length; i++) SLOT.pend[i].on = false;
   sigilResetRun();
   metaResetRun();
-  runInitReels();
+  runInitReels(); symReset();
   for (let r = 0; r < 3; r++) {
     for (let i = 0; i < 16; i++) SLOT.strips[r][i] = runRollReel(r);
     SLOT.pos[r] = rndi(0, 15); SLOT.stopped[r] = 1;

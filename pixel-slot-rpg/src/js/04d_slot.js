@@ -52,14 +52,34 @@ function rollSpin(r, force, sym) {
   r[2] = (r[0] === r[1] && Math.random() < COPY2) ? r[0] : runRollReel(2);
 }
 
+/* ---------------- R19: symbol levels (문양 단계) ---------------- */
+// The slot no longer starts at full power. Each symbol has a run level: 1 = an assist that cannot kill a fresh foe on
+// its own (the sword finishes), 4 = the old full power, 5-7 beyond it. A reel piece (one every wave, rare loot) raises
+// its symbol by one, up to the cap; the forge's 문양 연마 lifts the cap (3 -> 7). Power is the level, not the wave.
+const SYM_POW = [0, 0.3, 0.5, 0.75, 1, 1.25, 1.5, 1.8];
+function symCap() { return Math.min(SYM_CAP_MAX, SYM_CAP0 + (MS.symc | 0)); }
+function symLv(s) { return s >= 0 && s <= 4 && G.syml ? clamp(G.syml[s] | 0, 1, SYM_CAP_MAX) : 1; }
+function symPow(s) { return SYM_POW[symLv(s)]; }
+function symSoft(s) { return 0.5 + 0.5 * symPow(s); }   // utility effects (shield size, star, gold) grow slower
+function symReset() { G.syml = [1, 1, 1, 1, 1, 0]; }
+function symUp(s) {
+  if (!(s >= 0 && s <= 4)) return false;
+  if (!G.syml) symReset();
+  if (G.syml[s] >= symCap()) return false;
+  G.syml[s]++; G.stats.symUps = (G.stats.symUps | 0) + 1;
+  explain('symlv');
+  return true;
+}
+
 /* ---------------- numbers ---------------- */
 function unitU() { return unitHp(G.wave) * depthHp(G.depth); }
 function slotMul(sym) {
   let m = SPIN_POW * wakeMul() * rrSlot() * SLOT_BLADE[bladeT()] * metaDmgMult() * (1 + 0.08 * H.cores[CO_ATK]) * (G.altarT > 0 ? 2 : 1) * aiDmgMul();   // R13: the fountain's attack buff, once
   if (sym !== undefined && CLASS_SYM[H.cls] === sym) m *= 1.3;
+  if (sym !== undefined) m *= symPow(sym);   // R19: the symbol's level
   return m;
 }
-const BASIC_K = 0.8;   // R10: the sword swing only chips; the slot does the real work
+let BASIC_K = 2.0;   // R19: the sword carries the first rooms while the slot is still low level (was 0.8: the slot did everything)
 function basicMult() {
   const T = bladeT();
   return BASIC_K * Math.min(1.5, (1 + 0.1 * (T - 1)) * metaDmgMult() * (1 + 0.08 * H.cores[CO_ATK])) * aiDmgMul();   // R13: buff outside the 1.5 cap, once
@@ -157,9 +177,9 @@ function updateSlot(dt) {
   // fate bank: 5 blanks -> choose a guaranteed triple
 }
 // R10: every spin is read out in one line right above the reels ("what did I just get")
-const SINGLE_DESC = ['가까운 적 5마리에 칼날', '보호막 + 주변 밀치기', '해골 병사 2', '다음 슬롯 위력 ↑', '금화 + 자석', '운명 칸 +1'];
-const PAIR_DESC = ['앞쪽으로 칼날 12개', '큰 보호막 + 넓은 충격파', '해골 병사 5', '다음 슬롯 위력 크게 ↑', '금화 많이', '운명 칸 +3'];
-const TRIPLE_DESC = ['2.4초 칼날 폭풍', '3초 무적 + 모든 적 기절', '해골 군단 + 회복', '8초 피버(공짜 슬롯)', '금화 비 + 상자', '운명 칸 가득 → 다음 트리플 확정'];
+const SINGLE_DESC = ['가까운 적에 칼날', '보호막 + 주변 밀치기', '해골 병사', '다음 슬롯 위력 ↑', '금화 + 자석', '운명 칸 +1'];
+const PAIR_DESC = ['앞쪽으로 칼날 부채', '큰 보호막 + 넓은 충격파', '해골 분대', '다음 슬롯 위력 크게 ↑', '금화 많이', '운명 칸 +3'];
+const TRIPLE_DESC = ['2.4초 칼날 폭풍', '3초 무적 + 모든 적 기절', '해골 군단 + 회복', '피버(공짜 슬롯)', '금화 비 + 상자', '운명 칸 가득 → 다음 트리플 확정'];
 function spinLine(r, p) {
   const a = r[0], b = r[1], c = r[2];
   const pw = p > 1.01 ? ' (위력 ×' + p.toFixed(1) + ')' : '';
@@ -263,11 +283,11 @@ function nearestN(n, out) {
 function reelEffect(sym, kind, f, tg) {
   const U = unitU(), SM = slotMul(sym) * f;
   if (kind === 's') {
-    if (sym === S_SWORD) { nearestN(5, _tg); for (let i = 0; i < 5; i++) bladeDrop(_tg[i], 1.2 * U * SM); sfx('swing'); }
-    else if (sym === S_SHIELD) { H.shield = Math.min(H.mhp * 0.6, H.shield + H.mhp * 0.12 * f); ring(H.x, H.y - 6, 4, 42, 0.3, C.B3, 0); areaDamage(H.x, H.y - 6, 42, 0.6 * U * SM, 60, false); sfx('buff'); }
-    else if (sym === S_SKULL) { summonMinions(2, 7); }
-    else if (sym === S_STAR) { addMult(0.5 * Math.min(2, f)); sfx('variant'); }
-    else if (sym === S_COIN) { goldGain(Math.round(3 * G.wave * f)); H.magnetT = Math.max(H.magnetT, 2); sfx('coin'); }
+    if (sym === S_SWORD) { const n = Math.min(5, symLv(sym)); nearestN(n, _tg); for (let i = 0; i < n; i++) bladeDrop(_tg[i], 1.2 * U * SM); sfx('swing'); }
+    else if (sym === S_SHIELD) { H.shield = Math.min(H.mhp * 0.6, H.shield + H.mhp * 0.12 * f * symSoft(sym)); ring(H.x, H.y - 6, 4, 42, 0.3, C.B3, 0); areaDamage(H.x, H.y - 6, 42, 0.6 * U * SM, 60, false); sfx('buff'); }
+    else if (sym === S_SKULL) { summonMinions(symLv(sym) >= 5 ? 3 : symLv(sym) >= 3 ? 2 : 1, 7); }
+    else if (sym === S_STAR) { addMult(0.5 * Math.min(2, f) * symSoft(sym)); sfx('variant'); }
+    else if (sym === S_COIN) { goldGain(Math.round(3 * G.wave * f * symSoft(sym))); H.magnetT = Math.max(H.magnetT, 2); sfx('coin'); }
     else { SLOT.bank = Math.min(5, SLOT.bank + 1); gaugeAdd(GAUGE_BLANK); checkBank(); sfx('tick'); }
     return;
   }
@@ -275,19 +295,20 @@ function reelEffect(sym, kind, f, tg) {
   if (sym === S_SWORD) {
     const t = tg && tg.on ? tg : nearestEnemy(H.x, H.y - 7, 400, null);
     const base = t ? Math.atan2(t.y - t.def.h * 0.4 - (H.y - 7), t.x - H.x) : (H.face > 0 ? 0 : Math.PI);
-    for (let k = 0; k < 12; k++) {
+    const nb = Math.min(12, 4 + 2 * symLv(sym));   // R19: 6 blades at level 1, 12 from level 4
+    for (let k = 0; k < nb; k++) {
       const pr = grabP(); if (!pr) break;
-      const ang = base + (k / 11 - 0.5) * 1.6;
+      const ang = base + (k / (nb - 1) - 0.5) * 1.6;
       pr.k = 1; pr.src = 1; pr.x = H.x; pr.y = H.y - 7; pr.vx = Math.cos(ang) * 160; pr.vy = Math.sin(ang) * 160; pr.t = 0; pr.life = 0.75;
       pr.dmg = 1.5 * U * SM; pr.m = M.fx_slash; pr.hn = 0; pr.tgt = null;
     }
     sfx('swing'); shake(0.2);
   } else if (sym === S_SHIELD) {
-    H.shield = Math.min(H.mhp * 0.6, H.shield + H.mhp * 0.3); ring(H.x, H.y - 6, 4, 72, 0.4, C.B3, 0); ring(H.x, H.y - 6, 4, 60, 0.35, C.B2, 2);
+    H.shield = Math.min(H.mhp * 0.6, H.shield + H.mhp * 0.3 * symSoft(sym)); ring(H.x, H.y - 6, 4, 72, 0.4, C.B3, 0); ring(H.x, H.y - 6, 4, 60, 0.35, C.B2, 2);
     areaDamage(H.x, H.y - 6, 72, 1.5 * U * SM, 160, false); sfx('nova'); shake(0.25);
-  } else if (sym === S_SKULL) { summonMinions(5, 9); G.healKillT = 8; buffFrom('slot'); }
-  else if (sym === S_STAR) { addMult(1.5); sfx('buff'); }
-  else if (sym === S_COIN) { goldGain(Math.round(10 * G.wave * f)); if (Math.random() < 0.35) dropLoot(H.x + rnd(-14, 14), H.y - 4, 0, 'treasure'); sfx('coin'); }
+  } else if (sym === S_SKULL) { summonMinions(Math.min(6, 1 + symLv(sym)), 9); G.healKillT = 8; buffFrom('slot'); }
+  else if (sym === S_STAR) { addMult(1.5 * symSoft(sym)); sfx('buff'); }
+  else if (sym === S_COIN) { goldGain(Math.round(10 * G.wave * f * symSoft(sym))); if (Math.random() < 0.35) dropLoot(H.x + rnd(-14, 14), H.y - 4, 0, 'treasure'); sfx('coin'); }
   else { SLOT.bank = Math.min(5, SLOT.bank + 3); checkBank(); sfx('buff'); }
 }
 function tripleEffect(a, p) {
@@ -304,15 +325,15 @@ function tripleEffect(a, p) {
     ring(H.x, H.y - 6, 4, 140, 0.6, C.B3, 0);
     for (let i = 0; i < ENEMIES.length; i++) { const e = ENEMIES[i]; if (!e.on || e.st === E_DIE || e.st === E_SPAWN) continue; e.stunT = Math.max(e.stunT || 0, 2); damageEnemy(e, 2 * U * SM * rnd(0.9, 1.1), false, (e.x - H.x) * 2, (e.y - H.y) * 2, false); }
   } else if (a === S_SKULL) {
-    summonMinions(12, 11); healHero(H.mhp * 0.1, true); G.chainT = 3; G.chainDmg = U * SM;
+    summonMinions(Math.min(12, 4 + 2 * symLv(a)), 11); healHero(H.mhp * 0.1 * symSoft(a), true); G.chainT = 3; G.chainDmg = U * SM;
     ring(H.x, H.y - 6, 60, 4, 0.5, C.G3, 2);
   } else if (a === S_STAR) {
     explain('fever');
-    G.feverT = 8 + (G.mythic >= 0 && MYTHICS[G.mythic].id === 'starfall' ? 2 : 0); G.feverAcc = 0.5; G.stats.fevers++;
+    G.feverT = 4 + symLv(a) + (G.mythic >= 0 && MYTHICS[G.mythic].id === 'starfall' ? 2 : 0); G.feverAcc = 0.5; G.stats.fevers++;
     musicSet(true, true);
   } else if (a === S_COIN) {
-    goldGain(50 * G.wave);
-    for (let k = 0; k < 14; k++) orb(0, H.x + rnd(-24, 24), H.y - 6 + rnd(-10, 10), Math.max(1, G.wave), 0);
+    goldGain(Math.round(50 * G.wave * symSoft(a)));
+    for (let k = 0, n = 6 + 2 * symLv(a); k < Math.min(14, n); k++) orb(0, H.x + rnd(-24, 24), H.y - 6 + rnd(-10, 10), Math.max(1, G.wave), 0);
     dropLoot(H.x + rnd(-10, 10), H.y - 6, 1, 'chest');
     if (Math.random() < 0.5) G.gobPending = 1.2;
     H.magnetT = 4;
@@ -365,10 +386,19 @@ function placePiece(k, auto, quiet) {
   Q[d] -= m; Q[s] += m;
   G.piece = null; countChoice(); G.stats.pieces++; G.lastPieceK = k;
   G.reelHi = { k: k, t: 0.6 };
-  if (!quiet) toast((k + 1) + '번 릴에 ' + SYM_LBL[s] + ' 조각 · 트리플 ' + Math.round(runTripleChance() * 100) + '%', 'c', SYM_ICON[s]);
+  const up = symUp(s); G.lastSymUp = up ? s : -1;   // R19: a piece also raises its symbol one level
+  if (!quiet) toast(up ? SYM_LBL[s] + ' 문양 ' + symLv(s) + '단계 · ' + SYM_UP_FX[s](symLv(s)) : (k + 1) + '번 릴에 ' + SYM_LBL[s] + ' 조각 · 트리플 ' + Math.round(runTripleChance() * 100) + '%', up ? 'y' : 'c', SYM_ICON[s]);
   sfx('buy');
   return true;
 }
+// R19: what the new level does, in a few words (≤12 characters)
+const SYM_UP_FX = [
+  function (l) { return '칼날 ' + Math.min(5, l) + '개'; },
+  function (l) { return '방패 위력 ↑'; },
+  function (l) { return '해골 병사 ↑'; },
+  function (l) { return '별 위력 ↑'; },
+  function (l) { return '금화 ↑'; },
+  function (l) { return ''; }];
 function pieceSym() { // weighted toward what the player is building
   const w = [3, 2, 2, 2, 2, 0];
   for (let k = 0; k < 3; k++) for (let s = 0; s < 5; s++) w[s] += RUNP[k][s] * 3;
@@ -497,7 +527,7 @@ function lootReward(g) {
   LR.ico = LOOT_ICO[g];
   if (g === 0) { addSouls(1 * sm); goldGain(5); LR.n = '영혼 조각'; LR.e = so(1) + ' · 금화 +5'; }
   else if (g === 1) { addSouls(3 * sm); goldGain(15); LR.n = '영혼 결정'; LR.e = so(3) + ' · 금화 +15'; }
-  else if (g === 2) { const s = pieceSym(), k = offerPiece(s, true); addSouls(5 * sm); LR.n = SYM_LBL[s] + ' 릴 조각'; LR.e = (k + 1) + '번 릴 · 트리플 ' + Math.round(runTripleChance() * 100) + '%'; LR.ico = SYM_SPR[s]; }
+  else if (g === 2) { const s = pieceSym(), k = offerPiece(s, true); addSouls(5 * sm); LR.n = SYM_LBL[s] + ' 릴 조각'; LR.e = G.lastSymUp === s ? SYM_LBL[s] + ' 문양 ' + symLv(s) + '단계' : (k + 1) + '번 릴 · 트리플 ' + Math.round(runTripleChance() * 100) + '%'; LR.ico = SYM_SPR[s]; }
   else if (g === 3) { const c = randomCore(); if (c >= 0) { addCore(c); codexAdd('core_' + c, CORES[c].name); LR.n = CORES[c].name; LR.e = '코어 · ' + CORE_FX[c]; LR.ico = 'icon_' + CORES[c].id; } else { addSouls(15 * sm); LR.n = '영혼 보따리'; LR.e = so(25); } addSouls(10 * sm); }
   else if (g === 4) { const k = rndi(0, 5); addAura(k); addSouls(20 * sm); G.oreRun += 5; LR.n = AB[k].name; LR.e = '오라 · ' + AURA_FX[k]; }
   else { const k = rndi(0, 5); addAura(k); addAura(k); const c = randomCore(); if (c >= 0) addCore(c); addSouls(40 * sm); G.oreRun += 20; LR.n = '신화의 파편'; LR.e = AB[k].name + ' 2단계 · 코어'; }

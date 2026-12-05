@@ -90,6 +90,7 @@ function tabUp() {
   };
   let h = '';
   h += card('blade', sp('icon_atk', 5), '운명검 ' + t + '단계', t < 5 ? '다음: ' + BLADE[t + 1].d : BLADE[5].d);
+  { const sc = MS.symc | 0, cap = SYM_CAP0 + sc; h += card('sym', sp('icon_star', 5), '문양 연마 ' + sc + '단계', sc < SYM_CAP_MAX - SYM_CAP0 ? '슬롯 문양 최고 단계 ' + cap + ' → ' + (cap + 1) : '슬롯 문양 최고 단계 ' + cap); }
   h += card('life', sp('icon_heart', 5), '생명 단련 ' + MS.life + '단계', '최대 체력 +20 · 지금 +' + MS.life * 20);
   h += card('ward', sp('icon_shield', 5), '수호 각인 ' + MS.ward + '단계', '받는 피해 -8% · 지금 -' + Math.round((1 - wardMul()) * 100) + '%');
   h += '<div class="rel panel' + fl('fate') + fl('breath') + fl('furnace') + '"><div class="row"><div class="nm">유물</div><div class="cap">광석으로 강화 · 누르면 바로 강화</div></div><div class="slots">';
@@ -448,7 +449,8 @@ function syncPanel() {
     if (PNL.ty[k] !== ty) { PNL.ty[k] = ty; PNL.strips[k].style.transform = 'translateY(' + ty + 'px)'; }
     // header: the symbol in the window + what three of it do (always shown, for new players)
     const hs = Math.min(5, PNL.cs[k][fr > 0.5 ? 0 : 1]);
-    if (PNL.hs[k] !== hs && hs >= 0) { PNL.hs[k] = hs; PNL.rn[k].textContent = SYM_LBL[hs]; PNL.rt[k].textContent = TRIPLE_NAME[hs]; }
+    const hl = hs >= 0 && hs <= 4 ? symLv(hs) : 0, hk = hs * 10 + hl;   // R19: the symbol's level on the reel header
+    if (PNL.hs[k] !== hk && hs >= 0) { PNL.hs[k] = hk; PNL.rn[k].textContent = hl ? SYM_LBL[hs] + ' ' + hl + '단계' : SYM_LBL[hs]; PNL.rt[k].textContent = TRIPLE_NAME[hs]; }
   }
   // labels and reel states
   const r = SLOT.res, done = !SLOT.spinning && SLOT.resolveT <= 0 && G.stats.spins > 0;
