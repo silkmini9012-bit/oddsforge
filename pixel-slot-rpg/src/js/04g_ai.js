@@ -245,7 +245,7 @@ const BRAIN_LINES = {
   survive: ['휴, 살았다!', 'joy'], jackpot: ['금화가 쏟아진다!', 'wow'], triple3: ['세 번 연속이야!', 'cheer'], nohit: ['한 대도 안 맞네!', 'joy'],
 };
 function brainSay(key) {
-  const L = BRAIN_LINES[key]; compSay('ev_' + key, L[0], L[1], 2);
+  const L = BRAIN_LINES[key]; compSay('ev_' + key, L[0], L[1], key === 'legendary' || key === 'bosskill' || key === 'bossspawn' ? 3 : 2);   // R21: the big moments are never dropped
 }
 function brainInit() {
   FateAI.on('lowhp', function () { if (BRAIN.on) FateAI.act({ cmd: 'rescue' }); });   // event-driven so a killing blow is caught

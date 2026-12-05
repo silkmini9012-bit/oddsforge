@@ -135,7 +135,7 @@ function keeperMind(dt) {
   const cl = MIND.callCd <= 0 && !MIND.call ? clump() : null; if (cl) sc.call = 2.2 + cl.n * 0.4 + (p && p.k === 'swarm' ? 1.5 : 0);
   if (p && p.k === 'rest') sc.rest = 1.5;
   let best = '', bs = 0.9; for (const k in sc) if (sc[k] > bs) { bs = sc[k]; best = k; }
-  if (best === 'light') { FT.zone = { x: H.x, y: H.y, r: KEEP_LIGHT.r, t: KEEP_LIGHT.life }; FT.zoneCd = KEEP_LIGHT.every; FT.zones++; ring(H.x, H.y, 4, KEEP_LIGHT.r, 0.4, C.YL, 0); sfx('buff'); compSay('mlight', '다쳤어, 빛 안에 있어', 'worry', 2); }
+  if (best === 'light') { FT.zone = { x: H.x, y: H.y, r: KEEP_LIGHT.r, t: KEEP_LIGHT.life }; FT.zoneCd = KEEP_LIGHT.every; FT.zones++; ring(H.x, H.y, 4, KEEP_LIGHT.r, 0.4, C.YL, 0); sfx('buff'); compSay('mlight', '다쳤어, 빛 안에 있어', 'worry', 1); }
   if (best === 'snipe') MIND.snipe = rf; else MIND.snipe = null;
   if (best === 'call') callStart(cl);
   setIntent(best);
@@ -143,13 +143,14 @@ function keeperMind(dt) {
   if (p && !p.warned && p.t < PLAN_LIFE - 1) {
     p.warned = true;
     const L = { flank: '심연이 ' + DIRW[p.side] + '을 노려, 내가 막을게', range: '활잡이가 온다, 먼저 쏠게', swarm: '떼로 온다, 뭉치면 신호 줄게', ring: '멈추지 마, 둘러싸여', rest: '심연이 물러났어, 숨 돌려' };
-    compSay('plan_' + p.k, L[p.k], p.k === 'rest' ? 'calm' : 'worry', 2);
+    compSay('plan_' + p.k, L[p.k], p.k === 'rest' ? 'calm' : 'worry', p.k === 'rest' ? 1 : 2);
   }
   learnLines();
 }
 // each habit, said once a run, only when the evidence is there
 function learnLines() {
   const h = MIND.h, L = MIND.learned;
+  if (!sayFree() || msgBusy() || MSG.hist.length >= 2) return;   // a habit line never pushes a reaction back
   const fs = favSide();
   const say = function (k, s, m) { if (L[k]) return false; if (compSay('learn_' + k, s, m || 'calm', 2)) { L[k] = true; aiLogPush('learn:' + k); return true; } return false; };
   if (fs >= 0 && say('dash', '너 ' + DIRW[fs] + '으로 자주 피하더라')) return;

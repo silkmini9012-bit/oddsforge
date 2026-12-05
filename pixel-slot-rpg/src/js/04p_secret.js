@@ -36,9 +36,8 @@ function secret(id, x, y) {
   if (!MS.secrets) MS.secrets = {};
   if (MS.secrets[id]) { if (SEC.n[id] === 1) compSay('sec_' + id, S.say, 'cheer', 1); return false; }
   MS.secrets[id] = 1; saveMeta(); G.secNew = G.secNew || {}; G.secNew[id] = 1;
-  numS(x === undefined ? H.x : x, (y === undefined ? H.y : y) - 34, S.n, 'y');
-  toast('비밀 발견 ' + secretsFound() + '/' + SECRETS.length, 'y', 'icon_star', 2);
-  compSay('sec_' + id, S.say, 'wow', 2);
+  numS(x === undefined ? H.x : x, (y === undefined ? H.y : y) - 34, S.n + ' ' + secretsFound() + '/' + SECRETS.length, 'y');   // on the field only: no toast (the channel belongs to the fight)
+  compSay('sec_' + id, S.say, 'wow', 1);   // flavor: the toast already took the slot
   sfx('rare');
   return true;
 }
@@ -134,7 +133,7 @@ function secFoes(dt) {
     // knocked hard: into a wall, or into another foe
     if (e.def.boss || e.slamCd > 0) continue;
     const sp = Math.sqrt(e.kx * e.kx + e.ky * e.ky);
-    if (sp < 60) continue;
+    if (sp < 100) continue;   // only a real shove (a dash cut, a strike), not a bolt's nudge
     _sq.x = e.x + e.kx * 0.03; _sq.y = e.y + e.ky * 0.03; walkFix(_sq);
     const mx = _sq.x - (e.x + e.kx * 0.03), my = _sq.y - (e.y + e.ky * 0.03);
     if (mx * mx + my * my > 1) {

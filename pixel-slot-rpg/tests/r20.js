@@ -126,9 +126,9 @@ const grab = async (page, n) => { const t = await page.evaluate(() => document.b
   await page.evaluate(() => { const F = window.__ff; F.start(true); F.G.spinAt = 1e9; F.G.perfN = 1; F.G.cleanN = 4; });
   const r2 = await res();
   report.P8 = { r1, r2 };
-  ok('P8 result "실력 기록": 간발 3 · 최고 갱신!, 무피격 방 2 · 최고 갱신!, 문양 조합 1/10 · 새 발견!; next run: 간발 1 · 최고 3, 무피격 방 4 · 최고 갱신!',
+  ok('P8 result "실력 기록": 간발 3 · 최고 갱신!, 무피격 방 2 · 최고 갱신!, 문양 조합 1/10 · 새 발견!; next run: 간발 1 · 최고 3, 무피격 방 4 · 최고 갱신! (R21: then 합동 일격 and 비밀 발견 rows)',
     /간발 회피 \/ 3 · 최고 갱신!/.test(r1) && /무피격 방 \/ 2 · 최고 갱신!/.test(r1) && /문양 조합 \/ 1\/10 · 새 발견!/.test(r1) &&
-    /간발 회피 \/ 1 · 최고 3/.test(r2) && /무피격 방 \/ 4 · 최고 갱신!/.test(r2) && /문양 조합 \/ 1\/10$/.test(r2), JSON.stringify(report.P8));
+    /간발 회피 \/ 1 · 최고 3/.test(r2) && /무피격 방 \/ 4 · 최고 갱신!/.test(r2) && /문양 조합 \/ 1\/10 \/ 합동 일격 \/ 0 · 최고 0 \/ 비밀 발견 \/ 0\/8$/.test(r2), JSON.stringify(report.P8));
 
   // ---- P9: the codex: 10 combo tiles; found = name, unknown = ? with one hint symbol (real taps) ----
   await page.evaluate(() => { window.__ff.enterForge(); });

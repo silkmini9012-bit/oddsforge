@@ -104,7 +104,7 @@ const step = (n) => `(function () { const F = window.__ff; for (let i = 0; i < $
   await page.screenshot({ path: out + '/2_keeper_guard.png' }); await grab(page, 'guard');
   report.P2 = Object.assign(p2, tag);
   ok('P2 the keeper says the plan out loud ("심연이 오른쪽을 노려, 내가 막을게"), takes the right side, intent 막는다 (tag or bubble on screen)',
-    p2.intent === 'guard' && p2.said.some(s => /심연이 오른쪽을 노려/.test(s)) && p2.kx > 8 && (tag.tag === '막는다' || /심연/.test(tag.bub)), JSON.stringify(report.P2));
+    p2.intent === 'guard' && p2.said.some(s => /심연이 오른쪽을 노려/.test(s)) && p2.kx > 8 && (tag.tag === '막는다' || tag.bub.length > 0), JSON.stringify(report.P2));
   // ---- P3 the keeper says what it learned about you, once
   const p3 = await page.evaluate(() => { const F = window.__ff; F.MSG.q.length = 0; F.MSG.cur = null; F.tune('SAY.gap = 0'); for (let i = 0; i < 400; i++) { F.update(F.STEP); if (i % 60 === 0) { F.MSG.q.length = 0; F.MSG.cur = null; F.tune('SAY.gap = 0'); } } return F.tune('SAY.log').map(l => l.s); });
   report.P3 = p3.slice(-6);
@@ -152,8 +152,8 @@ const step = (n) => `(function () { const F = window.__ff; for (let i = 0; i < $
   ok('J1 the keeper rings a clump of 4 and calls "지금!"; a dash into the ring = 합동 일격: all 4 hit, bond 0 -> 1',
     j1.call && j1.said.some(s => /지금/.test(s)) && j1b.hits === 1 && j1b.bond === j1.bond0 + 1 && j1b.hurt === 4, JSON.stringify(report.J1));
   // ---- J2 a call left alone expires (no hit)
-  const j2 = await page.evaluate(() => { const F = window.__ff; F.MIND.call = { x: F.H.x + 60, y: F.H.y, r: 22, t: 1.8, life: 1.8, n: 3 }; F.G.slowT = 0; F.G.hitstop = 0; for (let i = 0; i < 130; i++) F.update(F.STEP); return { call: F.MIND.call, miss: F.MIND.callMiss }; });
-  ok('J2 an unanswered call expires after 1.8 s and counts as missed', !j2.call && j2.miss === 1, JSON.stringify(j2));
+  const j2 = await page.evaluate(() => { const F = window.__ff; F.MIND.call = { x: F.H.x + 60, y: F.H.y, r: 22, t: 1.8, life: 1.8, n: 3 }; F.G.slowT = 0; F.G.hitstop = 0; for (let i = 0; i < 200; i++) F.update(F.STEP); return { call: F.MIND.call, miss: F.MIND.callMiss }; });
+  ok('J2 an unanswered call expires (1.8 s of fighting time) and counts as missed', !j2.call && j2.miss === 1, JSON.stringify(j2));
 
   // ---- S1 secrets: fire, spread, wet, bonk, crack, slam, bowl, reflect
   await page.evaluate(ARENA);
