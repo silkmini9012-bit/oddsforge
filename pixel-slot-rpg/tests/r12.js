@@ -138,7 +138,7 @@ const heldN = (p) => p.evaluate(() => window.__ff.tune('SW.n'));
       const p0 = await drive((t) => [cx + Math.cos(a) * Rc * 1.6 * t / 350, cy + Math.sin(a) * Rc * 1.6 * t / 350], 350);   // ~180 px/s
       if (k % 2 === 0) await T.wait(page, 120);
       const b = a + 1.2;
-      await drive((t) => [p0[0] + Math.cos(b) * 1000 * t / 1000, p0[1] + Math.sin(b) * 1000 * t / 1000], 80);
+      await drive((t) => [p0[0] + Math.cos(b) * 1000 * t / 1000, p0[1] + Math.sin(b) * 1000 * t / 1000], 100);   // 100 ms: a CDP move can take ~100 ms under load, 80 ms sometimes left one sample
       await lift(); const l = await page.evaluate(() => window.__ff.tune('SW.last')); if (!l.pass) fails4.push(l);
       await T.wait(page, 50);
     }
