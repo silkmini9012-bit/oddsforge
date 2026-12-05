@@ -163,6 +163,7 @@ function codexTile(i) { // i < CODEX.length: codex entries, then hidden
     if (c.g === 0) ico = c.t === T_BOSS ? sc('boss_idle', 1) : c.t >= 5 ? sc(c.t === T_ELITE_A ? 'elite_a_idle' : 'elite_b_idle', 2) : sc(ET[c.t].id + ['', '_gold', '_void'][c.v] + '_run', 3);
     else if (c.g === 1) ico = sc('aura_' + AB[c.i].id, 5);
     else if (c.g === 2) ico = sc('icon_' + CORES[c.i].id, 5);
+    else if (c.g === 4) ico = sc(SYM_SPR[COMBOS[c.i].s[0]], 5);   // R20: a combo shows its first symbol (the hint)
     else ico = sc('hero_' + c.c + '_idle', 2);
     if (!got) ico = ico.replace('class="spr ', 'class="spr sil ');
     return '<button class="cell ' + (got ? '' : 'no ') + (UI.cx === i ? 'sel' : '') + '" data-a="cx" data-v="' + i + '">' + ico + '<span class="n">' + (got ? c.n : '?') + '</span></button>';
@@ -177,7 +178,7 @@ function codexInfo() {
   if (i < 0) return '<div class="nm">칸을 누르면 설명이 나옵니다</div><div class="ef">적을 쓰러뜨리고 오라·코어·전직을 얻으면 채워집니다</div>';
   if (i < CODEX.length) {
     const c = CODEX[i];
-    if (!codexHas(c.k)) return '<div class="nm">?</div><div class="ef">아직 만나지 못했습니다</div>';
+    if (!codexHas(c.k)) return c.g === 4 ? '<div class="nm">? 문양 조합</div><div class="ef">힌트: ' + COMBO_SYM[COMBOS[c.i].s[0]] + ' · ? · ? 가 한 번에 나오면</div>' : '<div class="nm">?</div><div class="ef">아직 만나지 못했습니다</div>';
     return '<div class="nm">' + c.n + '</div><div class="ef">' + c.d[0] + '<br>' + (c.d[1] || '') + '</div>';
   }
   const hd = HIDDEN[i - CODEX.length];
@@ -260,6 +261,13 @@ function renderPause() {
   $('pause').innerHTML = h;
 }
 // R18: what the abyss remembered from this run
+// R20: 실력 기록 — what the player did well this run, against their best
+function skillBlock() {
+  const R = G.skill; if (!R || !R.length) return '';
+  let h = '<div class="miss skr"><div class="cap">실력 기록</div>';
+  for (const r of R) h += '<div class="ln"><span>' + r.k + '</span><b class="num ' + (r.nb ? 'c-g' : '') + '">' + (r.total ? r.v + '/' + r.best + (r.nb ? ' · 새 발견!' : '') : r.v + (r.nb ? ' · 최고 갱신!' : ' · 최고 ' + r.best)) + '</b></div>';
+  return h + '</div>';
+}
 function nemBlock() {
   let h = '';
   for (const nm of (G.nemSlain || [])) h += '<div class="miss" style="background:rgba(255,209,102,.08);border-color:rgba(255,209,102,.45)"><div class="cap" style="color:var(--yl,#ffd166)">복수 성공</div>숙적 ' + nm + ' 처치 · 주조장 숙적 탭에서 각인 선택</div>';
@@ -276,6 +284,7 @@ function renderResult() {
   h += '<div class="ln"><span>남긴 영혼</span><b class="num c-p">+' + fmt(S.kept) + (S.ore ? ' · 광석 +' + S.ore : '') + '</b></div>';
   h += '<div class="ln"><span>기록</span><b class="num ' + (S.newRec ? 'c-g' : '') + '">' + (S.newRec ? '최고 기록 갱신!' : '최고 ' + (MS.stats.bestWave | 0) + '웨이브') + '</b></div>';
   if (S.daily) h += '<div class="ln"><span>일일 도전 보상</span><b class="num c-y">영혼 +' + fmt(S.daily) + '</b></div>';
+  h += skillBlock();
   h += nemBlock();
   h += progBlock();
   if (S.adv) h += '<div class="miss"><div class="cap">부족했던 것</div>' + S.adv.text.replace(' — ', ' — <br>') + '</div>';
@@ -846,11 +855,12 @@ function syncWorld() {
     MMU.opKey = k;
     if (n) {
       if (n.short) op.children[0].innerHTML = escH(n.s) + '<b class="short">' + escH(n.short) + '</b>'; else op.children[0].textContent = n.s;
-      let h = ''; if (n.b) for (const b of n.b) h += '<button data-a="' + b[0] + '" data-v="' + b[1] + '"' + (b[0] === 'objact' || b[0] === 'altar' ? ' class="red"' : b[0] === 'fork' ? ' class="fk"' : '') + '>' + b[2] + '</button>';
+      let h = ''; if (n.b) for (const b of n.b) h += '<button data-a="' + b[0] + '" data-v="' + b[1] + '"' + (b[0] === 'objact' || b[0] === 'altar' ? ' class="red"' : b[0] === 'fork' ? ' class="fk"' : '') + '><b>' + b[2] + '</b>' + (b[3] ? '<small>' + b[3] + '</small>' : '') + '</button>';   // R20: name + one small detail line
       op.children[1].innerHTML = h;
     }
     op.classList.toggle('on', !!n);
   }
+  { const lc = G.cards.length > 0 && run; if (op._lc !== lc) { op._lc = lc; op.classList.toggle('lc', lc); } }   // R20: loot cards up -> the prompt moves above them
   // minimap, redrawn every 3rd frame
   if (MMU.big > 0) { MMU.big -= lastFrameMs / 1000; if (MMU.big <= 0) $('mm').classList.remove('big'); }
   if (!run || (MMU.n++ % 3)) return;

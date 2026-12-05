@@ -76,7 +76,7 @@ const quiet = (page) => page.evaluate(() => { const F = window.__ff; F.tfSkip();
   await page.click('#op button');
   await page.waitForTimeout(200);
   const a1 = await page.evaluate(() => ({ hp: window.__ff.H.hp, altarT: window.__ff.G.altarT, used: window.__ff.OBJ.find(o => o.k === 'altar').used }));
-  ok('O1 피의 제단: prompt shows the odds; [피 바치기 · 성공 70%] tap -> HP -25%, success -> slot damage x2 for 3 waves', a0.on && /피 바치기\(체력 25%\) · 성공 70% · 실패 30%/.test(a0.op) && /50% 두 배/.test(a0.op) && Math.abs((a0.hp - a1.hp) - 250000) < 2 && a1.altarT > 0 && a1.used, JSON.stringify([a0, a1]));
+  ok('O1 피의 제단: compact prompt with the odds on its buttons (피 바치기 · 체력 25% · 성공 70% / 금화 걸기 · 반반); [피 바치기] tap -> HP -25%, success -> slot damage x2 for 3 waves', a0.on && /피 바치기\n체력 25% · 성공 70%/.test(a0.op) && /금화 걸기\n금화 \d+ · 반반/.test(a0.op) && Math.abs((a0.hp - a1.hp) - 250000) < 2 && a1.altarT > 0 && a1.used, JSON.stringify([a0, a1]));
 
   // ---- 3) ancient stele: stand 2 s ----
   await quiet(page);
@@ -141,7 +141,7 @@ const quiet = (page) => page.evaluate(() => { const F = window.__ff; F.tfSkip();
   const bon = await page.evaluate(() => { const F = window.__ff; return { T: +F.G.bonusT.toFixed(1), hx: F.H.x, hy: F.H.y, loot: F.ORBS.filter(o => o.on && (o.k === 6 || o.k === 7) && o.x < 180 && o.y > F.WORLD.h - 240).length, inBR: F.H.x < 160 && F.H.y > F.WORLD.h - 240, op: document.getElementById('op').innerText }; });
   await page.evaluate(() => { window.__ff.G.bonusT = 0.05; }); await page.waitForTimeout(300);
   const back = await page.evaluate(() => ({ T: window.__ff.G.bonusT, hx: window.__ff.H.x, hy: window.__ff.H.y }));
-  ok('O6 횃불 퍼즐: a failed attempt relights after 15 s; 3 torches -> secret portal -> 30 s bonus room full of loot -> back', tf.lit === 0 && tf.cd > 14 && t2.lit === 2 && /횃불 2 \/ 3/.test(t2.op) && portal && bon.T > 29 && bon.inBR && bon.loot >= 10 && /보너스 방/.test(bon.op) && back.T === 0 && Math.hypot(back.hx - portal.x, back.hy - portal.y) < 40, JSON.stringify([tf, t2, portal, bon, back]));
+  ok('O6 횃불 퍼즐: a failed attempt relights after 15 s; 3 torches -> secret portal -> 30 s bonus room full of loot -> back', tf.lit === 0 && tf.cd > 14 && t2.lit === 2 && /횃불 2\/3/.test(t2.op) && portal && bon.T > 29 && bon.inBR && bon.loot >= 10 && /보너스 방/.test(bon.op) && back.T === 0 && Math.hypot(back.hx - portal.x, back.hy - portal.y) < 40, JSON.stringify([tf, t2, portal, bon, back]));
 
   // ---- 8) keeper discovery pin: an unused object within 200 -> pin + line; reaching it removes it ----
   await page.evaluate(() => { const F = window.__ff; F.start(); F.god(true); });

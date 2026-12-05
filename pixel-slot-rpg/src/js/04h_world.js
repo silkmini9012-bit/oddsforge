@@ -274,7 +274,7 @@ function worldUpdate(dt) {
   if (G.bonusT > 0) {
     G.bonusT -= dt;
     let left = 0; for (const o of ORBS) if (o.on && (o.k === 6 || o.k === 7) && o.x > BRW.x0 && o.x < BRW.x1 && o.y > BRW.y0 && o.y < BRW.y1) left++;
-    WD.near = { key: 'bonus' + Math.ceil(G.bonusT), s: '보너스 방 · 남은 시간 ' + Math.ceil(G.bonusT) + '초 · 전리품 ' + left + '개' };
+    WD.near = { key: 'bonus' + Math.ceil(G.bonusT), s: '보너스 방 · ' + Math.ceil(G.bonusT) + '초' };   // R20: short prompts only (they covered the field)
     if (G.bonusT <= 0 || (left === 0 && G.bonusT < 27)) bonusExit();
     return;
   }
@@ -298,41 +298,41 @@ function worldUpdate(dt) {
     if (o.used && o.k !== 'chest') continue;
     if (EXPLS[o.k] && !explSeen(o.k) && nearObj(o, 46) && explain(o.k)) continue;   // R10: first meeting explains it first
     if (o.k === 'altar' && nearObj(o, 26)) {
-      WD.near = { key: 'altar' + o.id + '_' + (G.gold | 0), s: '피의 제단 · 성공하면 3웨이브 동안 슬롯 피해 2배', b: [['altar', o.id * 10, '피 바치기(체력 25%) · 성공 70% · 실패 30%'], ['altar', o.id * 10 + 1, '금화 ' + (G.gold | 0) + ' 걸기 · 50% 두 배 · 50% 모두 잃음']] };
+      WD.near = { key: 'altar' + o.id + '_' + (G.gold | 0), s: '피의 제단', b: [['altar', o.id * 10, '피 바치기', '체력 25% · 성공 70%'], ['altar', o.id * 10 + 1, '금화 걸기', '금화 ' + (G.gold | 0) + ' · 반반']] };
     } else if (o.k === 'stele') {
       if (nearObj(o, 20)) {
         o.t += dt;
-        WD.near = { key: 'stele' + o.id + '_' + Math.ceil((2 - o.t) * 10), s: '고대 비석 해독 중 · ' + Math.max(0, 2 - o.t).toFixed(1) + '초' };
+        WD.near = { key: 'stele' + o.id + '_' + Math.ceil((2 - o.t) * 10), s: '해독 중 ' + Math.max(0, 2 - o.t).toFixed(1) + '초' };
         if (o.t >= 2) steleRead(o);
       } else if (o.t > 0) o.t = Math.max(0, o.t - dt * 2);
     } else if (o.k === 'chest') {
       if (o.st === 0 && nearObj(o, 18)) chestUnseal(o);
-      else if (o.st === 0 && nearObj(o, 44)) WD.near = { key: 'chs' + o.id, s: '봉인된 보물상자 · 건드리면 수호자 3기 · 영웅 등급 이상 30%' };
+      else if (o.st === 0 && nearObj(o, 44)) WD.near = { key: 'chs' + o.id, s: '봉인된 상자 · 수호자 3기' };
       else if (o.st === 1) {
         let n = 0; for (const e of ENEMIES) if (e.on && e.chest === o.id && e.st !== E_DIE) n++;
-        if (nearObj(o, 70)) WD.near = { key: 'chest' + o.id + '_' + n, s: '봉인된 보물상자 · 수호자 ' + n + '기를 물리치면 열립니다 · 영웅 등급 이상 30%' };
+        if (nearObj(o, 70)) WD.near = { key: 'chest' + o.id + '_' + n, s: '수호자 ' + n + '기 남음' };
         if (n === 0) chestOpen(o);
       }
     } else if (o.k === 'smith' && nearObj(o, 26)) {
       const have = oreHave(), can = have >= SMITH_COST;
       if (can) {
         o.t += dt;
-        const b = o.opts.map(function (id, i) { const r = RRELICS.find(function (x) { return x.id === id; }); return ['smith', i, r.n + ' · ' + r.d]; });
-        WD.near = { key: 'smith' + o.id + Math.ceil(5 - o.t) + '_' + have, s: '떠돌이 대장장이 · 광석 ' + SMITH_COST + ' · 런 한정 유물 · ' + Math.max(1, Math.ceil(5 - o.t)) + '초 뒤 자동', b: b, smith: true };
+        const b = o.opts.map(function (id, i) { const r = RRELICS.find(function (x) { return x.id === id; }); return ['smith', i, r.n, r.d]; });
+        WD.near = { key: 'smith' + o.id + Math.ceil(5 - o.t) + '_' + have, s: '대장장이 · 광석 ' + SMITH_COST + ' · ' + Math.max(1, Math.ceil(5 - o.t)) + '초 뒤 자동', b: b, smith: true };
         if (o.t >= 5) smithBuy(o, 0);
       } else {
         // R11: not enough ore -> no buttons, nothing to tap; one line with the real numbers, the shortfall in colour
         o.t = 0;
-        WD.near = { key: 'smithx' + o.id + '_' + have, s: '광석 ' + SMITH_COST + ' 필요 · 현재 ' + have + ' 보유 · ', short: (SMITH_COST - have) + ' 부족', smith: true, poor: true };
+        WD.near = { key: 'smithx' + o.id + '_' + have, s: '광석 ' + SMITH_COST + ' 필요 · ', short: (SMITH_COST - have) + ' 부족', smith: true, poor: true };
       }
     } else if (o.k === 'smith') o.t = 0;
     else if (o.k === 'torch' && T.cd <= 0 && !o.used && nearObj(o, 16)) torchLight(o);
-    else if (o.k === 'torch' && T.cd <= 0 && !o.used && T.lit === 0 && nearObj(o, 40)) WD.near = { key: 'tq' + o.id, s: '횃불 퍼즐 · 3개를 20초 안에 · 포탈 50% · 매복 30% · 저주+유물 20%' };
+    else if (o.k === 'torch' && T.cd <= 0 && !o.used && T.lit === 0 && nearObj(o, 40)) WD.near = { key: 'tq' + o.id, s: '횃불 3개 · 20초' };
     else if (o.k === 'fountain' && nearObj(o, 15)) fountainUse(o);
     else if (o.k === 'portal' && nearObj(o, 14)) bonusEnter(o);
   }
   if (!WD.near && (T.t > 0 || T.cd > 0) && OBJ.some(function (o) { return o.k === 'torch' && nearObj(o, 140); })) {
-    WD.near = T.cd > 0 ? { key: 'tcd' + Math.ceil(T.cd), s: '횃불이 꺼졌습니다 · ' + Math.ceil(T.cd) + '초 뒤 다시' } : { key: 'tt' + T.lit + Math.ceil(T.t), s: '횃불 ' + T.lit + ' / 3 · 남은 시간 ' + Math.ceil(T.t) + '초 · 포탈 50% · 매복 30% · 저주+유물 20%' };
+    WD.near = T.cd > 0 ? { key: 'tcd' + Math.ceil(T.cd), s: '횃불 꺼짐 · ' + Math.ceil(T.cd) + '초' } : { key: 'tt' + T.lit + Math.ceil(T.t), s: '횃불 ' + T.lit + '/3 · ' + Math.ceil(T.t) + '초' };
   }
   // the route prompt: which way, and what is behind each door
   if (!WD.near && G.travel) {
@@ -340,7 +340,7 @@ function worldUpdate(dt) {
     if (f && f.kind === 'fork' && RT.pick < 0 && RT.cur === f.id) {
       // R14: no prompt at a fork — the door cards are the choice (one place only)
     } else if (f && RT.cur === f.id) {
-      WD.near = { key: 'path' + f.id, s: f.tier === 6 ? '폭군의 문이 열렸습니다 · 잡으면 다음 층으로' : '길이 열렸습니다 · 화살표를 따라 다음 방에 들어가면 다음 웨이브' };
+      WD.near = { key: 'path' + f.id, s: f.tier === 6 ? '폭군의 문' : '길이 열렸다' };
     }
   }
 }

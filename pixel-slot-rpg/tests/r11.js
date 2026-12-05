@@ -189,7 +189,7 @@ const keepAlive = (p) => p.evaluate(() => { const F = window.__ff; F.H.hp = F.H.
     await goTo(page, 'smith', 8); await page.waitForTimeout(400);
     const s1 = await page.evaluate(() => { const op = document.getElementById('op'); const sh = op.querySelector('.short'); return { on: op.classList.contains('on'), txt: op.innerText.replace(/\s+/g, ' ').trim(), btn: op.querySelectorAll('button').length, tap: [...op.querySelectorAll('*')].filter(e => getComputedStyle(e).pointerEvents !== 'none' || e.dataset.a).length, col: sh ? getComputedStyle(sh).color : '', base: getComputedStyle(op.children[0]).color }; });
     await page.screenshot({ path: out + '/2_smith_short.png' }); await grab(page, 'smith');
-    ok('S1 ore 36 < 50: one line "광석 50 필요 · 현재 36 보유 · 14 부족", 0 buttons, 0 tappable elements, the shortfall in its own colour', s1.on && s1.txt === '광석 50 필요 · 현재 36 보유 · 14 부족' && s1.btn === 0 && s1.tap === 0 && s1.col && s1.col !== s1.base, JSON.stringify(s1));
+    ok('S1 ore 36 < 50: one short line "광석 50 필요 · 14 부족" (R20), 0 buttons, 0 tappable elements, the shortfall in its own colour', s1.on && s1.txt === '광석 50 필요 · 14 부족' && s1.btn === 0 && s1.tap === 0 && s1.col && s1.col !== s1.base, JSON.stringify(s1));
     // tapping where the buttons used to be does nothing; standing there 6 s buys nothing
     const box = await page.evaluate(() => { const b = document.getElementById('op').getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2]; });
     await page.touchscreen.tap(box[0], box[1]); await page.waitForTimeout(6000);

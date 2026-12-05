@@ -64,6 +64,20 @@ CODEX.push({ k: 'boss', g: 0, t: 7, v: 0, n: '심연의 폭군', d: ['12웨이�
 for (let i = 0; i < 6; i++) CODEX.push({ k: 'aura_' + i, g: 1, i: i, n: AB[i].name, d: AB_DESC[i] });
 for (let i = 0; i < 8; i++) CODEX.push({ k: 'core_' + i, g: 2, i: i, n: CORES[i].name, d: CORES[i].l });
 for (let i = 0; i < 5; i++) CODEX.push({ k: 'cls_' + CLASS_IDS[i], g: 3, c: CLASS_IDS[i], n: CLASSES[CLASS_IDS[i]].title, d: i ? CLASS_LINES[CLASS_IDS[i]].slice(0, 2) : ['모든 여정의 시작', '숙련을 채우면 전직'] });
+// R20: 문양 조합 — three different symbols (0 검 1 방패 2 해골 3 별 4 금화), k = the sorted symbols
+const COMBOS = [
+  { s: [0, 1, 2], n: '철의 맹세', d: '주변 적 기절' },
+  { s: [0, 1, 3], n: '수호검', d: '강타 + 보호막' },
+  { s: [0, 1, 4], n: '용병 계약', d: '슬롯 게이지 ↑' },
+  { s: [0, 2, 3], n: '망령의 칼', d: '해골 병사 ↑' },
+  { s: [0, 2, 4], n: '흡혼', d: '처치마다 회복' },
+  { s: [0, 3, 4], n: '행운의 칼날', d: '치명타 ↑' },
+  { s: [1, 2, 3], n: '불사', d: '체력 회복' },
+  { s: [1, 2, 4], n: '성채', d: '무적 + 보호막' },
+  { s: [1, 3, 4], n: '축복', d: '다음 슬롯 위력 ↑' },
+  { s: [2, 3, 4], n: '별빛 수확', d: '운명 칸 ↑' }];
+const COMBO_SYM = ['검', '방패', '해골', '별', '금화'];
+for (let i = 0; i < COMBOS.length; i++) { const c = COMBOS[i]; c.k = c.s.join(''); CODEX.push({ k: 'combo_' + i, g: 4, i: i, n: c.n, d: [c.s.map(function (x) { return COMBO_SYM[x]; }).join(' · '), c.d] }); }
 const HIDDEN = [
   { id: 'gild', n: '황금손', base: 'wanderer', hint: '한 판에 금화 트리플 세 번', d: ['금화 트리플 세 번으로 해금', '운명이 금빛으로 갚는다'] },
   { id: 'voidr', n: '공허 사신', base: 'reaper', hint: '사신으로 더 깊이 내려가라', d: ['사신으로 심연 2층 도달', '공허를 걷는 낫'] },

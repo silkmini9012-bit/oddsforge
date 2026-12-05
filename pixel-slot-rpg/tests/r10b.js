@@ -109,7 +109,7 @@ const quiet = (page) => page.evaluate(() => { const F = window.__ff; F.tfSkip();
     return { travel: F.G.travel, wave: F.G.wave, door: F.RT.cors[0].open, hud: document.getElementById('wv').innerText, arrows: aw, op: document.getElementById('op').innerText, walk: F.walkIn(F.RT.cors[0].cx, (F.RT.cors[0].y0 + F.RT.cors[0].y1) / 2) };
   });
   await page.screenshot({ path: out + '/2_path_open_arrow.png' }); await grab(page, 'path');
-  ok('D2 clearing the camp (wave 2) opens its door: HUD "다음 방으로", green arrow "다음 방", one-line prompt, corridor walkable', w2.travel && open1.door && open1.walk && /다음 방으로/.test(open1.hud) && open1.arrows.some(a => /다음 방/.test(a)) && /길이 열렸습니다/.test(open1.op), JSON.stringify(open1));
+  ok('D2 clearing the camp (wave 2) opens its door: HUD "다음 방으로", green arrow "다음 방", a short prompt "길이 열렸다" (R20: no long sentences over the field), corridor walkable', w2.travel && open1.door && open1.walk && /다음 방으로/.test(open1.hud) && open1.arrows.some(a => /다음 방/.test(a)) && open1.op === '길이 열렸다', JSON.stringify(open1));
   // nothing spawns while the path is open
   const calm = await page.evaluate(() => { const F = window.__ff; let n = 0; for (let i = 0; i < 300; i++) { F.update(F.STEP); } for (const e of F.ENEMIES) if (e.on && e.st !== 4) n++; return { n, wave: F.G.wave }; });
   // walk with real drags along the arrow into the fork room
@@ -199,7 +199,7 @@ const quiet = (page) => page.evaluate(() => { const F = window.__ff; F.tfSkip();
       }
       return c;
     });
-    ok('E1 torch prompt shows 포탈 50% · 매복 30% · 저주+유물 20%; 600 real rolls land on those odds (±6%)', /포탈 50% · 매복 30% · 저주\+유물 20%/.test(tq) && Math.abs(dist.portal / 600 - 0.5) < 0.06 && Math.abs(dist.ambush / 600 - 0.3) < 0.06 && Math.abs(dist.curse / 600 - 0.2) < 0.06, tq.split('\n')[0] + ' · ' + JSON.stringify(dist));
+    ok('E1 torch: a short prompt (≤12 characters, R20); the odds 포탈 50% · 매복 30% · 저주+유물 20% are on its explanation card; 600 real rolls land on those odds (±6%)', tq.split('\n')[0].length <= 12 && /포탈 50% · 매복\(이기면 상자\) 30% · 저주\+유물 20%/.test(await p.evaluate(() => window.__ff.EXPLS.torch.b)) && Math.abs(dist.portal / 600 - 0.5) < 0.06 && Math.abs(dist.ambush / 600 - 0.3) < 0.06 && Math.abs(dist.curse / 600 - 0.2) < 0.06, tq.split('\n')[0] + ' · ' + JSON.stringify(dist));
     // each torch outcome does what it says
     const outc = await p.evaluate(() => {
       const F = window.__ff, T = F.OBJ.filter(o => o.k === 'torch'), res = {};
@@ -236,8 +236,8 @@ const quiet = (page) => page.evaluate(() => { const F = window.__ff; F.tfSkip();
       for (let i = 0; i < 800; i++) { o.used = false; F.G.gold = 10; F.objAct(o.id, 1); if (o.res === 'gold_win') gw++; }
       return { blood: win / 800, gold: gw / 800 };
     });
-    ok('E3 altar: buttons read "피 바치기 · 성공 70% · 실패 30%" and "금화 걸기 · 50% 두 배 · 50% 모두 잃음"; a forced miss costs HP only; 800 rolls each ≈ 70% / 50%',
-      al.btns.length === 2 && /성공 70% · 실패 30%/.test(al.btns[0]) && /50% 두 배 · 50% 모두 잃음/.test(al.btns[1]) && miss.res === 'blood_lose' && miss.altarT === 0 && hp1 < hp0 && Math.abs(st.blood - 0.7) < 0.05 && Math.abs(st.gold - 0.5) < 0.05, JSON.stringify([al, miss, st]));
+    ok('E3 altar (R20: compact): title "피의 제단", two buttons side by side "피 바치기 / 체력 25% · 성공 70%" and "금화 걸기 / 금화 N · 반반"; a forced miss costs HP only; 800 rolls each ≈ 70% / 50%',
+      al.btns.length === 2 && al.s === '피의 제단' && /^피 바치기\n체력 25% · 성공 70%$/.test(al.btns[0]) && /^금화 걸기\n금화 \d+ · 반반$/.test(al.btns[1]) && miss.res === 'blood_lose' && miss.altarT === 0 && hp1 < hp0 && Math.abs(st.blood - 0.7) < 0.05 && Math.abs(st.gold - 0.5) < 0.05, JSON.stringify([al, miss, st]));
     // chest: odds on the prompt; 30% hero-or-better
     const ch = await p.evaluate(() => {
       const F = window.__ff, o = F.OBJ.find(o => o.k === 'chest'); F.H.x = o.x + 30; F.H.y = o.y; F.update(F.STEP);
@@ -245,7 +245,7 @@ const quiet = (page) => page.evaluate(() => { const F = window.__ff; F.tfSkip();
       for (let i = 0; i < 600; i++) { o.st = 1; o.used = false; F.update(F.STEP); if (o.grade >= 3) hero++; o.st = 0; }
       return { s, hero: hero / 600 };
     });
-    ok('E4 sealed chest prompt says "영웅 등급 이상 30%" and 600 openings give ≈30% hero+', /영웅 등급 이상 30%/.test(ch.s || '') && Math.abs(ch.hero - 0.3) < 0.06, JSON.stringify(ch));
+    ok('E4 sealed chest: a short prompt "봉인된 상자 · 수호자 3기" (R20); the 30% hero+ odds are on its explanation card; 600 openings give ≈30% hero+', ch.s === '봉인된 상자 · 수호자 3기' && /영웅 등급 이상이 나올 확률 30%/.test(await p.evaluate(() => window.__ff.EXPLS.chest.b)) && Math.abs(ch.hero - 0.3) < 0.06, JSON.stringify(ch));
     // elite chance per room: as tagged
     const el = await p.evaluate(() => {
       const F = window.__ff, G = F.G, R = F.RT.rooms, out = {};

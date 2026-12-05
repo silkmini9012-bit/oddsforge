@@ -141,7 +141,7 @@ function heroDmgMult() {
 let SW_EXP = 0.75, STRIKE_WIN = 0.6;
 function swordScale() { return Math.pow(Math.max(1, unitU() / 18), SW_EXP); }
 function swordMult() { return basicMult() * swordScale(); }
-function critChance() { return 0.05 + 0.1 * H.cores[CO_CRIT] + lightCrit(); }
+function critChance() { return 0.05 + 0.1 * H.cores[CO_CRIT] + lightCrit() + comboCrit(); }
 function heroSpeed() { return H.def.spd * (1 + 0.15 * H.cores[CO_SWIFT]) * aiSpdMul() * rrSpd() * troSpd(); }
 
 const BOSS_ENRAGE_T = 45, BOSS_POW_EXP = 0.15, BOSS_REST_HEAL = 0.05;
@@ -175,7 +175,7 @@ function resetRun() {
   for (let i = 0; i < SLOT.pend.length; i++) SLOT.pend[i].on = false;
   sigilResetRun();
   metaResetRun();
-  runInitReels(); symReset();
+  runInitReels(); symReset(); perfReset();
   for (let r = 0; r < 3; r++) {
     for (let i = 0; i < 16; i++) SLOT.strips[r][i] = runRollReel(r);
     SLOT.pos[r] = rndi(0, 15); SLOT.stopped[r] = 1;
@@ -209,7 +209,7 @@ function startWave(w) {
   w = w | 0;
   const W = WAVES[w - 1];
   if (!W) { if (w > WAVE_COUNT) { G.wave = WAVE_COUNT; nextFloor(); } return; }
-  G.wave = clamp(w, 1, WAVE_COUNT);
+  G.wave = clamp(w, 1, WAVE_COUNT); cleanStart();   // R20
   G.waveT = 0; G.pieceGiven = false; G.combatEv = false; G.waveSp = 0; G.waveN = WAVE_N[G.wave - 1]; G.breakT = 0; G.waveLeft = G.waveN; G.travel = false;
   if (G.wave === 2) explain('wave');
   masterCheck();                                  // R18: the class choice comes from 숙련 (earned), not from the wave number
@@ -336,7 +336,8 @@ function healHero(a, show) {
 }
 
 function hurtHero(dmg, src, fx_, fy_) {
-  if (H.st === H_DEAD || H.iT > 0 || (H.dashT > 0 && H.dashInv !== false) || H.guardT > 0 || G.state !== ST_RUN || tutHold() || G.bonusT > 0) return;
+  if (H.st === H_DEAD || G.state !== ST_RUN || tutHold() || G.bonusT > 0) return;
+  if (H.iT > 0 || (H.dashT > 0 && H.dashInv !== false) || H.guardT > 0) { if (H.guardT <= 0) perfCheck(src, fx_ !== undefined); return; }   // R20: blocked by a fresh dash = 간발
   dmg = fin(dmg, 0) * troTaken();
   const orig = dmg;
   if (src && src.def) G.lastSrc = { t: src.t, nem: src.nem ? src.nem.id : 0 }; else if (fx_ !== undefined) G.lastSrc = { t: 4, nem: 0 };   // R18: who hit you last (a bolt = a wraith)
@@ -479,6 +480,7 @@ function tryDash(sx, sy) {
 }
 
 function updateHero(dt) {
+  perfTick(dt);   // R20
   if (H.iT > 0) H.iT -= dt;
   if (H.strikeT > 0) H.strikeT -= dt;
   if (H.flash > 0) H.flash -= dt;
@@ -1138,6 +1140,7 @@ function updateWaves(dt) {
 }
 function waveEnd() {
   const w = G.wave;
+  cleanEnd();   // R20
   G.score += 250;
   addSouls(5 * w * soulMul());
   absorbAll();
@@ -1161,6 +1164,7 @@ function endRun(victory) {
   if (G.state === ST_GAMEOVER || G.state === ST_DECIDE) return;
   if (victory) { nextFloor(); return; }
   nemOnDeath();                                   // R18: the killer becomes (or grows as) a nemesis
+  G.skill = skillRecord();                         // R20: the run's skill record against the bests
   bankRun(false);
   G.state = ST_GAMEOVER; G.goT = 0; G.victory = victory;
   musicSet(true, false);

@@ -187,6 +187,8 @@ function spinLine(r, p) {
   let pair = -1, odd = -1;
   if (a === b) { pair = a; odd = c; } else if (a === c) { pair = a; odd = b; } else if (b === c) { pair = b; odd = a; }
   if (pair >= 0) return { s: '짝! ' + PAIR_NAME[pair] + '(' + PAIR_DESC[pair] + ') + ' + SINGLE_NAME[odd] + pw, k: 2 };
+  const ci = comboOf(r);   // R20
+  if (ci >= 0) return { s: '조합! ' + COMBOS[ci].n + ' · ' + COMBOS[ci].d + pw, k: 2 };
   return { s: SINGLE_NAME[a] + ' · ' + SINGLE_NAME[b] + ' · ' + SINGLE_NAME[c] + pw, k: 1 };
 }
 function resolveSlot() {
@@ -246,6 +248,7 @@ function applySpin(r, p) {
     sfx('buff'); shake(0.12);
   } else {
     for (let k = 0; k < 3; k++) queueReel(r[k], 's', p, k);
+    comboSpin(r);   // R20: three different symbols = a named combo on top
   }
 }
 const PAIR_NAME = ['칼날 부채', '방벽 파동', '해골 분대', '별의 축복', '금화 주머니', '운명 적립 +3'];

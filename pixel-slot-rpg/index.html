@@ -241,16 +241,16 @@ body.focus #c{filter:saturate(.25) brightness(.65);transition:filter .12s}
 #gl{position:absolute;inset:0;pointer-events:none;overflow:hidden}
 #gl div{position:absolute;left:0;top:0;display:none;align-items:center;gap:3px;padding:1px 6px 1px 3px;border-radius:7px;border:1.5px solid;background:rgba(11,10,15,.86);font-size:11px;font-weight:900;color:#fff;white-space:nowrap;will-change:transform}
 #gl div b{font-weight:900}
-#lcards{position:absolute;left:8px;right:8px;bottom:calc(var(--pb) + 18px);display:flex;gap:6px;pointer-events:none;transition:bottom .18s}
+#lcards{position:absolute;left:8px;right:8px;bottom:calc(var(--pb) + 18px);display:flex;flex-direction:column;align-items:flex-start;gap:3px;pointer-events:none;transition:bottom .18s}
 #hud.big #lcards{bottom:calc(var(--pb) + 88px)}
-.lcd{flex:0 1 auto;max-width:100%;min-width:0;display:flex;align-items:center;gap:5px;padding:4px 7px 4px 4px;border-radius:10px;border:2px solid;background:rgba(11,10,15,.92);box-shadow:0 3px 0 #000;animation:lcdi .2s ease-out}
-.lcd .ic{flex:none;width:26px;height:26px;overflow:hidden;border-radius:6px;background:#0b0a0f;display:flex;align-items:center;justify-content:center}
-.lcd .ic .sm{transform:scale(.75);flex:none}
-.lcd .tx{min-width:0;display:flex;flex-direction:column}
-.lcd .nm{font-size:12.5px;letter-spacing:-.03em;font-weight:900;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lcd{flex:none;max-width:72%;min-width:0;display:flex;align-items:center;gap:4px;padding:1px 7px 1px 2px;border-radius:8px;border:1.5px solid;background:rgba(11,10,15,.85);animation:lcdi .2s ease-out}
+.lcd .ic{flex:none;width:18px;height:18px;overflow:hidden;border-radius:6px;background:#0b0a0f;display:flex;align-items:center;justify-content:center}
+.lcd .ic .sm{transform:scale(.5);flex:none}
+.lcd .tx{min-width:0;display:flex;flex-direction:row;align-items:baseline;gap:4px;overflow:hidden}
+.lcd .nm{font-size:11.5px;letter-spacing:-.03em;font-weight:900;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .lcd .nm b{margin-right:3px}
 .lcd .ef{font-size:10.5px;letter-spacing:-.03em;font-weight:700;color:#cfc6dd;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.lcd:first-child:nth-last-child(2),.lcd:last-child:nth-child(2){flex:1 1 0;max-width:calc(50% - 3px)}
+
 @keyframes lcdi{from{transform:translateY(8px);opacity:0}to{transform:none;opacity:1}}
 /* flying symbols (reel -> target) */
 .fly{position:absolute;left:0;top:0;display:none;pointer-events:none;z-index:15;filter:drop-shadow(0 0 4px rgba(255,209,102,.9))}
@@ -418,12 +418,16 @@ body.focus #c{filter:saturate(.25) brightness(.65);transition:filter .12s}
 #cls .cc .pick{margin-top:2px;min-height:40px;border-radius:10px;border:1.5px solid var(--cc);background:#2a2333;color:#fff;font-size:14px;font-weight:900}
 #cls .vs{font-size:12px;color:#ffe9a8;text-align:center;max-width:370px;line-height:1.35;padding:6px 8px;border-radius:10px;background:rgba(58,45,20,.8)}
 #cls .tm{width:100%;max-width:380px;height:5px;border-radius:3px;background:#0b0a0f;overflow:hidden}#cls .tm i{display:block;height:100%;background:var(--au)}
-#op{position:absolute;left:10px;right:10px;bottom:calc(max(15dvh,104px) + 66px);display:none;flex-direction:column;align-items:center;gap:5px;pointer-events:none}
+#op{position:absolute;left:10px;right:10px;bottom:calc(max(15dvh,104px) + 30px);display:none;flex-direction:column;align-items:center;gap:4px;pointer-events:none}
 #op.on{display:flex}
-#op .s{max-width:100%;box-sizing:border-box;padding:6px 11px;border-radius:11px;background:rgba(16,14,22,.94);border:1.5px solid var(--au);font-size:12.5px;font-weight:800;color:#fff;text-align:center;line-height:1.3;box-shadow:0 3px 0 #000}
-#op .bs{display:flex;gap:5px;flex-wrap:wrap;justify-content:center}
-#op button{pointer-events:auto;min-height:38px;padding:4px 10px;border-radius:10px;border:1.5px solid var(--au);background:linear-gradient(#3a2d14,#2a1f0d);color:var(--au);font-size:12px;font-weight:900;box-shadow:0 2px 0 #000}
-#op button.fk{flex:1 1 140px;max-width:49%;font-size:11.5px;line-height:1.25;padding:4px 7px;border-color:#7dffb0;color:#dfffe9;background:linear-gradient(#173a28,#0d2418)}
+#op.lc{bottom:calc(max(15dvh,104px) + 30px + 46px)}
+#op .s{max-width:100%;box-sizing:border-box;padding:3px 10px;border-radius:9px;background:rgba(16,14,22,.82);border:1px solid rgba(255,209,102,.6);font-size:11.5px;font-weight:800;color:#fff;text-align:center;line-height:1.3}
+#op .bs{display:flex;gap:6px;justify-content:center;width:100%;max-width:300px}
+#op .bs:empty{display:none}
+#op button{pointer-events:auto;flex:1 1 0;min-width:0;min-height:40px;padding:3px 6px;border-radius:9px;border:1.5px solid var(--au);background:linear-gradient(#3a2d14,#2a1f0d);color:var(--au);box-shadow:0 2px 0 #000;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.2}
+#op button b{font-size:12.5px;font-weight:900;white-space:nowrap}
+#op button small{font-size:10px;font-weight:700;opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+#op button.fk{border-color:#7dffb0;color:#dfffe9;background:linear-gradient(#173a28,#0d2418)}
 #op button.red{border-color:#ff6b6b;color:#ffd7d7;background:linear-gradient(#4a1418,#2e0c0f)}
 #hud.wide #tut,#hud.wide #hint{right:92px}
 
@@ -1233,7 +1237,7 @@ function heroDmgMult() {
 let SW_EXP = 0.75, STRIKE_WIN = 0.6;
 function swordScale() { return Math.pow(Math.max(1, unitU() / 18), SW_EXP); }
 function swordMult() { return basicMult() * swordScale(); }
-function critChance() { return 0.05 + 0.1 * H.cores[CO_CRIT] + lightCrit(); }
+function critChance() { return 0.05 + 0.1 * H.cores[CO_CRIT] + lightCrit() + comboCrit(); }
 function heroSpeed() { return H.def.spd * (1 + 0.15 * H.cores[CO_SWIFT]) * aiSpdMul() * rrSpd() * troSpd(); }
 
 const BOSS_ENRAGE_T = 45, BOSS_POW_EXP = 0.15, BOSS_REST_HEAL = 0.05;
@@ -1267,7 +1271,7 @@ function resetRun() {
   for (let i = 0; i < SLOT.pend.length; i++) SLOT.pend[i].on = false;
   sigilResetRun();
   metaResetRun();
-  runInitReels(); symReset();
+  runInitReels(); symReset(); perfReset();
   for (let r = 0; r < 3; r++) {
     for (let i = 0; i < 16; i++) SLOT.strips[r][i] = runRollReel(r);
     SLOT.pos[r] = rndi(0, 15); SLOT.stopped[r] = 1;
@@ -1301,7 +1305,7 @@ function startWave(w) {
   w = w | 0;
   const W = WAVES[w - 1];
   if (!W) { if (w > WAVE_COUNT) { G.wave = WAVE_COUNT; nextFloor(); } return; }
-  G.wave = clamp(w, 1, WAVE_COUNT);
+  G.wave = clamp(w, 1, WAVE_COUNT); cleanStart();   // R20
   G.waveT = 0; G.pieceGiven = false; G.combatEv = false; G.waveSp = 0; G.waveN = WAVE_N[G.wave - 1]; G.breakT = 0; G.waveLeft = G.waveN; G.travel = false;
   if (G.wave === 2) explain('wave');
   masterCheck();                                  // R18: the class choice comes from 숙련 (earned), not from the wave number
@@ -1428,7 +1432,8 @@ function healHero(a, show) {
 }
 
 function hurtHero(dmg, src, fx_, fy_) {
-  if (H.st === H_DEAD || H.iT > 0 || (H.dashT > 0 && H.dashInv !== false) || H.guardT > 0 || G.state !== ST_RUN || tutHold() || G.bonusT > 0) return;
+  if (H.st === H_DEAD || G.state !== ST_RUN || tutHold() || G.bonusT > 0) return;
+  if (H.iT > 0 || (H.dashT > 0 && H.dashInv !== false) || H.guardT > 0) { if (H.guardT <= 0) perfCheck(src, fx_ !== undefined); return; }   // R20: blocked by a fresh dash = 간발
   dmg = fin(dmg, 0) * troTaken();
   const orig = dmg;
   if (src && src.def) G.lastSrc = { t: src.t, nem: src.nem ? src.nem.id : 0 }; else if (fx_ !== undefined) G.lastSrc = { t: 4, nem: 0 };   // R18: who hit you last (a bolt = a wraith)
@@ -1571,6 +1576,7 @@ function tryDash(sx, sy) {
 }
 
 function updateHero(dt) {
+  perfTick(dt);   // R20
   if (H.iT > 0) H.iT -= dt;
   if (H.strikeT > 0) H.strikeT -= dt;
   if (H.flash > 0) H.flash -= dt;
@@ -2230,6 +2236,7 @@ function updateWaves(dt) {
 }
 function waveEnd() {
   const w = G.wave;
+  cleanEnd();   // R20
   G.score += 250;
   addSouls(5 * w * soulMul());
   absorbAll();
@@ -2253,6 +2260,7 @@ function endRun(victory) {
   if (G.state === ST_GAMEOVER || G.state === ST_DECIDE) return;
   if (victory) { nextFloor(); return; }
   nemOnDeath();                                   // R18: the killer becomes (or grows as) a nemesis
+  G.skill = skillRecord();                         // R20: the run's skill record against the bests
   bankRun(false);
   G.state = ST_GAMEOVER; G.goT = 0; G.victory = victory;
   musicSet(true, false);
@@ -2388,6 +2396,20 @@ CODEX.push({ k: 'boss', g: 0, t: 7, v: 0, n: '심연의 폭군', d: ['12웨이�
 for (let i = 0; i < 6; i++) CODEX.push({ k: 'aura_' + i, g: 1, i: i, n: AB[i].name, d: AB_DESC[i] });
 for (let i = 0; i < 8; i++) CODEX.push({ k: 'core_' + i, g: 2, i: i, n: CORES[i].name, d: CORES[i].l });
 for (let i = 0; i < 5; i++) CODEX.push({ k: 'cls_' + CLASS_IDS[i], g: 3, c: CLASS_IDS[i], n: CLASSES[CLASS_IDS[i]].title, d: i ? CLASS_LINES[CLASS_IDS[i]].slice(0, 2) : ['모든 여정의 시작', '숙련을 채우면 전직'] });
+// R20: 문양 조합 — three different symbols (0 검 1 방패 2 해골 3 별 4 금화), k = the sorted symbols
+const COMBOS = [
+  { s: [0, 1, 2], n: '철의 맹세', d: '주변 적 기절' },
+  { s: [0, 1, 3], n: '수호검', d: '강타 + 보호막' },
+  { s: [0, 1, 4], n: '용병 계약', d: '슬롯 게이지 ↑' },
+  { s: [0, 2, 3], n: '망령의 칼', d: '해골 병사 ↑' },
+  { s: [0, 2, 4], n: '흡혼', d: '처치마다 회복' },
+  { s: [0, 3, 4], n: '행운의 칼날', d: '치명타 ↑' },
+  { s: [1, 2, 3], n: '불사', d: '체력 회복' },
+  { s: [1, 2, 4], n: '성채', d: '무적 + 보호막' },
+  { s: [1, 3, 4], n: '축복', d: '다음 슬롯 위력 ↑' },
+  { s: [2, 3, 4], n: '별빛 수확', d: '운명 칸 ↑' }];
+const COMBO_SYM = ['검', '방패', '해골', '별', '금화'];
+for (let i = 0; i < COMBOS.length; i++) { const c = COMBOS[i]; c.k = c.s.join(''); CODEX.push({ k: 'combo_' + i, g: 4, i: i, n: c.n, d: [c.s.map(function (x) { return COMBO_SYM[x]; }).join(' · '), c.d] }); }
 const HIDDEN = [
   { id: 'gild', n: '황금손', base: 'wanderer', hint: '한 판에 금화 트리플 세 번', d: ['금화 트리플 세 번으로 해금', '운명이 금빛으로 갚는다'] },
   { id: 'voidr', n: '공허 사신', base: 'reaper', hint: '사신으로 더 깊이 내려가라', d: ['사신으로 심연 2층 도달', '공허를 걷는 낫'] },
@@ -3171,6 +3193,8 @@ function spinLine(r, p) {
   let pair = -1, odd = -1;
   if (a === b) { pair = a; odd = c; } else if (a === c) { pair = a; odd = b; } else if (b === c) { pair = b; odd = a; }
   if (pair >= 0) return { s: '짝! ' + PAIR_NAME[pair] + '(' + PAIR_DESC[pair] + ') + ' + SINGLE_NAME[odd] + pw, k: 2 };
+  const ci = comboOf(r);   // R20
+  if (ci >= 0) return { s: '조합! ' + COMBOS[ci].n + ' · ' + COMBOS[ci].d + pw, k: 2 };
   return { s: SINGLE_NAME[a] + ' · ' + SINGLE_NAME[b] + ' · ' + SINGLE_NAME[c] + pw, k: 1 };
 }
 function resolveSlot() {
@@ -3230,6 +3254,7 @@ function applySpin(r, p) {
     sfx('buff'); shake(0.12);
   } else {
     for (let k = 0; k < 3; k++) queueReel(r[k], 's', p, k);
+    comboSpin(r);   // R20: three different symbols = a named combo on top
   }
 }
 const PAIR_NAME = ['칼날 부채', '방벽 파동', '해골 분대', '별의 축복', '금화 주머니', '운명 적립 +3'];
@@ -4454,7 +4479,7 @@ function worldUpdate(dt) {
   if (G.bonusT > 0) {
     G.bonusT -= dt;
     let left = 0; for (const o of ORBS) if (o.on && (o.k === 6 || o.k === 7) && o.x > BRW.x0 && o.x < BRW.x1 && o.y > BRW.y0 && o.y < BRW.y1) left++;
-    WD.near = { key: 'bonus' + Math.ceil(G.bonusT), s: '보너스 방 · 남은 시간 ' + Math.ceil(G.bonusT) + '초 · 전리품 ' + left + '개' };
+    WD.near = { key: 'bonus' + Math.ceil(G.bonusT), s: '보너스 방 · ' + Math.ceil(G.bonusT) + '초' };   // R20: short prompts only (they covered the field)
     if (G.bonusT <= 0 || (left === 0 && G.bonusT < 27)) bonusExit();
     return;
   }
@@ -4478,41 +4503,41 @@ function worldUpdate(dt) {
     if (o.used && o.k !== 'chest') continue;
     if (EXPLS[o.k] && !explSeen(o.k) && nearObj(o, 46) && explain(o.k)) continue;   // R10: first meeting explains it first
     if (o.k === 'altar' && nearObj(o, 26)) {
-      WD.near = { key: 'altar' + o.id + '_' + (G.gold | 0), s: '피의 제단 · 성공하면 3웨이브 동안 슬롯 피해 2배', b: [['altar', o.id * 10, '피 바치기(체력 25%) · 성공 70% · 실패 30%'], ['altar', o.id * 10 + 1, '금화 ' + (G.gold | 0) + ' 걸기 · 50% 두 배 · 50% 모두 잃음']] };
+      WD.near = { key: 'altar' + o.id + '_' + (G.gold | 0), s: '피의 제단', b: [['altar', o.id * 10, '피 바치기', '체력 25% · 성공 70%'], ['altar', o.id * 10 + 1, '금화 걸기', '금화 ' + (G.gold | 0) + ' · 반반']] };
     } else if (o.k === 'stele') {
       if (nearObj(o, 20)) {
         o.t += dt;
-        WD.near = { key: 'stele' + o.id + '_' + Math.ceil((2 - o.t) * 10), s: '고대 비석 해독 중 · ' + Math.max(0, 2 - o.t).toFixed(1) + '초' };
+        WD.near = { key: 'stele' + o.id + '_' + Math.ceil((2 - o.t) * 10), s: '해독 중 ' + Math.max(0, 2 - o.t).toFixed(1) + '초' };
         if (o.t >= 2) steleRead(o);
       } else if (o.t > 0) o.t = Math.max(0, o.t - dt * 2);
     } else if (o.k === 'chest') {
       if (o.st === 0 && nearObj(o, 18)) chestUnseal(o);
-      else if (o.st === 0 && nearObj(o, 44)) WD.near = { key: 'chs' + o.id, s: '봉인된 보물상자 · 건드리면 수호자 3기 · 영웅 등급 이상 30%' };
+      else if (o.st === 0 && nearObj(o, 44)) WD.near = { key: 'chs' + o.id, s: '봉인된 상자 · 수호자 3기' };
       else if (o.st === 1) {
         let n = 0; for (const e of ENEMIES) if (e.on && e.chest === o.id && e.st !== E_DIE) n++;
-        if (nearObj(o, 70)) WD.near = { key: 'chest' + o.id + '_' + n, s: '봉인된 보물상자 · 수호자 ' + n + '기를 물리치면 열립니다 · 영웅 등급 이상 30%' };
+        if (nearObj(o, 70)) WD.near = { key: 'chest' + o.id + '_' + n, s: '수호자 ' + n + '기 남음' };
         if (n === 0) chestOpen(o);
       }
     } else if (o.k === 'smith' && nearObj(o, 26)) {
       const have = oreHave(), can = have >= SMITH_COST;
       if (can) {
         o.t += dt;
-        const b = o.opts.map(function (id, i) { const r = RRELICS.find(function (x) { return x.id === id; }); return ['smith', i, r.n + ' · ' + r.d]; });
-        WD.near = { key: 'smith' + o.id + Math.ceil(5 - o.t) + '_' + have, s: '떠돌이 대장장이 · 광석 ' + SMITH_COST + ' · 런 한정 유물 · ' + Math.max(1, Math.ceil(5 - o.t)) + '초 뒤 자동', b: b, smith: true };
+        const b = o.opts.map(function (id, i) { const r = RRELICS.find(function (x) { return x.id === id; }); return ['smith', i, r.n, r.d]; });
+        WD.near = { key: 'smith' + o.id + Math.ceil(5 - o.t) + '_' + have, s: '대장장이 · 광석 ' + SMITH_COST + ' · ' + Math.max(1, Math.ceil(5 - o.t)) + '초 뒤 자동', b: b, smith: true };
         if (o.t >= 5) smithBuy(o, 0);
       } else {
         // R11: not enough ore -> no buttons, nothing to tap; one line with the real numbers, the shortfall in colour
         o.t = 0;
-        WD.near = { key: 'smithx' + o.id + '_' + have, s: '광석 ' + SMITH_COST + ' 필요 · 현재 ' + have + ' 보유 · ', short: (SMITH_COST - have) + ' 부족', smith: true, poor: true };
+        WD.near = { key: 'smithx' + o.id + '_' + have, s: '광석 ' + SMITH_COST + ' 필요 · ', short: (SMITH_COST - have) + ' 부족', smith: true, poor: true };
       }
     } else if (o.k === 'smith') o.t = 0;
     else if (o.k === 'torch' && T.cd <= 0 && !o.used && nearObj(o, 16)) torchLight(o);
-    else if (o.k === 'torch' && T.cd <= 0 && !o.used && T.lit === 0 && nearObj(o, 40)) WD.near = { key: 'tq' + o.id, s: '횃불 퍼즐 · 3개를 20초 안에 · 포탈 50% · 매복 30% · 저주+유물 20%' };
+    else if (o.k === 'torch' && T.cd <= 0 && !o.used && T.lit === 0 && nearObj(o, 40)) WD.near = { key: 'tq' + o.id, s: '횃불 3개 · 20초' };
     else if (o.k === 'fountain' && nearObj(o, 15)) fountainUse(o);
     else if (o.k === 'portal' && nearObj(o, 14)) bonusEnter(o);
   }
   if (!WD.near && (T.t > 0 || T.cd > 0) && OBJ.some(function (o) { return o.k === 'torch' && nearObj(o, 140); })) {
-    WD.near = T.cd > 0 ? { key: 'tcd' + Math.ceil(T.cd), s: '횃불이 꺼졌습니다 · ' + Math.ceil(T.cd) + '초 뒤 다시' } : { key: 'tt' + T.lit + Math.ceil(T.t), s: '횃불 ' + T.lit + ' / 3 · 남은 시간 ' + Math.ceil(T.t) + '초 · 포탈 50% · 매복 30% · 저주+유물 20%' };
+    WD.near = T.cd > 0 ? { key: 'tcd' + Math.ceil(T.cd), s: '횃불 꺼짐 · ' + Math.ceil(T.cd) + '초' } : { key: 'tt' + T.lit + Math.ceil(T.t), s: '횃불 ' + T.lit + '/3 · ' + Math.ceil(T.t) + '초' };
   }
   // the route prompt: which way, and what is behind each door
   if (!WD.near && G.travel) {
@@ -4520,7 +4545,7 @@ function worldUpdate(dt) {
     if (f && f.kind === 'fork' && RT.pick < 0 && RT.cur === f.id) {
       // R14: no prompt at a fork — the door cards are the choice (one place only)
     } else if (f && RT.cur === f.id) {
-      WD.near = { key: 'path' + f.id, s: f.tier === 6 ? '폭군의 문이 열렸습니다 · 잡으면 다음 층으로' : '길이 열렸습니다 · 화살표를 따라 다음 방에 들어가면 다음 웨이브' };
+      WD.near = { key: 'path' + f.id, s: f.tier === 6 ? '폭군의 문' : '길이 열렸다' };
     }
   }
 }
@@ -4862,6 +4887,8 @@ const EXPLS = {
   goblin:  { ico: 'icon_gold',  t: '황금 고블린', a: '보물을 든 고블린이 도망 다닙니다. 화면 끝 노란 화살표를 따라가세요.', b: '10초 안에 잡으면 상자와 금화. 놓치면 사라집니다.' },
   elite:   { ico: 'icon_kills', t: '정예', a: '크고 강한 적입니다. 슬롯 짝이나 트리플로 노리세요.', b: '쓰러뜨리면 오라(이번 판 동안 계속 도는 공격)를 줍니다.' },
   nemesis: { ico: 'icon_kills', t: '숙적', a: '너를 쓰러뜨린 적이 이름을 얻고 돌아왔습니다. 네가 즐겨 쓰던 공격에 내성이 있습니다.', b: '다른 방식으로 싸워 쓰러뜨리면 주조장에서 각인을 하나 고릅니다.' },
+  perfect: { ico: 'icon_atk',   t: '간발 회피', a: '적의 공격이 닿기 직전에 대쉬하면 "간발!" 시간이 느려지고 다음 휘두르기가 강타가 됩니다.', b: '연속 대쉬로는 안 됩니다. 빨갛게 기를 모으는 적을 노려 보세요.' },
+  combo:   { ico: 'icon_star',  t: '문양 조합', a: '세 그림이 모두 다르면 이름 붙은 조합이 덤으로 터집니다. 모두 10가지.', b: '조합의 세기는 세 문양 중 가장 낮은 단계를 따릅니다. 도감에서 모은 조합을 볼 수 있습니다.' },
   symlv:   { ico: 'icon_star',  t: '문양 단계', a: '릴 조각을 주우면 그 그림의 문양이 한 단계 오릅니다. 1단계는 약하지만 5단계면 화면을 쓸어 버립니다.', b: '릴 위에 단계가 보입니다. 주조장 [문양 연마]로 최고 단계를 올립니다.' },
   boss:    { ico: 'icon_kills', t: '폭군', a: '층마다 마지막 방의 보스. 화면 위에 체력 막대가 생깁니다.', b: '오래 끌면 격노해서 강해집니다. 트리플을 아껴 두세요.' },
   loot:    { ico: 'icon_gem',   t: '전리품 등급', a: '일반 < 고급 < 희귀 < 영웅 < 전설 < 신화', b: '빛기둥이 높을수록 좋은 것. 걸어가면 주워집니다.' },
@@ -4879,7 +4906,7 @@ const EXPLS = {
   strike:  { ico: 'icon_atk',   t: '대쉬 강타', a: '대쉬한 직후 첫 공격은 강타가 됩니다. 더 넓고 몇 배 셉니다.', b: '적 쪽으로 대쉬해 들어가세요. 운명검 단계가 오를수록 세집니다.' },
   comp:    { ico: 'icon_star',  t: '등불지기 (동료)', a: '함께 싸우는 동료입니다. 정예를 도발해 끌고 가고, 다음 방을 미리 정찰합니다.', b: '위험할 때는 질문을 던집니다. 버튼으로 답하면 그대로 전투에 반영됩니다.' },
 };
-const EXPL_ORDER = ['wave', 'path', 'fork', 'spin', 'reels', 'pair', 'triple', 'sword', 'shield', 'skull', 'star', 'coin', 'blank', 'symlv', 'fever', 'loot', 'core', 'gamble', 'goldv', 'voidv', 'goblin', 'elite', 'nemesis', 'boss', 'strike', 'comp', 'altar', 'stele', 'chest', 'smith', 'torch', 'fountain'];
+const EXPL_ORDER = ['wave', 'path', 'fork', 'spin', 'reels', 'pair', 'triple', 'sword', 'shield', 'skull', 'star', 'coin', 'blank', 'symlv', 'combo', 'perfect', 'fever', 'loot', 'core', 'gamble', 'goldv', 'voidv', 'goblin', 'elite', 'nemesis', 'boss', 'strike', 'comp', 'altar', 'stele', 'chest', 'smith', 'torch', 'fountain'];
 const EXPL = { cur: null, q: [], t: 0, n: 0 };
 const EXPL_AUTO = 9;          // a card closes by itself after 9 s (real time)
 function explSeen(id) { return !!(MS.expl && MS.expl[id]); }
@@ -5767,6 +5794,86 @@ function troOnHurt(src) {
 function troOnWaveEnd() { const g = tro('rg'); if (g) healHero(H.mhp * 0.03 * g, true); }
 
 /* ================================================================
+   R20: growth that is not a number. (docs/R20_GROWTH.md)
+   A) 간발 회피 — a lone dash that started at most PERF_WIN s before an enemy blow it then covers = "간발!":
+      0.4 s slow motion, the next swing is a strike, slot gauge +25. Chained dashes have no cover, so no 간발.
+   B) 문양 조합 — three different symbols (no blank) are one of ten named combos (COMBOS, 04b). The three singles
+      still fire; the combo is a bonus at the level of its weakest symbol. The first sighting ever = "새 조합 발견!"
+      and a codex entry (silhouette + one hint symbol until then).
+   C) 실력 기록 — 간발, clean rooms (no damage taken), combos found: shown at the run's end against your best.
+   ================================================================ */
+const PERF_WIN = 0.2, PERF_CD = 1, PERF_GAUGE = 25;
+function perfReset() { G.skill = null; G.perfCd = 0; G.perfN = 0; G.cleanN = 0; G.comboNew = 0; G.comboN = 0; G.critBuffT = 0; G.waveHit0 = 0; }
+// called by hurtHero when a blow is blocked: was it blocked by a fresh lone dash?
+function perfCheck(src, bolt) {
+  if (!(src && src.def) && !bolt) return false;
+  if (H.dashInv === false || G.time - H.lastDash > PERF_WIN || (G.perfCd || 0) > 0) return false;
+  G.perfCd = PERF_CD; G.perfN = (G.perfN | 0) + 1; G.stats.perfect = (G.stats.perfect | 0) + 1;
+  G.slowT = Math.max(G.slowT, 0.4); H.strikeT = Math.max(H.strikeT, 0.6); H.atkCd = Math.min(H.atkCd, 0);
+  gaugeAdd(PERF_GAUGE);
+  numS(H.x, H.y - 30, '간발!', 'y');
+  ring(H.x, H.y - 6, 4, 34, 0.3, C.YL, 0); flash(C.CR, 0.15); sfx('variant');
+  explain('perfect');
+  return true;
+}
+function perfTick(dt) {
+  if (G.perfCd > 0) G.perfCd -= dt;
+  if (G.critBuffT > 0) G.critBuffT -= dt;
+}
+function comboCrit() { return G.critBuffT > 0 ? 0.25 : 0; }
+// clean rooms: no damage taken from the wave's start to its end
+function cleanStart() { G.waveHit0 = G.hitN | 0; }
+function cleanEnd() { if ((G.hitN | 0) === (G.waveHit0 | 0)) G.cleanN = (G.cleanN | 0) + 1; }
+
+/* ---------------- B) combos ---------------- */
+function comboOf(r) {
+  const a = r[0], b = r[1], c = r[2];
+  if (a === b || b === c || a === c || a > 4 || b > 4 || c > 4) return -1;
+  const k = [a, b, c].sort().join('');
+  for (let i = 0; i < COMBOS.length; i++) if (COMBOS[i].k === k) return i;
+  return -1;
+}
+function comboLv(i) { const s = COMBOS[i].s; return Math.min(symLv(s[0]), symLv(s[1]), symLv(s[2])); }
+function comboEffect(i) {
+  const lv = comboLv(i);
+  if (i === 0) { for (let j = 0; j < ENEMIES.length; j++) { const e = ENEMIES[j]; if (!e.on || e.st === E_DIE || e.st === E_SPAWN) continue; const dx = e.x - H.x, dy = e.y - H.y; if (dx * dx + dy * dy < 60 * 60) e.stunT = Math.max(e.stunT || 0, 1 + 0.25 * lv); } ring(H.x, H.y - 6, 4, 60, 0.4, C.B3, 0); }
+  else if (i === 1) { H.strikeT = Math.max(H.strikeT, 1.5); H.atkCd = Math.min(H.atkCd, 0); H.shield = Math.min(H.mhp * 0.6, H.shield + H.mhp * 0.04 * lv); }
+  else if (i === 2) gaugeAdd(20 + 10 * lv);
+  else if (i === 3) summonMinions(1 + Math.ceil(lv / 2), 8);
+  else if (i === 4) G.healKillT = Math.max(G.healKillT || 0, 2 + lv);
+  else if (i === 5) G.critBuffT = Math.max(G.critBuffT, 3 + lv);
+  else if (i === 6) healHero(H.mhp * (0.03 + 0.015 * lv), true);
+  else if (i === 7) { H.iT = Math.max(H.iT, 0.6 + 0.15 * lv); H.shield = Math.min(H.mhp * 0.6, H.shield + H.mhp * 0.05 * lv); }
+  else if (i === 8) addMult(0.5 + 0.25 * lv);
+  else { SLOT.bank = Math.min(5, SLOT.bank + 1 + Math.floor(lv / 2)); checkBank(); }
+}
+// the all-different branch of applySpin: returns the combo index or -1
+function comboSpin(r) {
+  const i = comboOf(r); if (i < 0) return -1;
+  G.comboN = (G.comboN | 0) + 1; G.stats.combos = (G.stats.combos | 0) + 1;
+  DSRC = 1; comboEffect(i); DSRC = 2;
+  const key = 'combo_' + i;
+  if (!codexHas(key)) {
+    codexAdd(key, COMBOS[i].n); G.comboNew = (G.comboNew | 0) + 1;
+    banner('새 조합 발견!', 'y', COMBOS[i].n + ' · ' + COMBOS[i].d, 'w', 1.6, 'icon_star', 3); sfx('rare');
+    explain('combo');
+  }
+  return i;
+}
+function combosFound() { let n = 0; for (let i = 0; i < COMBOS.length; i++) if (codexHas('combo_' + i)) n++; return n; }
+
+/* ---------------- C) the skill record (run end) ---------------- */
+// returns rows {k, v, best, nb (new best)} and saves the bests
+function skillRecord() {
+  const S = MS.stats; const rows = [];
+  const add = function (k, v, key) { const b = S[key] | 0, nb = v > b && v > 0; if (nb) S[key] = v; rows.push({ k: k, v: v, best: Math.max(b, v), nb: nb }); };
+  add('간발 회피', G.perfN | 0, 'bestPerf');
+  add('무피격 방', G.cleanN | 0, 'bestClean');
+  rows.push({ k: '문양 조합', v: combosFound(), best: COMBOS.length, nb: (G.comboNew | 0) > 0, total: true });
+  return rows;
+}
+
+/* ================================================================
    Rendering (canvas = battle art only; HUD, menus and every word are DOM)
    ================================================================ */
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
@@ -6347,6 +6454,7 @@ function codexTile(i) { // i < CODEX.length: codex entries, then hidden
     if (c.g === 0) ico = c.t === T_BOSS ? sc('boss_idle', 1) : c.t >= 5 ? sc(c.t === T_ELITE_A ? 'elite_a_idle' : 'elite_b_idle', 2) : sc(ET[c.t].id + ['', '_gold', '_void'][c.v] + '_run', 3);
     else if (c.g === 1) ico = sc('aura_' + AB[c.i].id, 5);
     else if (c.g === 2) ico = sc('icon_' + CORES[c.i].id, 5);
+    else if (c.g === 4) ico = sc(SYM_SPR[COMBOS[c.i].s[0]], 5);   // R20: a combo shows its first symbol (the hint)
     else ico = sc('hero_' + c.c + '_idle', 2);
     if (!got) ico = ico.replace('class="spr ', 'class="spr sil ');
     return '<button class="cell ' + (got ? '' : 'no ') + (UI.cx === i ? 'sel' : '') + '" data-a="cx" data-v="' + i + '">' + ico + '<span class="n">' + (got ? c.n : '?') + '</span></button>';
@@ -6361,7 +6469,7 @@ function codexInfo() {
   if (i < 0) return '<div class="nm">칸을 누르면 설명이 나옵니다</div><div class="ef">적을 쓰러뜨리고 오라·코어·전직을 얻으면 채워집니다</div>';
   if (i < CODEX.length) {
     const c = CODEX[i];
-    if (!codexHas(c.k)) return '<div class="nm">?</div><div class="ef">아직 만나지 못했습니다</div>';
+    if (!codexHas(c.k)) return c.g === 4 ? '<div class="nm">? 문양 조합</div><div class="ef">힌트: ' + COMBO_SYM[COMBOS[c.i].s[0]] + ' · ? · ? 가 한 번에 나오면</div>' : '<div class="nm">?</div><div class="ef">아직 만나지 못했습니다</div>';
     return '<div class="nm">' + c.n + '</div><div class="ef">' + c.d[0] + '<br>' + (c.d[1] || '') + '</div>';
   }
   const hd = HIDDEN[i - CODEX.length];
@@ -6444,6 +6552,13 @@ function renderPause() {
   $('pause').innerHTML = h;
 }
 // R18: what the abyss remembered from this run
+// R20: 실력 기록 — what the player did well this run, against their best
+function skillBlock() {
+  const R = G.skill; if (!R || !R.length) return '';
+  let h = '<div class="miss skr"><div class="cap">실력 기록</div>';
+  for (const r of R) h += '<div class="ln"><span>' + r.k + '</span><b class="num ' + (r.nb ? 'c-g' : '') + '">' + (r.total ? r.v + '/' + r.best + (r.nb ? ' · 새 발견!' : '') : r.v + (r.nb ? ' · 최고 갱신!' : ' · 최고 ' + r.best)) + '</b></div>';
+  return h + '</div>';
+}
 function nemBlock() {
   let h = '';
   for (const nm of (G.nemSlain || [])) h += '<div class="miss" style="background:rgba(255,209,102,.08);border-color:rgba(255,209,102,.45)"><div class="cap" style="color:var(--yl,#ffd166)">복수 성공</div>숙적 ' + nm + ' 처치 · 주조장 숙적 탭에서 각인 선택</div>';
@@ -6460,6 +6575,7 @@ function renderResult() {
   h += '<div class="ln"><span>남긴 영혼</span><b class="num c-p">+' + fmt(S.kept) + (S.ore ? ' · 광석 +' + S.ore : '') + '</b></div>';
   h += '<div class="ln"><span>기록</span><b class="num ' + (S.newRec ? 'c-g' : '') + '">' + (S.newRec ? '최고 기록 갱신!' : '최고 ' + (MS.stats.bestWave | 0) + '웨이브') + '</b></div>';
   if (S.daily) h += '<div class="ln"><span>일일 도전 보상</span><b class="num c-y">영혼 +' + fmt(S.daily) + '</b></div>';
+  h += skillBlock();
   h += nemBlock();
   h += progBlock();
   if (S.adv) h += '<div class="miss"><div class="cap">부족했던 것</div>' + S.adv.text.replace(' — ', ' — <br>') + '</div>';
@@ -7030,11 +7146,12 @@ function syncWorld() {
     MMU.opKey = k;
     if (n) {
       if (n.short) op.children[0].innerHTML = escH(n.s) + '<b class="short">' + escH(n.short) + '</b>'; else op.children[0].textContent = n.s;
-      let h = ''; if (n.b) for (const b of n.b) h += '<button data-a="' + b[0] + '" data-v="' + b[1] + '"' + (b[0] === 'objact' || b[0] === 'altar' ? ' class="red"' : b[0] === 'fork' ? ' class="fk"' : '') + '>' + b[2] + '</button>';
+      let h = ''; if (n.b) for (const b of n.b) h += '<button data-a="' + b[0] + '" data-v="' + b[1] + '"' + (b[0] === 'objact' || b[0] === 'altar' ? ' class="red"' : b[0] === 'fork' ? ' class="fk"' : '') + '><b>' + b[2] + '</b>' + (b[3] ? '<small>' + b[3] + '</small>' : '') + '</button>';   // R20: name + one small detail line
       op.children[1].innerHTML = h;
     }
     op.classList.toggle('on', !!n);
   }
+  { const lc = G.cards.length > 0 && run; if (op._lc !== lc) { op._lc = lc; op.classList.toggle('lc', lc); } }   // R20: loot cards up -> the prompt moves above them
   // minimap, redrawn every 3rd frame
   if (MMU.big > 0) { MMU.big -= lastFrameMs / 1000; if (MMU.big <= 0) $('mm').classList.remove('big'); }
   if (!run || (MMU.n++ % 3)) return;
@@ -7687,7 +7804,7 @@ window.__ff = {
   },
   fps: function () { return fpsEMA; },
   meta: function () { return MS; }, setMeta: function (m) { MS = migrateMeta(m); saveMeta(); }, reloadMeta: function () { MS = loadMeta(); },
-  update: function (dt) { if (G.state === ST_CLASS && CLS.testAuto) clsPick(CLS.rec, true); update(dt); }, STEP: STEP_MS / 1000, enterForge: enterForge, doExtract: doExtract, doDescend: doDescend, openDecide: openDecide, nextFloor: nextFloor, waveNo: waveNo, NM: NM, NEM: NEM, NEM_TR: NEM_TR, TROPHY: TROPHY, nemOnDeath: nemOnDeath, nemPlace: nemPlace, nemEnter: nemEnter, nemById: nemById, trophyClaim: trophyClaim, trophyToggle: trophyToggle, tro: tro, nemSlots: nemSlots, depthHp: depthHp, depthDmg: depthDmg, codexPct: codexPct, oddsTable: oddsTable, claimOffline: claimOffline,
+  update: function (dt) { if (G.state === ST_CLASS && CLS.testAuto) clsPick(CLS.rec, true); update(dt); }, STEP: STEP_MS / 1000, enterForge: enterForge, doExtract: doExtract, doDescend: doDescend, openDecide: openDecide, nextFloor: nextFloor, waveNo: waveNo, NM: NM, NEM: NEM, NEM_TR: NEM_TR, TROPHY: TROPHY, nemOnDeath: nemOnDeath, nemPlace: nemPlace, nemEnter: nemEnter, nemById: nemById, COMBOS: COMBOS, comboOf: comboOf, comboSpin: comboSpin, perfCheck: perfCheck, skillRecord: skillRecord, combosFound: combosFound, trophyClaim: trophyClaim, trophyToggle: trophyToggle, tro: tro, nemSlots: nemSlots, depthHp: depthHp, depthDmg: depthDmg, codexPct: codexPct, oddsTable: oddsTable, claimOffline: claimOffline,
   fuse: fuse, power: powerValue, metaPower: metaPower, tripleChance: tripleChance,
   forge: { buy: buyUpgrade, best: buyBest, all: buyAll, options: function () { return upOptions().map(function (o) { return { id: o.id, lv: o.lv, max: o.max, cost: o.cost, cur: o.cur }; }); }, reelSwap: reelSwap, reelUp: reelUp },
   ui: UI, tab: function (i) { UI.tab = i; UI.sheet = -1; UI.cx = -1; uiDirty(); }, sheet: function (k) { UI.sheet = k; uiDirty(); },
