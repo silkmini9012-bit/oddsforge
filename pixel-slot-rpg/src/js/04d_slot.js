@@ -55,14 +55,14 @@ function rollSpin(r, force, sym) {
 /* ---------------- numbers ---------------- */
 function unitU() { return unitHp(G.wave) * DEPTH_HP[depthIdx(G.depth || 1)]; }
 function slotMul(sym) {
-  let m = SPIN_POW * wakeMul() * rrSlot() * SLOT_BLADE[bladeT()] * metaDmgMult() * (1 + 0.08 * H.cores[CO_ATK]) * (G.altarT > 0 ? 2 : 1);
+  let m = SPIN_POW * wakeMul() * rrSlot() * SLOT_BLADE[bladeT()] * metaDmgMult() * (1 + 0.08 * H.cores[CO_ATK]) * (G.altarT > 0 ? 2 : 1) * aiDmgMul();   // R13: the fountain's attack buff, once
   if (sym !== undefined && CLASS_SYM[H.cls] === sym) m *= 1.3;
   return m;
 }
 const BASIC_K = 0.8;   // R10: the sword swing only chips; the slot does the real work
 function basicMult() {
   const T = bladeT();
-  return BASIC_K * Math.min(1.5, (1 + 0.1 * (T - 1)) * metaDmgMult() * (1 + 0.08 * H.cores[CO_ATK]));
+  return BASIC_K * Math.min(1.5, (1 + 0.1 * (T - 1)) * metaDmgMult() * (1 + 0.08 * H.cores[CO_ATK])) * aiDmgMul();   // R13: buff outside the 1.5 cap, once
 }
 function gaugeAdd(n) {
   if (G.state !== ST_RUN && G.state !== ST_EVOLVE) return;

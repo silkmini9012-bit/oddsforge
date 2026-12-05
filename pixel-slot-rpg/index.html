@@ -2966,14 +2966,14 @@ function rollSpin(r, force, sym) {
 /* ---------------- numbers ---------------- */
 function unitU() { return unitHp(G.wave) * DEPTH_HP[depthIdx(G.depth || 1)]; }
 function slotMul(sym) {
-  let m = SPIN_POW * wakeMul() * rrSlot() * SLOT_BLADE[bladeT()] * metaDmgMult() * (1 + 0.08 * H.cores[CO_ATK]) * (G.altarT > 0 ? 2 : 1);
+  let m = SPIN_POW * wakeMul() * rrSlot() * SLOT_BLADE[bladeT()] * metaDmgMult() * (1 + 0.08 * H.cores[CO_ATK]) * (G.altarT > 0 ? 2 : 1) * aiDmgMul();   // R13: the fountain's attack buff, once
   if (sym !== undefined && CLASS_SYM[H.cls] === sym) m *= 1.3;
   return m;
 }
 const BASIC_K = 0.8;   // R10: the sword swing only chips; the slot does the real work
 function basicMult() {
   const T = bladeT();
-  return BASIC_K * Math.min(1.5, (1 + 0.1 * (T - 1)) * metaDmgMult() * (1 + 0.08 * H.cores[CO_ATK]));
+  return BASIC_K * Math.min(1.5, (1 + 0.1 * (T - 1)) * metaDmgMult() * (1 + 0.08 * H.cores[CO_ATK])) * aiDmgMul();   // R13: buff outside the 1.5 cap, once
 }
 function gaugeAdd(n) {
   if (G.state !== ST_RUN && G.state !== ST_EVOLVE) return;
@@ -6663,7 +6663,7 @@ function renderClass() {
      fly (a pickup: popup + fly-in + 1.0 s banner), avail() (optional: shown idle when the effect is near but off)
    ================================================================ */
 const BUFF_DEFS = [
-  { id: 'atk', ico: 'icon_atk', n: '공격', txt: '공격 +25%', kind: 'b', col: '#ff9a3c', ci: C.OR, unit: 's', body: 'atk', src: [2], num: 'o', fly: true,
+  { id: 'atk', ico: 'icon_atk', n: '공격', txt: '공격 +25%', kind: 'b', col: '#ff9a3c', ci: C.OR, unit: 's', body: 'atk', src: [0, 1, 2], num: 'o', fly: true,
     on: function () { return AI.buf.atk > 0; }, left: function () { return AI.buf.atk; }, total: function () { return 8; } },
   { id: 'altar', ico: 'icon_heart', n: '슬롯×2', txt: '슬롯 피해 2배', kind: 'b', col: '#ff5f6d', ci: C.R3, unit: 'w', body: 'slot2', src: [1], num: 'r', fly: true,
     on: function () { return G.altarT > 0; }, left: function () { return Math.max(1, Math.ceil(G.altarT / WAVE_T - 1e-6)); }, total: function () { return 3; } },

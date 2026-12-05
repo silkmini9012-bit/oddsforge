@@ -11,7 +11,7 @@
      fly (a pickup: popup + fly-in + 1.0 s banner), avail() (optional: shown idle when the effect is near but off)
    ================================================================ */
 const BUFF_DEFS = [
-  { id: 'atk', ico: 'icon_atk', n: '공격', txt: '공격 +25%', kind: 'b', col: '#ff9a3c', ci: C.OR, unit: 's', body: 'atk', src: [2], num: 'o', fly: true,
+  { id: 'atk', ico: 'icon_atk', n: '공격', txt: '공격 +25%', kind: 'b', col: '#ff9a3c', ci: C.OR, unit: 's', body: 'atk', src: [0, 1, 2], num: 'o', fly: true,
     on: function () { return AI.buf.atk > 0; }, left: function () { return AI.buf.atk; }, total: function () { return 8; } },
   { id: 'altar', ico: 'icon_heart', n: '슬롯×2', txt: '슬롯 피해 2배', kind: 'b', col: '#ff5f6d', ci: C.R3, unit: 'w', body: 'slot2', src: [1], num: 'r', fly: true,
     on: function () { return G.altarT > 0; }, left: function () { return Math.max(1, Math.ceil(G.altarT / WAVE_T - 1e-6)); }, total: function () { return 3; } },
