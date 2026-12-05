@@ -38,11 +38,11 @@ function wroll() { if (WD.roll >= 0) { const r = WD.roll; WD.roll = -1; return r
 
 /* ---------------- the route ---------------- */
 const ZONES = {
-  ruin:   { n: '폐허',   ci: C.OR, css: '#ffb347', el: 0.3, odds: '횃불: 포탈 50% · 매복 30% · 저주+유물 20%' },
-  vault:  { n: '보물고', ci: C.YL, css: '#ffd166', el: 0.5, odds: '봉인 상자 2개 · 영웅 등급 이상 30%' },
-  shrine: { n: '제단실', ci: C.R3, css: '#ff6b6b', el: 0.3, odds: '피의 제단: 성공 70% · 비석' },
-  spring: { n: '샘터',   ci: C.B3, css: '#4aa8ff', el: 0,   odds: '버프 샘 2개 · 비석' },
-  nest:   { n: '둥지',   ci: C.V2, css: '#a68cff', el: 1,   odds: '방을 비우면 등급 상자 100%' },
+  ruin:   { n: '폐허',   ci: C.OR, css: '#ffb347', el: 0.3, rew: '보너스방', risk: '횃불 퍼즐', odds: '횃불: 포탈 50% · 매복 30% · 저주+유물 20%' },
+  vault:  { n: '보물고', ci: C.YL, css: '#ffd166', el: 0.5, rew: '상자 2개', risk: '수호자 3기', odds: '봉인 상자 2개 · 영웅 등급 이상 30%' },
+  shrine: { n: '제단실', ci: C.R3, css: '#ff6b6b', el: 0.3, rew: '슬롯 피해 2배', risk: '체력 소모', odds: '피의 제단: 성공 70% · 비석' },
+  spring: { n: '샘터',   ci: C.B3, css: '#4aa8ff', el: 0,   rew: '버프 샘 2개', risk: '', odds: '버프 샘 2개 · 비석' },
+  nest:   { n: '둥지',   ci: C.V2, css: '#a68cff', el: 1,   rew: '상자 확정', risk: '', odds: '방을 비우면 등급 상자 100%' },
 };
 const ZONE_KEYS = ['ruin', 'vault', 'shrine', 'spring', 'nest'];
 // wave -> tier (0 camp, odd = fork, 2/4/6 = zone room, 7 = the tyrant's room); TIER_END: that wave opens the path
@@ -131,8 +131,10 @@ function walkFix(e) {
 }
 function roomAt(x, y) { for (const r of RT.rooms) if (x >= r.wx0 - 1 && x <= r.wx1 + 1 && y >= r.wy0 - 1 && y <= r.wy1 + 1) return r; return null; }
 function roomName(r) { return !r ? '' : r.kind === 'camp' ? '야영지' : r.kind === 'fork' ? '갈림길' : r.kind === 'boss' ? '폭군의 방' : ZONES[r.zone].n; }
-function zoneTag(r) { const z = ZONES[r.zone]; return z.n + ' · 정예 ' + Math.round(z.el * 100) + '%' + (r.scouted && r.elPre !== undefined ? '\n정찰: ' + (r.elPre ? '정예 있음!' : '정예 없음') : ''); }
-function zoneLong(r) { const z = ZONES[r.zone]; return z.n + ' · ' + z.odds + ' · 정예 ' + Math.round(z.el * 100) + '%'; }
+// R14: the fork door card — the one place the choice is shown. 3 lines: where (side + room), the reward, the risk.
+// Elite: a scouted room says only what is there (나옴! / 없음); before scouting the zone's chance (certain = said plainly)
+function forkElite(r) { const z = ZONES[r.zone]; if (r.scouted && r.elPre !== undefined) return r.elPre ? '정예 나옴!' : '정예 없음'; return z.el >= 1 ? '정예 나옴!' : z.el <= 0 ? '정예 없음' : '정예 ' + Math.round(z.el * 100) + '%'; }
+function forkCard(r, left) { const z = ZONES[r.zone]; return { name: z.n, title: left ? '◀ ' + z.n : z.n + ' ▶', rew: z.rew, risk: forkElite(r) + (z.risk ? ' · ' + z.risk : ''), css: z.css }; }
 // a spawn point inside the hero's room: off-screen when the room allows it, never closer than 70
 function routePoint(q) {
   const r = RT.rooms[RT.cur >= 0 ? RT.cur : RT.node] || RT.rooms[RT.node];
@@ -161,7 +163,7 @@ function routeEnd(w) {
   healHero(H.mhp * ROOM_HEAL, true);              // a cleared room = a short rest
   const fork = r.kind === 'fork', gate = r.tier === 6;
   const hl = '체력 ' + Math.round(ROOM_HEAL * 100) + '% 회복';
-  banner(w + ' 웨이브 클리어', 'g', r.zone === 'nest' ? '둥지 보상 · 등급 상자 · ' + hl : fork ? hl + ' · 두 문 중 하나를 고르세요' : gate ? hl + ' · 폭군의 문이 열렸습니다' : hl + ' · 길이 열렸습니다', 'w', 1.8, 'icon_star', 3);
+  banner(w + ' 웨이브 클리어', 'g', r.zone === 'nest' ? '둥지 보상 · 등급 상자 · ' + hl : fork ? hl : gate ? hl + ' · 폭군의 문이 열렸습니다' : hl + ' · 길이 열렸습니다', 'w', 1.8, 'icon_star', 3);
   explain(fork ? 'fork' : 'path');
   partyScout(r);                                  // R10-3: the keeper flies ahead and reports
   return true;
@@ -175,7 +177,8 @@ function forkPick(i) {
   for (const id of f.exits) if (id !== c.id) { RT.cors[id].shut = true; RT.cors[id].open = false; }
   RT.act = {}; RT.act[f.id] = 1; routeWalk(); RT.pick = i | 0;
   const t = RT.rooms[c.to];
-  banner(ZONES[t.zone].n + '(으)로 갑니다', 'y', ZONES[t.zone].odds, 'w', 1.6, 'icon_star', 4);
+  banner(ZONES[t.zone].n + '로 갑니다', 'y', '보상 ' + ZONES[t.zone].rew, 'w', 1.6, 'icon_star', 4);   // R14: a short summary
+  FKU.pickT = G.time;
   sfx('card');
   return true;
 }
@@ -329,8 +332,7 @@ function worldUpdate(dt) {
   if (!WD.near && G.travel) {
     const f = RT.rooms[RT.from];
     if (f && f.kind === 'fork' && RT.pick < 0 && RT.cur === f.id) {
-      const a = RT.rooms[RT.cors[f.exits[0]].to], b = RT.rooms[RT.cors[f.exits[1]].to];
-      WD.near = { key: 'fork' + f.id, s: '갈림길 · 문 하나를 지나면 다른 쪽은 닫힙니다', b: [['fork', 0, '◀ ' + zoneLong(a)], ['fork', 1, zoneLong(b) + ' ▶']], fork: true };
+      // R14: no prompt at a fork — the door cards are the choice (one place only)
     } else if (f && RT.cur === f.id) {
       WD.near = { key: 'path' + f.id, s: f.tier === 6 ? '폭군의 문이 열렸습니다 · 들어가면 마지막 웨이브' : '길이 열렸습니다 · 화살표를 따라 다음 방에 들어가면 다음 웨이브' };
     }

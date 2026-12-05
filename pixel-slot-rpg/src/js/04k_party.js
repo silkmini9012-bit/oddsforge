@@ -127,13 +127,13 @@ function partyScout(from) {
     if (t.kind === 'zone') {
       if (t.elPre === undefined) t.elPre = ZONES[t.zone].el > 0 && Math.random() < ZONES[t.zone].el;
       t.scouted = true;
-      lines.push((t.side === 0 ? '왼쪽 ' : '오른쪽 ') + (t.elPre ? '정예 있음' : '정예 없음'));
+      lines.push('문 뒤를 살펴봤어!');   // R14: the result is on the door cards, not in the bubble
     } else if (t.kind === 'boss') { t.scouted = true; lines.push('폭군이 기다려 · 그 방은 회복 절반'); }
   }
   if (!lines.length) return;   // only forks and the tyrant's gate are worth a report
   const c0 = RT.cors[from.exits.find(function (id) { return !RT.cors[id].shut; })];
   PARTY.scoutT = 2.2; PARTY.scoutX = c0.cx; PARTY.scoutY = from.wy0 + 6; PARTY.scouts++;
-  PARTY.scoutMsg = '정찰: ' + lines.join(' · ');
+  PARTY.scoutMsg = from.kind === 'fork' ? '문 뒤를 살펴봤어!' : lines.join(' · ');
   compSay('scout' + from.id, PARTY.scoutMsg, 'cheer', 3);
   aiLogPush('scout');
 }

@@ -364,6 +364,10 @@ function syncFx() {
     const hr = he.children[0].getBoundingClientRect(), fr = $('fx').getBoundingClientRect();
     const top = Math.round(Math.max(hr.top - fr.top + 56, hr.bottom - fr.top + 6)) + 'px';
     if (te.style.top !== top) te.style.top = top;
+  } else if (ton && FKU.rects.length) {   // R14: a toast never covers the fork door cards (it sits under them)
+    const fr = $('fx').getBoundingClientRect(); let b = 0; for (const r of FKU.rects) b = Math.max(b, r.b);
+    const top = Math.round(b - fr.top + 6) + 'px';
+    if (te.style.top !== top) te.style.top = top;
   } else if (te.style.top) te.style.top = '';
 }
 
@@ -624,9 +628,9 @@ function syncDoorTags(run) {
   const els = $('rlbl').children, r = run && !TF.on && G.bonusT <= 0 && RT.cur >= 0 ? RT.rooms[RT.cur] : null;
   const W = window.innerWidth, items = [];
   DTU.rects.length = 0;
-  if (r && (r.kind === 'fork' || r.tier === 6)) for (const id of r.exits) {
+  if (r && r.tier === 6 && r.kind !== 'fork') for (const id of r.exits) {   // R14: fork doors use the door cards (syncForkCards)
     const c = RT.cors[id], t = RT.rooms[c.to]; if (c.shut || items.length > 1) continue;
-    const i = items.length, el = els[i], txt = t.kind === 'zone' ? zoneTag(t) : '폭군의 문', css = t.kind === 'zone' ? ZONES[t.zone].css : '#ff6b6b';
+    const i = items.length, el = els[i], txt = '폭군의 문', css = '#ff6b6b';
     if (DTU.k[i] !== txt) { DTU.k[i] = txt; el.textContent = txt; el.style.color = css; el.style.borderColor = css; }
     if (!el._on) { el._on = true; el.style.display = 'block'; }
     worldToScreen(c.cx, r.y0 - 22, _ws);
@@ -658,7 +662,79 @@ function syncDoorTags(run) {
     }
   }
   for (let i = items.length; i < 2; i++) { const el = els[i]; if (el._on) { el._on = false; el.style.display = 'none'; DTU.k[i] = ''; DTU.tr[i] = ''; } }
+  syncForkCards(run);
   bubAvoid();
+}
+/* R14: the fork's single choice UI — one card over each door, 3 lines (where / 보상 / 위험) + an "이 문으로" row.
+   Tap anywhere on a card = forkPick(that door); walking into the door still works. The cards own their touches
+   (pointer-events only on the cards, propagation stopped), so a tap never starts the joystick or a dash.
+   Layout: left door = left card in the left half, right door = right half (each ≤ 49% wide, never overlapping);
+   below the HUD / effect chips / minimap, and their bottom stays 8 px above the thumb zone (the joystick's usual
+   place right above the slot bar, or the live ring while a finger is down) and above #slotp. */
+const FKU = { k: ['', ''], tr: ['', ''], pickT: -9, rects: [], init: false, idx: [-1, -1] };
+const FK_THUMB = 150, FK_GAP = 8, FK_SHOW_PICK = 1.2;
+function fkInit() {
+  if (FKU.init) return; FKU.init = true;
+  for (const el of $('fkc').children) {
+    const stop = function (e) { e.stopPropagation(); if (e.cancelable) e.preventDefault(); };
+    el.addEventListener('pointerdown', function (e) { stop(e); el.classList.add('pr'); sndInit(); });
+    el.addEventListener('pointerup', function (e) { stop(e); el.classList.remove('pr'); const i = FKU.idx[+el.dataset.i]; if (i >= 0 && RT.pick < 0) forkPick(i); });
+    el.addEventListener('pointercancel', function (e) { stop(e); el.classList.remove('pr'); });
+    el.addEventListener('pointerleave', function () { el.classList.remove('pr'); });
+    for (const ev of ['pointermove', 'touchstart', 'touchmove', 'touchend', 'click', 'contextmenu']) el.addEventListener(ev, stop, { passive: false });
+  }
+}
+function fkLimitB(W) {
+  const sp = $('slotp').getBoundingClientRect();
+  return { slot: sp.top, thumb: sp.top - FK_THUMB };
+}
+function syncForkCards(run) {
+  fkInit();
+  const els = $('fkc').children, W = window.innerWidth;
+  const r = run && !TF.on && G.bonusT <= 0 && RT.cur >= 0 ? RT.rooms[RT.cur] : null;
+  const show = r && r.kind === 'fork' && G.travel && RT.from === r.id && (RT.pick < 0 || G.time - FKU.pickT < FK_SHOW_PICK);
+  FKU.rects.length = 0;
+  if (!show) { for (let i = 0; i < 2; i++) { const el = els[i]; if (el._on) { el._on = false; el.style.display = 'none'; FKU.k[i] = ''; FKU.tr[i] = ''; el.classList.remove('pr'); } FKU.idx[i] = -1; } return; }
+  // which exit is the left door
+  const ex = r.exits.slice(0, 2), cx0 = RT.cors[ex[0]].cx, cx1 = RT.cors[ex[1]].cx, order = cx0 <= cx1 ? [0, 1] : [1, 0];
+  const mm = $('mm').getBoundingClientRect(), lim = fkLimitB(W);
+  const top0 = Math.max(TAG_TOP, buffRowBottom() + 6);
+  // the live joystick ring (screen px) while a finger is down
+  let ring = null;
+  if (input.stickId >= 0) { const R = stickR(), ox = BVIEW.on ? BVIEW.bx : 0, oy = BVIEW.on ? BVIEW.by : 0; ring = { l: (input.sx - R - ox) * VIEWP.s + VIEWP.ox, r: (input.sx + R - ox) * VIEWP.s + VIEWP.ox, t: (input.sy - R - oy) * VIEWP.s + VIEWP.oy }; }
+  const half = W / 2, cw = Math.min(180, Math.floor(W * 0.49) - 4);
+  for (let k = 0; k < 2; k++) {
+    const ei = order[k], c = RT.cors[ex[ei]], t = RT.rooms[c.to], el = els[k];
+    FKU.idx[k] = ei;
+    const cd = forkCard(t, k === 0), st = RT.pick < 0 ? '' : RT.pick === ei ? 'pk' : 'sh';
+    const key = cd.title + '|' + cd.rew + '|' + cd.risk + '|' + st;
+    if (FKU.k[k] !== key) {
+      FKU.k[k] = key;
+      el.children[0].textContent = cd.title; el.children[0].style.color = cd.css;
+      el.children[1].className = 'rw'; el.children[1].innerHTML = '<em>보상</em> ' + cd.rew;
+      el.children[2].className = 'rk'; el.children[2].innerHTML = '<em>위험</em> ' + cd.risk;
+      el.children[3].textContent = st === 'pk' ? '이 문으로 갑니다' : st === 'sh' ? '닫힘' : '이 문으로';
+      el.children[3].style.background = st === 'sh' ? '#555' : cd.css;
+      el.style.borderColor = cd.css; el.style.color = cd.css; el.style.width = cw + 'px';
+      el.classList.toggle('pk', st === 'pk'); el.classList.toggle('sh', st === 'sh');
+    }
+    if (!el._on) { el._on = true; el.style.display = 'block'; }
+    const w = el.offsetWidth || cw, h = el.offsetHeight || 96;
+    worldToScreen(c.cx, r.y0 - 22, _ws);
+    // x: over its door, kept inside its own half of the screen
+    const xl = k === 0 ? TAG_M + w / 2 : half + 3 + w / 2, xr = k === 0 ? half - 3 - w / 2 : W - TAG_M - w / 2;
+    const x = clamp(_ws[0], xl, Math.max(xl, xr));
+    // y (bottom edge): at the door, under the HUD / chips / minimap, above the thumb zone and the slot bar
+    let top = top0;
+    if (x + w / 2 > mm.left - 4 && mm.bottom > 0) top = Math.max(top, mm.bottom + 4);
+    let maxB = Math.min(lim.thumb, lim.slot) - FK_GAP;
+    if (ring && x - w / 2 < ring.r && x + w / 2 > ring.l && ring.t - FK_GAP >= top + h) maxB = Math.min(maxB, ring.t - FK_GAP);
+    const b = clamp(_ws[1], top + h, Math.max(top + h, maxB));
+    const tr = 'translate(' + Math.round(x - w / 2) + 'px,' + Math.round(b - h) + 'px)';
+    if (FKU.tr[k] !== tr) { FKU.tr[k] = tr; el.style.transform = tr; }
+    FKU.rects.push({ l: x - w / 2, r: x + w / 2, t: b - h, b: b });
+    DTU.rects.push({ l: x - w / 2, r: x + w / 2, t: b - h, b: b });
+  }
 }
 // R10-3 fix: the keeper's bubble steps up (or, with no room above, down) off the door tags instead of covering them
 function bubAvoid() {
@@ -708,8 +784,8 @@ function syncArrows(run) {
   if (g) {
     worldToScreen(g.x, g.y, _ws);
     const inside = _ws[0] > x0 && _ws[0] < x1 && _ws[1] > y0 && _ws[1] < y1;
-    if (!(inside && g.n > 1)) {
-      const el = els[n++], txt = g.n > 1 ? '갈림길' : '다음 방', cls = 'aw w';
+    if (g.n <= 1) {   // R14: never a marker at a fork (the door cards are the choice)
+      const el = els[n++], txt = '다음 방', cls = 'aw w';
       let tx = _ws[0], ty = _ws[1] - 10, rot = 'none';
       if (!inside) {
         const dx = _ws[0] - cx, dy = _ws[1] - cy;

@@ -315,7 +315,7 @@ body.focus #c{filter:saturate(.25) brightness(.65);transition:filter .12s}
 @media (max-height:700px){.stage{height:30vh;min-height:0;padding-bottom:10px}.stage .floor{margin-bottom:6px}.rec{padding:7px 6px}.rec b{font-size:18px}}
 
 /* R9 transformation cut (DOM part), badge, companion bubble/cut-in, pins; R8b stick-ring swipe fx */
-#app.tfon #gl,#app.tfon #pinl,#app.tfon #rlbl,#app.tfon #arw,#app.tfon #lcards,#app.tfon #ban,#app.tfon #toast,#app.tfon #hint,#app.tfon #mult,#app.tfon #cbub,#app.tfon #tfb{visibility:hidden}
+#app.tfon #gl,#app.tfon #pinl,#app.tfon #rlbl,#app.tfon #fkc,#app.tfon #arw,#app.tfon #lcards,#app.tfon #ban,#app.tfon #toast,#app.tfon #hint,#app.tfon #mult,#app.tfon #cbub,#app.tfon #tfb{visibility:hidden}
 #tfl{z-index:40;pointer-events:auto;align-items:center}
 #tfl .tt{margin-top:calc(70px + var(--sat));font-size:22px;font-weight:900;color:var(--au);text-shadow:0 2px 0 #000,0 0 12px rgba(255,209,102,.6);opacity:0;transition:opacity .15s}
 #tfl .tt.on{opacity:1}
@@ -344,6 +344,18 @@ body.focus #c{filter:saturate(.25) brightness(.65);transition:filter .12s}
 #arw .aw.g{color:#ffd166;animation:awp .6s ease-in-out infinite alternate}#arw .aw.r{color:#ff6b6b}#arw .aw.w{color:#7dffb0;animation:awp .6s ease-in-out infinite alternate}
 #rlbl{position:absolute;inset:0;pointer-events:none}
 #rlbl div{position:absolute;left:0;top:0;display:none;padding:2px 7px;border-radius:7px;border:1.5px solid #fff;background:rgba(11,10,15,.9);font-size:11.5px;font-weight:900;white-space:pre;text-align:center;line-height:1.25;box-shadow:0 2px 0 #000}
+/* R14: fork door cards = the fork's only choice UI (tap = pick that door) */
+#fkc{position:absolute;inset:0;pointer-events:none}
+#fkc .fc{position:absolute;left:0;top:0;display:none;box-sizing:border-box;pointer-events:auto;touch-action:none;-webkit-user-select:none;user-select:none;cursor:pointer;min-height:44px;padding:5px 7px 0;border-radius:10px;border:2px solid #fff;background:rgba(11,10,15,.94);box-shadow:0 3px 0 #000;text-align:center;line-height:1.3;transition:opacity .25s}
+#fkc .fc b{display:block;font-size:14px;font-weight:900;white-space:nowrap}
+#fkc .fc p{margin:1px 0 0;font-size:11.5px;font-weight:800;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#fkc .fc p em{font-style:normal;font-weight:900;margin-right:4px;padding:0 4px;border-radius:5px;font-size:10.5px}
+#fkc .fc p.rw em{background:#1f5c3a;color:#bfffd6}#fkc .fc p.rk em{background:#5c1f26;color:#ffc7cc}
+#fkc .fc u{display:block;margin:5px -7px 0;padding:5px 0 6px;border-radius:0 0 8px 8px;text-decoration:none;font-size:12.5px;font-weight:900;color:#0b0a0f;background:#7dffb0}
+#fkc .fc.pr{filter:brightness(1.35)}#fkc .fc.pr u{transform:translateY(1px)}
+#fkc .fc.pk{box-shadow:0 0 0 3px currentColor,0 3px 0 #000}
+#fkc .fc.sh{opacity:.38;filter:grayscale(1)}
+@media (max-width:359px){#fkc .fc{padding:4px 4px 0}#fkc .fc b{font-size:13px}#fkc .fc p{font-size:10.5px;letter-spacing:-.4px}#fkc .fc p em{font-size:9.5px;padding:0 3px;margin-right:2px}#fkc .fc u{margin:4px -4px 0}}
 @keyframes awp{from{opacity:.75}to{opacity:1}}
 #pinl div{position:absolute;left:0;top:0;display:none;padding:1px 6px;border-radius:7px;border:1.5px solid #8ee6ff;background:rgba(11,10,15,.88);font-size:11px;font-weight:900;color:#8ee6ff;white-space:nowrap}
 #cutin{position:absolute;left:0;right:0;top:38%;height:74px;display:none;align-items:center;gap:12px;padding:0 18px;background:linear-gradient(90deg,rgba(255,138,91,.0),rgba(16,14,22,.96) 18%,rgba(16,14,22,.96) 82%,rgba(255,138,91,0));border-top:2px solid #ff8a5b;border-bottom:2px solid #ff8a5b;pointer-events:none}
@@ -473,6 +485,7 @@ body.focus #c{filter:saturate(.25) brightness(.65);transition:filter .12s}
     <div id="gl"></div>
     <div id="pinl"><div></div><div></div><div></div></div>
     <div id="rlbl"><div></div><div></div></div>
+    <div id="fkc"><div class="fc" data-i="0"><b></b><p></p><p></p><u>이 문으로</u></div><div class="fc" data-i="1"><b></b><p></p><p></p><u>이 문으로</u></div></div>
     <div id="arw"><div class="aw"><i></i><span></span></div><div class="aw"><i></i><span></span></div><div class="aw"><i></i><span></span></div><div class="aw"><i></i><span></span></div></div>
     <div id="cbub"><span class="mo"></span><span class="tx"></span></div>
     <div id="tfb"></div>
@@ -4112,11 +4125,11 @@ function wroll() { if (WD.roll >= 0) { const r = WD.roll; WD.roll = -1; return r
 
 /* ---------------- the route ---------------- */
 const ZONES = {
-  ruin:   { n: '폐허',   ci: C.OR, css: '#ffb347', el: 0.3, odds: '횃불: 포탈 50% · 매복 30% · 저주+유물 20%' },
-  vault:  { n: '보물고', ci: C.YL, css: '#ffd166', el: 0.5, odds: '봉인 상자 2개 · 영웅 등급 이상 30%' },
-  shrine: { n: '제단실', ci: C.R3, css: '#ff6b6b', el: 0.3, odds: '피의 제단: 성공 70% · 비석' },
-  spring: { n: '샘터',   ci: C.B3, css: '#4aa8ff', el: 0,   odds: '버프 샘 2개 · 비석' },
-  nest:   { n: '둥지',   ci: C.V2, css: '#a68cff', el: 1,   odds: '방을 비우면 등급 상자 100%' },
+  ruin:   { n: '폐허',   ci: C.OR, css: '#ffb347', el: 0.3, rew: '보너스방', risk: '횃불 퍼즐', odds: '횃불: 포탈 50% · 매복 30% · 저주+유물 20%' },
+  vault:  { n: '보물고', ci: C.YL, css: '#ffd166', el: 0.5, rew: '상자 2개', risk: '수호자 3기', odds: '봉인 상자 2개 · 영웅 등급 이상 30%' },
+  shrine: { n: '제단실', ci: C.R3, css: '#ff6b6b', el: 0.3, rew: '슬롯 피해 2배', risk: '체력 소모', odds: '피의 제단: 성공 70% · 비석' },
+  spring: { n: '샘터',   ci: C.B3, css: '#4aa8ff', el: 0,   rew: '버프 샘 2개', risk: '', odds: '버프 샘 2개 · 비석' },
+  nest:   { n: '둥지',   ci: C.V2, css: '#a68cff', el: 1,   rew: '상자 확정', risk: '', odds: '방을 비우면 등급 상자 100%' },
 };
 const ZONE_KEYS = ['ruin', 'vault', 'shrine', 'spring', 'nest'];
 // wave -> tier (0 camp, odd = fork, 2/4/6 = zone room, 7 = the tyrant's room); TIER_END: that wave opens the path
@@ -4205,8 +4218,10 @@ function walkFix(e) {
 }
 function roomAt(x, y) { for (const r of RT.rooms) if (x >= r.wx0 - 1 && x <= r.wx1 + 1 && y >= r.wy0 - 1 && y <= r.wy1 + 1) return r; return null; }
 function roomName(r) { return !r ? '' : r.kind === 'camp' ? '야영지' : r.kind === 'fork' ? '갈림길' : r.kind === 'boss' ? '폭군의 방' : ZONES[r.zone].n; }
-function zoneTag(r) { const z = ZONES[r.zone]; return z.n + ' · 정예 ' + Math.round(z.el * 100) + '%' + (r.scouted && r.elPre !== undefined ? '\n정찰: ' + (r.elPre ? '정예 있음!' : '정예 없음') : ''); }
-function zoneLong(r) { const z = ZONES[r.zone]; return z.n + ' · ' + z.odds + ' · 정예 ' + Math.round(z.el * 100) + '%'; }
+// R14: the fork door card — the one place the choice is shown. 3 lines: where (side + room), the reward, the risk.
+// Elite: a scouted room says only what is there (나옴! / 없음); before scouting the zone's chance (certain = said plainly)
+function forkElite(r) { const z = ZONES[r.zone]; if (r.scouted && r.elPre !== undefined) return r.elPre ? '정예 나옴!' : '정예 없음'; return z.el >= 1 ? '정예 나옴!' : z.el <= 0 ? '정예 없음' : '정예 ' + Math.round(z.el * 100) + '%'; }
+function forkCard(r, left) { const z = ZONES[r.zone]; return { name: z.n, title: left ? '◀ ' + z.n : z.n + ' ▶', rew: z.rew, risk: forkElite(r) + (z.risk ? ' · ' + z.risk : ''), css: z.css }; }
 // a spawn point inside the hero's room: off-screen when the room allows it, never closer than 70
 function routePoint(q) {
   const r = RT.rooms[RT.cur >= 0 ? RT.cur : RT.node] || RT.rooms[RT.node];
@@ -4235,7 +4250,7 @@ function routeEnd(w) {
   healHero(H.mhp * ROOM_HEAL, true);              // a cleared room = a short rest
   const fork = r.kind === 'fork', gate = r.tier === 6;
   const hl = '체력 ' + Math.round(ROOM_HEAL * 100) + '% 회복';
-  banner(w + ' 웨이브 클리어', 'g', r.zone === 'nest' ? '둥지 보상 · 등급 상자 · ' + hl : fork ? hl + ' · 두 문 중 하나를 고르세요' : gate ? hl + ' · 폭군의 문이 열렸습니다' : hl + ' · 길이 열렸습니다', 'w', 1.8, 'icon_star', 3);
+  banner(w + ' 웨이브 클리어', 'g', r.zone === 'nest' ? '둥지 보상 · 등급 상자 · ' + hl : fork ? hl : gate ? hl + ' · 폭군의 문이 열렸습니다' : hl + ' · 길이 열렸습니다', 'w', 1.8, 'icon_star', 3);
   explain(fork ? 'fork' : 'path');
   partyScout(r);                                  // R10-3: the keeper flies ahead and reports
   return true;
@@ -4249,7 +4264,8 @@ function forkPick(i) {
   for (const id of f.exits) if (id !== c.id) { RT.cors[id].shut = true; RT.cors[id].open = false; }
   RT.act = {}; RT.act[f.id] = 1; routeWalk(); RT.pick = i | 0;
   const t = RT.rooms[c.to];
-  banner(ZONES[t.zone].n + '(으)로 갑니다', 'y', ZONES[t.zone].odds, 'w', 1.6, 'icon_star', 4);
+  banner(ZONES[t.zone].n + '로 갑니다', 'y', '보상 ' + ZONES[t.zone].rew, 'w', 1.6, 'icon_star', 4);   // R14: a short summary
+  FKU.pickT = G.time;
   sfx('card');
   return true;
 }
@@ -4403,8 +4419,7 @@ function worldUpdate(dt) {
   if (!WD.near && G.travel) {
     const f = RT.rooms[RT.from];
     if (f && f.kind === 'fork' && RT.pick < 0 && RT.cur === f.id) {
-      const a = RT.rooms[RT.cors[f.exits[0]].to], b = RT.rooms[RT.cors[f.exits[1]].to];
-      WD.near = { key: 'fork' + f.id, s: '갈림길 · 문 하나를 지나면 다른 쪽은 닫힙니다', b: [['fork', 0, '◀ ' + zoneLong(a)], ['fork', 1, zoneLong(b) + ' ▶']], fork: true };
+      // R14: no prompt at a fork — the door cards are the choice (one place only)
     } else if (f && RT.cur === f.id) {
       WD.near = { key: 'path' + f.id, s: f.tier === 6 ? '폭군의 문이 열렸습니다 · 들어가면 마지막 웨이브' : '길이 열렸습니다 · 화살표를 따라 다음 방에 들어가면 다음 웨이브' };
     }
@@ -4759,7 +4774,7 @@ const EXPLS = {
   torch:   { ico: 'icon_star',  t: '횃불 퍼즐', a: '횃불 3개를 20초 안에 모두 밝히면 운명이 갈립니다.', b: '비밀 포탈 50% · 매복(이기면 상자) 30% · 저주+유물 20%' },
   fountain:{ ico: 'icon_heart', t: '버프 샘', a: '밟으면 한 번만 효과가 납니다.', b: '체력이 70% 미만이면 30% 회복, 아니면 8초 공격 +25%.' },
   path:    { ico: 'icon_star',  t: '길이 열렸다', a: '방의 적을 모두 쓰러뜨리면 문이 열립니다. 서두를 필요는 없습니다.', b: '초록 화살표를 따라 다음 방에 들어가면 다음 웨이브가 시작됩니다.' },
-  fork:    { ico: 'icon_star',  t: '갈림길', a: '문 위 이름표가 그 방에 있는 것과 정예 확률입니다. 아래 버튼에 확률이 모두 적혀 있습니다.', b: '한쪽 문을 지나면 다른 쪽은 닫힙니다. 위험한 방일수록 보상이 큽니다.' },
+  fork:    { ico: 'icon_star',  t: '갈림길', a: '문 위 카드에 그 방의 보상과 위험이 적혀 있습니다. 카드를 누르거나 그 문으로 걸어 들어가면 됩니다.', b: '한쪽 문을 지나면 다른 쪽은 닫힙니다.' },
   comp:    { ico: 'icon_star',  t: '등불지기 (동료)', a: '함께 싸우는 동료입니다. 정예를 도발해 끌고 가고, 다음 방을 미리 정찰합니다.', b: '위험할 때는 질문을 던집니다. 버튼으로 답하면 그대로 전투에 반영됩니다.' },
 };
 const EXPL_ORDER = ['wave', 'path', 'fork', 'spin', 'reels', 'pair', 'triple', 'sword', 'shield', 'skull', 'star', 'coin', 'blank', 'fever', 'loot', 'core', 'gamble', 'goldv', 'voidv', 'goblin', 'elite', 'boss', 'comp', 'altar', 'stele', 'chest', 'smith', 'torch', 'fountain'];
@@ -4920,13 +4935,13 @@ function partyScout(from) {
     if (t.kind === 'zone') {
       if (t.elPre === undefined) t.elPre = ZONES[t.zone].el > 0 && Math.random() < ZONES[t.zone].el;
       t.scouted = true;
-      lines.push((t.side === 0 ? '왼쪽 ' : '오른쪽 ') + (t.elPre ? '정예 있음' : '정예 없음'));
+      lines.push('문 뒤를 살펴봤어!');   // R14: the result is on the door cards, not in the bubble
     } else if (t.kind === 'boss') { t.scouted = true; lines.push('폭군이 기다려 · 그 방은 회복 절반'); }
   }
   if (!lines.length) return;   // only forks and the tyrant's gate are worth a report
   const c0 = RT.cors[from.exits.find(function (id) { return !RT.cors[id].shut; })];
   PARTY.scoutT = 2.2; PARTY.scoutX = c0.cx; PARTY.scoutY = from.wy0 + 6; PARTY.scouts++;
-  PARTY.scoutMsg = '정찰: ' + lines.join(' · ');
+  PARTY.scoutMsg = from.kind === 'fork' ? '문 뒤를 살펴봤어!' : lines.join(' · ');
   compSay('scout' + from.id, PARTY.scoutMsg, 'cheer', 3);
   aiLogPush('scout');
 }
@@ -5203,7 +5218,7 @@ function keeperLines(dt) {
   // walking to the next room: the room's own banner comes at the door, so the keeper only explains a fork it stands at
   if (G.travel) {
     const f = RT.rooms[RT.from];
-    if (f && f.kind === 'fork' && RT.pick < 0 && RT.cur === f.id) compSay('fork' + f.id, '문 두 개야, 한쪽을 지나면 다른 쪽은 닫혀', 'calm', 1);
+    // R14: no fork line here (the door cards and the first explanation say it)
     return;
   }
   const hp = H.hp / H.mhp, pct = Math.round(hp * 100), have = oreHave();
@@ -6177,6 +6192,10 @@ function syncFx() {
     const hr = he.children[0].getBoundingClientRect(), fr = $('fx').getBoundingClientRect();
     const top = Math.round(Math.max(hr.top - fr.top + 56, hr.bottom - fr.top + 6)) + 'px';
     if (te.style.top !== top) te.style.top = top;
+  } else if (ton && FKU.rects.length) {   // R14: a toast never covers the fork door cards (it sits under them)
+    const fr = $('fx').getBoundingClientRect(); let b = 0; for (const r of FKU.rects) b = Math.max(b, r.b);
+    const top = Math.round(b - fr.top + 6) + 'px';
+    if (te.style.top !== top) te.style.top = top;
   } else if (te.style.top) te.style.top = '';
 }
 
@@ -6437,9 +6456,9 @@ function syncDoorTags(run) {
   const els = $('rlbl').children, r = run && !TF.on && G.bonusT <= 0 && RT.cur >= 0 ? RT.rooms[RT.cur] : null;
   const W = window.innerWidth, items = [];
   DTU.rects.length = 0;
-  if (r && (r.kind === 'fork' || r.tier === 6)) for (const id of r.exits) {
+  if (r && r.tier === 6 && r.kind !== 'fork') for (const id of r.exits) {   // R14: fork doors use the door cards (syncForkCards)
     const c = RT.cors[id], t = RT.rooms[c.to]; if (c.shut || items.length > 1) continue;
-    const i = items.length, el = els[i], txt = t.kind === 'zone' ? zoneTag(t) : '폭군의 문', css = t.kind === 'zone' ? ZONES[t.zone].css : '#ff6b6b';
+    const i = items.length, el = els[i], txt = '폭군의 문', css = '#ff6b6b';
     if (DTU.k[i] !== txt) { DTU.k[i] = txt; el.textContent = txt; el.style.color = css; el.style.borderColor = css; }
     if (!el._on) { el._on = true; el.style.display = 'block'; }
     worldToScreen(c.cx, r.y0 - 22, _ws);
@@ -6471,7 +6490,79 @@ function syncDoorTags(run) {
     }
   }
   for (let i = items.length; i < 2; i++) { const el = els[i]; if (el._on) { el._on = false; el.style.display = 'none'; DTU.k[i] = ''; DTU.tr[i] = ''; } }
+  syncForkCards(run);
   bubAvoid();
+}
+/* R14: the fork's single choice UI — one card over each door, 3 lines (where / 보상 / 위험) + an "이 문으로" row.
+   Tap anywhere on a card = forkPick(that door); walking into the door still works. The cards own their touches
+   (pointer-events only on the cards, propagation stopped), so a tap never starts the joystick or a dash.
+   Layout: left door = left card in the left half, right door = right half (each ≤ 49% wide, never overlapping);
+   below the HUD / effect chips / minimap, and their bottom stays 8 px above the thumb zone (the joystick's usual
+   place right above the slot bar, or the live ring while a finger is down) and above #slotp. */
+const FKU = { k: ['', ''], tr: ['', ''], pickT: -9, rects: [], init: false, idx: [-1, -1] };
+const FK_THUMB = 150, FK_GAP = 8, FK_SHOW_PICK = 1.2;
+function fkInit() {
+  if (FKU.init) return; FKU.init = true;
+  for (const el of $('fkc').children) {
+    const stop = function (e) { e.stopPropagation(); if (e.cancelable) e.preventDefault(); };
+    el.addEventListener('pointerdown', function (e) { stop(e); el.classList.add('pr'); sndInit(); });
+    el.addEventListener('pointerup', function (e) { stop(e); el.classList.remove('pr'); const i = FKU.idx[+el.dataset.i]; if (i >= 0 && RT.pick < 0) forkPick(i); });
+    el.addEventListener('pointercancel', function (e) { stop(e); el.classList.remove('pr'); });
+    el.addEventListener('pointerleave', function () { el.classList.remove('pr'); });
+    for (const ev of ['pointermove', 'touchstart', 'touchmove', 'touchend', 'click', 'contextmenu']) el.addEventListener(ev, stop, { passive: false });
+  }
+}
+function fkLimitB(W) {
+  const sp = $('slotp').getBoundingClientRect();
+  return { slot: sp.top, thumb: sp.top - FK_THUMB };
+}
+function syncForkCards(run) {
+  fkInit();
+  const els = $('fkc').children, W = window.innerWidth;
+  const r = run && !TF.on && G.bonusT <= 0 && RT.cur >= 0 ? RT.rooms[RT.cur] : null;
+  const show = r && r.kind === 'fork' && G.travel && RT.from === r.id && (RT.pick < 0 || G.time - FKU.pickT < FK_SHOW_PICK);
+  FKU.rects.length = 0;
+  if (!show) { for (let i = 0; i < 2; i++) { const el = els[i]; if (el._on) { el._on = false; el.style.display = 'none'; FKU.k[i] = ''; FKU.tr[i] = ''; el.classList.remove('pr'); } FKU.idx[i] = -1; } return; }
+  // which exit is the left door
+  const ex = r.exits.slice(0, 2), cx0 = RT.cors[ex[0]].cx, cx1 = RT.cors[ex[1]].cx, order = cx0 <= cx1 ? [0, 1] : [1, 0];
+  const mm = $('mm').getBoundingClientRect(), lim = fkLimitB(W);
+  const top0 = Math.max(TAG_TOP, buffRowBottom() + 6);
+  // the live joystick ring (screen px) while a finger is down
+  let ring = null;
+  if (input.stickId >= 0) { const R = stickR(), ox = BVIEW.on ? BVIEW.bx : 0, oy = BVIEW.on ? BVIEW.by : 0; ring = { l: (input.sx - R - ox) * VIEWP.s + VIEWP.ox, r: (input.sx + R - ox) * VIEWP.s + VIEWP.ox, t: (input.sy - R - oy) * VIEWP.s + VIEWP.oy }; }
+  const half = W / 2, cw = Math.min(180, Math.floor(W * 0.49) - 4);
+  for (let k = 0; k < 2; k++) {
+    const ei = order[k], c = RT.cors[ex[ei]], t = RT.rooms[c.to], el = els[k];
+    FKU.idx[k] = ei;
+    const cd = forkCard(t, k === 0), st = RT.pick < 0 ? '' : RT.pick === ei ? 'pk' : 'sh';
+    const key = cd.title + '|' + cd.rew + '|' + cd.risk + '|' + st;
+    if (FKU.k[k] !== key) {
+      FKU.k[k] = key;
+      el.children[0].textContent = cd.title; el.children[0].style.color = cd.css;
+      el.children[1].className = 'rw'; el.children[1].innerHTML = '<em>보상</em> ' + cd.rew;
+      el.children[2].className = 'rk'; el.children[2].innerHTML = '<em>위험</em> ' + cd.risk;
+      el.children[3].textContent = st === 'pk' ? '이 문으로 갑니다' : st === 'sh' ? '닫힘' : '이 문으로';
+      el.children[3].style.background = st === 'sh' ? '#555' : cd.css;
+      el.style.borderColor = cd.css; el.style.color = cd.css; el.style.width = cw + 'px';
+      el.classList.toggle('pk', st === 'pk'); el.classList.toggle('sh', st === 'sh');
+    }
+    if (!el._on) { el._on = true; el.style.display = 'block'; }
+    const w = el.offsetWidth || cw, h = el.offsetHeight || 96;
+    worldToScreen(c.cx, r.y0 - 22, _ws);
+    // x: over its door, kept inside its own half of the screen
+    const xl = k === 0 ? TAG_M + w / 2 : half + 3 + w / 2, xr = k === 0 ? half - 3 - w / 2 : W - TAG_M - w / 2;
+    const x = clamp(_ws[0], xl, Math.max(xl, xr));
+    // y (bottom edge): at the door, under the HUD / chips / minimap, above the thumb zone and the slot bar
+    let top = top0;
+    if (x + w / 2 > mm.left - 4 && mm.bottom > 0) top = Math.max(top, mm.bottom + 4);
+    let maxB = Math.min(lim.thumb, lim.slot) - FK_GAP;
+    if (ring && x - w / 2 < ring.r && x + w / 2 > ring.l && ring.t - FK_GAP >= top + h) maxB = Math.min(maxB, ring.t - FK_GAP);
+    const b = clamp(_ws[1], top + h, Math.max(top + h, maxB));
+    const tr = 'translate(' + Math.round(x - w / 2) + 'px,' + Math.round(b - h) + 'px)';
+    if (FKU.tr[k] !== tr) { FKU.tr[k] = tr; el.style.transform = tr; }
+    FKU.rects.push({ l: x - w / 2, r: x + w / 2, t: b - h, b: b });
+    DTU.rects.push({ l: x - w / 2, r: x + w / 2, t: b - h, b: b });
+  }
 }
 // R10-3 fix: the keeper's bubble steps up (or, with no room above, down) off the door tags instead of covering them
 function bubAvoid() {
@@ -6521,8 +6612,8 @@ function syncArrows(run) {
   if (g) {
     worldToScreen(g.x, g.y, _ws);
     const inside = _ws[0] > x0 && _ws[0] < x1 && _ws[1] > y0 && _ws[1] < y1;
-    if (!(inside && g.n > 1)) {
-      const el = els[n++], txt = g.n > 1 ? '갈림길' : '다음 방', cls = 'aw w';
+    if (g.n <= 1) {   // R14: never a marker at a fork (the door cards are the choice)
+      const el = els[n++], txt = '다음 방', cls = 'aw w';
       let tx = _ws[0], ty = _ws[1] - 10, rot = 'none';
       if (!inside) {
         const dx = _ws[0] - cx, dy = _ws[1] - cy;

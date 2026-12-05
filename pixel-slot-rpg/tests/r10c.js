@@ -142,7 +142,8 @@ const walkOn = (page, pick) => page.evaluate((pick) => {
   ok('A4 in a fight with low HP and a spin in hand the keeper asks by itself (after the banner is gone — never two texts at once)', nat.first && !nat.busyAsk && (nat.first.kind === 'hold' || nat.first.kind === 'heal'), JSON.stringify(nat));
   await page.evaluate(() => { const F = window.__ff; if (F.ASK.cur) F.askAnswer(1); });
 
-  // A5 scouting: at a fork the keeper flies ahead and tells what is behind each door; the door tags show it and the room obeys it
+  // A5 scouting: at a fork the keeper flies ahead and looks behind each door (R14: one short line, the result is on the door cards);
+  // the cards show it and the room obeys it
   await fresh(page);
   await page.evaluate(() => window.__ff.god(true));
   await clearWave(page); await clearWave(page);
@@ -153,12 +154,12 @@ const walkOn = (page, pick) => page.evaluate((pick) => {
   const scout = await page.evaluate(() => {
     const F = window.__ff, f = F.RT.rooms[F.RT.from];
     const doors = f.exits.map(id => { const t = F.RT.rooms[F.RT.cors[id].to]; return { zone: t.zone, el: t.elPre, scouted: !!t.scouted }; });
-    const tags = [...document.querySelectorAll('#rlbl div')].filter(e => e.style.display === 'block').map(e => e.innerText);
+    const tags = [...document.querySelectorAll('#fkc .fc')].filter(e => e.style.display === 'block').map(e => e.innerText);
     return { kind: f.kind, doors, tags, scouts: F.PARTY.scouts, msg: F.PARTY.scoutMsg, keeperFlew: F.PARTY.scoutT > 0 || Math.abs(F.COMP.y - (f.wy0 + 6)) < 40 };
   });
   await page.screenshot({ path: out + '/3_scout_tags.png' }); await grab(page, 'scout');
   // the doors at the screen edges (camera at the room's corners/top), the keeper's scouting bubble up at the right door:
-  // both two-line tags fully on screen, below the HUD, clear of the minimap and of each other; the bubble never covers them
+  // both door cards fully on screen, below the HUD, clear of the minimap and of each other; the bubble never covers them
   const lay = [];
   for (const [fx, fy, door] of [[0.02, 0.06, 1], [0.98, 0.06, 0], [0.5, 0.02, 1], [0.08, 0.3, 1], [0.92, 0.3, 0], [0.98, 0.02, 1]]) {
     await page.evaluate(([fx, fy, door]) => {
@@ -173,10 +174,10 @@ const walkOn = (page, pick) => page.evaluate((pick) => {
     await page.waitForTimeout(150);
     lay.push(await page.evaluate(() => {
       const R = e => e.getBoundingClientRect(), W = innerWidth, mm = R(document.getElementById('mm'));
-      const tags = [...document.querySelectorAll('#rlbl div')].filter(e => e.style.display === 'block').map(R);
+      const tags = [...document.querySelectorAll('#fkc .fc')].filter(e => e.style.display === 'block').map(R);
       const cb = document.getElementById('cbub'), bub = cb.style.display === 'flex' ? R(cb) : null;
       const x = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
-      return { n: tags.length, inside: tags.every(t => t.left >= 0 && t.right <= W && t.top >= 96), lines: [...document.querySelectorAll('#rlbl div')].filter(e => e.style.display === 'block').every(e => e.innerText.split('\n').length === 2),
+      return { n: tags.length, inside: tags.every(t => t.left >= 0 && t.right <= W && t.top >= 96), lines: [...document.querySelectorAll('#fkc .fc')].filter(e => e.style.display === 'block').every(e => e.children.length === 4 && [...e.children].every(c => c.innerText.trim())),
         mm: tags.every(t => !x(t, mm)), apart: tags.length < 2 || !x(tags[0], tags[1]), bub: !!bub, bubFree: !bub || tags.every(t => !x(t, bub)), bubIn: !bub || (bub.left >= 0 && bub.right <= W),
         tl: tags.map(t => [Math.round(t.left), Math.round(t.top), Math.round(t.right)]), b: bub && [Math.round(bub.left), Math.round(bub.top), Math.round(bub.right), Math.round(bub.bottom)] };
     }));
@@ -190,8 +191,8 @@ const walkOn = (page, pick) => page.evaluate((pick) => {
   });
   await walkOn(page, 0);
   const obeyed = await page.evaluate((id) => { const F = window.__ff, r = F.RT.rooms[id]; const el = F.G.queue.slice(F.G.qIdx, F.G.qLen).some(q => q.t === 5 || q.t === 6) || F.ENEMIES.some(e => e.on && e.def.elite); return { room: F.RT.node === id, elRoll: r.elRoll, el }; }, obey);
-  ok('A5 scouting: when the fork opens the keeper reports each door (정찰: 정예 있음/없음), the door tags show it, and the room keeps what was reported; at any camera position both two-line tags stay whole on screen (not under the HUD/minimap, not on each other) and the scout bubble never covers them',
-    scout.layoutOk && scout.kind === 'fork' && scout.scouts >= 1 && scout.doors.every(d => d.scouted && d.el !== undefined) && /정찰/.test(scout.msg) && scout.tags.length === 2 && scout.tags.every(t => /정찰: 정예 (있음!|없음)/.test(t) && /정예 \d+%/.test(t)) && obeyed.room && obeyed.elRoll === true && obeyed.el,
+  ok('A5 scouting (R14): when the fork opens the keeper looks behind each door and says one short line (no result in the bubble); the door cards show the result (정예 나옴!/없음, no elite %), and the room keeps it; at any camera position both cards stay whole on screen (not under the HUD/minimap, not on each other) and the bubble never covers them',
+    scout.layoutOk && scout.kind === 'fork' && scout.scouts >= 1 && scout.doors.every(d => d.scouted && d.el !== undefined) && scout.msg === '문 뒤를 살펴봤어!' && scout.tags.length === 2 && scout.tags.every(t => /정예 (나옴!|없음)/.test(t) && !/정예 \d+%/.test(t)) && obeyed.room && obeyed.elRoll === true && obeyed.el,
     JSON.stringify({ scout, obeyed }));
   ok('A6 no console errors (companion)', page._errs.length === 0, page._errs.slice(0, 3).join(' | '));
 
@@ -319,7 +320,7 @@ const walkOn = (page, pick) => page.evaluate((pick) => {
       const ban = G.banner.t < 1.2 + 0.01 && F.MSG.cur && F.MSG.cur.k === 'banner', toast = F.MSG.cur && F.MSG.cur.k === 'toast';
       if (F.ASK.cur && F.MSG.cur) both++;
     }
-    return { both, autoDefault: F.meta().autoSpin === undefined ? false : !!F.meta().autoSpin, auto: F.autoSpin(), route: F.RT.rooms.length, fork: F.tune('zoneTag(RT.rooms.find(r => r.kind === "zone"))'), pity: document.getElementById('pity').innerText };
+    return { both, autoDefault: F.meta().autoSpin === undefined ? false : !!F.meta().autoSpin, auto: F.autoSpin(), route: F.RT.rooms.length, fork: F.tune('forkCard(RT.rooms.find(r => r.kind === "zone" && r.zone !== "spring" && r.zone !== "nest" && !r.scouted), true).risk'), pity: document.getElementById('pity').innerText };
   });
   await page.waitForTimeout(200);
   const pity2 = await page.evaluate(() => document.getElementById('pity').innerText);

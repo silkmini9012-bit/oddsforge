@@ -33,7 +33,7 @@ const EXPLS = {
   torch:   { ico: 'icon_star',  t: '횃불 퍼즐', a: '횃불 3개를 20초 안에 모두 밝히면 운명이 갈립니다.', b: '비밀 포탈 50% · 매복(이기면 상자) 30% · 저주+유물 20%' },
   fountain:{ ico: 'icon_heart', t: '버프 샘', a: '밟으면 한 번만 효과가 납니다.', b: '체력이 70% 미만이면 30% 회복, 아니면 8초 공격 +25%.' },
   path:    { ico: 'icon_star',  t: '길이 열렸다', a: '방의 적을 모두 쓰러뜨리면 문이 열립니다. 서두를 필요는 없습니다.', b: '초록 화살표를 따라 다음 방에 들어가면 다음 웨이브가 시작됩니다.' },
-  fork:    { ico: 'icon_star',  t: '갈림길', a: '문 위 이름표가 그 방에 있는 것과 정예 확률입니다. 아래 버튼에 확률이 모두 적혀 있습니다.', b: '한쪽 문을 지나면 다른 쪽은 닫힙니다. 위험한 방일수록 보상이 큽니다.' },
+  fork:    { ico: 'icon_star',  t: '갈림길', a: '문 위 카드에 그 방의 보상과 위험이 적혀 있습니다. 카드를 누르거나 그 문으로 걸어 들어가면 됩니다.', b: '한쪽 문을 지나면 다른 쪽은 닫힙니다.' },
   comp:    { ico: 'icon_star',  t: '등불지기 (동료)', a: '함께 싸우는 동료입니다. 정예를 도발해 끌고 가고, 다음 방을 미리 정찰합니다.', b: '위험할 때는 질문을 던집니다. 버튼으로 답하면 그대로 전투에 반영됩니다.' },
 };
 const EXPL_ORDER = ['wave', 'path', 'fork', 'spin', 'reels', 'pair', 'triple', 'sword', 'shield', 'skull', 'star', 'coin', 'blank', 'fever', 'loot', 'core', 'gamble', 'goldv', 'voidv', 'goblin', 'elite', 'boss', 'comp', 'altar', 'stele', 'chest', 'smith', 'torch', 'fountain'];

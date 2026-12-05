@@ -1,6 +1,6 @@
 // R10 part 2: the adventure route and uncertain events. 390x844 DPR 2.
 //  - no square arena: 야영지 → 갈림길 → 구역 방 → … → 폭군의 방, a new layout every run, doors that open on a clear
-//  - fork doors with name tags + odds; torch 50/30/20; altar 70% / 50%; chest 30%; elite % — all on screen and real
+//  - fork doors with door cards (R14: where / 보상 / 위험); torch 50/30/20; altar 70% / 50%; chest 30%; elite % — all on screen and real
 //  - enemies only inside the hero's room, never in walls; early waves: a player who spins gets through, idle loses
 // Screenshots -> screenshots/r10b. Usage: node tests/r10b.js
 const { chromium } = require('playwright');
@@ -124,25 +124,32 @@ const quiet = (page) => page.evaluate(() => { const F = window.__ff; F.tfSkip();
   const in3 = await page.evaluate(() => { const F = window.__ff; return { wave: F.G.wave, travel: F.G.travel, room: F.RT.cur >= 0 ? F.RT.rooms[F.RT.cur].kind : '-', doors: F.RT.cors.filter(c => c.open).length, back: F.walkIn(F.RT.cors[0].cx, (F.RT.cors[0].y0 + F.RT.cors[0].y1) / 2) }; });
   ok('D3 nothing spawns while the path is open; walking (real drags) into the fork starts wave 3 and the door behind closes', calm.n === 0 && calm.wave === 2 && in3.wave === 3 && !in3.travel && in3.room === 'fork' && in3.doors === 0 && !in3.back, JSON.stringify([calm, in3]));
 
-  // the fork: clear wave 3 -> two doors with name tags + odds; a real tap on a button shuts the other door
+  // the fork: clear wave 3 -> R14: one door card over each door (where / 보상 / 위험 + "이 문으로"), nothing else;
+  // a real tap on the right card shuts the other door
   await clearWave(page);
   await page.waitForTimeout(300); await quiet(page);
   await page.evaluate(() => { const F = window.__ff, f = F.RT.rooms[F.RT.from]; F.H.x = f.cx; F.H.y = f.cy + 10; F.camSnap(); });
   await page.waitForTimeout(600);
   const fk = await page.evaluate(() => {
-    const F = window.__ff, f = F.RT.rooms[F.RT.from], tags = [...document.querySelectorAll('#rlbl div')].filter(d => d.style.display === 'block').map(d => d.innerText.trim());
-    const btns = [...document.querySelectorAll('#op button')].map(b => b.innerText.trim());
-    const zs = f.exits.map(id => F.RT.rooms[F.RT.cors[id].to]);
-    return { kind: f.kind, open: f.exits.map(id => F.RT.cors[id].open), tags, btns, op: document.getElementById('op').innerText, zones: zs.map(z => z.zone), names: zs.map(z => F.ZONES[z.zone].n), els: zs.map(z => F.ZONES[z.zone].el) };
+    const F = window.__ff, f = F.RT.rooms[F.RT.from], vis = e => e.offsetParent !== null && getComputedStyle(e).display !== 'none';
+    const cards = [...document.querySelectorAll('#fkc .fc')].filter(vis).map(e => [...e.children].map(c => c.innerText.trim()));
+    const ex = f.exits, lx = F.RT.cors[ex[0]].cx <= F.RT.cors[ex[1]].cx ? [0, 1] : [1, 0];
+    const zs = lx.map(k => F.RT.rooms[F.RT.cors[ex[k]].to]);
+    return { kind: f.kind, open: ex.map(id => F.RT.cors[id].open), cards, tags: [...document.querySelectorAll('#rlbl div')].filter(vis).length, opBtns: document.querySelectorAll('#op button').length, opOn: document.getElementById('op').classList.contains('on'),
+      zones: zs.map(z => z.zone), names: zs.map(z => F.ZONES[z.zone].n), rew: zs.map(z => F.ZONES[z.zone].rew), els: zs.map(z => F.ZONES[z.zone].el), scouted: zs.map(z => !!z.scouted), elPre: zs.map(z => z.elPre), right: lx[1] };
   });
   await page.screenshot({ path: out + '/3_fork_tags_odds.png' }); await grab(page, 'fork');
-  const pctOk = fk.btns.length === 2 && fk.btns.every((b, i) => b.includes(fk.names[i]) && /\d+%/.test(b) && b.includes('정예 ' + Math.round(fk.els[i] * 100) + '%'));
-  ok('F1 fork: both doors open, a name tag over each (zone + 정예 %), two buttons with every odd spelled out', fk.kind === 'fork' && fk.open.every(Boolean) && fk.tags.length === 2 && fk.tags.every((t, i) => t.includes(fk.names[i]) && /정예 \d+%/.test(t)) && pctOk, JSON.stringify(fk));
-  await page.click('#op button >> nth=1');
+  const cardOk = fk.cards.length === 2 && fk.cards.every((c, i) => {
+    const el = fk.scouted[i] && fk.elPre[i] !== undefined ? (fk.elPre[i] ? '정예 나옴!' : '정예 없음') : fk.els[i] >= 1 ? '정예 나옴!' : fk.els[i] <= 0 ? '정예 없음' : '정예 ' + Math.round(fk.els[i] * 100) + '%';
+    return c.length === 4 && c[0].includes(fk.names[i]) && c[1] === '보상 ' + fk.rew[i] && c[2].startsWith('위험 ' + el) && (!fk.scouted[i] || !/\d+%/.test(c.join(' '))) && c[3] === '이 문으로';
+  });
+  ok('F1 fork (R14): both doors open; one door card over each — name, 보상 (the zone reward), 위험 (elite: scouted truth or the zone %, never both) — and no other fork UI (no tags, no #op buttons)', fk.kind === 'fork' && fk.open.every(Boolean) && cardOk && fk.tags === 0 && fk.opBtns === 0 && !fk.opOn, JSON.stringify(fk));
+  const rb = await page.locator('#fkc .fc >> nth=1').boundingBox();
+  await page.mouse.click(rb.x + rb.width / 2, rb.y + rb.height / 2);
   await page.waitForTimeout(250);
-  const pk = await page.evaluate(() => { const F = window.__ff, f = F.RT.rooms[F.RT.from], a = F.RT.cors[f.exits[0]], b = F.RT.cors[f.exits[1]]; return { pick: F.RT.pick, shut: [a.shut, b.shut], open: [a.open, b.open], walkA: F.walkIn(a.cx, (a.y0 + a.y1) / 2), walkB: F.walkIn(b.cx, (b.y0 + b.y1) / 2), ban: document.getElementById('ban').innerText }; });
+  const pk = await page.evaluate((right) => { const F = window.__ff, f = F.RT.rooms[F.RT.from], a = F.RT.cors[f.exits[0]], b = F.RT.cors[f.exits[1]]; return { pick: F.RT.pick, right, shut: [a.shut, b.shut], open: [a.open, b.open], walk: [F.walkIn(a.cx, (a.y0 + a.y1) / 2), F.walkIn(b.cx, (b.y0 + b.y1) / 2)], ban: document.getElementById('ban').innerText }; }, fk.right);
   await page.screenshot({ path: out + '/4_fork_picked.png' }); await grab(page, 'pick');
-  ok('F2 a real tap on the right door\'s button: the left door shuts for good (red bars, not walkable), banner says where you go', pk.pick === 1 && pk.shut[0] && !pk.shut[1] && !pk.walkA && pk.walkB && pk.open[1], JSON.stringify(pk));
+  ok('F2 a real tap on the right door\'s card: the other door shuts for good (red bars, not walkable), banner says where you go', pk.pick === pk.right && pk.shut[1 - pk.right] && !pk.shut[pk.right] && !pk.walk[1 - pk.right] && pk.walk[pk.right] && pk.open[pk.right] && /로 갑니다/.test(pk.ban), JSON.stringify(pk));
   const w4 = await walkOn(page, -1);
   await page.waitForTimeout(200);
   const z4 = await page.evaluate(() => { const F = window.__ff, r = F.RT.rooms[F.RT.cur]; return { side: r.side, zone: r.zone, el: F.ZONES[r.zone].el, roll: r.elRoll, ban: document.getElementById('ban').innerText, queueEl: F.G.qLen }; });

@@ -138,7 +138,7 @@ function keeperLines(dt) {
   // walking to the next room: the room's own banner comes at the door, so the keeper only explains a fork it stands at
   if (G.travel) {
     const f = RT.rooms[RT.from];
-    if (f && f.kind === 'fork' && RT.pick < 0 && RT.cur === f.id) compSay('fork' + f.id, '문 두 개야, 한쪽을 지나면 다른 쪽은 닫혀', 'calm', 1);
+    // R14: no fork line here (the door cards and the first explanation say it)
     return;
   }
   const hp = H.hp / H.mhp, pct = Math.round(hp * 100), have = oreHave();
