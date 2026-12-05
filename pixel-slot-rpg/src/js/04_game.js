@@ -247,7 +247,7 @@ function spawnEnemy(t, x, y, vr) {
   e.prac = false; e.fateA = false; e.lastS = 0; e.tauntT = 0; e.bt = 0; e.enr = 0; e.dmg0 = e.dmg; e.stunT = 0; e.gob = false; e.gobT = 0;
   e.st = E_SPAWN; e.at = 0; e.cd = rnd(0.3, 1); e.struck = false; e.flash = 0; e.face = x < H.x ? 1 : -1;
   e.chest = 0; e.skip = 0; e.nem = null; e.nemRage = false; e.thT = -9;   // R18: pooled objects must not keep a nemesis identity
-  e.slowT = 0; e.auraCd.fill(0); e.dashHit = -1; e.icpt = false; e.bound = false; e.annc = false; e.cage = 0;   // R11 flags (pooled objects)
+  e.slowT = 0; e.auraCd.fill(0); e.dashHit = -1; e.icpt = false; e.bound = false; e.annc = false; e.cage = 0; e.slamCd = 0; e.burnT = 0; e.burnTick = 0;   // R11/R21 flags (pooled objects)
   e.wob = Math.random() * 6.28; e.pulse = 2.2; e.ph = 1;
   e.tA = d.boss ? 5 : 0; e.tB = 0; e.hitHero = false; e.spark = 0;
   e.ab = t === T_ELITE_A ? [0, 2, 5][rndi(0, 2)] : t === T_ELITE_B ? [1, 3, 4][rndi(0, 2)] : rndi(0, 5);

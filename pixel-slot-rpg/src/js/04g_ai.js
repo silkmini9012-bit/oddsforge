@@ -189,8 +189,8 @@ function compUpdate(dt, rdt) {
   if (COMP.atkT <= 0) {
     let best = null, bd = 50 * 50;
     for (const e of ENEMIES) { if (!e.on || e.st === E_DIE || e.st === E_SPAWN) continue; const dx = e.x - COMP.x, dy = e.y - COMP.y, d = dx * dx + dy * dy; if (d < bd) { bd = d; best = e; } }
-    if (fightBolt()) { /* R11: the intercepted flanker first */ }
-    else if (mindBolt()) { /* R21: what the keeper decided to snipe */ }
+    if (MIND.intent.k === 'snipe' && mindBolt()) { /* R21: the keeper decided: the shooter first */ }
+    else if (fightBolt()) { /* R11: the intercepted flanker first */ }
     else if (best) {
       COMP.atkT = 0.8; COMP.beam.t = 0.12; COMP.beam.x = best.x; COMP.beam.y = best.y - best.def.h * 0.5;
       const dx = best.x - COMP.x, dy = best.y - COMP.y, l = Math.sqrt(dx * dx + dy * dy) || 1;

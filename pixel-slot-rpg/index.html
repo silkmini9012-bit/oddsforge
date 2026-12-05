@@ -471,7 +471,7 @@ body.focus #c{filter:saturate(.25) brightness(.65);transition:filter .12s}
 .bfl .br.p b{color:#ffd166}
 .bfl .none{font-size:11px;color:#8a7f99}
 .zrow{display:flex;gap:6px;align-items:center;justify-content:center;margin:4px 0}.zrow span{font-size:12px;color:#c9c1d6;margin-right:2px}.zrow .btn{flex:1;padding:6px 0;font-size:13px;min-width:0}.zrow .btn.on{background:#e8b04a;color:#1b1424;border-color:#e8b04a}
-#mind{position:absolute;left:50%;top:calc(env(safe-area-inset-top,0px) + 44px);transform:translateX(-50%);display:none;align-items:center;gap:5px;padding:2px 9px 2px 6px;border-radius:9px;background:rgba(40,6,14,.82);border:1px solid #ff4d6d;color:#ffd0d8;font-size:11px;font-weight:900;white-space:nowrap;pointer-events:none;z-index:6}
+#mind{position:absolute;left:50%;top:calc(env(safe-area-inset-top,0px) + 60px);transform:translateX(-50%);display:none;align-items:center;gap:5px;padding:2px 9px 2px 6px;border-radius:9px;background:rgba(40,6,14,.82);border:1px solid #ff4d6d;color:#ffd0d8;font-size:11px;font-weight:900;white-space:nowrap;pointer-events:none;z-index:6}
 #mind i{width:12px;height:7px;border-radius:50%;background:radial-gradient(circle,#ff4d6d 0 30%,#1a0207 31% 45%,#ffb3c0 46%);flex:none}
 #mind.on{display:flex;animation:mindin .35s ease-out}
 @keyframes mindin{0%{transform:translateX(-50%) scale(1.4);opacity:0}100%{transform:translateX(-50%) scale(1);opacity:1}}
@@ -1356,7 +1356,7 @@ function spawnEnemy(t, x, y, vr) {
   e.prac = false; e.fateA = false; e.lastS = 0; e.tauntT = 0; e.bt = 0; e.enr = 0; e.dmg0 = e.dmg; e.stunT = 0; e.gob = false; e.gobT = 0;
   e.st = E_SPAWN; e.at = 0; e.cd = rnd(0.3, 1); e.struck = false; e.flash = 0; e.face = x < H.x ? 1 : -1;
   e.chest = 0; e.skip = 0; e.nem = null; e.nemRage = false; e.thT = -9;   // R18: pooled objects must not keep a nemesis identity
-  e.slowT = 0; e.auraCd.fill(0); e.dashHit = -1; e.icpt = false; e.bound = false; e.annc = false; e.cage = 0;   // R11 flags (pooled objects)
+  e.slowT = 0; e.auraCd.fill(0); e.dashHit = -1; e.icpt = false; e.bound = false; e.annc = false; e.cage = 0; e.slamCd = 0; e.burnT = 0; e.burnTick = 0;   // R11/R21 flags (pooled objects)
   e.wob = Math.random() * 6.28; e.pulse = 2.2; e.ph = 1;
   e.tA = d.boss ? 5 : 0; e.tB = 0; e.hitHero = false; e.spark = 0;
   e.ab = t === T_ELITE_A ? [0, 2, 5][rndi(0, 2)] : t === T_ELITE_B ? [1, 3, 4][rndi(0, 2)] : rndi(0, 5);
@@ -4153,8 +4153,8 @@ function compUpdate(dt, rdt) {
   if (COMP.atkT <= 0) {
     let best = null, bd = 50 * 50;
     for (const e of ENEMIES) { if (!e.on || e.st === E_DIE || e.st === E_SPAWN) continue; const dx = e.x - COMP.x, dy = e.y - COMP.y, d = dx * dx + dy * dy; if (d < bd) { bd = d; best = e; } }
-    if (fightBolt()) { /* R11: the intercepted flanker first */ }
-    else if (mindBolt()) { /* R21: what the keeper decided to snipe */ }
+    if (MIND.intent.k === 'snipe' && mindBolt()) { /* R21: the keeper decided: the shooter first */ }
+    else if (fightBolt()) { /* R11: the intercepted flanker first */ }
     else if (best) {
       COMP.atkT = 0.8; COMP.beam.t = 0.12; COMP.beam.x = best.x; COMP.beam.y = best.y - best.def.h * 0.5;
       const dx = best.x - COMP.x, dy = best.y - COMP.y, l = Math.sqrt(dx * dx + dy * dy) || 1;
@@ -6061,7 +6061,7 @@ function keeperMind(dt) {
   const sc = { guard: 0, snipe: 0, light: 0, call: 0, rest: 0 };
   if (p && p.k === 'flank') sc.guard = 3;
   if (FT.icptE && liveFoe(FT.icptE)) sc.guard = Math.max(sc.guard, 2.5);
-  const rf = rangedFoe(120); if (rf) sc.snipe = 2 + (p && p.k === 'range' ? 2 : 0) + (MIND.h.hitR >= 3 ? 1 : 0);
+  const rf = rangedFoe(120); if (rf) sc.snipe = 2.7 + (p && p.k === 'range' ? 2 : 0) + (MIND.h.hitR >= 3 ? 1 : 0);
   if (hp < 0.5 && near >= 2 && !FT.zone) sc.light = 4 - hp * 4;
   const cl = MIND.callCd <= 0 && !MIND.call ? clump() : null; if (cl) sc.call = 2.2 + cl.n * 0.4 + (p && p.k === 'swarm' ? 1.5 : 0);
   if (p && p.k === 'rest') sc.rest = 1.5;
@@ -6119,6 +6119,7 @@ function callStart(cl) {
   MIND.call = { x: cl.x, y: cl.y, r: 22, t: life, life: life, n: cl.n };
   MIND.callCd = 11; MIND.calls++;
   sfx('variant');
+  numS(cl.x, cl.y - 24, '지금!', 'y');   // on the field, whatever the bubble is busy with
   compSay('call', '지금! 고리로 대쉬해', 'cheer', 3);
   aiLogPush('call');
 }

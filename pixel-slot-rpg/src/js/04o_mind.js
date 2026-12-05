@@ -130,7 +130,7 @@ function keeperMind(dt) {
   const sc = { guard: 0, snipe: 0, light: 0, call: 0, rest: 0 };
   if (p && p.k === 'flank') sc.guard = 3;
   if (FT.icptE && liveFoe(FT.icptE)) sc.guard = Math.max(sc.guard, 2.5);
-  const rf = rangedFoe(120); if (rf) sc.snipe = 2 + (p && p.k === 'range' ? 2 : 0) + (MIND.h.hitR >= 3 ? 1 : 0);
+  const rf = rangedFoe(120); if (rf) sc.snipe = 2.7 + (p && p.k === 'range' ? 2 : 0) + (MIND.h.hitR >= 3 ? 1 : 0);
   if (hp < 0.5 && near >= 2 && !FT.zone) sc.light = 4 - hp * 4;
   const cl = MIND.callCd <= 0 && !MIND.call ? clump() : null; if (cl) sc.call = 2.2 + cl.n * 0.4 + (p && p.k === 'swarm' ? 1.5 : 0);
   if (p && p.k === 'rest') sc.rest = 1.5;
@@ -188,6 +188,7 @@ function callStart(cl) {
   MIND.call = { x: cl.x, y: cl.y, r: 22, t: life, life: life, n: cl.n };
   MIND.callCd = 11; MIND.calls++;
   sfx('variant');
+  numS(cl.x, cl.y - 24, '지금!', 'y');   // on the field, whatever the bubble is busy with
   compSay('call', '지금! 고리로 대쉬해', 'cheer', 3);
   aiLogPush('call');
 }
