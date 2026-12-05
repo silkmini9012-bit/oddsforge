@@ -145,7 +145,8 @@ const BOT = `(function (F) { const G = F.G, H = F.H;
   const idle = await runTo('idle');
   const plays = [await runTo('play'), await runTo('play'), await runTo('play')];
   const pw = plays.map(p => p.wave).sort((a, b) => a - b);
-  ok('B1 standing still (never spinning) loses by wave 3', idle.dead && idle.wave <= 3, JSON.stringify(idle));
+  // R19: the sword now carries the first rooms, so an idle hero no longer dies in wave 2 — but it still gets nowhere
+  ok('B1 standing still (never spinning, never walking on) gets nowhere: dead or stuck at wave 2 or lower after 5 minutes', (idle.dead && idle.wave <= 3) || (idle.wave <= 2 && idle.t >= 290 && idle.spins === 0), JSON.stringify(idle));
   ok('B2 a player who spins and fights gets clearly further (3 runs: median >= wave 4, best >= 5, every run past idle)', pw[1] >= 4 && pw[2] >= 5 && pw[0] > idle.wave, JSON.stringify(plays));
 
   // ---- 5) fps, Latin, console ----
