@@ -1,0 +1,5 @@
+# raw per-run files (kept compressed in raw_runs.tar.gz)
+*_stand.json
+*_move.json
+*_step.json
+*_dodge.json
