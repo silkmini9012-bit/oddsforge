@@ -203,7 +203,7 @@ function applySpin(r, p) {
   explainSpin(r);
   const a = r[0], b = r[1], c = r[2];
   if (a === b && b === c) {
-    SLOT.pity = 0; G.stats.triples++; G.stats.tripleT.push(G.ct); H.counts[a]++; G.stats.triMax = Math.max(G.stats.triMax || 0, G.ct - G.lastTriT); G.lastTriT = G.ct;
+    SLOT.pity = 0; masterAdd('triple'); G.stats.triples++; G.stats.tripleT.push(G.ct); H.counts[a]++; G.stats.triMax = Math.max(G.stats.triMax || 0, G.ct - G.lastTriT); G.lastTriT = G.ct;
     aiOnSpin(true, a);
     if (a === S_COIN) G.coinTriples++;
     if (a === S_SKULL) G.stats.skullT++;
@@ -459,6 +459,8 @@ const GRADES = [
   { n: '신화', css: '#ff6b6b', pc: C.R3, h: 400, c: 'r' },
 ];
 const GRADE_P = [0.52, 0.27, 0.13, 0.055, 0.02, 0.005];
+// R18 pacing: waves 1-4 up to 희귀, the rest of floor 1 up to 영웅, 전설 from floor 2, 신화 from floor 3
+function gradeCap() { const d = G.depth || 1; return d >= 3 ? 5 : d === 2 ? 4 : waveNo() <= 4 ? 2 : 3; }
 function rollGrade(floor) {
   floor = floor | 0;
   const up = G.riskT > 0 ? 1 : 0;
@@ -469,6 +471,7 @@ function rollGrade(floor) {
   MS.pityH = (MS.pityH | 0) + 1; MS.pityL = (MS.pityL | 0) + 1;
   if (MS.pityL >= 60 && g < 4) g = 4;
   if (MS.pityH >= 40 && g < 3) g = 3;
+  g = Math.min(g, gradeCap());                    // R18 pacing: the best grades are found deeper (pity waits for them)
   if (g >= 3) MS.pityH = 0;
   if (g >= 4) MS.pityL = 0;
   return g;

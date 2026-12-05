@@ -308,6 +308,14 @@ body.focus #c{filter:saturate(.25) brightness(.65);transition:filter .12s}
 .res .ln{display:flex;justify-content:space-between;font-size:15px;font-weight:700;padding:2px 4px}
 .res .ln b{font-weight:900;color:#fff}
 .miss{text-align:left;padding:12px 14px;border-radius:var(--r);background:rgba(224,66,74,.1);border:1px solid rgba(224,66,74,.45);font-size:13.5px;font-weight:700;line-height:1.45}
+.nmc{margin-top:10px;padding:12px 14px;text-align:left}.nmc .nm{font-size:17px;font-weight:900}.nmc .ef{margin-top:4px}.nmc .cap{margin-top:3px}
+.nmc.pend{border-color:#ffd166;box-shadow:0 0 0 1px #ffd166 inset}
+.nmc .tch{display:grid;gap:8px;margin-top:8px}.nmc .tch .btn{display:flex;flex-direction:column;align-items:flex-start;text-align:left;padding:8px 12px}.nmc .tch small{font-weight:700;opacity:.85}
+.tgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.tro{background:rgba(255,255,255,.04);border:1.5px solid rgba(255,255,255,.14);border-radius:10px;padding:8px 10px;text-align:left;color:inherit;font:inherit;display:flex;flex-direction:column;gap:2px}
+.tro b{font-size:13.5px}.tro em{font-style:normal;color:#ffd166;font-size:11.5px}.tro small{font-size:11.5px;opacity:.85;font-weight:700}.tro i{font-style:normal;font-size:10.5px;opacity:.6}
+.tro.on{border-color:#ffd166;background:rgba(255,209,102,.1)}.tro.on i{opacity:1;color:#ffd166}
+.miss.nemr{margin-top:8px}
 .miss .cap{color:#ff9a9a;margin-bottom:2px}
 .res .btns{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .res .btn{height:56px}
@@ -1228,7 +1236,7 @@ let SW_EXP = 0.75, STRIKE_WIN = 0.6;
 function swordScale() { return Math.pow(Math.max(1, unitU() / 18), SW_EXP); }
 function swordMult() { return basicMult() * swordScale(); }
 function critChance() { return 0.05 + 0.1 * H.cores[CO_CRIT] + lightCrit(); }
-function heroSpeed() { return H.def.spd * (1 + 0.15 * H.cores[CO_SWIFT]) * aiSpdMul() * rrSpd(); }
+function heroSpeed() { return H.def.spd * (1 + 0.15 * H.cores[CO_SWIFT]) * aiSpdMul() * rrSpd() * troSpd(); }
 
 const BOSS_ENRAGE_T = 45, BOSS_POW_EXP = 0.15, BOSS_REST_HEAL = 0.05;
 // R6: the tyrant's HP follows forge combat power, so a strong forge cannot burst it in seconds
@@ -1249,7 +1257,7 @@ function resetRun() {
   G.deadT = 0; G.victory = false; G.victoryT = 0; G.bossDie = 0; G.flashFull = false; G.burst = 0; G.goT = 0; G.newBest = false; G.bossRef = null; G.echoT = 0;
   G.banner.t = 99; G.toast.t = 99; msgReset(); explReset(); G.focusT = 0; G.sres = null; G.breakT = 0; G.stats = newStats(); G.dmg.fill(0); G.spinAt = 0;
   G.waveT = 0; G.spawnAcc = 0; G.ct = 0; G.lastBoom = 0; G.lastTriT = 0; G.lastSpinT = -1; G.lastGSpin = -1; G.feverT = 0; G.feverAcc = 0; G.stormT = 0; G.stormN = 0; G.chainT = 0; G.healKillT = 0;
-  G.altarT = 0; G.riskT = 0; G.zoomT = 0; G.lootSlowT = 0; G.slowT = 0; G.pick = null; G.piece = null; G.pieceQ = 0; G.pieceNext.length = 0; G.ev = null; partyReset(); gearReset(); clsReset(); G.clsPend = false;
+  G.altarT = 0; G.riskT = 0; G.zoomT = 0; G.lootSlowT = 0; G.slowT = 0; G.pick = null; G.piece = null; G.pieceQ = 0; G.pieceNext.length = 0; G.ev = null; partyReset(); gearReset(); clsReset(); G.clsPend = false; G.master = 0; G.masterFull = false;
   G.evOrder = shuffleEvents(); G.evIdx = 0; G.combo = 0; G.comboT = 0; G.gobPending = 0; G.raidT = 0; G.raidWarn = 0; G.lootShow = null; G.cards = []; G.triBig = null; G.multPop = 0; G.nearT = 0; G.reelHi = null;
   clearPool(MINIONS);
   H.x = 97; H.y = 200; H.cls = 'wanderer'; H.def = CLASSES.wanderer; H.mhp = H.def.hp; H.hp = H.mhp; H.shield = 0;
@@ -1298,7 +1306,7 @@ function startWave(w) {
   G.wave = clamp(w, 1, WAVE_COUNT);
   G.waveT = 0; G.pieceGiven = false; G.combatEv = false; G.waveSp = 0; G.waveN = WAVE_N[G.wave - 1]; G.breakT = 0; G.waveLeft = G.waveN; G.travel = false;
   if (G.wave === 2) explain('wave');
-  if (G.wave === 4 && !H.evolved) G.clsPend = true;   // R10-3: the class choice
+  masterCheck();                                  // R18: the class choice comes from 숙련 (earned), not from the wave number
   G.qLen = 0; G.qIdx = 0;
   if (W.boss) { const q = G.queue[G.qLen++]; q.t = T_BOSS; bossPoint(q); q.vr = 0; }
   if (W.el) for (let i = 0; i < W.el.length; i++) { const q = G.queue[G.qLen++]; q.t = W.el[i]; edgePoint(q); q.vr = 0; }
@@ -1332,7 +1340,7 @@ function spawnEnemy(t, x, y, vr) {
   if (G.daily && G.daily.id === 2) e.spd *= 1.25;
   e.prac = false; e.fateA = false; e.lastS = 0; e.tauntT = 0; e.bt = 0; e.enr = 0; e.dmg0 = e.dmg; e.stunT = 0; e.gob = false; e.gobT = 0;
   e.st = E_SPAWN; e.at = 0; e.cd = rnd(0.3, 1); e.struck = false; e.flash = 0; e.face = x < H.x ? 1 : -1;
-  e.chest = 0; e.skip = 0;
+  e.chest = 0; e.skip = 0; e.nem = null; e.nemRage = false; e.thT = -9;   // R18: pooled objects must not keep a nemesis identity
   e.slowT = 0; e.auraCd.fill(0); e.dashHit = -1; e.icpt = false; e.bound = false; e.annc = false; e.cage = 0;   // R11 flags (pooled objects)
   e.wob = Math.random() * 6.28; e.pulse = 2.2; e.ph = 1;
   e.tA = d.boss ? 5 : 0; e.tB = 0; e.hitHero = false; e.spark = 0;
@@ -1351,7 +1359,8 @@ function spawnEnemy(t, x, y, vr) {
 /* ---------------- damage ---------------- */
 function damageEnemy(e, dmg, crit, kx, ky, melee) {
   if (!e.on || e.st === E_DIE || e.st === E_SPAWN) return false;
-  dmg = fin(dmg, 0);
+  dmg = fin(dmg, 0) * troDmg(DSRC);                   // R18: equipped trophies
+  if (e.nem) dmg *= nemTake(e, DSRC);                 // R18: a nemesis resists the build that killed you
   if (e.def.boss && dmg > 0) {   // R10-3: the tyrant takes at most BOSS_CAP of its HP per second at full rate (the rest at BOSS_OVER) — no 6 s kills
     if (!(G.time - (e.capT || 0) < 1)) { e.capT = G.time; e.capD = 0; }
     const room = Math.max(0, BOSS_CAP * e.mhp - e.capD);
@@ -1379,6 +1388,7 @@ function damageEnemy(e, dmg, crit, kx, ky, melee) {
   if (melee && H.cls === 'reaper') healHero(dmg * 0.15, false);
   if (e.hp <= 0) killEnemy(e);
   else if (e.def.boss) metaOnBossHit(e);
+  else if (e.nem) nemHit(e, dmg, melee);
   if (e.hp <= 0) { /* dead */ } else if (!e.def.elite && !e.def.boss && e.st !== E_ATK) { e.st = E_HURT; e.at = 0; }
   return true;
 }
@@ -1392,6 +1402,9 @@ function killEnemy(e) {
   if (d.boss) { G.bossDie = 0.0001; aiEmit('boss', { phase: 'kill' }); }
   if (G.rr && G.rr.leech && H.st !== H_DEAD) H.hp = Math.min(H.mhp, H.hp + H.mhp * 0.01);
   metaOnKill(e);
+  troOnKill(e);
+  masterAdd(d.elite || d.boss ? 'elite' : 'kill');
+  if (e.nem) nemKilled(e);
   sfx('kill');
   G.kills++;
   G.score += d.boss ? 1000 : d.elite ? 100 : 10;
@@ -1418,8 +1431,9 @@ function healHero(a, show) {
 
 function hurtHero(dmg, src, fx_, fy_) {
   if (H.st === H_DEAD || H.iT > 0 || (H.dashT > 0 && H.dashInv !== false) || H.guardT > 0 || G.state !== ST_RUN || tutHold() || G.bonusT > 0) return;
-  dmg = fin(dmg, 0);
+  dmg = fin(dmg, 0) * troTaken();
   const orig = dmg;
+  if (src && src.def) G.lastSrc = { t: src.t, nem: src.nem ? src.nem.id : 0 }; else if (fx_ !== undefined) G.lastSrc = { t: 4, nem: 0 };   // R18: who hit you last (a bolt = a wraith)
   dmg *= mythicDmgTaken() * wardMul() * rrTaken() * gearTaken() * tensionMul(H.hp / H.mhp, G.wave);   // R10-3: multipliers first, then the shield
   if (H.shield > 0) {
     if (H.cls === 'warden') dmg *= 0.6;
@@ -1427,7 +1441,7 @@ function hurtHero(dmg, src, fx_, fy_) {
     if (ab > 0) numS(H.x, H.y - 28, '-' + Math.round(ab), 'w');
   }
   G.lastHit = src && src.def ? (src.def.boss ? 'boss' : src.def.elite ? 'elite' : src.def.ranged ? 'ranged' : 'swarm') : (fx_ !== undefined ? 'ranged' : G.lastHit);
-  if (dmg > 0) { G.noHitT = 0; aiOnHurt(); G.hitN = (G.hitN | 0) + 1; }
+  if (dmg > 0) { G.noHitT = 0; aiOnHurt(); G.hitN = (G.hitN | 0) + 1; troOnHurt(src); if (src && src.nem && src.nem.tr.indexOf('vp') >= 0 && src.on) src.hp = Math.min(src.mhp, src.hp + src.mhp * 0.06); }
   H.hp -= dmg; H.iT = 0.6; H.flash = 0.08;
   { // 3px recoil away from the source
     const sx = src ? src.x : fx_, sy = src ? src.y : fy_;
@@ -1792,6 +1806,7 @@ function updateEnemies(dtR) {
       continue;
     }
     alive++;
+    if (e.nem && e.st !== E_SPAWN) nemTick(e, dt);   // R18
     // R9-2: off-screen enemies update every 3rd frame (with 3x dt)
     if (!d0boss(e) && !onScreen(e.x, e.y, 50)) { e.skip = ((e.skip | 0) + 1) % 3; if (e.skip) continue; dt *= 3; } else e.skip = 0;
     if (e.gob && e.st !== E_SPAWN) {
@@ -2220,6 +2235,8 @@ function waveEnd() {
   G.score += 250;
   addSouls(5 * w * soulMul());
   absorbAll();
+  troOnWaveEnd();
+  masterAdd('clear');
   hint('absorb');
   sfx('wave');
   if (routeEnd(w)) return;                        // R10-2: the room is cleared: its door opens, no countdown
@@ -2237,6 +2254,7 @@ function nextWave() {
 function endRun(victory) {
   if (G.state === ST_GAMEOVER || G.state === ST_DECIDE) return;
   if (victory) { nextFloor(); return; }
+  nemOnDeath();                                   // R18: the killer becomes (or grows as) a nemesis
   bankRun(false);
   G.state = ST_GAMEOVER; G.goT = 0; G.victory = victory;
   musicSet(true, false);
@@ -2275,7 +2293,7 @@ function update(dt) {
   if (G.state === ST_EVENT) { updateEvent(dt); updateMisc(dt); updateOrbs(dt); return; }
   if (G.state === ST_CLASS) { clsUpdate(rdt); return; }
   askUpdate(rdt); gearTick(rdt);
-  if (G.clsPend && G.state === ST_RUN && !TF.on && !EXPL.cur && !G.travel) { G.clsPend = false; if (clsOpen()) return; }
+  if (G.clsPend && G.state === ST_RUN && !TF.on && !EXPL.cur && (G.travel || G.breakT > 0)) { G.clsPend = false; if (clsOpen()) return; }   // R18: once the room is cleared
   if (G.hitstop > 0) { G.hitstop -= dt; buffUpdate(rdt); return; }
   // RUN (G.ct = combat clock: the 30 s triple promise and boom gaps are measured in fighting time)
   G.ct += dt;
@@ -2388,6 +2406,7 @@ function defaultMeta() {
     // v3 (R7): unlock tree progress, loot pity, daily challenge
     prog: { triples: 0, skullT: 0, coinT: 0, fevers: 0, bossKills: 0 },
     unl: {}, pityH: 0, pityL: 0, chestPity: 0, dailyDone: '',
+    nem: null,   // R18 숙적 (filled and checked by NM())
   };
 }
 const V1_RELIC_COST = { whet: [20, 45, 90, 180, 360], heart: [20, 45, 90, 180, 360], coil: [40, 120], sieve: [30, 90, 270], socket: [60] };
@@ -2440,6 +2459,7 @@ function migrateMeta(raw) {
   m.unl = raw.unl && typeof raw.unl === 'object' && !Array.isArray(raw.unl) ? raw.unl : {};
   m.pityH = Math.max(0, raw.pityH | 0); m.pityL = Math.max(0, raw.pityL | 0); m.chestPity = Math.max(0, raw.chestPity | 0);
   m.dailyDone = typeof raw.dailyDone === 'string' ? raw.dailyDone : '';
+  m.nem = raw.nem && typeof raw.nem === 'object' ? raw.nem : null;   // R18: checked by NM() on first use
   if (raw.v < 3) { if ((m.stats.runs | 0) >= 2) m.unl.chest = 1; if ((m.stats.bestWave | 0) >= 6) m.unl.daily = 1; for (const k in m.unl) m.unl[k] = 2; } // already earned: no first-time cut-in
   m.v = META_V;
   return m;
@@ -2476,6 +2496,7 @@ function metaResetRun() {
   G.descended = false; G.summary = null; G.extracted = false; G.dec = null; G.clearHp = -1; G.prevBest = MS.stats.bestWave | 0;
   G.daily = G.dailyNext || null; G.dailyNext = null; G.newUnl = null; G.progLines = null;
   H.mhp = heroMaxHpBase(H.cls); H.hp = H.mhp;
+  G.lastSrc = null; nemRunStart();   // R18: the nemeses you left alone grew
 }
 function heroMaxHpBase(cls) { return CLASSES[cls].hp + 20 * (MS.life | 0) + gearHp(); }
 function bladeT() { return clamp(MS.blade | 0, 1, 5); }
@@ -3163,7 +3184,7 @@ function applySpin(r, p) {
   explainSpin(r);
   const a = r[0], b = r[1], c = r[2];
   if (a === b && b === c) {
-    SLOT.pity = 0; G.stats.triples++; G.stats.tripleT.push(G.ct); H.counts[a]++; G.stats.triMax = Math.max(G.stats.triMax || 0, G.ct - G.lastTriT); G.lastTriT = G.ct;
+    SLOT.pity = 0; masterAdd('triple'); G.stats.triples++; G.stats.tripleT.push(G.ct); H.counts[a]++; G.stats.triMax = Math.max(G.stats.triMax || 0, G.ct - G.lastTriT); G.lastTriT = G.ct;
     aiOnSpin(true, a);
     if (a === S_COIN) G.coinTriples++;
     if (a === S_SKULL) G.stats.skullT++;
@@ -3419,6 +3440,8 @@ const GRADES = [
   { n: '신화', css: '#ff6b6b', pc: C.R3, h: 400, c: 'r' },
 ];
 const GRADE_P = [0.52, 0.27, 0.13, 0.055, 0.02, 0.005];
+// R18 pacing: waves 1-4 up to 희귀, the rest of floor 1 up to 영웅, 전설 from floor 2, 신화 from floor 3
+function gradeCap() { const d = G.depth || 1; return d >= 3 ? 5 : d === 2 ? 4 : waveNo() <= 4 ? 2 : 3; }
 function rollGrade(floor) {
   floor = floor | 0;
   const up = G.riskT > 0 ? 1 : 0;
@@ -3429,6 +3452,7 @@ function rollGrade(floor) {
   MS.pityH = (MS.pityH | 0) + 1; MS.pityL = (MS.pityL | 0) + 1;
   if (MS.pityL >= 60 && g < 4) g = 4;
   if (MS.pityH >= 40 && g < 3) g = 3;
+  g = Math.min(g, gradeCap());                    // R18 pacing: the best grades are found deeper (pity waits for them)
   if (g >= 3) MS.pityH = 0;
   if (g >= 4) MS.pityL = 0;
   return g;
@@ -4257,7 +4281,10 @@ function roomName(r) { return !r ? '' : r.kind === 'camp' ? '야영지' : r.kind
 // R14: the fork door card — the one place the choice is shown. 3 lines: where (side + room), the reward, the risk.
 // Elite: a scouted room says only what is there (나옴! / 없음); before scouting the zone's chance (certain = said plainly)
 function forkElite(r) { const z = ZONES[r.zone]; if (r.scouted && r.elPre !== undefined) return r.elPre ? '정예 나옴!' : '정예 없음'; return z.el >= 1 ? '정예 나옴!' : z.el <= 0 ? '정예 없음' : '정예 ' + Math.round(z.el * 100) + '%'; }
-function forkCard(r, left) { const z = ZONES[r.zone]; return { name: z.n, title: left ? '◀ ' + z.n : z.n + ' ▶', rew: z.rew, risk: forkElite(r) + (z.risk ? ' · ' + z.risk : ''), css: z.css }; }
+function forkCard(r, left) {
+  const z = ZONES[r.zone], nm = r.nem && !(G.nemMet && G.nemMet[r.nem]) ? nemById(r.nem) : null;
+  return { name: z.n, title: left ? '◀ ' + z.n : z.n + ' ▶', rew: z.rew, risk: nm ? '숙적 ' + nm.nm + ' · ' + nm.lv + '단계' : forkElite(r) + (z.risk ? ' · ' + z.risk : ''), css: z.css, nem: !!nm };
+}
 // a spawn point inside the hero's room: off-screen when the room allows it, never closer than 70
 function routePoint(q) {
   const r = RT.rooms[RT.cur >= 0 ? RT.cur : RT.node] || RT.rooms[RT.node];
@@ -4313,13 +4340,15 @@ function enterRoom(r) {
   const w = G.wave + 1;
   startWave(w);
   let el = false;
-  if (r.kind === 'zone') {
+  const nemOn = r.kind === 'zone' && r.nem && !(G.nemMet && G.nemMet[r.nem]) && !!nemById(r.nem);
+  if (r.kind === 'zone' && !nemOn) {
     const z = ZONES[r.zone];
     if (r.elPre !== undefined ? r.elPre : z.el > 0 && Math.random() < z.el) { const q = G.queue[G.qLen++]; q.t = Math.random() < 0.5 ? T_ELITE_A : T_ELITE_B; routePoint(q); q.vr = 0; el = true; }
   }
   r.elRoll = el;
-  banner(waveNo() + ' 웨이브 · ' + roomName(r), w === WAVE_COUNT ? 'r' : 'y', w === WAVE_COUNT ? '폭군이 깨어난다 · 이 방에서는 회복 절반' : '적 ' + G.waveN + '마리' + (r.kind === 'zone' ? ' · 정예 ' + (el ? '출현!' : '없음') : ''), 'w', 1.5, undefined, 3);
+  banner(waveNo() + ' 웨이브 · ' + roomName(r), w === WAVE_COUNT ? 'r' : 'y', w === WAVE_COUNT ? '폭군이 깨어난다 · 이 방에서는 회복 절반' : '적 ' + G.waveN + '마리' + (r.kind === 'zone' ? (nemOn ? ' · 숙적!' : ' · 정예 ' + (el ? '출현!' : '없음')) : ''), 'w', 1.5, undefined, 3);
   if (w === WAVE_COUNT) healHero(H.mhp * BOSS_REST_HEAL, true);
+  if (nemOn) nemEnter(r);                         // R18: the nemesis steps out (in place of the room's elite)
 }
 function routeTravel() {
   const r = RT.cur >= 0 ? RT.rooms[RT.cur] : null;
@@ -4371,6 +4400,7 @@ function worldReset() {
   routeBuild();
   buildWorldFloor();
   objPlace();
+  nemPlace();                                     // R18: nemeses of this floor wait in zone rooms
   G.bonusT = 0; G.bonusRet = null; G.rr = {}; G.travel = false; G.curseW = 0; WD.near = null; WD.nearKey = ''; WD.amb = null; WD.roll = -1; WD.torchRes = '';
   WD.torch.t = 0; WD.torch.cd = 0; WD.torch.lit = 0;
   camSnap();
@@ -4798,6 +4828,7 @@ const EXPLS = {
   voidv:   { ico: 'icon_kills', t: '공허 변종', a: '보랏빛 적. 가까이 있으면 2초마다 파동으로 때립니다.', b: '쓰러뜨리면 도박석을 떨어뜨립니다.' },
   goblin:  { ico: 'icon_gold',  t: '황금 고블린', a: '보물을 든 고블린이 도망 다닙니다. 화면 끝 노란 화살표를 따라가세요.', b: '10초 안에 잡으면 상자와 금화. 놓치면 사라집니다.' },
   elite:   { ico: 'icon_kills', t: '정예', a: '크고 강한 적입니다. 슬롯 짝이나 트리플로 노리세요.', b: '쓰러뜨리면 오라(이번 판 동안 계속 도는 공격)를 줍니다.' },
+  nemesis: { ico: 'icon_kills', t: '숙적', a: '너를 쓰러뜨린 적이 이름을 얻고 돌아왔습니다. 네가 즐겨 쓰던 공격에 내성이 있습니다.', b: '다른 방식으로 싸워 쓰러뜨리면 주조장에서 각인을 하나 고릅니다.' },
   boss:    { ico: 'icon_kills', t: '폭군', a: '층마다 마지막 방의 보스. 화면 위에 체력 막대가 생깁니다.', b: '오래 끌면 격노해서 강해집니다. 트리플을 아껴 두세요.' },
   loot:    { ico: 'icon_gem',   t: '전리품 등급', a: '일반 < 고급 < 희귀 < 영웅 < 전설 < 신화', b: '빛기둥이 높을수록 좋은 것. 걸어가면 주워집니다.' },
   gamble:  { ico: 'icon_gem',   t: '도박석', a: '줍는 순간 운을 시험합니다.', b: '당첨: 코어 또는 슬롯 2번 · 꽝: 체력 -15' },
@@ -4814,7 +4845,7 @@ const EXPLS = {
   strike:  { ico: 'icon_atk',   t: '대쉬 강타', a: '대쉬한 직후 첫 공격은 강타가 됩니다. 더 넓고 몇 배 셉니다.', b: '적 쪽으로 대쉬해 들어가세요. 운명검 단계가 오를수록 세집니다.' },
   comp:    { ico: 'icon_star',  t: '등불지기 (동료)', a: '함께 싸우는 동료입니다. 정예를 도발해 끌고 가고, 다음 방을 미리 정찰합니다.', b: '위험할 때는 질문을 던집니다. 버튼으로 답하면 그대로 전투에 반영됩니다.' },
 };
-const EXPL_ORDER = ['wave', 'path', 'fork', 'spin', 'reels', 'pair', 'triple', 'sword', 'shield', 'skull', 'star', 'coin', 'blank', 'fever', 'loot', 'core', 'gamble', 'goldv', 'voidv', 'goblin', 'elite', 'boss', 'strike', 'comp', 'altar', 'stele', 'chest', 'smith', 'torch', 'fountain'];
+const EXPL_ORDER = ['wave', 'path', 'fork', 'spin', 'reels', 'pair', 'triple', 'sword', 'shield', 'skull', 'star', 'coin', 'blank', 'fever', 'loot', 'core', 'gamble', 'goldv', 'voidv', 'goblin', 'elite', 'nemesis', 'boss', 'strike', 'comp', 'altar', 'stele', 'chest', 'smith', 'torch', 'fountain'];
 const EXPL = { cur: null, q: [], t: 0, n: 0 };
 const EXPL_AUTO = 9;          // a card closes by itself after 9 s (real time)
 function explSeen(id) { return !!(MS.expl && MS.expl[id]); }
@@ -5065,6 +5096,16 @@ const CLS_INFO = {
   starseer:    { role: '지원형', why: '빠른 적이 많을 때 · 멀리서 쏘고 느리게 만든다', tag: '원거리 제어' },
 };
 const CLS = { on: false, opts: [], rec: 0, t: 0, picked: '' };
+// R18 pacing: the class is earned, not handed out at wave 4. 숙련 fills from the fight (kills, elites, triples, cleared
+// rooms); when it is full (and from wave MASTER_MINW) the choice opens once the room is cleared — never mid-fight.
+let MASTER_NEED = 150, MASTER_MINW = 6;
+const MASTER_PTS = { kill: 0.6, elite: 10, triple: 5, clear: 3 };
+function masterAdd(k) { if (H.evolved || G.daily) return; G.master = Math.min(MASTER_NEED, (G.master || 0) + MASTER_PTS[k]); masterCheck(); }
+function masterCheck() {
+  if (H.evolved || G.daily || G.clsPend || G.masterFull) return;
+  if ((G.master || 0) >= MASTER_NEED && waveNo() >= MASTER_MINW) { G.clsPend = true; G.masterFull = true; toast('숙련 가득 · 방을 비우면 전직', 'y', 'icon_star', 2.4); }
+}
+function masterPct() { return Math.floor((G.master || 0) / MASTER_NEED * 100); }
 function clsReset() { CLS.on = false; CLS.opts = []; CLS.t = 0; CLS.picked = ''; }
 // one attack class and one defence/support class; which ones follows the symbols fate gave this run
 function clsOffer() {
@@ -5450,6 +5491,248 @@ function drawKeeperFx() {
 }
 
 /* ================================================================
+   R18 숙적 — the abyss remembers you.
+   - What kills you becomes a named nemesis that LEARNS YOUR BUILD: the damage source you leaned on in that run
+     (sword / slot / keeper / auras) becomes its resistance. A one-trick build stops being enough.
+   - It waits on the floor where it won. The fork's floor text names it ("숙적 잿불 그락"): revenge or detour.
+     Left alone it grows (every 3 sorties +1). If it kills you again it levels up and learns your newest build.
+   - Below 20% HP it may flee (25%, up to level 5) and come back stronger.
+   - Killing one is the only way to get 각인 (trophies): pick one of its traits in the forge. 11 kinds, grade 1..5,
+     a limited number equipped (1, 2 at 3 kills, 3 at 7 kills).
+   Save: MS.nem = { list, nid, slay, pend, tro, eq }.
+   ================================================================ */
+const NEM_MAX = 5, NEM_FLEE = 0.25, NEM_FLEE_AT = 0.2, NEM_GROW_RUNS = 3;
+// traits: c = a counter (learned from your build): it takes mul x the damage from that source
+const NEM_TR = {
+  sw: { n: '검 내성', c: 1, src: 0, mul: 0.5, taunt: '네 칼은 이제 안 통해' },
+  sl: { n: '운명 내성', c: 1, src: 1, mul: 0.55, taunt: '네 운명은 다 읽었다' },
+  ot: { n: '불길 내성', c: 1, src: 2, mul: 0.5, taunt: '불은 날 못 태운다' },
+  cp: { n: '등불 사냥꾼', c: 1, src: 3, mul: 0.3, taunt: '그 등불부터 꺼주마' },
+  rg: { n: '재생', taunt: '상처는 금방 아문다' },
+  vp: { n: '흡혈', taunt: '네 피는 달콤했다' },
+  hs: { n: '질풍', taunt: '넌 날 못 따라온다' },
+  sp: { n: '분열', taunt: '하나를 베면 셋이 온다' },
+  th: { n: '가시', taunt: '날 때릴수록 아플 거다' },
+  ar: { n: '철갑', taunt: '네 공격은 간지럽다' },
+  rs: { n: '분노', taunt: '쓰러질 때가 제일 무섭지' },
+};
+const NEM_CTR = ['sw', 'sl', 'ot', 'cp'];                 // index = damage source (DSRC)
+const NEM_RND = ['rg', 'vp', 'hs', 'sp', 'th', 'ar', 'rs'];
+// trophies (각인): one per trait, grade 1..5
+const TROPHY = {
+  sw: { n: '부러진 송곳니', d: function (g) { return '검 피해 +' + 15 * g + '%'; } },
+  sl: { n: '깨진 주사위', d: function (g) { return '슬롯 피해 +' + 10 * g + '%'; } },
+  ot: { n: '잿불 심장', d: function (g) { return '오라·불길 피해 +' + 20 * g + '%'; } },
+  cp: { n: '꺼진 등잔', d: function (g) { return '동료 피해 +' + 20 * g + '%'; } },
+  rg: { n: '이끼 비늘', d: function (g) { return '웨이브 클리어 때 체력 ' + 3 * g + '% 회복'; } },
+  vp: { n: '핏빛 이빨', d: function (g) { return '처치 때 체력 ' + (0.4 * g).toFixed(1) + '% 회복'; } },
+  hs: { n: '바람 깃털', d: function (g) { return '이동 속도 +' + 5 * g + '%'; } },
+  sp: { n: '갈라진 핵', d: function (g) { return '처치 때 ' + 8 * g + '% 확률로 폭발'; } },
+  th: { n: '가시 껍질', d: function (g) { return '맞으면 주변 적에게 반격 ×' + g; } },
+  ar: { n: '철갑 조각', d: function (g) { return '받는 피해 -' + 4 * g + '%'; } },
+  rs: { n: '분노의 뿔', d: function (g) { return '체력 30% 아래 공격력 +' + 12 * g + '%'; } },
+};
+const TRO_KEYS = Object.keys(TROPHY);
+const NEM_PRE = ['잿불', '서리', '핏빛', '공허', '녹슨', '검은', '뼈', '독니', '그늘', '쇠발톱'];
+const NEM_CORE = ['그락', '무르크', '자칼', '브로그', '쉬르', '카쉬', '도르', '라즈', '고르', '바르그', '크롤', '즈나'];
+const NEM_ORG = ['고블린', '박쥐', '해골 병사', '슬라임', '망령', '붉은 정예', '푸른 정예', '폭군의 그림자'];
+
+function nemDefault() { return { list: [], nid: 1, slay: 0, pend: [], tro: {}, eq: [] }; }
+function nemFix(raw) {
+  const d = nemDefault();
+  if (!raw || typeof raw !== 'object') return d;
+  if (Array.isArray(raw.list)) d.list = raw.list.filter(function (r) { return r && typeof r.nm === 'string' && Array.isArray(r.tr); }).slice(0, NEM_MAX).map(function (r) {
+    return { id: r.id | 0, nm: r.nm, org: clamp(r.org | 0, 0, 7), lv: Math.max(1, r.lv | 0), tr: r.tr.filter(function (t) { return NEM_TR[t]; }).slice(0, 3), fl: Math.max(1, r.fl | 0), kills: Math.max(0, r.kills | 0), runs: Math.max(0, r.runs | 0), esc: Math.max(0, r.esc | 0) };
+  });
+  d.nid = Math.max(1, raw.nid | 0); d.slay = Math.max(0, raw.slay | 0);
+  if (Array.isArray(raw.pend)) d.pend = raw.pend.filter(function (p) { return p && Array.isArray(p.tr); }).slice(0, 12).map(function (p) { return { nm: '' + p.nm, tr: p.tr.filter(function (t) { return TROPHY[t]; }), g: clamp(p.g | 0, 1, 5) }; });
+  if (raw.tro && typeof raw.tro === 'object') for (const k of TRO_KEYS) if (raw.tro[k]) d.tro[k] = clamp(raw.tro[k] | 0, 0, 5);
+  if (Array.isArray(raw.eq)) d.eq = raw.eq.filter(function (k, i, a) { return d.tro[k] && a.indexOf(k) === i; });
+  d.eq = d.eq.slice(0, nemSlotsFor(d.slay));
+  return d;
+}
+let NEM_OK = null;   // the save loads before this file's consts exist: validate on first use (again after a reload)
+function NM() { if (NEM_OK !== MS) { MS.nem = nemFix(MS.nem); NEM_OK = MS; } return MS.nem; }
+function nemSlotsFor(slay) { return 1 + (slay >= 3 ? 1 : 0) + (slay >= 7 ? 1 : 0); }
+function nemSlots() { return nemSlotsFor(NM().slay); }
+function nemSlotNext() { const s = NM().slay; return s < 3 ? 3 : s < 7 ? 7 : 0; }
+// the grade of an equipped trophy (0 = not equipped)
+function tro(k) { const N = NM(); return N.eq.indexOf(k) >= 0 ? (N.tro[k] | 0) : 0; }
+function nemName() {
+  const N = NM(), used = N.list.map(function (r) { return r.nm; });
+  for (let i = 0; i < 30; i++) { const n = NEM_PRE[rndi(0, NEM_PRE.length - 1)] + ' ' + NEM_CORE[rndi(0, NEM_CORE.length - 1)]; if (used.indexOf(n) < 0) return n; }
+  return NEM_PRE[0] + ' ' + NEM_CORE[N.nid % NEM_CORE.length];
+}
+function nemById(id) { return NM().list.find(function (r) { return r.id === id; }) || null; }
+function nemCounter(r) { for (const t of r.tr) if (NEM_TR[t].c) return t; return ''; }
+function nemTraitsTxt(r) { return r.tr.map(function (t) { return NEM_TR[t].n; }).join(' · '); }
+// the build of this run: the damage source you leaned on most
+function runCounter() { let b = 0; for (let i = 1; i < 4; i++) if (G.dmg[i] > G.dmg[b]) b = i; return NEM_CTR[b]; }
+function nemLearn(r, ctr) {   // the counter it learned goes first; at most 3 traits
+  r.tr = r.tr.filter(function (t) { return !NEM_TR[t].c; });
+  r.tr.unshift(ctr);
+  if (r.tr.length < 3 && r.lv >= 3) nemAddRandom(r);
+  r.tr = r.tr.slice(0, 3);
+}
+function nemAddRandom(r) { const left = NEM_RND.filter(function (t) { return r.tr.indexOf(t) < 0; }); if (left.length) r.tr.push(left[rndi(0, left.length - 1)]); }
+
+/* ---- run start: the ones you left alone grew ---- */
+function nemRunStart() {
+  G.nemEvt = null; G.nemMet = {}; G.nemRef = null; G.nemSlain = [];
+  for (const r of NM().list) { r.runs++; if (r.runs % NEM_GROW_RUNS === 0) r.lv++; }
+}
+/* ---- a new floor map: each nemesis of this floor waits in one zone room (a fork's side: you can choose) ---- */
+function nemPlace() {
+  for (const r of RT.rooms) r.nem = 0;
+  const here = NM().list.filter(function (n) { return n.fl === (G.depth || 1) && !(G.nemMet && G.nemMet[n.id]); });
+  if (!here.length) return;
+  const zones = shuf(RT.rooms.filter(function (r) { return r.kind === 'zone'; }));
+  const tiers = {};
+  for (const n of here) {
+    const r = zones.find(function (z) { return !z.nem && !tiers[z.tier]; });
+    if (!r) break;
+    r.nem = n.id; tiers[r.tier] = 1;
+  }
+}
+/* ---- entering its room: it steps out (instead of the room's elite) ---- */
+function nemEnter(room) {
+  const rec = room.nem ? nemById(room.nem) : null;
+  if (!rec || (G.nemMet && G.nemMet[rec.id])) return false;
+  G.nemMet[rec.id] = 1;
+  const q = { x: 0, y: 0 }; routePoint(q);
+  const e = spawnEnemy(rec.org === 6 || rec.org === 1 || rec.org === 3 ? T_ELITE_B : T_ELITE_A, q.x, q.y, 0);
+  if (!e) return false;
+  nemApply(e, rec);
+  explain('nemesis');
+  banner('숙적 ' + rec.nm, 'r', (rec.kills ? '너를 ' + rec.kills + '번 쓰러뜨렸다' : '처음 보는 얼굴') + ' · ' + rec.lv + '단계', 'w', 2.2, 'icon_kills', 4);
+  sfx('boss'); shake(0.4);
+  return true;
+}
+function nemApply(e, rec) {
+  e.nem = rec; e.nemHalf = false; e.nemFled = false; e.nemQuiet = 0;
+  e.hp = e.mhp = Math.round(e.mhp * (1.6 + 0.35 * rec.lv));
+  e.dmg *= 1 + 0.12 * rec.lv; e.dmg0 = e.dmg;
+  if (rec.tr.indexOf('hs') >= 0) e.spd *= 1.35;
+  G.nemRef = e;
+}
+// damage it takes: its counter (your build) and armour
+function nemTake(e, src) {
+  let m = 1;
+  for (const t of e.nem.tr) { const T = NEM_TR[t]; if (T.c && T.src === src) m *= T.mul; }
+  if (e.nem.tr.indexOf('ar') >= 0) m *= 0.75;
+  return m;
+}
+function nemTick(e, dt) {
+  const r = e.nem;
+  e.nemQuiet += dt;
+  if (r.tr.indexOf('rg') >= 0 && e.nemQuiet > 2 && e.hp < e.mhp) e.hp = Math.min(e.mhp, e.hp + e.mhp * 0.015 * dt);
+  if (r.tr.indexOf('rs') >= 0 && e.hp < e.mhp * 0.3 && !e.nemRage) { e.nemRage = true; e.dmg = e.dmg0 * 1.5; e.spd *= 1.3; toast(r.nm + ' 분노!', 'r', 'icon_kills', 1.6); }
+  if (r.tr.indexOf('sp') >= 0 && !e.nemHalf && e.hp < e.mhp * 0.5) {
+    e.nemHalf = true;
+    for (let i = 0; i < 3; i++) { const m = spawnEnemy(rndi(0, 2), e.x + rnd(-14, 14), e.y + rnd(-10, 10), 0); if (m) m.st = E_SPAWN; }
+    toast(r.nm + '이(가) 갈라졌다', 'r', undefined, 1.4);
+  }
+}
+// called from damageEnemy after the hit lands (still alive)
+function nemHit(e, dmg, melee) {
+  e.nemQuiet = 0;
+  const r = e.nem;
+  if (r.tr.indexOf('th') >= 0 && melee && dmg > 0 && !(G.time - (e.thT || -9) < 0.5)) { e.thT = G.time; hurtHero(Math.min(dmg * 0.1, H.mhp * 0.04), e); }
+  if (!e.nemFled && e.hp > 0 && e.hp < e.mhp * NEM_FLEE_AT) {
+    e.nemFled = true;
+    if (r.lv < 5 && (NEM.roll >= 0 ? NEM.roll : Math.random()) < NEM_FLEE) nemFlee(e);
+  }
+}
+const NEM = { roll: -1 };   // tests force the flee roll
+function nemFlee(e) {
+  const r = e.nem;
+  e.on = false; if (G.nemRef === e) G.nemRef = null;
+  burst(e.x, e.y - 8, 16, [C.D3, C.P1, C.R2], 70, 0.5); flash(C.P1, 0.2);
+  r.lv++; r.esc++; if (r.tr.length < 3) nemAddRandom(r);
+  addSouls(30 * r.lv * soulMul());
+  banner(r.nm + '이(가) 달아났다', 'p', '다음엔 더 강해져서 온다 · ' + r.lv + '단계', 'w', 2, undefined, 4);
+  saveMeta();
+}
+function nemKilled(e) {
+  const r = e.nem, N = NM();
+  if (G.nemRef === e) G.nemRef = null;
+  const i = N.list.indexOf(r); if (i >= 0) N.list.splice(i, 1);
+  N.slay++;
+  N.pend.push({ nm: r.nm, tr: r.tr.slice(), g: clamp(r.lv, 1, 5) });
+  G.nemSlain.push(r.nm);
+  addSouls(100 * r.lv * soulMul());
+  banner('복수 성공!', 'y', '숙적 ' + r.nm + ' 처치 · 주조장에서 각인 선택', 'w', 2.4, 'icon_star', 4);
+  sfx('jackpot'); shake(0.6); flash(C.YL, 0.3);
+  if (nemSlots() > nemSlotsFor(N.slay - 1)) toast('각인 칸이 늘었다 · ' + nemSlots() + '칸', 'y', 'icon_star', 2.4);
+  saveMeta();
+}
+/* ---- the hero fell: the killer becomes (or grows as) a nemesis that learned this run's build ---- */
+function nemOnDeath() {
+  const N = NM(), src = G.lastSrc, ctr = runCounter();
+  if (!src) return;
+  let rec = src.nem ? nemById(src.nem) : null, kind;
+  if (rec) { rec.lv++; rec.kills++; rec.fl = G.depth || 1; nemLearn(rec, ctr); kind = 'up'; }
+  else if (N.list.length < NEM_MAX) {
+    rec = { id: N.nid++, nm: nemName(), org: clamp(src.t, 0, 7), lv: 1 + Math.floor(((G.depth || 1) - 1) / 2), tr: [], fl: G.depth || 1, kills: 1, runs: 0, esc: 0 };
+    nemLearn(rec, ctr); nemAddRandom(rec); rec.tr = rec.tr.slice(0, 3);
+    N.list.push(rec); kind = 'new';
+  } else {   // the board is full: the strongest takes the credit
+    rec = N.list.slice().sort(function (a, b) { return b.lv - a.lv; })[0];
+    rec.lv++; rec.kills++; nemLearn(rec, ctr); kind = 'steal';
+  }
+  G.nemEvt = { kind: kind, id: rec.id, nm: rec.nm, lv: rec.lv, tr: rec.tr.slice(), fl: rec.fl, org: rec.org, taunt: NEM_TR[rec.tr[0]].taunt };
+}
+/* ---- trophies ---- */
+function trophyClaim(pi, t) {
+  const N = NM(), p = N.pend[pi];
+  if (!p || p.tr.indexOf(t) < 0 || !TROPHY[t]) return false;
+  const cur = N.tro[t] | 0;
+  N.tro[t] = Math.min(5, p.g > cur ? p.g : cur + 1);   // a better one replaces it; an equal or lower one adds a grade
+  N.pend.splice(pi, 1);
+  if (N.eq.indexOf(t) < 0 && N.eq.length < nemSlots()) N.eq.push(t);
+  saveMeta(); sfx('buy');
+  return true;
+}
+function trophyToggle(t) {
+  const N = NM();
+  if (!(N.tro[t] > 0)) return false;
+  const i = N.eq.indexOf(t);
+  if (i >= 0) N.eq.splice(i, 1);
+  else { if (N.eq.length >= nemSlots()) N.eq.shift(); N.eq.push(t); }
+  saveMeta(); sfx('tick');
+  return true;
+}
+/* ---- trophy effects (hooks) ---- */
+function troDmg(src) {
+  let m = 1;
+  if (src === 0) m *= 1 + 0.15 * tro('sw');
+  else if (src === 1) m *= 1 + 0.10 * tro('sl');
+  else if (src === 2) m *= 1 + 0.20 * tro('ot');
+  else if (src === 3) m *= 1 + 0.20 * tro('cp');
+  if (tro('rs') && H.hp < H.mhp * 0.3) m *= 1 + 0.12 * tro('rs');
+  return m;
+}
+function troTaken() { return 1 - 0.04 * tro('ar'); }
+function troSpd() { return 1 + 0.05 * tro('hs'); }
+function troOnKill(e) {
+  const v = tro('vp'); if (v && H.st !== H_DEAD) H.hp = Math.min(H.mhp, H.hp + H.mhp * 0.004 * v);
+  const s = tro('sp');
+  if (s && Math.random() < 0.08 * s) {
+    burst(e.x, e.y - 4, 10, [C.OR, C.YL, C.R2], 60, 0.35); ring(e.x, e.y - 2, 3, C.OR, 0.25, 26);
+    const u = unitU(), od = DSRC; DSRC = 2;
+    for (const o of ENEMIES) if (o.on && o !== e && o.st !== E_DIE && o.st !== E_SPAWN && Math.hypot(o.x - e.x, o.y - e.y) < 26) damageEnemy(o, u, false, 0, 0, false);
+    DSRC = od;
+  }
+}
+function troOnHurt(src) {
+  const g = tro('th'); if (!g) return;
+  const u = unitU() * 0.6 * g, od = DSRC; DSRC = 2;
+  for (const o of ENEMIES) if (o.on && o.st !== E_DIE && o.st !== E_SPAWN && Math.hypot(o.x - H.x, o.y - H.y) < 34) damageEnemy(o, u, false, 0, 0, false);
+  DSRC = od;
+}
+function troOnWaveEnd() { const g = tro('rg'); if (g) healHero(H.mhp * 0.03 * g, true); }
+
+/* ================================================================
    Rendering (canvas = battle art only; HUD, menus and every word are DOM)
    ================================================================ */
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
@@ -5542,6 +5825,7 @@ function drawEnemy(e) {
     if (((e.at * 20) | 0) & 1) ringP(e.x, e.y - 2, d.r + 4 - e.at * 4, C.R3, 2, 0, true);
     return;
   }
+  if (e.nem && e.st !== E_DIE) { ringP(e.x, e.y - 1, d.r + 6 + Math.sin(G.time * 6) * 1.5, C.R2, 1, G.time * 40, true); ringP(e.x, e.y - 1, d.r + 3, C.D3, 1, -G.time * 30, true); }   // R18: a nemesis wears a red double ring
   let meta = m.run, t = e.at;
   if (e.st === E_ATK) meta = m.attack;
   else if (e.st === E_HURT) meta = m.hurt;
@@ -5897,7 +6181,11 @@ const SVG = {
 };
 const TABS = [['go', '출정'], ['up', '강화'], ['reel', '운명의 릴'], ['book', '도감'], ['dare', '도전']];
 SVG.dare = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="17" rx="2"/><path d="M8 2v4M16 2v4M4 10h16"/><path d="m9.5 15 2 2 3.5-4"/></svg>';
-function tabCount() { return unlocked('daily') ? 5 : 4; }
+SVG.nem = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3c-4 0-7 3-7 7 0 2.5 1.2 4.3 3 5.5V19h8v-3.5c1.8-1.2 3-3 3-5.5 0-4-3-7-7-7z"/><circle cx="9.5" cy="10.5" r="1.2" fill="currentColor"/><circle cx="14.5" cy="10.5" r="1.2" fill="currentColor"/><path d="M10 19v2M14 19v2"/></svg>';
+// R18: the tab list (숙적 is always last; 도전 joins once unlocked)
+function tabKeys() { const k = [0, 1, 2, 3]; if (unlocked('daily')) k.push(4); k.push(5); return k; }
+TABS.push(['nem', '숙적']);
+function tabCount() { return tabKeys().length; }
 
 /* ---------------- hub ---------------- */
 function renderHub() {
@@ -5905,9 +6193,10 @@ function renderHub() {
   $('cur').innerHTML = '<span class="s num">' + ICO.soul() + fmt(MS.souls) + '</span><span class="o num">' + ICO.ore() + fmt(MS.ore) + '</span>';
   let tb = '';
   const n = tabCount(); if (UI.tab >= n) UI.tab = 0;
-  for (let i = 0; i < n; i++) tb += '<button data-a="tab" data-v="' + i + '" class="' + (UI.tab === i ? 'on' : '') + '">' + SVG[TABS[i][0]] + '<span>' + TABS[i][1] + '</span>' + (UI.newTab === i && UI.tab !== i ? '<i class="nw"></i>' : '') + '</button>';
+  const keys = tabKeys();
+  for (let i = 0; i < n; i++) { const T = TABS[keys[i]], dot = (UI.newTab === i || (keys[i] === 5 && NM().pend.length)) && UI.tab !== i; tb += '<button data-a="tab" data-v="' + i + '" class="' + (UI.tab === i ? 'on' : '') + '">' + SVG[T[0]] + '<span>' + T[1] + '</span>' + (dot ? '<i class="nw"></i>' : '') + '</button>'; }
   const tbe = $('tb'); tbe.innerHTML = tb; tbe.style.gridTemplateColumns = 'repeat(' + n + ',1fr)';
-  $('pg').innerHTML = '<div class="tp' + (UI.tab === 1 || UI.tab === 0 ? ' scr' : '') + '">' + [tabGo, tabUp, tabReel, tabCodex, tabDaily][UI.tab]() + '</div>';
+  $('pg').innerHTML = '<div class="tp' + (UI.tab === 1 || UI.tab === 0 || keys[UI.tab] === 5 ? ' scr' : '') + '">' + [tabGo, tabUp, tabReel, tabCodex, tabDaily, tabNem][keys[UI.tab]]() + '</div>';
   UI.stageEl = UI.tab === 0 ? document.querySelector('.stage .hero i') : null;
 }
 function stageScale() { return window.innerHeight >= 700 ? 6 : 4; }
@@ -5967,6 +6256,31 @@ function tabUp() {
       '<span class="cost num ' + (MS.ore >= CHEST_COST ? '' : 'no') + '" data-a="chest">' + ICO.ore() + CHEST_COST + '</span></div>';
   }
   h += '<div class="two"><button class="btn gold" data-a="best">한 번에 강화</button><button class="btn line" data-a="all">전부 강화</button></div>';
+  return h;
+}
+// R18: 숙적 — the board of nemeses, trophies to claim, the trophy collection and its slots
+function tabNem() {
+  const N = NM(), S = nemSlots(), nx = nemSlotNext();
+  let h = '<div class="h1">숙적</div><div class="cap" style="margin-top:-6px">너를 쓰러뜨린 적은 네 싸움법을 배워 돌아온다 · 쓰러뜨리면 각인</div>';
+  for (let pi = 0; pi < N.pend.length; pi++) {
+    const p = N.pend[pi];
+    h += '<div class="panel nmc pend"><div class="cap">복수의 전리품 · ' + p.nm + ' · ' + p.g + '등급</div><div class="ef">각인 하나를 고르세요</div><div class="tch">';
+    for (const t of p.tr) { const cur = N.tro[t] | 0, g = Math.min(5, p.g > cur ? p.g : cur + 1); h += '<button class="btn line" data-a="tclaim" data-v="' + pi + ':' + t + '"><b>' + TROPHY[t].n + '</b><small>' + TROPHY[t].d(g) + (cur ? ' · 지금 ' + cur + '등급' : '') + '</small></button>'; }
+    h += '</div></div>';
+  }
+  const own = TRO_KEYS.filter(function (k) { return N.tro[k] > 0; });
+  h += '<div class="panel nmc"><div class="row" style="display:flex;justify-content:space-between;align-items:baseline"><div class="nm">각인 ' + N.eq.length + '/' + S + '칸</div><div class="cap">' + (nx ? '숙적 ' + nx + '명 처치 때 칸 +1 · 지금 ' + N.slay + '명' : '모든 칸 열림') + '</div></div>';
+  if (!own.length) h += '<div class="ef" style="margin-top:6px">아직 각인이 없습니다. 숙적을 쓰러뜨리면 얻습니다.</div>';
+  else { h += '<div class="tgrid">'; for (const k of own) { const on = N.eq.indexOf(k) >= 0; h += '<button class="tro' + (on ? ' on' : '') + '" data-a="tequip" data-v="' + k + '"><b>' + TROPHY[k].n + ' <em>' + N.tro[k] + '등급</em></b><small>' + TROPHY[k].d(N.tro[k]) + '</small><i>' + (on ? '장착 중' : '누르면 장착') + '</i></button>'; } h += '</div>'; }
+  h += '<div class="cap" style="margin-top:6px">모은 각인 ' + own.length + '/' + TRO_KEYS.length + '</div></div>';
+  if (!N.list.length) h += '<div class="panel nmc"><div class="ef">아직 숙적이 없습니다. 쓰러지면 너를 쓰러뜨린 적이 이름을 얻고 심연에서 기다립니다.</div></div>';
+  const L = N.list.slice().sort(function (a, b) { return b.lv - a.lv; });
+  for (const r of L) {
+    const grow = NEM_GROW_RUNS - (r.runs % NEM_GROW_RUNS);
+    h += '<div class="panel nmc"><div class="row" style="display:flex;justify-content:space-between;align-items:baseline"><div class="nm c-r">' + r.nm + '</div><b class="num">' + r.lv + '단계</b></div>' +
+      '<div class="cap">' + NEM_ORG[r.org] + ' 출신 · 심연 ' + r.fl + '층에서 기다림 · 너를 ' + r.kills + '번 쓰러뜨림' + (r.esc ? ' · ' + r.esc + '번 달아남' : '') + '</div>' +
+      '<div class="ef">' + nemTraitsTxt(r) + '</div><div class="cap">“' + NEM_TR[r.tr[0]].taunt + '” · ' + grow + '번 더 출정하면 강해진다</div></div>';
+  }
   return h;
 }
 function relicLine() { // what the cheapest affordable (or first) relic does next
@@ -6094,6 +6408,15 @@ function renderPause() {
   }
   $('pause').innerHTML = h;
 }
+// R18: what the abyss remembered from this run
+function nemBlock() {
+  let h = '';
+  for (const nm of (G.nemSlain || [])) h += '<div class="miss" style="background:rgba(255,209,102,.08);border-color:rgba(255,209,102,.45)"><div class="cap" style="color:var(--yl,#ffd166)">복수 성공</div>숙적 ' + nm + ' 처치 · 주조장 숙적 탭에서 각인 선택</div>';
+  const E = G.nemEvt; if (!E) return h;
+  const cap = E.kind === 'new' ? '숙적 탄생' : E.kind === 'up' ? '숙적이 더 강해졌다' : '숙적이 공을 가로챘다';
+  h += '<div class="miss nemr"><div class="cap">' + cap + '</div><b class="c-r">' + E.nm + '</b> · ' + NEM_ORG[E.org] + ' 출신 · ' + E.lv + '단계<br>' + E.tr.map(function (t) { return NEM_TR[t].n; }).join(' · ') + '<br>“' + E.taunt + '” · 심연 ' + E.fl + '층에서 기다린다</div>';
+  return h;
+}
 function renderResult() {
   const S = G.summary || { kept: 0, newRec: false, adv: null };
   const win = G.victory;
@@ -6102,6 +6425,7 @@ function renderResult() {
   h += '<div class="ln"><span>남긴 영혼</span><b class="num c-p">+' + fmt(S.kept) + (S.ore ? ' · 광석 +' + S.ore : '') + '</b></div>';
   h += '<div class="ln"><span>기록</span><b class="num ' + (S.newRec ? 'c-g' : '') + '">' + (S.newRec ? '최고 기록 갱신!' : '최고 ' + (MS.stats.bestWave | 0) + '웨이브') + '</b></div>';
   if (S.daily) h += '<div class="ln"><span>일일 도전 보상</span><b class="num c-y">영혼 +' + fmt(S.daily) + '</b></div>';
+  h += nemBlock();
   h += progBlock();
   if (S.adv) h += '<div class="miss"><div class="cap">부족했던 것</div>' + S.adv.text.replace(' — ', ' — <br>') + '</div>';
   else h += '<div class="miss" style="background:rgba(111,242,176,.08);border-color:rgba(111,242,176,.4)"><div class="cap" style="color:var(--mi)">다음 목표</div>강화 탭에서 운명검을 올리고 더 깊이 내려가 보세요.</div>';
@@ -6190,11 +6514,14 @@ function syncHud() {
   const p = powerValue();
   if (h.pw !== p) { const up = h.pw !== undefined && p > h.pw; h.pw = p; const el = $('hpw'); el.textContent = '전투력 ' + fmt(p); if (up) { el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); } }
   // boss
-  const b = G.bossRef, bon = !!(b && b.on && b.st !== E_DIE);
+  const bb = G.bossRef && G.bossRef.on && G.bossRef.st !== E_DIE ? G.bossRef : G.nemRef && G.nemRef.on && G.nemRef.st !== E_DIE ? G.nemRef : null;   // R18: a nemesis gets the big bar too
+  const b = bb, bon = !!bb;
   if (h.bon !== bon) { h.bon = bon; $('boss').classList.toggle('on', bon); }
   if (bon) {
+    const bt = b.nem ? '숙적 ' + b.nem.nm + ' · ' + b.nem.lv + '단계' : '심연의 폭군';
+    if (h.bt !== bt) { h.bt = bt; $('boss').querySelector('.t span').textContent = bt; }
     setSty($('bossf'), 'bf', 'width', (clamp(b.hp / b.mhp, 0, 1) * 100).toFixed(1) + '%');
-    const en = b.enr > 0 ? '격노 ×' + b.enr : '';
+    const en = b.nem ? nemTraitsTxt(b.nem) : b.enr > 0 ? '격노 ×' + b.enr : '';
     if (h.enr !== en) { h.enr = en; const e = $('enr'); e.textContent = en; e.classList.toggle('on', !!en); }
   }
   syncPanel();
@@ -6313,7 +6640,7 @@ function syncPanel() {
   const mt = SLOT.mult > 1 ? '★ 다음 슬롯 위력 ×' + SLOT.mult.toFixed(1) : '';
   if (h.mult !== mt) { h.mult = mt; const el = $('mult'); el.textContent = mt; el.classList.toggle('on', !!mt); if (mt) { el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); } }
   const left = Math.max(1, PITY_N - SLOT.pity);
-  setTxt($('pity'), 'pity', PARTY.hold ? '릴 고정 · 다음 스핀 방패 짝 확정' : SLOT.forceSym >= 0 || G.fateAlign > 0 ? '다음 슬롯 트리플 확정!' : '트리플 ' + Math.round(runTripleChance() * 100) + '%' + (left <= 2 ? ' · ' + left + '번 뒤 보장' : !H.evolved && G.wave < 4 ? ' · 4웨이브에서 전직' : ''));
+  setTxt($('pity'), 'pity', PARTY.hold ? '릴 고정 · 다음 스핀 방패 짝 확정' : SLOT.forceSym >= 0 || G.fateAlign > 0 ? '다음 슬롯 트리플 확정!' : '트리플 ' + Math.round(runTripleChance() * 100) + '%' + (left <= 2 ? ' · ' + left + '번 뒤 보장' : !H.evolved && !G.daily ? ' · 전직 ' + masterPct() + '%' : ''));
   // R10 focus + the one-line read-out of the last spin
   const fo = G.focusT > 0;
   if (h.fo !== fo) { h.fo = fo; $('hud').classList.toggle('focus', fo); document.body.classList.toggle('focus', fo); }
@@ -6383,6 +6710,8 @@ function uiAction(a, v, el) {
   if (a === 'tab') { seenUnlocks(); UI.tab = +v; if (UI.newTab === +v) UI.newTab = -1; UI.sheet = -1; UI.cx = -1; sfx('tick'); uiDirty(); return; }
   if (a === 'go') { if (G.state === ST_FORGE) startRunFromForge(); return; }
   if (a === 'claim') { claimOffline(); return; }
+  if (a === 'tclaim') { const q = ('' + v).split(':'); if (trophyClaim(+q[0], q[1])) uiDirty(); return; }
+  if (a === 'tequip') { if (trophyToggle(v)) uiDirty(); return; }
   if (a === 'up') { buyUpgrade(v); return; }
   if (a === 'best') { buyBest(); return; }
   if (a === 'all') { buyAll(); return; }
@@ -7325,7 +7654,7 @@ window.__ff = {
   },
   fps: function () { return fpsEMA; },
   meta: function () { return MS; }, setMeta: function (m) { MS = migrateMeta(m); saveMeta(); }, reloadMeta: function () { MS = loadMeta(); },
-  update: function (dt) { if (G.state === ST_CLASS && CLS.testAuto) clsPick(CLS.rec, true); update(dt); }, STEP: STEP_MS / 1000, enterForge: enterForge, doExtract: doExtract, doDescend: doDescend, openDecide: openDecide, nextFloor: nextFloor, waveNo: waveNo, depthHp: depthHp, depthDmg: depthDmg, codexPct: codexPct, oddsTable: oddsTable, claimOffline: claimOffline,
+  update: function (dt) { if (G.state === ST_CLASS && CLS.testAuto) clsPick(CLS.rec, true); update(dt); }, STEP: STEP_MS / 1000, enterForge: enterForge, doExtract: doExtract, doDescend: doDescend, openDecide: openDecide, nextFloor: nextFloor, waveNo: waveNo, NM: NM, NEM: NEM, NEM_TR: NEM_TR, TROPHY: TROPHY, nemOnDeath: nemOnDeath, nemPlace: nemPlace, nemEnter: nemEnter, nemById: nemById, trophyClaim: trophyClaim, trophyToggle: trophyToggle, tro: tro, nemSlots: nemSlots, depthHp: depthHp, depthDmg: depthDmg, codexPct: codexPct, oddsTable: oddsTable, claimOffline: claimOffline,
   fuse: fuse, power: powerValue, metaPower: metaPower, tripleChance: tripleChance,
   forge: { buy: buyUpgrade, best: buyBest, all: buyAll, options: function () { return upOptions().map(function (o) { return { id: o.id, lv: o.lv, max: o.max, cost: o.cost, cur: o.cur }; }); }, reelSwap: reelSwap, reelUp: reelUp },
   ui: UI, tab: function (i) { UI.tab = i; UI.sheet = -1; UI.cx = -1; uiDirty(); }, sheet: function (k) { UI.sheet = k; uiDirty(); },

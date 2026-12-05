@@ -2,7 +2,7 @@
 //  - 등불지기: taunts elites (they really chase it), offers a reel hold (the next spin really is a shield pair),
 //    asks "heal now vs save the spin" (the answer really changes HP / the next slot), scouts the next rooms (the report is the truth)
 //  - 영웅+ gear: the hero's sprite really changes, a card shows 전 → 후 numbers, pillar of light + sound
-//  - wave 4: pick one of two classes (attack vs defence), the numbers that change are on the cards
+//  - the class is earned (R18): 숙련 fills from the fight, full at wave 7+ -> after a cleared room pick one of two classes
 //  - the tyrant: no burst kills, healing halved, the last stand to the brink
 //  - regressions from parts 1-2: one message at a time, manual spin, the route, the odds on screen
 // Screenshots -> screenshots/r10c. Usage: node tests/r10c.js
@@ -237,23 +237,29 @@ const walkOn = (page, pick) => page.evaluate((pick) => {
   ok('B4 the pickup moment: a pillar of light on the hero, a short slow-motion, the grade sound, the card in the grade colour', fxg.beam && fxg.slow && fxg.myth && fxg.card, JSON.stringify(fxg));
   ok('B5 no console errors (gear)', page._errs.length === 0, page._errs.slice(0, 3).join(' | '));
 
-  // ================= C) the class choice at wave 4 =================
+  // ================= C) the earned class choice (R18 pacing) =================
   await fresh(page, { cls: true });
   await page.evaluate(() => window.__ff.god(true));
-  // three triples before wave 4 no longer change the class
+  // three triples no longer change the class: they only fill 숙련
   const noTri = await page.evaluate(() => {
     const F = window.__ff, S = F.SLOT; F.setAutoSpin(false);
     for (let k = 0; k < 3; k++) { S.forceSym = 0; S.mom = 1; F.G.ct += 30; F.trySpin(); while (S.spinning || S.resolveT > 0 || F.G.focusT > 0 || F.TF.on) { F.update(F.STEP); if (F.TF.on) F.tfSkip(); } }
-    return { evolved: F.H.evolved, cls: F.H.cls, triples: F.stats().triples, pity: document.getElementById('pity').innerText };
+    return { evolved: F.H.evolved, cls: F.H.cls, triples: F.stats().triples, master: F.G.master, pend: !!F.G.clsPend };
   });
   await page.waitForTimeout(200);
   const pityTxt = await page.evaluate(() => document.getElementById('pity').innerText);
-  ok('C1 triples no longer trigger a class change; the slot bar says "4웨이브에서 전직"', !noTri.evolved && noTri.cls === 'wanderer' && noTri.triples === 3 && /4웨이브에서 전직/.test(pityTxt), JSON.stringify(noTri) + ' / ' + pityTxt);
+  ok('C1 triples no longer trigger a class change, they fill 숙련; the slot bar shows "전직 N%"', !noTri.evolved && noTri.cls === 'wanderer' && noTri.triples === 3 && noTri.master >= 15 && !noTri.pend && /전직 \d+%/.test(pityTxt) && !/4웨이브/.test(pityTxt), JSON.stringify(noTri) + ' / ' + pityTxt);
   await quiet(page);
   await clearWave(page); await clearWave(page); await walkOn(page, -1); await clearWave(page);
   await page.evaluate(() => { window.__ff.god(false); });
-  await walkOn(page, 1);   // enter a zone room = wave 4
-  const cOpen = await page.evaluate(() => { const F = window.__ff; for (let i = 0; i < 30 && F.G.state !== 10; i++) { if (F.EXPL.cur) F.explClose(); F.TF.on && F.tfSkip(); F.update(F.STEP); } return { st: F.G.state, wave: F.G.wave, opts: F.CLS.opts, rec: F.CLS.rec }; });
+  await walkOn(page, 1);   // enter a zone room = wave 4: no class handed out any more
+  const w4 = await page.evaluate(() => { const F = window.__ff; for (let i = 0; i < 90; i++) { if (F.EXPL.cur) F.explClose(); F.TF.on && F.tfSkip(); F.update(F.STEP); } return { st: F.G.state, wave: F.G.wave, pend: !!F.G.clsPend, evolved: F.H.evolved }; });
+  ok('C1b entering wave 4 hands out nothing: no class screen, still the wanderer', w4.wave === 4 && w4.st !== 10 && !w4.pend && !w4.evolved, JSON.stringify(w4));
+  // full 숙련 before wave 7 is not enough either; at wave 7 it is, and the screen opens only once the room is cleared
+  const early = await page.evaluate(() => { const F = window.__ff, G = F.G; G.master = F.tune('MASTER_NEED') - 1; F.tune('masterAdd')('elite'); const r = { full: G.master, pend: !!G.clsPend }; G.wave = 7; F.tune('masterCheck')(); r.pend7 = !!G.clsPend; for (let i = 0; i < 30; i++) F.update(F.STEP); r.st7 = G.state; return r; });
+  ok('C1c full 숙련 at wave 4 does not open it; at wave 7 it is pending but waits for the room to be cleared', early.full === 150 && !early.pend && early.pend7 && early.st7 !== 10, JSON.stringify(early));
+  await clearWave(page);
+  const cOpen = await page.evaluate(() => { const F = window.__ff; for (let i = 0; i < 60 && F.G.state !== 10; i++) { if (F.EXPL.cur) F.explClose(); F.TF.on && F.tfSkip(); F.update(F.STEP); } return { st: F.G.state, wave: F.G.wave, opts: F.CLS.opts, rec: F.CLS.rec }; });
   await page.waitForTimeout(450);
   const cUi = await page.evaluate(() => {
     const c = document.getElementById('cls');
@@ -261,8 +267,8 @@ const walkOn = (page, pick) => page.evaluate((pick) => {
   });
   await page.screenshot({ path: out + '/5_class_choice.png' }); await grab(page, 'class');
   const frozen = await page.evaluate(() => { const F = window.__ff, t = F.G.ct; for (let i = 0; i < 60; i++) F.update(F.STEP); return +(F.G.ct - t).toFixed(3); });
-  ok('C2 entering wave 4 stops the battle and offers two classes: one 공격형, one 방어형/지원형, each with what changes (공격력·속도·범위·체력 전 → 후), when it is good, its skills, a 추천 badge and why the choice matters',
-    cOpen.st === 10 && cOpen.wave === 4 && cUi.on && cUi.cards.length === 2 && /공격형/.test(cUi.cards[0].rl) && /(방어형|지원형)/.test(cUi.cards[1].rl) && cUi.cards.every(c => c.st.length === 4 && c.st.every(s => /→/.test(s)) && c.why.length > 8) && cUi.cards.filter(c => c.rec).length === 1 && /공격형은/.test(cUi.vs) && /자동 선택/.test(cUi.cap) && frozen === 0,
+  ok('C2 the room cleared with full 숙련 stops the battle and offers two classes: one 공격형, one 방어형/지원형, each with what changes (공격력·속도·범위·체력 전 → 후), when it is good, its skills, a 추천 badge and why the choice matters',
+    cOpen.st === 10 && cOpen.wave === 7 && cUi.on && cUi.cards.length === 2 && /공격형/.test(cUi.cards[0].rl) && /(방어형|지원형)/.test(cUi.cards[1].rl) && cUi.cards.every(c => c.st.length === 4 && c.st.every(s => /→/.test(s)) && c.why.length > 8) && cUi.cards.filter(c => c.rec).length === 1 && /공격형은/.test(cUi.vs) && /자동 선택/.test(cUi.cap) && frozen === 0,
     JSON.stringify({ cOpen, cUi, frozen }));
   const pick = cOpen.opts[1];
   await page.tap('#cls .cc:nth-child(2) .pick');

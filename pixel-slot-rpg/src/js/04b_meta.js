@@ -61,7 +61,7 @@ CODEX.push({ k: 'elite_5', g: 0, t: 5, v: 0, n: '붉은 정예', d: ['불꽃·�
 CODEX.push({ k: 'boss', g: 0, t: 7, v: 0, n: '심연의 폭군', d: ['12웨이브마다 나타난다', '오래 끌면 격노한다'] }, { k: 'boss_deep', g: 0, t: 7, v: 0, n: '깊은 폭군', deep: 1, d: ['심연 2층 이하의 폭군', '쓰러뜨리면 히든 해금'] });
 for (let i = 0; i < 6; i++) CODEX.push({ k: 'aura_' + i, g: 1, i: i, n: AB[i].name, d: AB_DESC[i] });
 for (let i = 0; i < 8; i++) CODEX.push({ k: 'core_' + i, g: 2, i: i, n: CORES[i].name, d: CORES[i].l });
-for (let i = 0; i < 5; i++) CODEX.push({ k: 'cls_' + CLASS_IDS[i], g: 3, c: CLASS_IDS[i], n: CLASSES[CLASS_IDS[i]].title, d: i ? CLASS_LINES[CLASS_IDS[i]].slice(0, 2) : ['모든 여정의 시작', '트리플 3번이면 전직'] });
+for (let i = 0; i < 5; i++) CODEX.push({ k: 'cls_' + CLASS_IDS[i], g: 3, c: CLASS_IDS[i], n: CLASSES[CLASS_IDS[i]].title, d: i ? CLASS_LINES[CLASS_IDS[i]].slice(0, 2) : ['모든 여정의 시작', '숙련을 채우면 전직'] });
 const HIDDEN = [
   { id: 'gild', n: '황금손', base: 'wanderer', hint: '한 판에 금화 트리플 세 번', d: ['금화 트리플 세 번으로 해금', '운명이 금빛으로 갚는다'] },
   { id: 'voidr', n: '공허 사신', base: 'reaper', hint: '사신으로 더 깊이 내려가라', d: ['사신으로 심연 2층 도달', '공허를 걷는 낫'] },
@@ -80,6 +80,7 @@ function defaultMeta() {
     // v3 (R7): unlock tree progress, loot pity, daily challenge
     prog: { triples: 0, skullT: 0, coinT: 0, fevers: 0, bossKills: 0 },
     unl: {}, pityH: 0, pityL: 0, chestPity: 0, dailyDone: '',
+    nem: null,   // R18 숙적 (filled and checked by NM())
   };
 }
 const V1_RELIC_COST = { whet: [20, 45, 90, 180, 360], heart: [20, 45, 90, 180, 360], coil: [40, 120], sieve: [30, 90, 270], socket: [60] };
@@ -132,6 +133,7 @@ function migrateMeta(raw) {
   m.unl = raw.unl && typeof raw.unl === 'object' && !Array.isArray(raw.unl) ? raw.unl : {};
   m.pityH = Math.max(0, raw.pityH | 0); m.pityL = Math.max(0, raw.pityL | 0); m.chestPity = Math.max(0, raw.chestPity | 0);
   m.dailyDone = typeof raw.dailyDone === 'string' ? raw.dailyDone : '';
+  m.nem = raw.nem && typeof raw.nem === 'object' ? raw.nem : null;   // R18: checked by NM() on first use
   if (raw.v < 3) { if ((m.stats.runs | 0) >= 2) m.unl.chest = 1; if ((m.stats.bestWave | 0) >= 6) m.unl.daily = 1; for (const k in m.unl) m.unl[k] = 2; } // already earned: no first-time cut-in
   m.v = META_V;
   return m;
@@ -168,6 +170,7 @@ function metaResetRun() {
   G.descended = false; G.summary = null; G.extracted = false; G.dec = null; G.clearHp = -1; G.prevBest = MS.stats.bestWave | 0;
   G.daily = G.dailyNext || null; G.dailyNext = null; G.newUnl = null; G.progLines = null;
   H.mhp = heroMaxHpBase(H.cls); H.hp = H.mhp;
+  G.lastSrc = null; nemRunStart();   // R18: the nemeses you left alone grew
 }
 function heroMaxHpBase(cls) { return CLASSES[cls].hp + 20 * (MS.life | 0) + gearHp(); }
 function bladeT() { return clamp(MS.blade | 0, 1, 5); }

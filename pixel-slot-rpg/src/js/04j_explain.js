@@ -9,7 +9,7 @@ const EXPLS = {
   reels:   { ico: 'icon_star',  t: '슬롯 읽는 법', a: '그림 하나 = 기술 하나. 같은 그림 2개면 짝(더 강한 기술), 3개면 트리플(필살기)!', b: '방금 무엇이 나갔는지는 슬롯 바로 위에 한 줄로 적힙니다.', btn: '해 볼게요' },
   spin:    { ico: 'icon_star',  t: '슬롯 = 나의 필살기', a: '게이지가 차면 아래 [돌리기]가 빛납니다. 누르세요.', b: '나온 그림 하나하나가 전장에서 기술로 터집니다.' },
   pair:    { ico: 'icon_star',  t: '짝 · 같은 그림 2개', a: '두 칸이 합쳐져 더 강한 기술 하나가 됩니다.', b: '나머지 한 칸은 따로 자기 기술을 씁니다.' },
-  triple:  { ico: 'icon_star',  t: '트리플 · 같은 그림 3개', a: '화면 전체 필살기입니다. 확률은 슬롯 위 막대에 보입니다.', b: '전직은 4웨이브 시작 때 두 직업 중 하나를 직접 고릅니다.' },
+  triple:  { ico: 'icon_star',  t: '트리플 · 같은 그림 3개', a: '화면 전체 필살기입니다. 확률은 슬롯 위 막대에 보입니다.', b: '트리플마다 숙련이 크게 차고, 가득 차면 전직합니다.' },
   sword:   { ico: 'icon_atk',   t: '검', a: '가까운 적에게 칼날이 떨어집니다.', b: '짝: 앞으로 칼날 12개 · 트리플: 칼날 폭풍' },
   shield:  { ico: 'icon_shield',   t: '방패', a: '보호막(파란 체력)을 얻고 주변을 밀쳐 냅니다.', b: '트리플: 3초 무적 + 모든 적 기절' },
   skull:   { ico: 'icon_kills', t: '해골', a: '해골 병사가 나와 대신 싸웁니다.', b: '트리플: 해골 군단 + 체력 회복' },
@@ -21,6 +21,7 @@ const EXPLS = {
   voidv:   { ico: 'icon_kills', t: '공허 변종', a: '보랏빛 적. 가까이 있으면 2초마다 파동으로 때립니다.', b: '쓰러뜨리면 도박석을 떨어뜨립니다.' },
   goblin:  { ico: 'icon_gold',  t: '황금 고블린', a: '보물을 든 고블린이 도망 다닙니다. 화면 끝 노란 화살표를 따라가세요.', b: '10초 안에 잡으면 상자와 금화. 놓치면 사라집니다.' },
   elite:   { ico: 'icon_kills', t: '정예', a: '크고 강한 적입니다. 슬롯 짝이나 트리플로 노리세요.', b: '쓰러뜨리면 오라(이번 판 동안 계속 도는 공격)를 줍니다.' },
+  nemesis: { ico: 'icon_kills', t: '숙적', a: '너를 쓰러뜨린 적이 이름을 얻고 돌아왔습니다. 네가 즐겨 쓰던 공격에 내성이 있습니다.', b: '다른 방식으로 싸워 쓰러뜨리면 주조장에서 각인을 하나 고릅니다.' },
   boss:    { ico: 'icon_kills', t: '폭군', a: '층마다 마지막 방의 보스. 화면 위에 체력 막대가 생깁니다.', b: '오래 끌면 격노해서 강해집니다. 트리플을 아껴 두세요.' },
   loot:    { ico: 'icon_gem',   t: '전리품 등급', a: '일반 < 고급 < 희귀 < 영웅 < 전설 < 신화', b: '빛기둥이 높을수록 좋은 것. 걸어가면 주워집니다.' },
   gamble:  { ico: 'icon_gem',   t: '도박석', a: '줍는 순간 운을 시험합니다.', b: '당첨: 코어 또는 슬롯 2번 · 꽝: 체력 -15' },
@@ -37,7 +38,7 @@ const EXPLS = {
   strike:  { ico: 'icon_atk',   t: '대쉬 강타', a: '대쉬한 직후 첫 공격은 강타가 됩니다. 더 넓고 몇 배 셉니다.', b: '적 쪽으로 대쉬해 들어가세요. 운명검 단계가 오를수록 세집니다.' },
   comp:    { ico: 'icon_star',  t: '등불지기 (동료)', a: '함께 싸우는 동료입니다. 정예를 도발해 끌고 가고, 다음 방을 미리 정찰합니다.', b: '위험할 때는 질문을 던집니다. 버튼으로 답하면 그대로 전투에 반영됩니다.' },
 };
-const EXPL_ORDER = ['wave', 'path', 'fork', 'spin', 'reels', 'pair', 'triple', 'sword', 'shield', 'skull', 'star', 'coin', 'blank', 'fever', 'loot', 'core', 'gamble', 'goldv', 'voidv', 'goblin', 'elite', 'boss', 'strike', 'comp', 'altar', 'stele', 'chest', 'smith', 'torch', 'fountain'];
+const EXPL_ORDER = ['wave', 'path', 'fork', 'spin', 'reels', 'pair', 'triple', 'sword', 'shield', 'skull', 'star', 'coin', 'blank', 'fever', 'loot', 'core', 'gamble', 'goldv', 'voidv', 'goblin', 'elite', 'nemesis', 'boss', 'strike', 'comp', 'altar', 'stele', 'chest', 'smith', 'torch', 'fountain'];
 const EXPL = { cur: null, q: [], t: 0, n: 0 };
 const EXPL_AUTO = 9;          // a card closes by itself after 9 s (real time)
 function explSeen(id) { return !!(MS.expl && MS.expl[id]); }

@@ -31,7 +31,11 @@ const SVG = {
 };
 const TABS = [['go', '출정'], ['up', '강화'], ['reel', '운명의 릴'], ['book', '도감'], ['dare', '도전']];
 SVG.dare = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="17" rx="2"/><path d="M8 2v4M16 2v4M4 10h16"/><path d="m9.5 15 2 2 3.5-4"/></svg>';
-function tabCount() { return unlocked('daily') ? 5 : 4; }
+SVG.nem = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3c-4 0-7 3-7 7 0 2.5 1.2 4.3 3 5.5V19h8v-3.5c1.8-1.2 3-3 3-5.5 0-4-3-7-7-7z"/><circle cx="9.5" cy="10.5" r="1.2" fill="currentColor"/><circle cx="14.5" cy="10.5" r="1.2" fill="currentColor"/><path d="M10 19v2M14 19v2"/></svg>';
+// R18: the tab list (숙적 is always last; 도전 joins once unlocked)
+function tabKeys() { const k = [0, 1, 2, 3]; if (unlocked('daily')) k.push(4); k.push(5); return k; }
+TABS.push(['nem', '숙적']);
+function tabCount() { return tabKeys().length; }
 
 /* ---------------- hub ---------------- */
 function renderHub() {
@@ -39,9 +43,10 @@ function renderHub() {
   $('cur').innerHTML = '<span class="s num">' + ICO.soul() + fmt(MS.souls) + '</span><span class="o num">' + ICO.ore() + fmt(MS.ore) + '</span>';
   let tb = '';
   const n = tabCount(); if (UI.tab >= n) UI.tab = 0;
-  for (let i = 0; i < n; i++) tb += '<button data-a="tab" data-v="' + i + '" class="' + (UI.tab === i ? 'on' : '') + '">' + SVG[TABS[i][0]] + '<span>' + TABS[i][1] + '</span>' + (UI.newTab === i && UI.tab !== i ? '<i class="nw"></i>' : '') + '</button>';
+  const keys = tabKeys();
+  for (let i = 0; i < n; i++) { const T = TABS[keys[i]], dot = (UI.newTab === i || (keys[i] === 5 && NM().pend.length)) && UI.tab !== i; tb += '<button data-a="tab" data-v="' + i + '" class="' + (UI.tab === i ? 'on' : '') + '">' + SVG[T[0]] + '<span>' + T[1] + '</span>' + (dot ? '<i class="nw"></i>' : '') + '</button>'; }
   const tbe = $('tb'); tbe.innerHTML = tb; tbe.style.gridTemplateColumns = 'repeat(' + n + ',1fr)';
-  $('pg').innerHTML = '<div class="tp' + (UI.tab === 1 || UI.tab === 0 ? ' scr' : '') + '">' + [tabGo, tabUp, tabReel, tabCodex, tabDaily][UI.tab]() + '</div>';
+  $('pg').innerHTML = '<div class="tp' + (UI.tab === 1 || UI.tab === 0 || keys[UI.tab] === 5 ? ' scr' : '') + '">' + [tabGo, tabUp, tabReel, tabCodex, tabDaily, tabNem][keys[UI.tab]]() + '</div>';
   UI.stageEl = UI.tab === 0 ? document.querySelector('.stage .hero i') : null;
 }
 function stageScale() { return window.innerHeight >= 700 ? 6 : 4; }
@@ -101,6 +106,31 @@ function tabUp() {
       '<span class="cost num ' + (MS.ore >= CHEST_COST ? '' : 'no') + '" data-a="chest">' + ICO.ore() + CHEST_COST + '</span></div>';
   }
   h += '<div class="two"><button class="btn gold" data-a="best">한 번에 강화</button><button class="btn line" data-a="all">전부 강화</button></div>';
+  return h;
+}
+// R18: 숙적 — the board of nemeses, trophies to claim, the trophy collection and its slots
+function tabNem() {
+  const N = NM(), S = nemSlots(), nx = nemSlotNext();
+  let h = '<div class="h1">숙적</div><div class="cap" style="margin-top:-6px">너를 쓰러뜨린 적은 네 싸움법을 배워 돌아온다 · 쓰러뜨리면 각인</div>';
+  for (let pi = 0; pi < N.pend.length; pi++) {
+    const p = N.pend[pi];
+    h += '<div class="panel nmc pend"><div class="cap">복수의 전리품 · ' + p.nm + ' · ' + p.g + '등급</div><div class="ef">각인 하나를 고르세요</div><div class="tch">';
+    for (const t of p.tr) { const cur = N.tro[t] | 0, g = Math.min(5, p.g > cur ? p.g : cur + 1); h += '<button class="btn line" data-a="tclaim" data-v="' + pi + ':' + t + '"><b>' + TROPHY[t].n + '</b><small>' + TROPHY[t].d(g) + (cur ? ' · 지금 ' + cur + '등급' : '') + '</small></button>'; }
+    h += '</div></div>';
+  }
+  const own = TRO_KEYS.filter(function (k) { return N.tro[k] > 0; });
+  h += '<div class="panel nmc"><div class="row" style="display:flex;justify-content:space-between;align-items:baseline"><div class="nm">각인 ' + N.eq.length + '/' + S + '칸</div><div class="cap">' + (nx ? '숙적 ' + nx + '명 처치 때 칸 +1 · 지금 ' + N.slay + '명' : '모든 칸 열림') + '</div></div>';
+  if (!own.length) h += '<div class="ef" style="margin-top:6px">아직 각인이 없습니다. 숙적을 쓰러뜨리면 얻습니다.</div>';
+  else { h += '<div class="tgrid">'; for (const k of own) { const on = N.eq.indexOf(k) >= 0; h += '<button class="tro' + (on ? ' on' : '') + '" data-a="tequip" data-v="' + k + '"><b>' + TROPHY[k].n + ' <em>' + N.tro[k] + '등급</em></b><small>' + TROPHY[k].d(N.tro[k]) + '</small><i>' + (on ? '장착 중' : '누르면 장착') + '</i></button>'; } h += '</div>'; }
+  h += '<div class="cap" style="margin-top:6px">모은 각인 ' + own.length + '/' + TRO_KEYS.length + '</div></div>';
+  if (!N.list.length) h += '<div class="panel nmc"><div class="ef">아직 숙적이 없습니다. 쓰러지면 너를 쓰러뜨린 적이 이름을 얻고 심연에서 기다립니다.</div></div>';
+  const L = N.list.slice().sort(function (a, b) { return b.lv - a.lv; });
+  for (const r of L) {
+    const grow = NEM_GROW_RUNS - (r.runs % NEM_GROW_RUNS);
+    h += '<div class="panel nmc"><div class="row" style="display:flex;justify-content:space-between;align-items:baseline"><div class="nm c-r">' + r.nm + '</div><b class="num">' + r.lv + '단계</b></div>' +
+      '<div class="cap">' + NEM_ORG[r.org] + ' 출신 · 심연 ' + r.fl + '층에서 기다림 · 너를 ' + r.kills + '번 쓰러뜨림' + (r.esc ? ' · ' + r.esc + '번 달아남' : '') + '</div>' +
+      '<div class="ef">' + nemTraitsTxt(r) + '</div><div class="cap">“' + NEM_TR[r.tr[0]].taunt + '” · ' + grow + '번 더 출정하면 강해진다</div></div>';
+  }
   return h;
 }
 function relicLine() { // what the cheapest affordable (or first) relic does next
@@ -228,6 +258,15 @@ function renderPause() {
   }
   $('pause').innerHTML = h;
 }
+// R18: what the abyss remembered from this run
+function nemBlock() {
+  let h = '';
+  for (const nm of (G.nemSlain || [])) h += '<div class="miss" style="background:rgba(255,209,102,.08);border-color:rgba(255,209,102,.45)"><div class="cap" style="color:var(--yl,#ffd166)">복수 성공</div>숙적 ' + nm + ' 처치 · 주조장 숙적 탭에서 각인 선택</div>';
+  const E = G.nemEvt; if (!E) return h;
+  const cap = E.kind === 'new' ? '숙적 탄생' : E.kind === 'up' ? '숙적이 더 강해졌다' : '숙적이 공을 가로챘다';
+  h += '<div class="miss nemr"><div class="cap">' + cap + '</div><b class="c-r">' + E.nm + '</b> · ' + NEM_ORG[E.org] + ' 출신 · ' + E.lv + '단계<br>' + E.tr.map(function (t) { return NEM_TR[t].n; }).join(' · ') + '<br>“' + E.taunt + '” · 심연 ' + E.fl + '층에서 기다린다</div>';
+  return h;
+}
 function renderResult() {
   const S = G.summary || { kept: 0, newRec: false, adv: null };
   const win = G.victory;
@@ -236,6 +275,7 @@ function renderResult() {
   h += '<div class="ln"><span>남긴 영혼</span><b class="num c-p">+' + fmt(S.kept) + (S.ore ? ' · 광석 +' + S.ore : '') + '</b></div>';
   h += '<div class="ln"><span>기록</span><b class="num ' + (S.newRec ? 'c-g' : '') + '">' + (S.newRec ? '최고 기록 갱신!' : '최고 ' + (MS.stats.bestWave | 0) + '웨이브') + '</b></div>';
   if (S.daily) h += '<div class="ln"><span>일일 도전 보상</span><b class="num c-y">영혼 +' + fmt(S.daily) + '</b></div>';
+  h += nemBlock();
   h += progBlock();
   if (S.adv) h += '<div class="miss"><div class="cap">부족했던 것</div>' + S.adv.text.replace(' — ', ' — <br>') + '</div>';
   else h += '<div class="miss" style="background:rgba(111,242,176,.08);border-color:rgba(111,242,176,.4)"><div class="cap" style="color:var(--mi)">다음 목표</div>강화 탭에서 운명검을 올리고 더 깊이 내려가 보세요.</div>';
@@ -324,11 +364,14 @@ function syncHud() {
   const p = powerValue();
   if (h.pw !== p) { const up = h.pw !== undefined && p > h.pw; h.pw = p; const el = $('hpw'); el.textContent = '전투력 ' + fmt(p); if (up) { el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); } }
   // boss
-  const b = G.bossRef, bon = !!(b && b.on && b.st !== E_DIE);
+  const bb = G.bossRef && G.bossRef.on && G.bossRef.st !== E_DIE ? G.bossRef : G.nemRef && G.nemRef.on && G.nemRef.st !== E_DIE ? G.nemRef : null;   // R18: a nemesis gets the big bar too
+  const b = bb, bon = !!bb;
   if (h.bon !== bon) { h.bon = bon; $('boss').classList.toggle('on', bon); }
   if (bon) {
+    const bt = b.nem ? '숙적 ' + b.nem.nm + ' · ' + b.nem.lv + '단계' : '심연의 폭군';
+    if (h.bt !== bt) { h.bt = bt; $('boss').querySelector('.t span').textContent = bt; }
     setSty($('bossf'), 'bf', 'width', (clamp(b.hp / b.mhp, 0, 1) * 100).toFixed(1) + '%');
-    const en = b.enr > 0 ? '격노 ×' + b.enr : '';
+    const en = b.nem ? nemTraitsTxt(b.nem) : b.enr > 0 ? '격노 ×' + b.enr : '';
     if (h.enr !== en) { h.enr = en; const e = $('enr'); e.textContent = en; e.classList.toggle('on', !!en); }
   }
   syncPanel();
@@ -447,7 +490,7 @@ function syncPanel() {
   const mt = SLOT.mult > 1 ? '★ 다음 슬롯 위력 ×' + SLOT.mult.toFixed(1) : '';
   if (h.mult !== mt) { h.mult = mt; const el = $('mult'); el.textContent = mt; el.classList.toggle('on', !!mt); if (mt) { el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); } }
   const left = Math.max(1, PITY_N - SLOT.pity);
-  setTxt($('pity'), 'pity', PARTY.hold ? '릴 고정 · 다음 스핀 방패 짝 확정' : SLOT.forceSym >= 0 || G.fateAlign > 0 ? '다음 슬롯 트리플 확정!' : '트리플 ' + Math.round(runTripleChance() * 100) + '%' + (left <= 2 ? ' · ' + left + '번 뒤 보장' : !H.evolved && G.wave < 4 ? ' · 4웨이브에서 전직' : ''));
+  setTxt($('pity'), 'pity', PARTY.hold ? '릴 고정 · 다음 스핀 방패 짝 확정' : SLOT.forceSym >= 0 || G.fateAlign > 0 ? '다음 슬롯 트리플 확정!' : '트리플 ' + Math.round(runTripleChance() * 100) + '%' + (left <= 2 ? ' · ' + left + '번 뒤 보장' : !H.evolved && !G.daily ? ' · 전직 ' + masterPct() + '%' : ''));
   // R10 focus + the one-line read-out of the last spin
   const fo = G.focusT > 0;
   if (h.fo !== fo) { h.fo = fo; $('hud').classList.toggle('focus', fo); document.body.classList.toggle('focus', fo); }
@@ -517,6 +560,8 @@ function uiAction(a, v, el) {
   if (a === 'tab') { seenUnlocks(); UI.tab = +v; if (UI.newTab === +v) UI.newTab = -1; UI.sheet = -1; UI.cx = -1; sfx('tick'); uiDirty(); return; }
   if (a === 'go') { if (G.state === ST_FORGE) startRunFromForge(); return; }
   if (a === 'claim') { claimOffline(); return; }
+  if (a === 'tclaim') { const q = ('' + v).split(':'); if (trophyClaim(+q[0], q[1])) uiDirty(); return; }
+  if (a === 'tequip') { if (trophyToggle(v)) uiDirty(); return; }
   if (a === 'up') { buyUpgrade(v); return; }
   if (a === 'best') { buyBest(); return; }
   if (a === 'all') { buyAll(); return; }

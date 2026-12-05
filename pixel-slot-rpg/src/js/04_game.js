@@ -142,7 +142,7 @@ let SW_EXP = 0.75, STRIKE_WIN = 0.6;
 function swordScale() { return Math.pow(Math.max(1, unitU() / 18), SW_EXP); }
 function swordMult() { return basicMult() * swordScale(); }
 function critChance() { return 0.05 + 0.1 * H.cores[CO_CRIT] + lightCrit(); }
-function heroSpeed() { return H.def.spd * (1 + 0.15 * H.cores[CO_SWIFT]) * aiSpdMul() * rrSpd(); }
+function heroSpeed() { return H.def.spd * (1 + 0.15 * H.cores[CO_SWIFT]) * aiSpdMul() * rrSpd() * troSpd(); }
 
 const BOSS_ENRAGE_T = 45, BOSS_POW_EXP = 0.15, BOSS_REST_HEAL = 0.05;
 // R6: the tyrant's HP follows forge combat power, so a strong forge cannot burst it in seconds
@@ -163,7 +163,7 @@ function resetRun() {
   G.deadT = 0; G.victory = false; G.victoryT = 0; G.bossDie = 0; G.flashFull = false; G.burst = 0; G.goT = 0; G.newBest = false; G.bossRef = null; G.echoT = 0;
   G.banner.t = 99; G.toast.t = 99; msgReset(); explReset(); G.focusT = 0; G.sres = null; G.breakT = 0; G.stats = newStats(); G.dmg.fill(0); G.spinAt = 0;
   G.waveT = 0; G.spawnAcc = 0; G.ct = 0; G.lastBoom = 0; G.lastTriT = 0; G.lastSpinT = -1; G.lastGSpin = -1; G.feverT = 0; G.feverAcc = 0; G.stormT = 0; G.stormN = 0; G.chainT = 0; G.healKillT = 0;
-  G.altarT = 0; G.riskT = 0; G.zoomT = 0; G.lootSlowT = 0; G.slowT = 0; G.pick = null; G.piece = null; G.pieceQ = 0; G.pieceNext.length = 0; G.ev = null; partyReset(); gearReset(); clsReset(); G.clsPend = false;
+  G.altarT = 0; G.riskT = 0; G.zoomT = 0; G.lootSlowT = 0; G.slowT = 0; G.pick = null; G.piece = null; G.pieceQ = 0; G.pieceNext.length = 0; G.ev = null; partyReset(); gearReset(); clsReset(); G.clsPend = false; G.master = 0; G.masterFull = false;
   G.evOrder = shuffleEvents(); G.evIdx = 0; G.combo = 0; G.comboT = 0; G.gobPending = 0; G.raidT = 0; G.raidWarn = 0; G.lootShow = null; G.cards = []; G.triBig = null; G.multPop = 0; G.nearT = 0; G.reelHi = null;
   clearPool(MINIONS);
   H.x = 97; H.y = 200; H.cls = 'wanderer'; H.def = CLASSES.wanderer; H.mhp = H.def.hp; H.hp = H.mhp; H.shield = 0;
@@ -212,7 +212,7 @@ function startWave(w) {
   G.wave = clamp(w, 1, WAVE_COUNT);
   G.waveT = 0; G.pieceGiven = false; G.combatEv = false; G.waveSp = 0; G.waveN = WAVE_N[G.wave - 1]; G.breakT = 0; G.waveLeft = G.waveN; G.travel = false;
   if (G.wave === 2) explain('wave');
-  if (G.wave === 4 && !H.evolved) G.clsPend = true;   // R10-3: the class choice
+  masterCheck();                                  // R18: the class choice comes from 숙련 (earned), not from the wave number
   G.qLen = 0; G.qIdx = 0;
   if (W.boss) { const q = G.queue[G.qLen++]; q.t = T_BOSS; bossPoint(q); q.vr = 0; }
   if (W.el) for (let i = 0; i < W.el.length; i++) { const q = G.queue[G.qLen++]; q.t = W.el[i]; edgePoint(q); q.vr = 0; }
@@ -246,7 +246,7 @@ function spawnEnemy(t, x, y, vr) {
   if (G.daily && G.daily.id === 2) e.spd *= 1.25;
   e.prac = false; e.fateA = false; e.lastS = 0; e.tauntT = 0; e.bt = 0; e.enr = 0; e.dmg0 = e.dmg; e.stunT = 0; e.gob = false; e.gobT = 0;
   e.st = E_SPAWN; e.at = 0; e.cd = rnd(0.3, 1); e.struck = false; e.flash = 0; e.face = x < H.x ? 1 : -1;
-  e.chest = 0; e.skip = 0;
+  e.chest = 0; e.skip = 0; e.nem = null; e.nemRage = false; e.thT = -9;   // R18: pooled objects must not keep a nemesis identity
   e.slowT = 0; e.auraCd.fill(0); e.dashHit = -1; e.icpt = false; e.bound = false; e.annc = false; e.cage = 0;   // R11 flags (pooled objects)
   e.wob = Math.random() * 6.28; e.pulse = 2.2; e.ph = 1;
   e.tA = d.boss ? 5 : 0; e.tB = 0; e.hitHero = false; e.spark = 0;
@@ -265,7 +265,8 @@ function spawnEnemy(t, x, y, vr) {
 /* ---------------- damage ---------------- */
 function damageEnemy(e, dmg, crit, kx, ky, melee) {
   if (!e.on || e.st === E_DIE || e.st === E_SPAWN) return false;
-  dmg = fin(dmg, 0);
+  dmg = fin(dmg, 0) * troDmg(DSRC);                   // R18: equipped trophies
+  if (e.nem) dmg *= nemTake(e, DSRC);                 // R18: a nemesis resists the build that killed you
   if (e.def.boss && dmg > 0) {   // R10-3: the tyrant takes at most BOSS_CAP of its HP per second at full rate (the rest at BOSS_OVER) — no 6 s kills
     if (!(G.time - (e.capT || 0) < 1)) { e.capT = G.time; e.capD = 0; }
     const room = Math.max(0, BOSS_CAP * e.mhp - e.capD);
@@ -293,6 +294,7 @@ function damageEnemy(e, dmg, crit, kx, ky, melee) {
   if (melee && H.cls === 'reaper') healHero(dmg * 0.15, false);
   if (e.hp <= 0) killEnemy(e);
   else if (e.def.boss) metaOnBossHit(e);
+  else if (e.nem) nemHit(e, dmg, melee);
   if (e.hp <= 0) { /* dead */ } else if (!e.def.elite && !e.def.boss && e.st !== E_ATK) { e.st = E_HURT; e.at = 0; }
   return true;
 }
@@ -306,6 +308,9 @@ function killEnemy(e) {
   if (d.boss) { G.bossDie = 0.0001; aiEmit('boss', { phase: 'kill' }); }
   if (G.rr && G.rr.leech && H.st !== H_DEAD) H.hp = Math.min(H.mhp, H.hp + H.mhp * 0.01);
   metaOnKill(e);
+  troOnKill(e);
+  masterAdd(d.elite || d.boss ? 'elite' : 'kill');
+  if (e.nem) nemKilled(e);
   sfx('kill');
   G.kills++;
   G.score += d.boss ? 1000 : d.elite ? 100 : 10;
@@ -332,8 +337,9 @@ function healHero(a, show) {
 
 function hurtHero(dmg, src, fx_, fy_) {
   if (H.st === H_DEAD || H.iT > 0 || (H.dashT > 0 && H.dashInv !== false) || H.guardT > 0 || G.state !== ST_RUN || tutHold() || G.bonusT > 0) return;
-  dmg = fin(dmg, 0);
+  dmg = fin(dmg, 0) * troTaken();
   const orig = dmg;
+  if (src && src.def) G.lastSrc = { t: src.t, nem: src.nem ? src.nem.id : 0 }; else if (fx_ !== undefined) G.lastSrc = { t: 4, nem: 0 };   // R18: who hit you last (a bolt = a wraith)
   dmg *= mythicDmgTaken() * wardMul() * rrTaken() * gearTaken() * tensionMul(H.hp / H.mhp, G.wave);   // R10-3: multipliers first, then the shield
   if (H.shield > 0) {
     if (H.cls === 'warden') dmg *= 0.6;
@@ -341,7 +347,7 @@ function hurtHero(dmg, src, fx_, fy_) {
     if (ab > 0) numS(H.x, H.y - 28, '-' + Math.round(ab), 'w');
   }
   G.lastHit = src && src.def ? (src.def.boss ? 'boss' : src.def.elite ? 'elite' : src.def.ranged ? 'ranged' : 'swarm') : (fx_ !== undefined ? 'ranged' : G.lastHit);
-  if (dmg > 0) { G.noHitT = 0; aiOnHurt(); G.hitN = (G.hitN | 0) + 1; }
+  if (dmg > 0) { G.noHitT = 0; aiOnHurt(); G.hitN = (G.hitN | 0) + 1; troOnHurt(src); if (src && src.nem && src.nem.tr.indexOf('vp') >= 0 && src.on) src.hp = Math.min(src.mhp, src.hp + src.mhp * 0.06); }
   H.hp -= dmg; H.iT = 0.6; H.flash = 0.08;
   { // 3px recoil away from the source
     const sx = src ? src.x : fx_, sy = src ? src.y : fy_;
@@ -706,6 +712,7 @@ function updateEnemies(dtR) {
       continue;
     }
     alive++;
+    if (e.nem && e.st !== E_SPAWN) nemTick(e, dt);   // R18
     // R9-2: off-screen enemies update every 3rd frame (with 3x dt)
     if (!d0boss(e) && !onScreen(e.x, e.y, 50)) { e.skip = ((e.skip | 0) + 1) % 3; if (e.skip) continue; dt *= 3; } else e.skip = 0;
     if (e.gob && e.st !== E_SPAWN) {
@@ -1043,7 +1050,7 @@ function startEvolve(r) {
   }
   evolveTo(CLASS_BY_SYM[dom]);
 }
-// R10-3: the class the player picked at wave 4 (the cut is the same as before)
+// R10-3: the class the player picked (the cut is the same as before)
 function evolveTo(cls) {
   if (H.evolved || !CLASSES[cls]) return;
   H.evolved = true; H.charges = 3;
@@ -1134,6 +1141,8 @@ function waveEnd() {
   G.score += 250;
   addSouls(5 * w * soulMul());
   absorbAll();
+  troOnWaveEnd();
+  masterAdd('clear');
   hint('absorb');
   sfx('wave');
   if (routeEnd(w)) return;                        // R10-2: the room is cleared: its door opens, no countdown
@@ -1151,6 +1160,7 @@ function nextWave() {
 function endRun(victory) {
   if (G.state === ST_GAMEOVER || G.state === ST_DECIDE) return;
   if (victory) { nextFloor(); return; }
+  nemOnDeath();                                   // R18: the killer becomes (or grows as) a nemesis
   bankRun(false);
   G.state = ST_GAMEOVER; G.goT = 0; G.victory = victory;
   musicSet(true, false);
@@ -1189,7 +1199,7 @@ function update(dt) {
   if (G.state === ST_EVENT) { updateEvent(dt); updateMisc(dt); updateOrbs(dt); return; }
   if (G.state === ST_CLASS) { clsUpdate(rdt); return; }
   askUpdate(rdt); gearTick(rdt);
-  if (G.clsPend && G.state === ST_RUN && !TF.on && !EXPL.cur && !G.travel) { G.clsPend = false; if (clsOpen()) return; }
+  if (G.clsPend && G.state === ST_RUN && !TF.on && !EXPL.cur && (G.travel || G.breakT > 0)) { G.clsPend = false; if (clsOpen()) return; }   // R18: once the room is cleared
   if (G.hitstop > 0) { G.hitstop -= dt; buffUpdate(rdt); return; }
   // RUN (G.ct = combat clock: the 30 s triple promise and boom gaps are measured in fighting time)
   G.ct += dt;

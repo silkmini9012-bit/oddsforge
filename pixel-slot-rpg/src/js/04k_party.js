@@ -9,7 +9,7 @@
       One question at a time, in the message channel's quiet moments; 7 s to answer, then the safer default.
    B) 장비: a 영웅+ spoil also brings a weapon or armour piece. It changes the hero's look (blade glow / cape and
       pauldrons in the grade colour), and a big card shows 전 → 후 numbers. Pillar of light + sound + short slow-mo.
-   C) 전직: on entering wave 4 the battle stops and the player picks one of two classes — one attack, one defence —
+   C) 전직: once 숙련 is full (wave 7+) and a room is cleared, the battle stops and the player picks one of two classes — one attack, one defence —
       with the numbers that change and the situation each one answers. A recommendation follows the run so far.
    ================================================================ */
 
@@ -211,7 +211,7 @@ function drawGear(front) {
   }
 }
 
-/* ---------------- C) the class choice at wave 4 ---------------- */
+/* ---------------- C) the earned class choice ---------------- */
 const ST_CLASS = 10;
 const CLS_INFO = {
   blademaster: { role: '공격형', why: '적이 많을 때 · 넓게 빠르게 쓸어 담는다', tag: '무리 사냥' },
@@ -220,6 +220,16 @@ const CLS_INFO = {
   starseer:    { role: '지원형', why: '빠른 적이 많을 때 · 멀리서 쏘고 느리게 만든다', tag: '원거리 제어' },
 };
 const CLS = { on: false, opts: [], rec: 0, t: 0, picked: '' };
+// R18 pacing: the class is earned, not handed out at wave 4. 숙련 fills from the fight (kills, elites, triples, cleared
+// rooms); when it is full (and from wave MASTER_MINW) the choice opens once the room is cleared — never mid-fight.
+let MASTER_NEED = 150, MASTER_MINW = 7;
+const MASTER_PTS = { kill: 0.6, elite: 10, triple: 5, clear: 3 };
+function masterAdd(k) { if (H.evolved || G.daily) return; G.master = Math.min(MASTER_NEED, (G.master || 0) + MASTER_PTS[k]); masterCheck(); }
+function masterCheck() {
+  if (H.evolved || G.daily || G.clsPend || G.masterFull) return;
+  if ((G.master || 0) >= MASTER_NEED && waveNo() >= MASTER_MINW) { G.clsPend = true; G.masterFull = true; toast('숙련 가득 · 방을 비우면 전직', 'y', 'icon_star', 2.4); }
+}
+function masterPct() { return Math.floor((G.master || 0) / MASTER_NEED * 100); }
 function clsReset() { CLS.on = false; CLS.opts = []; CLS.t = 0; CLS.picked = ''; }
 // one attack class and one defence/support class; which ones follows the symbols fate gave this run
 function clsOffer() {

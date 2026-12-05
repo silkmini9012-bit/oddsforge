@@ -134,7 +134,10 @@ function roomName(r) { return !r ? '' : r.kind === 'camp' ? '야영지' : r.kind
 // R14: the fork door card — the one place the choice is shown. 3 lines: where (side + room), the reward, the risk.
 // Elite: a scouted room says only what is there (나옴! / 없음); before scouting the zone's chance (certain = said plainly)
 function forkElite(r) { const z = ZONES[r.zone]; if (r.scouted && r.elPre !== undefined) return r.elPre ? '정예 나옴!' : '정예 없음'; return z.el >= 1 ? '정예 나옴!' : z.el <= 0 ? '정예 없음' : '정예 ' + Math.round(z.el * 100) + '%'; }
-function forkCard(r, left) { const z = ZONES[r.zone]; return { name: z.n, title: left ? '◀ ' + z.n : z.n + ' ▶', rew: z.rew, risk: forkElite(r) + (z.risk ? ' · ' + z.risk : ''), css: z.css }; }
+function forkCard(r, left) {
+  const z = ZONES[r.zone], nm = r.nem && !(G.nemMet && G.nemMet[r.nem]) ? nemById(r.nem) : null;
+  return { name: z.n, title: left ? '◀ ' + z.n : z.n + ' ▶', rew: z.rew, risk: nm ? '숙적 ' + nm.nm + ' · ' + nm.lv + '단계' : forkElite(r) + (z.risk ? ' · ' + z.risk : ''), css: z.css, nem: !!nm };
+}
 // a spawn point inside the hero's room: off-screen when the room allows it, never closer than 70
 function routePoint(q) {
   const r = RT.rooms[RT.cur >= 0 ? RT.cur : RT.node] || RT.rooms[RT.node];
@@ -190,13 +193,15 @@ function enterRoom(r) {
   const w = G.wave + 1;
   startWave(w);
   let el = false;
-  if (r.kind === 'zone') {
+  const nemOn = r.kind === 'zone' && r.nem && !(G.nemMet && G.nemMet[r.nem]) && !!nemById(r.nem);
+  if (r.kind === 'zone' && !nemOn) {
     const z = ZONES[r.zone];
     if (r.elPre !== undefined ? r.elPre : z.el > 0 && Math.random() < z.el) { const q = G.queue[G.qLen++]; q.t = Math.random() < 0.5 ? T_ELITE_A : T_ELITE_B; routePoint(q); q.vr = 0; el = true; }
   }
   r.elRoll = el;
-  banner(waveNo() + ' 웨이브 · ' + roomName(r), w === WAVE_COUNT ? 'r' : 'y', w === WAVE_COUNT ? '폭군이 깨어난다 · 이 방에서는 회복 절반' : '적 ' + G.waveN + '마리' + (r.kind === 'zone' ? ' · 정예 ' + (el ? '출현!' : '없음') : ''), 'w', 1.5, undefined, 3);
+  banner(waveNo() + ' 웨이브 · ' + roomName(r), w === WAVE_COUNT ? 'r' : 'y', w === WAVE_COUNT ? '폭군이 깨어난다 · 이 방에서는 회복 절반' : '적 ' + G.waveN + '마리' + (r.kind === 'zone' ? (nemOn ? ' · 숙적!' : ' · 정예 ' + (el ? '출현!' : '없음')) : ''), 'w', 1.5, undefined, 3);
   if (w === WAVE_COUNT) healHero(H.mhp * BOSS_REST_HEAL, true);
+  if (nemOn) nemEnter(r);                         // R18: the nemesis steps out (in place of the room's elite)
 }
 function routeTravel() {
   const r = RT.cur >= 0 ? RT.rooms[RT.cur] : null;
@@ -248,6 +253,7 @@ function worldReset() {
   routeBuild();
   buildWorldFloor();
   objPlace();
+  nemPlace();                                     // R18: nemeses of this floor wait in zone rooms
   G.bonusT = 0; G.bonusRet = null; G.rr = {}; G.travel = false; G.curseW = 0; WD.near = null; WD.nearKey = ''; WD.amb = null; WD.roll = -1; WD.torchRes = '';
   WD.torch.t = 0; WD.torch.cd = 0; WD.torch.lit = 0;
   camSnap();

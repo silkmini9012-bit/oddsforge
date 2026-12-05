@@ -91,6 +91,7 @@ function drawEnemy(e) {
     if (((e.at * 20) | 0) & 1) ringP(e.x, e.y - 2, d.r + 4 - e.at * 4, C.R3, 2, 0, true);
     return;
   }
+  if (e.nem && e.st !== E_DIE) { ringP(e.x, e.y - 1, d.r + 6 + Math.sin(G.time * 6) * 1.5, C.R2, 1, G.time * 40, true); ringP(e.x, e.y - 1, d.r + 3, C.D3, 1, -G.time * 30, true); }   // R18: a nemesis wears a red double ring
   let meta = m.run, t = e.at;
   if (e.st === E_ATK) meta = m.attack;
   else if (e.st === E_HURT) meta = m.hurt;
