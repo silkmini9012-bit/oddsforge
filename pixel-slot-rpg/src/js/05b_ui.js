@@ -57,7 +57,7 @@ function tabGo() {
     h += '<div class="claim panel"><div class="ic">' + ICO.ore(4) + '</div><div class="t"><b>광석 ' + o.ore + ' 제련 완료</b>' + (hr ? hr + '시간' + (mn ? ' ' + mn + '분' : '') : mn + '분') + ' 동안 화로가 일했습니다</div><button class="btn gold" data-a="claim">받기</button></div>';
   }
   h += nextCard();
-  h += '<div class="goWrap"><button class="btn gold go" data-a="go">출정하기</button><div class="cap">야영지에서 폭군의 방까지 · 12웨이브 · 매번 다른 길</div></div>';
+  h += '<div class="goWrap"><button class="btn gold go" data-a="go">출정하기</button><div class="cap">끝없는 심연 · 12웨이브마다 폭군 · 매번 다른 길</div></div>';
   return h;
 }
 // R7: the next thing to unlock, always visible on the sortie tab
@@ -216,7 +216,7 @@ function renderPause() {
   let h;
   if (UI.pauseView === 1) {
     // R10: guide = controls + glossary of everything the player has met so far (unseen entries stay hidden)
-    h = '<div class="pmenu panel"><div class="h1">가이드 · 용어집</div><div class="guide"><div class="cap">게임 목표</div><div>몰려오는 적을 쓰러뜨리며 12웨이브를 버티고, 마지막 폭군을 잡으면 승리입니다. 영웅은 가까운 적을 저절로 약하게 공격하고, 진짜 힘은 아래 슬롯에서 나옵니다.</div><div class="cap">조작</div>';
+    h = '<div class="pmenu panel"><div class="h1">가이드 · 용어집</div><div class="guide"><div class="cap">게임 목표</div><div>끝없이 몰려오는 적을 쓰러뜨리며 얼마나 깊이 내려가는지 겨룹니다. 12웨이브마다 폭군이 나오고, 잡으면 다음 층으로 내려갑니다. 영웅은 가까운 적을 저절로 약하게 공격하고, 진짜 힘은 아래 슬롯에서 나옵니다.</div><div class="cap">조작</div>';
     for (let i = 0; i < TUT_STEPS.length; i++) h += '<div><b>' + (i + 1) + '</b>' + TUT_STEPS[i].replace(/<[^>]+>/g, '') + '</div>';
     h += '<div class="cap">용어집</div>';
     let hid = 0;
@@ -231,14 +231,14 @@ function renderPause() {
 function renderResult() {
   const S = G.summary || { kept: 0, newRec: false, adv: null };
   const win = G.victory;
-  let h = '<div class="res panel"><div class="tt ' + (win ? 'c-y' : 'c-r') + '">' + (win ? '돌파 성공' : '쓰러졌다') + '</div>';
-  h += '<div class="ln"><span>도달</span><b class="num">' + G.wave + ' 웨이브 · 심연 ' + (G.depth || 1) + '층</b></div>';
+  let h = '<div class="res panel"><div class="tt ' + (win ? 'c-y' : 'c-r') + '">' + (win ? '귀환' : '쓰러졌다') + '</div>';
+  h += '<div class="ln"><span>도달</span><b class="num">' + waveNo() + ' 웨이브 · 심연 ' + (G.depth || 1) + '층</b></div>';
   h += '<div class="ln"><span>남긴 영혼</span><b class="num c-p">+' + fmt(S.kept) + (S.ore ? ' · 광석 +' + S.ore : '') + '</b></div>';
   h += '<div class="ln"><span>기록</span><b class="num ' + (S.newRec ? 'c-g' : '') + '">' + (S.newRec ? '최고 기록 갱신!' : '최고 ' + (MS.stats.bestWave | 0) + '웨이브') + '</b></div>';
   if (S.daily) h += '<div class="ln"><span>일일 도전 보상</span><b class="num c-y">영혼 +' + fmt(S.daily) + '</b></div>';
   h += progBlock();
   if (S.adv) h += '<div class="miss"><div class="cap">부족했던 것</div>' + S.adv.text.replace(' — ', ' — <br>') + '</div>';
-  else h += '<div class="miss" style="background:rgba(111,242,176,.08);border-color:rgba(111,242,176,.4)"><div class="cap" style="color:var(--mi)">다음 목표</div>강화 탭에서 운명검을 올리고 심연 2층에 도전하세요.</div>';
+  else h += '<div class="miss" style="background:rgba(111,242,176,.08);border-color:rgba(111,242,176,.4)"><div class="cap" style="color:var(--mi)">다음 목표</div>강화 탭에서 운명검을 올리고 더 깊이 내려가 보세요.</div>';
   h += '<div class="btns"><button class="btn gold" data-a="toforge">주조장으로</button><button class="btn line" data-a="again">다시 출정</button></div></div>';
   $('result').innerHTML = h;
   // progress bars grow from the old value to the new one
@@ -316,7 +316,7 @@ function syncHud() {
   setTxt($('hpt'), 'hpt', hp + '/' + H.mhp);
   const low = H.hp < H.mhp * 0.25;
   if (h.low !== low) { h.low = low; $('hpb').classList.toggle('low', low); }
-  setTxt($('wv'), 'wv', (G.depth > 1 ? '심연 ' + G.depth + '층 · ' : '') + G.wave + ' / ' + WAVE_COUNT + ' 웨이브' + (G.travel ? ' · 다음 방으로' : G.breakT > 0 ? ' · 숨 고르기' : TUT.on ? '' : ' · 남은 적 ' + (G.waveLeft | 0)));
+  setTxt($('wv'), 'wv', waveNo() + ' 웨이브' + (G.depth > 1 ? ' · 심연 ' + G.depth + '층' : '') + (G.travel ? ' · 다음 방으로' : G.breakT > 0 ? ' · 숨 고르기' : TUT.on ? '' : ' · 남은 적 ' + (G.waveLeft | 0)));
   if (h.souls !== (G.souls | 0)) { h.souls = G.souls | 0; $('hsl').innerHTML = ICO.soul() + fmt(h.souls); }
   // R11: the ore you can spend right now (bank + this run), always on the battle HUD; pops when it changes
   const ore = oreHave();

@@ -195,7 +195,7 @@ function enterRoom(r) {
     if (r.elPre !== undefined ? r.elPre : z.el > 0 && Math.random() < z.el) { const q = G.queue[G.qLen++]; q.t = Math.random() < 0.5 ? T_ELITE_A : T_ELITE_B; routePoint(q); q.vr = 0; el = true; }
   }
   r.elRoll = el;
-  banner(w + ' 웨이브 · ' + roomName(r), w === WAVE_COUNT ? 'r' : 'y', w === WAVE_COUNT ? '폭군이 깨어난다 · 이 방에서는 회복 절반' : '적 ' + G.waveN + '마리' + (r.kind === 'zone' ? ' · 정예 ' + (el ? '출현!' : '없음') : ''), 'w', 1.5, undefined, 3);
+  banner(waveNo() + ' 웨이브 · ' + roomName(r), w === WAVE_COUNT ? 'r' : 'y', w === WAVE_COUNT ? '폭군이 깨어난다 · 이 방에서는 회복 절반' : '적 ' + G.waveN + '마리' + (r.kind === 'zone' ? ' · 정예 ' + (el ? '출현!' : '없음') : ''), 'w', 1.5, undefined, 3);
   if (w === WAVE_COUNT) healHero(H.mhp * BOSS_REST_HEAL, true);
 }
 function routeTravel() {
@@ -334,7 +334,7 @@ function worldUpdate(dt) {
     if (f && f.kind === 'fork' && RT.pick < 0 && RT.cur === f.id) {
       // R14: no prompt at a fork — the door cards are the choice (one place only)
     } else if (f && RT.cur === f.id) {
-      WD.near = { key: 'path' + f.id, s: f.tier === 6 ? '폭군의 문이 열렸습니다 · 들어가면 마지막 웨이브' : '길이 열렸습니다 · 화살표를 따라 다음 방에 들어가면 다음 웨이브' };
+      WD.near = { key: 'path' + f.id, s: f.tier === 6 ? '폭군의 문이 열렸습니다 · 잡으면 다음 층으로' : '길이 열렸습니다 · 화살표를 따라 다음 방에 들어가면 다음 웨이브' };
     }
   }
 }

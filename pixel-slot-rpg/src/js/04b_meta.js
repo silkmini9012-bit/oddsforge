@@ -42,6 +42,11 @@ const FEAT_BASE = 0.25, FEAT_STEP = 0.06;
 const SYM_EFFECT = ['트리플: 칼날 폭풍 8방향', '트리플: 방어막과 충격파', '트리플: 흡수 폭발 · 체력 회복', '트리플: 전직 또는 운명 질주', '트리플: 영혼 대량 획득', '트리플: 작은 회복'];
 
 const DEPTH_HP = [1, 1, 2.2, 4.0, 7.0], DEPTH_DMG = [1, 1, 1.4, 1.8, 2.3];
+// R17 endless: past floor 4 the floors keep getting harder (no cap)
+function depthHp(d) { d = d || 1; return d <= 4 ? DEPTH_HP[d] : DEPTH_HP[4] * Math.pow(1.5, d - 4); }
+function depthDmg(d) { d = d || 1; return d <= 4 ? DEPTH_DMG[d] : DEPTH_DMG[4] * Math.pow(1.2, d - 4); }
+// the wave number the player sees: it never resets (floor 2 starts at wave 13)
+function waveNo() { return (G.wave | 0) + ((G.depth || 1) - 1) * WAVE_COUNT; }
 const DEPTH_MOD = ['', '', '가속된 적', '폭발하는 적', '심연의 적'];
 function depthIdx(d) { return Math.min(4, d); }
 
@@ -53,7 +58,7 @@ const VAR_DESC = ['', '체력 3배 · 희귀 코어를 떨군다', '맥동하며
 const CODEX = [];
 for (let t = 0; t < 5; t++) for (let v = 0; v < 3; v++) CODEX.push({ k: 'foe_' + t + '_' + v, g: 0, t: t, v: v, n: (v ? VAR_NAMES[v] + ' ' : '') + FOE_NAMES[t], d: [FOE_DESC[t], v ? VAR_DESC[v] : '처치하면 영혼 1'] });
 CODEX.push({ k: 'elite_5', g: 0, t: 5, v: 0, n: '붉은 정예', d: ['불꽃·번개·공허 오라', '처치하면 오라를 떨군다'] }, { k: 'elite_6', g: 0, t: 6, v: 0, n: '푸른 정예', d: ['얼음·독·해골 오라', '처치하면 오라를 떨군다'] });
-CODEX.push({ k: 'boss', g: 0, t: 7, v: 0, n: '심연의 폭군', d: ['12웨이브의 지배자', '오래 끌면 격노한다'] }, { k: 'boss_deep', g: 0, t: 7, v: 0, n: '깊은 폭군', deep: 1, d: ['심연 2층 이하의 폭군', '쓰러뜨리면 히든 해금'] });
+CODEX.push({ k: 'boss', g: 0, t: 7, v: 0, n: '심연의 폭군', d: ['12웨이브마다 나타난다', '오래 끌면 격노한다'] }, { k: 'boss_deep', g: 0, t: 7, v: 0, n: '깊은 폭군', deep: 1, d: ['심연 2층 이하의 폭군', '쓰러뜨리면 히든 해금'] });
 for (let i = 0; i < 6; i++) CODEX.push({ k: 'aura_' + i, g: 1, i: i, n: AB[i].name, d: AB_DESC[i] });
 for (let i = 0; i < 8; i++) CODEX.push({ k: 'core_' + i, g: 2, i: i, n: CORES[i].name, d: CORES[i].l });
 for (let i = 0; i < 5; i++) CODEX.push({ k: 'cls_' + CLASS_IDS[i], g: 3, c: CLASS_IDS[i], n: CLASSES[CLASS_IDS[i]].title, d: i ? CLASS_LINES[CLASS_IDS[i]].slice(0, 2) : ['모든 여정의 시작', '트리플 3번이면 전직'] });
@@ -269,7 +274,7 @@ function needTier(w) { return G.depth >= 2 ? 4 : w >= 10 ? 4 : w >= 7 ? 3 : w >=
 function deathAdvice() {
   const w = G.wave, nt = needTier(w), t = bladeT();
   const who = G.lastHit === 'boss' ? '폭군' : G.lastHit === 'elite' ? '정예' : G.lastHit === 'ranged' ? '망령의 불덩이' : '몰려드는 적';
-  const head = w + '웨이브 ' + who;
+  const head = waveNo() + '웨이브 ' + who;
   let need, tab = 1;
   if (t < nt && t < 5) need = '운명검 ' + (t + 1) + '단계나 방패 트리플이';
   else if (G.lastHit === 'elite' || G.lastHit === 'boss') {
@@ -391,6 +396,26 @@ function doExtract() {
   const cur = { wave: G.wave, kills: G.kills, gold: G.gold, score: G.score, cls: H.cls, win: true };
   if (!G.best || cur.score > G.best.score) { G.best = cur; G.newBest = true; lsSet('fatefoundry.best', cur); }
   sfx('jackpot');
+  return true;
+}
+// R17 endless: the tyrant falls -> straight down to a new floor (a new map), the waves keep counting. The run ends only when the hero falls.
+function nextFloor() {
+  if (G.state !== ST_RUN) return false;
+  G.depth++;
+  MS.stats.deepest = Math.max(MS.stats.deepest, G.depth); MS.stats.clears++;
+  if (H.cls === 'reaper') unlockHidden('voidr');
+  clearPool(ENEMIES); clearPool(PROJ); clearPool(ORBS); clearPool(HAZ); G.bossRef = null; G.victoryT = 0; G.bossDie = 0; G.clearHp = -1;
+  const rr = G.rr; worldReset(); G.rr = rr;     // a new map; the smith's run relics stay
+  const cage = OBJ.find(function (o) { return o.k === 'cage'; });
+  if (cage && (COMP.on || KEEP.st !== 'alone')) OBJ.splice(OBJ.indexOf(cage), 1); else KEEP.cage = cage || null;
+  msgReset(); G.banner.t = 99; G.toast.t = 99; G.noHitT = 0; G.lowT = 0;   // the old floor's messages and timers do not follow you down
+  H.x = arenaCX(); H.y = arenaCY() + 20; camSnap();
+  if (COMP.on) { COMP.x = H.x - 14; COMP.y = H.y + 4; }
+  healHero(H.mhp * 0.5, true);
+  startWave(1); G.spawnT = 2;
+  banner('심연 ' + G.depth + '층', 'r', waveNo() + ' 웨이브 · ' + (DEPTH_MOD[depthIdx(G.depth)] || '더 강한 적'), 'w', 1.8, 'icon_kills');
+  sfx('boss'); shake(0.5);
+  saveMeta();
   return true;
 }
 function doDescend() {

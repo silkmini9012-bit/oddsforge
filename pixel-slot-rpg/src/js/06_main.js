@@ -231,7 +231,7 @@ window.__ff = {
   },
   fps: function () { return fpsEMA; },
   meta: function () { return MS; }, setMeta: function (m) { MS = migrateMeta(m); saveMeta(); }, reloadMeta: function () { MS = loadMeta(); },
-  update: function (dt) { if (G.state === ST_CLASS && CLS.testAuto) clsPick(CLS.rec, true); update(dt); }, STEP: STEP_MS / 1000, enterForge: enterForge, doExtract: doExtract, doDescend: doDescend, openDecide: openDecide, codexPct: codexPct, oddsTable: oddsTable, claimOffline: claimOffline,
+  update: function (dt) { if (G.state === ST_CLASS && CLS.testAuto) clsPick(CLS.rec, true); update(dt); }, STEP: STEP_MS / 1000, enterForge: enterForge, doExtract: doExtract, doDescend: doDescend, openDecide: openDecide, nextFloor: nextFloor, waveNo: waveNo, depthHp: depthHp, depthDmg: depthDmg, codexPct: codexPct, oddsTable: oddsTable, claimOffline: claimOffline,
   fuse: fuse, power: powerValue, metaPower: metaPower, tripleChance: tripleChance,
   forge: { buy: buyUpgrade, best: buyBest, all: buyAll, options: function () { return upOptions().map(function (o) { return { id: o.id, lv: o.lv, max: o.max, cost: o.cost, cur: o.cur }; }); }, reelSwap: reelSwap, reelUp: reelUp },
   ui: UI, tab: function (i) { UI.tab = i; UI.sheet = -1; UI.cx = -1; uiDirty(); }, sheet: function (k) { UI.sheet = k; uiDirty(); },

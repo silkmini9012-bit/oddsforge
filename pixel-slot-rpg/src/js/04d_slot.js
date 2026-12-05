@@ -53,7 +53,7 @@ function rollSpin(r, force, sym) {
 }
 
 /* ---------------- numbers ---------------- */
-function unitU() { return unitHp(G.wave) * DEPTH_HP[depthIdx(G.depth || 1)]; }
+function unitU() { return unitHp(G.wave) * depthHp(G.depth); }
 function slotMul(sym) {
   let m = SPIN_POW * wakeMul() * rrSlot() * SLOT_BLADE[bladeT()] * metaDmgMult() * (1 + 0.08 * H.cores[CO_ATK]) * (G.altarT > 0 ? 2 : 1) * aiDmgMul();   // R13: the fountain's attack buff, once
   if (sym !== undefined && CLASS_SYM[H.cls] === sym) m *= 1.3;

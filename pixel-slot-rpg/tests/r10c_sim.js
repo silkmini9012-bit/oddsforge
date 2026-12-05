@@ -19,7 +19,7 @@ const BOT = function ([mode, keeper, dash, fount]) {
   for (let i = 0; i < 60 * 900; i++) {
     if (F.EXPL.cur) F.explClose();
     if (G.state === 9 && G.ev) F.eventChoose(0, true);
-    if (G.state !== 1 && G.state !== 10 && G.state !== 9 && G.state !== 4) break;
+    if (G.state !== 1 && G.state !== 10 && G.state !== 9 && G.state !== 4 || G.depth >= 2) break;
     if (F.ASK.cur) { const k = F.ASK.cur.kind; asked++; F.askAnswer(k === 'hold' ? 0 : H.hp / H.mhp < 0.4 ? 0 : 1); }
     if (i % 6 === 0 && G.state === 1) {
       let mx = 0, my = 0;
@@ -50,7 +50,7 @@ const BOT = function ([mode, keeper, dash, fount]) {
     if (G.victoryT > 0 && bossT < 0) bossT = Math.round(G.time - bossT0);
     if ((G.victory || G.victoryT > 0) && hpWin < 0) hpWin = Math.round(H.hp / H.mhp * 100);
   }
-  const win = G.state === 7 || G.state === 8 || G.victory;
+  const win = G.depth >= 2 || G.victoryT > 0;   // R17 endless: the first tyrant down = a clear
   return { atkUp: runF ? +(atkF / runF * 100).toFixed(2) : 0, founts: F.OBJ.filter(o => o.k === 'fountain' && o.used).length, wave: G.wave, win: !!win, dead: G.state === 3 && !win, hp: win ? hpWin : 0, boss: hpAt[12] === undefined ? -1 : hpAt[12], min: Math.round(minHp * 100), t: Math.round(G.time), cls: H.cls, gear: G.gear ? G.gear.w + '/' + G.gear.a : '', asked, bossT, bossLeft: bossMax ? Math.round(bossHp / bossMax * 100) : -1, bossTri: G.stats.triples - bossTri, pw, hpBlow, bHurt: Math.round(bHurt), bHeal: Math.round(bHeal), mhp: Math.round(H.mhp), hpAt: hpAt.join(','), keepW: F.KEEP.st === 'joined' ? F.KEEP.joinW : -1, how: F.KEEP.how, share: (function () { const D = F.dmg(); const t = D[0] + D[1] + D[2] + D[3]; return t ? +(D[3] / t * 100).toFixed(1) : 0; })(), shareNB: G.shareNB >= 0 ? G.shareNB : null, icpt: F.FT.icpt, intr: F.FT.intr, zones: F.FT.zones, hits: G.hitN | 0, dashes };
 };
 (async () => {

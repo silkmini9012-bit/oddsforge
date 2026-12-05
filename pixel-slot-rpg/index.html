@@ -1294,7 +1294,7 @@ function edgePoint(q) { routePoint(q); }
 function startWave(w) {
   w = w | 0;
   const W = WAVES[w - 1];
-  if (!W) { if (w > WAVE_COUNT) { G.wave = WAVE_COUNT; endRun(true); } return; }
+  if (!W) { if (w > WAVE_COUNT) { G.wave = WAVE_COUNT; nextFloor(); } return; }
   G.wave = clamp(w, 1, WAVE_COUNT);
   G.waveT = 0; G.pieceGiven = false; G.combatEv = false; G.waveSp = 0; G.waveN = WAVE_N[G.wave - 1]; G.breakT = 0; G.waveLeft = G.waveN; G.travel = false;
   if (G.wave === 2) explain('wave');
@@ -1321,14 +1321,13 @@ function spawnEnemy(t, x, y, vr) {
   const d = ET[t], w = G.wave;
   e.id = G.eid++; e.t = t; e.def = d; e.vr = vr; e.m = EM[t][vr];
   e.x = x; e.y = y; e.kx = 0; e.ky = 0;
-  const di = depthIdx(G.depth || 1);
-  let hp = (d.boss ? d.hp * bossPowerScale() : d.hp * waveHpM(w)) * DEPTH_HP[di];
+  let hp = (d.boss ? d.hp * bossPowerScale() : d.hp * waveHpM(w)) * depthHp(G.depth);
   if (vr === 1) hp *= 3;
   if (G.riskT > 0 && !d.boss) hp *= 1.3;
   if (G.daily && G.daily.id === 0) hp *= 1.5;
   e.hp = e.mhp = Math.round(hp);
-  e.dmg = (d.boss ? Math.max(d.dmg, BOSS_FR * H.mhp) : d.dmg * waveDmgM(w)) * DEPTH_DMG[di];   // R10-3: the tyrant's blow is a share of the hero's max HP (an HP stack does not trivialise it)
-  e.spd = d.spd * waveSpdM(w) * (vr === 2 ? 0.85 : 1) * (di >= 2 ? 1.15 : 1);
+  e.dmg = (d.boss ? Math.max(d.dmg, BOSS_FR * H.mhp) : d.dmg * waveDmgM(w)) * depthDmg(G.depth);   // R10-3: the tyrant's blow is a share of the hero's max HP (an HP stack does not trivialise it)
+  e.spd = d.spd * waveSpdM(w) * (vr === 2 ? 0.85 : 1) * ((G.depth || 1) >= 2 ? 1.15 : 1);
   if (G.daily && G.daily.id === 1) e.dmg *= 1.3;
   if (G.daily && G.daily.id === 2) e.spd *= 1.25;
   e.prac = false; e.fateA = false; e.lastS = 0; e.tauntT = 0; e.bt = 0; e.enr = 0; e.dmg0 = e.dmg; e.stunT = 0; e.gob = false; e.gobT = 0;
@@ -1344,7 +1343,7 @@ function spawnEnemy(t, x, y, vr) {
     if (!G.gobSpawn) explain(vr === 1 ? 'goldv' : 'voidv');   // the goblin explains itself, not as a golden variant
     sfx('variant');
   }
-  if (d.boss) { explain('boss'); G.bossRef = e; banner(G.depth > 1 ? '깊은 폭군' : '심연의 폭군', 'r', G.depth > 1 ? '심연 ' + G.depth + '층' : '마지막 웨이브', 'w', 2, undefined, 3); sfx('boss'); shake(0.5); aiEmit('boss', { phase: 'spawn' }); }
+  if (d.boss) { explain('boss'); G.bossRef = e; banner(G.depth > 1 ? '깊은 폭군' : '심연의 폭군', 'r', '심연 ' + G.depth + '층 · ' + waveNo() + ' 웨이브', 'w', 2, undefined, 3); sfx('boss'); shake(0.5); aiEmit('boss', { phase: 'spawn' }); }
   else if (d.elite) { if (!explain('elite')) toast('정예 출현 · 쓰러뜨리면 ' + AB[e.ab].name + ' 오라', 'o', undefined, 2); }
   return e;
 }
@@ -1404,7 +1403,7 @@ function killEnemy(e) {
   if (e.vr === 1 && !e.gob) orb(2, e.x, e.y - 2, 0, 0);
   if (e.vr === 2) orb(3, e.x, e.y - 2, 0, 0);
   if (d.elite) { const o = orb(4, e.x, e.y - 4, 0, e.ab); if (o) { o.vx *= 0.3; o.vy *= 0.3; } }
-  if (d.boss) { G.victoryT = 2.6; banner('폭군 격파', 'y', '귀환 또는 돌파', 'w', 2.4, undefined, 3); }
+  if (d.boss) { G.victoryT = 2.6; banner('폭군 격파', 'y', '심연 ' + (G.depth + 1) + '층으로 내려갑니다', 'w', 2.4, undefined, 3); }
   slotOnKill(e);
   if (H.cores[CO_VAMP] && G.vampPool > 0) { const hh = Math.min(G.vampPool, 2 * H.cores[CO_VAMP]); G.vampPool -= hh; healHero(hh, false); }
 }
@@ -1448,7 +1447,7 @@ function hurtHero(dmg, src, fx_, fy_) {
   if (H.hp <= 0 && tryFateIntervention()) return;
   if (H.hp <= 0) {
     H.hp = 0; H.st = H_DEAD; H.at = 0; G.deadT = 0;
-    banner('쓰러졌다', 'r', G.wave + ' 웨이브', 'w', 2, undefined, 4);
+    banner('쓰러졌다', 'r', waveNo() + ' 웨이브', 'w', 2, undefined, 4);
     shake(0.8);
   }
 }
@@ -2225,26 +2224,26 @@ function waveEnd() {
   sfx('wave');
   if (routeEnd(w)) return;                        // R10-2: the room is cleared: its door opens, no countdown
   G.breakT = WAVE_BREAK;
-  banner(w + ' 웨이브 클리어', 'g', w + 1 === WAVE_COUNT ? '다음은 폭군입니다 · 숨을 고르세요' : '3초 뒤 ' + (w + 1) + ' 웨이브', 'w', 1.6, 'icon_star', 3);
+  banner(waveNo() + ' 웨이브 클리어', 'g', w + 1 === WAVE_COUNT ? '다음은 폭군입니다 · 숨을 고르세요' : '3초 뒤 ' + (waveNo() + 1) + ' 웨이브', 'w', 1.6, 'icon_star', 3);
 }
 function nextWave() {
   const w = G.wave;
   startWave(w + 1);
-  banner(G.wave + ' 웨이브', G.wave === WAVE_COUNT ? 'r' : 'y', G.wave === WAVE_COUNT ? '폭군이 깨어난다 · 이 방에서는 회복 절반' : '적 ' + G.waveN + '마리', 'w', 1.2, undefined, 3);
+  banner(waveNo() + ' 웨이브', G.wave === WAVE_COUNT ? 'r' : 'y', G.wave === WAVE_COUNT ? '폭군이 깨어난다 · 이 방에서는 회복 절반' : '적 ' + G.waveN + '마리', 'w', 1.2, undefined, 3);
   if (G.wave === WAVE_COUNT) { healHero(H.mhp * BOSS_REST_HEAL, true); }   // R10-2: forks / altars live on the map now (no stop events)
 }
 
 /* ---------------- top-level step ---------------- */
 function endRun(victory) {
   if (G.state === ST_GAMEOVER || G.state === ST_DECIDE) return;
-  if (victory) { openDecide(); return; }
+  if (victory) { nextFloor(); return; }
   bankRun(false);
   G.state = ST_GAMEOVER; G.goT = 0; G.victory = victory;
   musicSet(true, false);
   const b = G.best;
   if (G.state === ST_GAMEOVER && G.goT > 0) return;
   G.wave = clamp(G.wave, 1, WAVE_COUNT);
-  const cur = { wave: G.wave, kills: G.kills, gold: G.gold, score: G.score, cls: H.cls, win: victory };
+  const cur = { wave: waveNo(), kills: G.kills, gold: G.gold, score: G.score, cls: H.cls, win: victory };
   if (!b || cur.score > b.score) { G.best = cur; G.newBest = true; lsSet('fatefoundry.best', cur); }
 }
 
@@ -2302,7 +2301,7 @@ function update(dt) {
   updateMythic(dt);
   if (G.triT > 0) G.triT -= dt;
   if (H.st === H_DEAD) { G.deadT += dt; if (G.deadT > 1.8) endRun(false); }
-  if (G.victoryT > 0) { G.victoryT -= dt; if (G.victoryT <= 0) openDecide(); }
+  if (G.victoryT > 0) { G.victoryT -= dt; if (G.victoryT <= 0) nextFloor(); }   // R17 endless: no stop, straight to the next floor
   buffUpdate(rdt);                          // R12: after everything this frame switched on or off, so a chip never lags a frame
 }
 function updateSlotTitleFx(dt) { /* reserved for title idle animation timing */ }
@@ -2351,6 +2350,11 @@ const FEAT_BASE = 0.25, FEAT_STEP = 0.06;
 const SYM_EFFECT = ['트리플: 칼날 폭풍 8방향', '트리플: 방어막과 충격파', '트리플: 흡수 폭발 · 체력 회복', '트리플: 전직 또는 운명 질주', '트리플: 영혼 대량 획득', '트리플: 작은 회복'];
 
 const DEPTH_HP = [1, 1, 2.2, 4.0, 7.0], DEPTH_DMG = [1, 1, 1.4, 1.8, 2.3];
+// R17 endless: past floor 4 the floors keep getting harder (no cap)
+function depthHp(d) { d = d || 1; return d <= 4 ? DEPTH_HP[d] : DEPTH_HP[4] * Math.pow(1.5, d - 4); }
+function depthDmg(d) { d = d || 1; return d <= 4 ? DEPTH_DMG[d] : DEPTH_DMG[4] * Math.pow(1.2, d - 4); }
+// the wave number the player sees: it never resets (floor 2 starts at wave 13)
+function waveNo() { return (G.wave | 0) + ((G.depth || 1) - 1) * WAVE_COUNT; }
 const DEPTH_MOD = ['', '', '가속된 적', '폭발하는 적', '심연의 적'];
 function depthIdx(d) { return Math.min(4, d); }
 
@@ -2362,7 +2366,7 @@ const VAR_DESC = ['', '체력 3배 · 희귀 코어를 떨군다', '맥동하며
 const CODEX = [];
 for (let t = 0; t < 5; t++) for (let v = 0; v < 3; v++) CODEX.push({ k: 'foe_' + t + '_' + v, g: 0, t: t, v: v, n: (v ? VAR_NAMES[v] + ' ' : '') + FOE_NAMES[t], d: [FOE_DESC[t], v ? VAR_DESC[v] : '처치하면 영혼 1'] });
 CODEX.push({ k: 'elite_5', g: 0, t: 5, v: 0, n: '붉은 정예', d: ['불꽃·번개·공허 오라', '처치하면 오라를 떨군다'] }, { k: 'elite_6', g: 0, t: 6, v: 0, n: '푸른 정예', d: ['얼음·독·해골 오라', '처치하면 오라를 떨군다'] });
-CODEX.push({ k: 'boss', g: 0, t: 7, v: 0, n: '심연의 폭군', d: ['12웨이브의 지배자', '오래 끌면 격노한다'] }, { k: 'boss_deep', g: 0, t: 7, v: 0, n: '깊은 폭군', deep: 1, d: ['심연 2층 이하의 폭군', '쓰러뜨리면 히든 해금'] });
+CODEX.push({ k: 'boss', g: 0, t: 7, v: 0, n: '심연의 폭군', d: ['12웨이브마다 나타난다', '오래 끌면 격노한다'] }, { k: 'boss_deep', g: 0, t: 7, v: 0, n: '깊은 폭군', deep: 1, d: ['심연 2층 이하의 폭군', '쓰러뜨리면 히든 해금'] });
 for (let i = 0; i < 6; i++) CODEX.push({ k: 'aura_' + i, g: 1, i: i, n: AB[i].name, d: AB_DESC[i] });
 for (let i = 0; i < 8; i++) CODEX.push({ k: 'core_' + i, g: 2, i: i, n: CORES[i].name, d: CORES[i].l });
 for (let i = 0; i < 5; i++) CODEX.push({ k: 'cls_' + CLASS_IDS[i], g: 3, c: CLASS_IDS[i], n: CLASSES[CLASS_IDS[i]].title, d: i ? CLASS_LINES[CLASS_IDS[i]].slice(0, 2) : ['모든 여정의 시작', '트리플 3번이면 전직'] });
@@ -2578,7 +2582,7 @@ function needTier(w) { return G.depth >= 2 ? 4 : w >= 10 ? 4 : w >= 7 ? 3 : w >=
 function deathAdvice() {
   const w = G.wave, nt = needTier(w), t = bladeT();
   const who = G.lastHit === 'boss' ? '폭군' : G.lastHit === 'elite' ? '정예' : G.lastHit === 'ranged' ? '망령의 불덩이' : '몰려드는 적';
-  const head = w + '웨이브 ' + who;
+  const head = waveNo() + '웨이브 ' + who;
   let need, tab = 1;
   if (t < nt && t < 5) need = '운명검 ' + (t + 1) + '단계나 방패 트리플이';
   else if (G.lastHit === 'elite' || G.lastHit === 'boss') {
@@ -2700,6 +2704,26 @@ function doExtract() {
   const cur = { wave: G.wave, kills: G.kills, gold: G.gold, score: G.score, cls: H.cls, win: true };
   if (!G.best || cur.score > G.best.score) { G.best = cur; G.newBest = true; lsSet('fatefoundry.best', cur); }
   sfx('jackpot');
+  return true;
+}
+// R17 endless: the tyrant falls -> straight down to a new floor (a new map), the waves keep counting. The run ends only when the hero falls.
+function nextFloor() {
+  if (G.state !== ST_RUN) return false;
+  G.depth++;
+  MS.stats.deepest = Math.max(MS.stats.deepest, G.depth); MS.stats.clears++;
+  if (H.cls === 'reaper') unlockHidden('voidr');
+  clearPool(ENEMIES); clearPool(PROJ); clearPool(ORBS); clearPool(HAZ); G.bossRef = null; G.victoryT = 0; G.bossDie = 0; G.clearHp = -1;
+  const rr = G.rr; worldReset(); G.rr = rr;     // a new map; the smith's run relics stay
+  const cage = OBJ.find(function (o) { return o.k === 'cage'; });
+  if (cage && (COMP.on || KEEP.st !== 'alone')) OBJ.splice(OBJ.indexOf(cage), 1); else KEEP.cage = cage || null;
+  msgReset(); G.banner.t = 99; G.toast.t = 99; G.noHitT = 0; G.lowT = 0;   // the old floor's messages and timers do not follow you down
+  H.x = arenaCX(); H.y = arenaCY() + 20; camSnap();
+  if (COMP.on) { COMP.x = H.x - 14; COMP.y = H.y + 4; }
+  healHero(H.mhp * 0.5, true);
+  startWave(1); G.spawnT = 2;
+  banner('심연 ' + G.depth + '층', 'r', waveNo() + ' 웨이브 · ' + (DEPTH_MOD[depthIdx(G.depth)] || '더 강한 적'), 'w', 1.8, 'icon_kills');
+  sfx('boss'); shake(0.5);
+  saveMeta();
   return true;
 }
 function doDescend() {
@@ -2989,7 +3013,7 @@ function rollSpin(r, force, sym) {
 }
 
 /* ---------------- numbers ---------------- */
-function unitU() { return unitHp(G.wave) * DEPTH_HP[depthIdx(G.depth || 1)]; }
+function unitU() { return unitHp(G.wave) * depthHp(G.depth); }
 function slotMul(sym) {
   let m = SPIN_POW * wakeMul() * rrSlot() * SLOT_BLADE[bladeT()] * metaDmgMult() * (1 + 0.08 * H.cores[CO_ATK]) * (G.altarT > 0 ? 2 : 1) * aiDmgMul();   // R13: the fountain's attack buff, once
   if (sym !== undefined && CLASS_SYM[H.cls] === sym) m *= 1.3;
@@ -4294,7 +4318,7 @@ function enterRoom(r) {
     if (r.elPre !== undefined ? r.elPre : z.el > 0 && Math.random() < z.el) { const q = G.queue[G.qLen++]; q.t = Math.random() < 0.5 ? T_ELITE_A : T_ELITE_B; routePoint(q); q.vr = 0; el = true; }
   }
   r.elRoll = el;
-  banner(w + ' 웨이브 · ' + roomName(r), w === WAVE_COUNT ? 'r' : 'y', w === WAVE_COUNT ? '폭군이 깨어난다 · 이 방에서는 회복 절반' : '적 ' + G.waveN + '마리' + (r.kind === 'zone' ? ' · 정예 ' + (el ? '출현!' : '없음') : ''), 'w', 1.5, undefined, 3);
+  banner(waveNo() + ' 웨이브 · ' + roomName(r), w === WAVE_COUNT ? 'r' : 'y', w === WAVE_COUNT ? '폭군이 깨어난다 · 이 방에서는 회복 절반' : '적 ' + G.waveN + '마리' + (r.kind === 'zone' ? ' · 정예 ' + (el ? '출현!' : '없음') : ''), 'w', 1.5, undefined, 3);
   if (w === WAVE_COUNT) healHero(H.mhp * BOSS_REST_HEAL, true);
 }
 function routeTravel() {
@@ -4433,7 +4457,7 @@ function worldUpdate(dt) {
     if (f && f.kind === 'fork' && RT.pick < 0 && RT.cur === f.id) {
       // R14: no prompt at a fork — the door cards are the choice (one place only)
     } else if (f && RT.cur === f.id) {
-      WD.near = { key: 'path' + f.id, s: f.tier === 6 ? '폭군의 문이 열렸습니다 · 들어가면 마지막 웨이브' : '길이 열렸습니다 · 화살표를 따라 다음 방에 들어가면 다음 웨이브' };
+      WD.near = { key: 'path' + f.id, s: f.tier === 6 ? '폭군의 문이 열렸습니다 · 잡으면 다음 층으로' : '길이 열렸습니다 · 화살표를 따라 다음 방에 들어가면 다음 웨이브' };
     }
   }
 }
@@ -4758,7 +4782,7 @@ function msgUpdate(rdt) {
    Cards wait while the tutorial runs or another card is open. Everything is in the pause menu glossary.
    ================================================================ */
 const EXPLS = {
-  intro:   { ico: 'icon_star',  t: '운명의 주조장', a: '몰려오는 적을 쓰러뜨리며 12웨이브를 버티고, 마지막에 나오는 폭군을 잡으면 승리입니다.', b: '영웅은 가까운 적을 저절로 공격하지만 약합니다. 진짜 힘은 화면 아래 슬롯입니다.', btn: '시작하기' },
+  intro:   { ico: 'icon_star',  t: '운명의 주조장', a: '끝없이 몰려오는 적을 쓰러뜨리며 얼마나 깊이 내려가는지 겨룹니다. 12웨이브마다 폭군이 나오고, 잡으면 다음 층입니다.', b: '영웅은 가까운 적을 저절로 공격하지만 약합니다. 진짜 힘은 화면 아래 슬롯입니다.', btn: '시작하기' },
   reels:   { ico: 'icon_star',  t: '슬롯 읽는 법', a: '그림 하나 = 기술 하나. 같은 그림 2개면 짝(더 강한 기술), 3개면 트리플(필살기)!', b: '방금 무엇이 나갔는지는 슬롯 바로 위에 한 줄로 적힙니다.', btn: '해 볼게요' },
   spin:    { ico: 'icon_star',  t: '슬롯 = 나의 필살기', a: '게이지가 차면 아래 [돌리기]가 빛납니다. 누르세요.', b: '나온 그림 하나하나가 전장에서 기술로 터집니다.' },
   pair:    { ico: 'icon_star',  t: '짝 · 같은 그림 2개', a: '두 칸이 합쳐져 더 강한 기술 하나가 됩니다.', b: '나머지 한 칸은 따로 자기 기술을 씁니다.' },
@@ -4774,11 +4798,11 @@ const EXPLS = {
   voidv:   { ico: 'icon_kills', t: '공허 변종', a: '보랏빛 적. 가까이 있으면 2초마다 파동으로 때립니다.', b: '쓰러뜨리면 도박석을 떨어뜨립니다.' },
   goblin:  { ico: 'icon_gold',  t: '황금 고블린', a: '보물을 든 고블린이 도망 다닙니다. 화면 끝 노란 화살표를 따라가세요.', b: '10초 안에 잡으면 상자와 금화. 놓치면 사라집니다.' },
   elite:   { ico: 'icon_kills', t: '정예', a: '크고 강한 적입니다. 슬롯 짝이나 트리플로 노리세요.', b: '쓰러뜨리면 오라(이번 판 동안 계속 도는 공격)를 줍니다.' },
-  boss:    { ico: 'icon_kills', t: '폭군', a: '마지막 웨이브의 보스. 화면 위에 체력 막대가 생깁니다.', b: '오래 끌면 격노해서 강해집니다. 트리플을 아껴 두세요.' },
+  boss:    { ico: 'icon_kills', t: '폭군', a: '층마다 마지막 방의 보스. 화면 위에 체력 막대가 생깁니다.', b: '오래 끌면 격노해서 강해집니다. 트리플을 아껴 두세요.' },
   loot:    { ico: 'icon_gem',   t: '전리품 등급', a: '일반 < 고급 < 희귀 < 영웅 < 전설 < 신화', b: '빛기둥이 높을수록 좋은 것. 걸어가면 주워집니다.' },
   gamble:  { ico: 'icon_gem',   t: '도박석', a: '줍는 순간 운을 시험합니다.', b: '당첨: 코어 또는 슬롯 2번 · 꽝: 체력 -15' },
   core:    { ico: 'icon_gem',   t: '코어', a: '이번 판 동안 영웅을 강화하는 부품입니다.', b: '공격·치명타·속도 등. 판이 끝나면 사라집니다.' },
-  wave:    { ico: 'icon_kills', t: '웨이브', a: '화면 위 "남은 적"을 모두 쓰러뜨리면 웨이브 클리어.', b: '12웨이브 끝에 폭군이 나옵니다.' },
+  wave:    { ico: 'icon_kills', t: '웨이브', a: '화면 위 "남은 적"을 모두 쓰러뜨리면 웨이브 클리어.', b: '12웨이브마다 폭군이 나오고, 잡으면 다음 층으로 내려갑니다.' },
   altar:   { ico: 'icon_heart', t: '피의 제단', a: '체력 25%를 바치면 70% 확률로 3웨이브 동안 슬롯 피해 2배(30%는 체력만 잃음).', b: '금화를 걸 수도 있습니다: 50% 두 배 · 50% 모두 잃음. 버튼을 눌러야만 바칩니다.' },
   stele:   { ico: 'icon_gem',   t: '고대 비석', a: '옆에 2초 서 있으면 해독됩니다.', b: '영혼과 도감 조각을 줍니다.' },
   chest:   { ico: 'icon_gold',  t: '봉인된 보물상자', a: '건드리면 수호자 3마리가 깨어납니다.', b: '모두 쓰러뜨리면 상자가 열립니다. 영웅 등급 이상이 나올 확률 30%.' },
@@ -5899,7 +5923,7 @@ function tabGo() {
     h += '<div class="claim panel"><div class="ic">' + ICO.ore(4) + '</div><div class="t"><b>광석 ' + o.ore + ' 제련 완료</b>' + (hr ? hr + '시간' + (mn ? ' ' + mn + '분' : '') : mn + '분') + ' 동안 화로가 일했습니다</div><button class="btn gold" data-a="claim">받기</button></div>';
   }
   h += nextCard();
-  h += '<div class="goWrap"><button class="btn gold go" data-a="go">출정하기</button><div class="cap">야영지에서 폭군의 방까지 · 12웨이브 · 매번 다른 길</div></div>';
+  h += '<div class="goWrap"><button class="btn gold go" data-a="go">출정하기</button><div class="cap">끝없는 심연 · 12웨이브마다 폭군 · 매번 다른 길</div></div>';
   return h;
 }
 // R7: the next thing to unlock, always visible on the sortie tab
@@ -6058,7 +6082,7 @@ function renderPause() {
   let h;
   if (UI.pauseView === 1) {
     // R10: guide = controls + glossary of everything the player has met so far (unseen entries stay hidden)
-    h = '<div class="pmenu panel"><div class="h1">가이드 · 용어집</div><div class="guide"><div class="cap">게임 목표</div><div>몰려오는 적을 쓰러뜨리며 12웨이브를 버티고, 마지막 폭군을 잡으면 승리입니다. 영웅은 가까운 적을 저절로 약하게 공격하고, 진짜 힘은 아래 슬롯에서 나옵니다.</div><div class="cap">조작</div>';
+    h = '<div class="pmenu panel"><div class="h1">가이드 · 용어집</div><div class="guide"><div class="cap">게임 목표</div><div>끝없이 몰려오는 적을 쓰러뜨리며 얼마나 깊이 내려가는지 겨룹니다. 12웨이브마다 폭군이 나오고, 잡으면 다음 층으로 내려갑니다. 영웅은 가까운 적을 저절로 약하게 공격하고, 진짜 힘은 아래 슬롯에서 나옵니다.</div><div class="cap">조작</div>';
     for (let i = 0; i < TUT_STEPS.length; i++) h += '<div><b>' + (i + 1) + '</b>' + TUT_STEPS[i].replace(/<[^>]+>/g, '') + '</div>';
     h += '<div class="cap">용어집</div>';
     let hid = 0;
@@ -6073,14 +6097,14 @@ function renderPause() {
 function renderResult() {
   const S = G.summary || { kept: 0, newRec: false, adv: null };
   const win = G.victory;
-  let h = '<div class="res panel"><div class="tt ' + (win ? 'c-y' : 'c-r') + '">' + (win ? '돌파 성공' : '쓰러졌다') + '</div>';
-  h += '<div class="ln"><span>도달</span><b class="num">' + G.wave + ' 웨이브 · 심연 ' + (G.depth || 1) + '층</b></div>';
+  let h = '<div class="res panel"><div class="tt ' + (win ? 'c-y' : 'c-r') + '">' + (win ? '귀환' : '쓰러졌다') + '</div>';
+  h += '<div class="ln"><span>도달</span><b class="num">' + waveNo() + ' 웨이브 · 심연 ' + (G.depth || 1) + '층</b></div>';
   h += '<div class="ln"><span>남긴 영혼</span><b class="num c-p">+' + fmt(S.kept) + (S.ore ? ' · 광석 +' + S.ore : '') + '</b></div>';
   h += '<div class="ln"><span>기록</span><b class="num ' + (S.newRec ? 'c-g' : '') + '">' + (S.newRec ? '최고 기록 갱신!' : '최고 ' + (MS.stats.bestWave | 0) + '웨이브') + '</b></div>';
   if (S.daily) h += '<div class="ln"><span>일일 도전 보상</span><b class="num c-y">영혼 +' + fmt(S.daily) + '</b></div>';
   h += progBlock();
   if (S.adv) h += '<div class="miss"><div class="cap">부족했던 것</div>' + S.adv.text.replace(' — ', ' — <br>') + '</div>';
-  else h += '<div class="miss" style="background:rgba(111,242,176,.08);border-color:rgba(111,242,176,.4)"><div class="cap" style="color:var(--mi)">다음 목표</div>강화 탭에서 운명검을 올리고 심연 2층에 도전하세요.</div>';
+  else h += '<div class="miss" style="background:rgba(111,242,176,.08);border-color:rgba(111,242,176,.4)"><div class="cap" style="color:var(--mi)">다음 목표</div>강화 탭에서 운명검을 올리고 더 깊이 내려가 보세요.</div>';
   h += '<div class="btns"><button class="btn gold" data-a="toforge">주조장으로</button><button class="btn line" data-a="again">다시 출정</button></div></div>';
   $('result').innerHTML = h;
   // progress bars grow from the old value to the new one
@@ -6158,7 +6182,7 @@ function syncHud() {
   setTxt($('hpt'), 'hpt', hp + '/' + H.mhp);
   const low = H.hp < H.mhp * 0.25;
   if (h.low !== low) { h.low = low; $('hpb').classList.toggle('low', low); }
-  setTxt($('wv'), 'wv', (G.depth > 1 ? '심연 ' + G.depth + '층 · ' : '') + G.wave + ' / ' + WAVE_COUNT + ' 웨이브' + (G.travel ? ' · 다음 방으로' : G.breakT > 0 ? ' · 숨 고르기' : TUT.on ? '' : ' · 남은 적 ' + (G.waveLeft | 0)));
+  setTxt($('wv'), 'wv', waveNo() + ' 웨이브' + (G.depth > 1 ? ' · 심연 ' + G.depth + '층' : '') + (G.travel ? ' · 다음 방으로' : G.breakT > 0 ? ' · 숨 고르기' : TUT.on ? '' : ' · 남은 적 ' + (G.waveLeft | 0)));
   if (h.souls !== (G.souls | 0)) { h.souls = G.souls | 0; $('hsl').innerHTML = ICO.soul() + fmt(h.souls); }
   // R11: the ore you can spend right now (bank + this run), always on the battle HUD; pops when it changes
   const ore = oreHave();
@@ -7301,7 +7325,7 @@ window.__ff = {
   },
   fps: function () { return fpsEMA; },
   meta: function () { return MS; }, setMeta: function (m) { MS = migrateMeta(m); saveMeta(); }, reloadMeta: function () { MS = loadMeta(); },
-  update: function (dt) { if (G.state === ST_CLASS && CLS.testAuto) clsPick(CLS.rec, true); update(dt); }, STEP: STEP_MS / 1000, enterForge: enterForge, doExtract: doExtract, doDescend: doDescend, openDecide: openDecide, codexPct: codexPct, oddsTable: oddsTable, claimOffline: claimOffline,
+  update: function (dt) { if (G.state === ST_CLASS && CLS.testAuto) clsPick(CLS.rec, true); update(dt); }, STEP: STEP_MS / 1000, enterForge: enterForge, doExtract: doExtract, doDescend: doDescend, openDecide: openDecide, nextFloor: nextFloor, waveNo: waveNo, depthHp: depthHp, depthDmg: depthDmg, codexPct: codexPct, oddsTable: oddsTable, claimOffline: claimOffline,
   fuse: fuse, power: powerValue, metaPower: metaPower, tripleChance: tripleChance,
   forge: { buy: buyUpgrade, best: buyBest, all: buyAll, options: function () { return upOptions().map(function (o) { return { id: o.id, lv: o.lv, max: o.max, cost: o.cost, cur: o.cur }; }); }, reelSwap: reelSwap, reelUp: reelUp },
   ui: UI, tab: function (i) { UI.tab = i; UI.sheet = -1; UI.cx = -1; uiDirty(); }, sheet: function (k) { UI.sheet = k; uiDirty(); },

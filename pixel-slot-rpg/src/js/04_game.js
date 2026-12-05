@@ -208,7 +208,7 @@ function edgePoint(q) { routePoint(q); }
 function startWave(w) {
   w = w | 0;
   const W = WAVES[w - 1];
-  if (!W) { if (w > WAVE_COUNT) { G.wave = WAVE_COUNT; endRun(true); } return; }
+  if (!W) { if (w > WAVE_COUNT) { G.wave = WAVE_COUNT; nextFloor(); } return; }
   G.wave = clamp(w, 1, WAVE_COUNT);
   G.waveT = 0; G.pieceGiven = false; G.combatEv = false; G.waveSp = 0; G.waveN = WAVE_N[G.wave - 1]; G.breakT = 0; G.waveLeft = G.waveN; G.travel = false;
   if (G.wave === 2) explain('wave');
@@ -235,14 +235,13 @@ function spawnEnemy(t, x, y, vr) {
   const d = ET[t], w = G.wave;
   e.id = G.eid++; e.t = t; e.def = d; e.vr = vr; e.m = EM[t][vr];
   e.x = x; e.y = y; e.kx = 0; e.ky = 0;
-  const di = depthIdx(G.depth || 1);
-  let hp = (d.boss ? d.hp * bossPowerScale() : d.hp * waveHpM(w)) * DEPTH_HP[di];
+  let hp = (d.boss ? d.hp * bossPowerScale() : d.hp * waveHpM(w)) * depthHp(G.depth);
   if (vr === 1) hp *= 3;
   if (G.riskT > 0 && !d.boss) hp *= 1.3;
   if (G.daily && G.daily.id === 0) hp *= 1.5;
   e.hp = e.mhp = Math.round(hp);
-  e.dmg = (d.boss ? Math.max(d.dmg, BOSS_FR * H.mhp) : d.dmg * waveDmgM(w)) * DEPTH_DMG[di];   // R10-3: the tyrant's blow is a share of the hero's max HP (an HP stack does not trivialise it)
-  e.spd = d.spd * waveSpdM(w) * (vr === 2 ? 0.85 : 1) * (di >= 2 ? 1.15 : 1);
+  e.dmg = (d.boss ? Math.max(d.dmg, BOSS_FR * H.mhp) : d.dmg * waveDmgM(w)) * depthDmg(G.depth);   // R10-3: the tyrant's blow is a share of the hero's max HP (an HP stack does not trivialise it)
+  e.spd = d.spd * waveSpdM(w) * (vr === 2 ? 0.85 : 1) * ((G.depth || 1) >= 2 ? 1.15 : 1);
   if (G.daily && G.daily.id === 1) e.dmg *= 1.3;
   if (G.daily && G.daily.id === 2) e.spd *= 1.25;
   e.prac = false; e.fateA = false; e.lastS = 0; e.tauntT = 0; e.bt = 0; e.enr = 0; e.dmg0 = e.dmg; e.stunT = 0; e.gob = false; e.gobT = 0;
@@ -258,7 +257,7 @@ function spawnEnemy(t, x, y, vr) {
     if (!G.gobSpawn) explain(vr === 1 ? 'goldv' : 'voidv');   // the goblin explains itself, not as a golden variant
     sfx('variant');
   }
-  if (d.boss) { explain('boss'); G.bossRef = e; banner(G.depth > 1 ? '깊은 폭군' : '심연의 폭군', 'r', G.depth > 1 ? '심연 ' + G.depth + '층' : '마지막 웨이브', 'w', 2, undefined, 3); sfx('boss'); shake(0.5); aiEmit('boss', { phase: 'spawn' }); }
+  if (d.boss) { explain('boss'); G.bossRef = e; banner(G.depth > 1 ? '깊은 폭군' : '심연의 폭군', 'r', '심연 ' + G.depth + '층 · ' + waveNo() + ' 웨이브', 'w', 2, undefined, 3); sfx('boss'); shake(0.5); aiEmit('boss', { phase: 'spawn' }); }
   else if (d.elite) { if (!explain('elite')) toast('정예 출현 · 쓰러뜨리면 ' + AB[e.ab].name + ' 오라', 'o', undefined, 2); }
   return e;
 }
@@ -318,7 +317,7 @@ function killEnemy(e) {
   if (e.vr === 1 && !e.gob) orb(2, e.x, e.y - 2, 0, 0);
   if (e.vr === 2) orb(3, e.x, e.y - 2, 0, 0);
   if (d.elite) { const o = orb(4, e.x, e.y - 4, 0, e.ab); if (o) { o.vx *= 0.3; o.vy *= 0.3; } }
-  if (d.boss) { G.victoryT = 2.6; banner('폭군 격파', 'y', '귀환 또는 돌파', 'w', 2.4, undefined, 3); }
+  if (d.boss) { G.victoryT = 2.6; banner('폭군 격파', 'y', '심연 ' + (G.depth + 1) + '층으로 내려갑니다', 'w', 2.4, undefined, 3); }
   slotOnKill(e);
   if (H.cores[CO_VAMP] && G.vampPool > 0) { const hh = Math.min(G.vampPool, 2 * H.cores[CO_VAMP]); G.vampPool -= hh; healHero(hh, false); }
 }
@@ -362,7 +361,7 @@ function hurtHero(dmg, src, fx_, fy_) {
   if (H.hp <= 0 && tryFateIntervention()) return;
   if (H.hp <= 0) {
     H.hp = 0; H.st = H_DEAD; H.at = 0; G.deadT = 0;
-    banner('쓰러졌다', 'r', G.wave + ' 웨이브', 'w', 2, undefined, 4);
+    banner('쓰러졌다', 'r', waveNo() + ' 웨이브', 'w', 2, undefined, 4);
     shake(0.8);
   }
 }
@@ -1139,26 +1138,26 @@ function waveEnd() {
   sfx('wave');
   if (routeEnd(w)) return;                        // R10-2: the room is cleared: its door opens, no countdown
   G.breakT = WAVE_BREAK;
-  banner(w + ' 웨이브 클리어', 'g', w + 1 === WAVE_COUNT ? '다음은 폭군입니다 · 숨을 고르세요' : '3초 뒤 ' + (w + 1) + ' 웨이브', 'w', 1.6, 'icon_star', 3);
+  banner(waveNo() + ' 웨이브 클리어', 'g', w + 1 === WAVE_COUNT ? '다음은 폭군입니다 · 숨을 고르세요' : '3초 뒤 ' + (waveNo() + 1) + ' 웨이브', 'w', 1.6, 'icon_star', 3);
 }
 function nextWave() {
   const w = G.wave;
   startWave(w + 1);
-  banner(G.wave + ' 웨이브', G.wave === WAVE_COUNT ? 'r' : 'y', G.wave === WAVE_COUNT ? '폭군이 깨어난다 · 이 방에서는 회복 절반' : '적 ' + G.waveN + '마리', 'w', 1.2, undefined, 3);
+  banner(waveNo() + ' 웨이브', G.wave === WAVE_COUNT ? 'r' : 'y', G.wave === WAVE_COUNT ? '폭군이 깨어난다 · 이 방에서는 회복 절반' : '적 ' + G.waveN + '마리', 'w', 1.2, undefined, 3);
   if (G.wave === WAVE_COUNT) { healHero(H.mhp * BOSS_REST_HEAL, true); }   // R10-2: forks / altars live on the map now (no stop events)
 }
 
 /* ---------------- top-level step ---------------- */
 function endRun(victory) {
   if (G.state === ST_GAMEOVER || G.state === ST_DECIDE) return;
-  if (victory) { openDecide(); return; }
+  if (victory) { nextFloor(); return; }
   bankRun(false);
   G.state = ST_GAMEOVER; G.goT = 0; G.victory = victory;
   musicSet(true, false);
   const b = G.best;
   if (G.state === ST_GAMEOVER && G.goT > 0) return;
   G.wave = clamp(G.wave, 1, WAVE_COUNT);
-  const cur = { wave: G.wave, kills: G.kills, gold: G.gold, score: G.score, cls: H.cls, win: victory };
+  const cur = { wave: waveNo(), kills: G.kills, gold: G.gold, score: G.score, cls: H.cls, win: victory };
   if (!b || cur.score > b.score) { G.best = cur; G.newBest = true; lsSet('fatefoundry.best', cur); }
 }
 
@@ -1216,7 +1215,7 @@ function update(dt) {
   updateMythic(dt);
   if (G.triT > 0) G.triT -= dt;
   if (H.st === H_DEAD) { G.deadT += dt; if (G.deadT > 1.8) endRun(false); }
-  if (G.victoryT > 0) { G.victoryT -= dt; if (G.victoryT <= 0) openDecide(); }
+  if (G.victoryT > 0) { G.victoryT -= dt; if (G.victoryT <= 0) nextFloor(); }   // R17 endless: no stop, straight to the next floor
   buffUpdate(rdt);                          // R12: after everything this frame switched on or off, so a chip never lags a frame
 }
 function updateSlotTitleFx(dt) { /* reserved for title idle animation timing */ }

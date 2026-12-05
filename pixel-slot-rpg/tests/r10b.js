@@ -295,7 +295,7 @@ const quiet = (page) => page.evaluate(() => { const F = window.__ff; F.tfSkip();
       const F = window.__ff, G = F.G, H = F.H; F.meta().tutDone = true; F.meta().explOff = true; F.start(true);
       for (let i = 0; i < 60 * 700; i++) {
         if (F.EXPL.cur) F.explClose();
-        if (G.state !== 1 && G.state !== 10) break;
+        if (G.state !== 1 && G.state !== 10 || G.depth >= 2) break;
         if (i % 6 === 0) {
           let mx = 0, my = 0;
           if (mode === 'play') {
@@ -309,7 +309,8 @@ const quiet = (page) => page.evaluate(() => { const F = window.__ff; F.tfSkip();
         }
         F.update(F.STEP);
       }
-      return { wave: G.wave, dead: G.state === 3, win: G.state === 7 || G.state === 8, t: Math.round(G.time), spins: G.stats.spins, hp: Math.round(F.H.hp / F.H.mhp * 100) };
+      return { wave: G.wave, dead: G.state === 3, win: G.depth >= 2,   // R17 endless: the first tyrant down = a win
+        t: Math.round(G.time), spins: G.stats.spins, hp: Math.round(F.H.hp / F.H.mhp * 100) };
     }, mode);
     const idle = [await sim('idle'), await sim('idle'), await sim('idle')];
     const play = []; for (let i = 0; i < 5; i++) play.push(await sim('play'));

@@ -69,10 +69,10 @@ const BOT = function ([bot, preset, descend, depthCap]) {
   for (let i = 0; i < 60 * 3600; i++) {
     if (F.EXPL.cur) F.explClose();
     if (G.state === 9 && G.ev) F.eventChoose(0, true);
-    if (G.state === 7) {   // decide: count the clear, then descend (to measure depth) or stop
+    if (G.depth > maxDepth || (G.victoryT > 0 && !cleared)) {   // R17 endless: the tyrant fell -> the next floor starts by itself
       if (!cleared) { cleared = true; clearT = Math.round(G.time); clearHp = Math.round(H.hp / H.mhp * 100); }
-      if (descend && G.depth < depthCap) { F.doDescend(); maxDepth = Math.max(maxDepth, G.depth); continue; }
-      F.doExtract(); break;
+      if (G.depth > maxDepth) maxDepth = G.depth;
+      if (!descend || G.depth > depthCap) break;   // stop measuring here (floor 1 only, or past the depth cap)
     }
     if (G.state !== 1 && G.state !== 10 && G.state !== 9 && G.state !== 4) break;
     if (F.ASK.cur) { const k = F.ASK.cur.kind; F.askAnswer(k === 'hold' ? 0 : H.hp / H.mhp < 0.4 ? 0 : 1); }
@@ -156,7 +156,7 @@ const PROG = function ([metaIn]) {
   for (let i = 0; i < 60 * 1500; i++) {
     if (F.EXPL.cur) F.explClose();
     if (G.state === 9 && G.ev) F.eventChoose(0, true);
-    if (G.state === 7) { F.doExtract(); break; }
+    if (G.depth >= 2 && !G.cleared1) G.cleared1 = true;   // R17 endless: a clear = the first tyrant down; the run goes on until the hero falls
     if (G.state !== 1 && G.state !== 10 && G.state !== 9 && G.state !== 4) break;
     if (F.ASK.cur) { const k = F.ASK.cur.kind; F.askAnswer(k === 'hold' ? 0 : H.hp / H.mhp < 0.4 ? 0 : 1); }
     if (i % 6 === 0 && G.state === 1) {
@@ -175,7 +175,7 @@ const PROG = function ([metaIn]) {
     F.update(F.STEP);
   }
   if (G.state === 1 || G.state === 4 || G.state === 9 || G.state === 10) F.tune('endRun(false)');   // safety: a stuck run still banks
-  const win = !!G.victory;
+  const win = !!G.cleared1 || G.depth >= 2;
   const earned = { souls: F.meta().souls - before.souls, ore: F.meta().ore - before.ore };
   // buy like a player: [전부 강화], then reel levels on the featured reels with what is left
   F.forge.all();

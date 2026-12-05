@@ -40,7 +40,7 @@ async function simPlayers(page, n, runs, noSpin) {
           if (G.state === 9 && steps % 20 === 0 && G.ev && !G.ev.done && G.ev.rt <= 0 && G.ev.t > 0.6) {
             const E = G.ev; F.eventChoose(E.id === 'fork' ? (H.hp < H.mhp * 0.5 ? 1 : 0) : E.id === 'altar' ? (H.hp > H.mhp * 0.7 ? 0 : 2) : (E.spins === 0 ? 0 : 9), false);
           }
-          if (G.state === 7) { clearHp = G.clearHp; F.doExtract(); }
+          if (G.depth >= 2 && clearHp < 0) { clearHp = G.clearHp >= 0 ? G.clearHp : H.hp / H.mhp; break; }   // R17 endless: the first tyrant down = a clear
           if (G.state === 3) break;
           F.update(STEP); steps++;
           if (G.wave > maxWave) maxWave = G.wave;
