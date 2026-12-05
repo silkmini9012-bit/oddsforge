@@ -25,7 +25,11 @@ const SAR = { x0: 22, y0: 48, x1: 173, y1: 242 };  // spawn ring (recomputed eve
 const CAM = { x: 0, y: 0, tx: 0, ty: 0 };
 const VIS = { x0: 16, y0: 44, x1: 179, y1: 252 };
 const ARENA_TOP = 24, ARENA_BOT = 422;
-const PANEL_FR = 0.15, PANEL_MIN = 104, BATTLE_ZOOM = 1.15;   // R8 slim slot bar = bottom 15% (min 104 css px)
+const PANEL_FR = 0.15, PANEL_MIN = 104;
+// R21: 화면 크기 setting (pause menu): 넓게 / 보통 / 가까이. Index saved in MS.zoom; applied by setZoom().
+const ZOOMS = [1.0, 1.15, 1.35], ZOOM_N = ['넓게', '보통', '가까이'];
+let BATTLE_ZOOM = 1.15;
+function setZoom(i) { i = Math.max(0, Math.min(ZOOMS.length - 1, i | 0)); BATTLE_ZOOM = ZOOMS[i]; resize(); return i; }   // R8 slim slot bar = bottom 15% (min 104 css px)
 function panelPx(ch) { return Math.max(ch * PANEL_FR, PANEL_MIN); }
 // battle window into the 195x422 view buffer: source rect (bx,by,bw,bh) in virtual px
 const BVIEW = { on: false, bx: 13, by: 18, bw: 170, bh: 243, s: 2.3 };
@@ -74,8 +78,10 @@ function resize() {
   // pick an integer device-pixel scale near the 15% zoom (crisp pixels on phones); DPR 1 keeps the exact zoom
   let sb = s * BATTLE_ZOOM;
   const kz = Math.round(sb * DPR);
-  if (kz >= s * DPR * 1.1 && kz <= s * DPR * 1.3) sb = kz / DPR;
-  else { const ku = Math.ceil(s * DPR * 1.1); if (ku <= s * DPR * 1.3) sb = ku / DPR; }
+  const zlo = BATTLE_ZOOM - 0.06, zhi = BATTLE_ZOOM + 0.12;
+  if (kz >= s * DPR * zlo && kz <= s * DPR * zhi) sb = kz / DPR;
+  else { const ku = Math.ceil(s * DPR * zlo); if (ku <= s * DPR * zhi) sb = ku / DPR; }
+  sb = Math.max(sb, s);   // never wider than the virtual screen
   const arenaCss = ch - panelPx(ch);
   BVIEW.s = sb;
   BVIEW.bw = Math.min(VW, Math.ceil(cw / sb));

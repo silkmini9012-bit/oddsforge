@@ -470,6 +470,7 @@ body.focus #c{filter:saturate(.25) brightness(.65);transition:filter .12s}
 .bfl .br.de span{color:#ff8a8a}.bfl .br.de b{color:#ff6b6b!important}
 .bfl .br.p b{color:#ffd166}
 .bfl .none{font-size:11px;color:#8a7f99}
+.zrow{display:flex;gap:6px;align-items:center;justify-content:center;margin:4px 0}.zrow span{font-size:12px;color:#c9c1d6;margin-right:2px}.zrow .btn{flex:1;padding:6px 0;font-size:13px;min-width:0}.zrow .btn.on{background:#e8b04a;color:#1b1424;border-color:#e8b04a}
 </style>
 </head>
 <body>
@@ -562,7 +563,11 @@ const SAR = { x0: 22, y0: 48, x1: 173, y1: 242 };  // spawn ring (recomputed eve
 const CAM = { x: 0, y: 0, tx: 0, ty: 0 };
 const VIS = { x0: 16, y0: 44, x1: 179, y1: 252 };
 const ARENA_TOP = 24, ARENA_BOT = 422;
-const PANEL_FR = 0.15, PANEL_MIN = 104, BATTLE_ZOOM = 1.15;   // R8 slim slot bar = bottom 15% (min 104 css px)
+const PANEL_FR = 0.15, PANEL_MIN = 104;
+// R21: 화면 크기 setting (pause menu): 넓게 / 보통 / 가까이. Index saved in MS.zoom; applied by setZoom().
+const ZOOMS = [1.0, 1.15, 1.35], ZOOM_N = ['넓게', '보통', '가까이'];
+let BATTLE_ZOOM = 1.15;
+function setZoom(i) { i = Math.max(0, Math.min(ZOOMS.length - 1, i | 0)); BATTLE_ZOOM = ZOOMS[i]; resize(); return i; }   // R8 slim slot bar = bottom 15% (min 104 css px)
 function panelPx(ch) { return Math.max(ch * PANEL_FR, PANEL_MIN); }
 // battle window into the 195x422 view buffer: source rect (bx,by,bw,bh) in virtual px
 const BVIEW = { on: false, bx: 13, by: 18, bw: 170, bh: 243, s: 2.3 };
@@ -611,8 +616,10 @@ function resize() {
   // pick an integer device-pixel scale near the 15% zoom (crisp pixels on phones); DPR 1 keeps the exact zoom
   let sb = s * BATTLE_ZOOM;
   const kz = Math.round(sb * DPR);
-  if (kz >= s * DPR * 1.1 && kz <= s * DPR * 1.3) sb = kz / DPR;
-  else { const ku = Math.ceil(s * DPR * 1.1); if (ku <= s * DPR * 1.3) sb = ku / DPR; }
+  const zlo = BATTLE_ZOOM - 0.06, zhi = BATTLE_ZOOM + 0.12;
+  if (kz >= s * DPR * zlo && kz <= s * DPR * zhi) sb = kz / DPR;
+  else { const ku = Math.ceil(s * DPR * zlo); if (ku <= s * DPR * zhi) sb = ku / DPR; }
+  sb = Math.max(sb, s);   // never wider than the virtual screen
   const arenaCss = ch - panelPx(ch);
   BVIEW.s = sb;
   BVIEW.bw = Math.min(VW, Math.ceil(cw / sb));
@@ -1263,7 +1270,7 @@ function resetRun() {
   G.evOrder = shuffleEvents(); G.evIdx = 0; G.combo = 0; G.comboT = 0; G.gobPending = 0; G.raidT = 0; G.raidWarn = 0; G.lootShow = null; G.cards = []; G.triBig = null; G.multPop = 0; G.nearT = 0; G.reelHi = null;
   clearPool(MINIONS);
   H.x = 97; H.y = 200; H.cls = 'wanderer'; H.def = CLASSES.wanderer; H.mhp = H.def.hp; H.hp = H.mhp; H.shield = 0;
-  H.face = 1; H.dir = 0; H.st = H_IDLE; H.at = 0; H.atkCd = 0.4; H.iT = 0; H.flash = 0; H.dashT = 0; H.dashCd = 0; H.lastDash = -9; H.strikeT = 0; H.strikeSw = false; H.strikeNow = false;
+  H.face = 1; H.dir = 0; H.st = H_IDLE; H.at = 0; H.atkCd = 0.4; H.iT = 0; H.flash = 0; H.dashT = 0; H.dashCd = 0; H.lastDash = -9; H.strikeT = 0; H.strikeSw = false; H.lunge = false; H.lungeHit = 0; H.strikeNow = false;
   H.magnetT = 0; H.absorbT = 0; H.charges = 0; H.evolved = false; H.guardT = 0;
   H.auras.length = 0; H.auraLv.fill(0); H.auraT.fill(0); H.cores.fill(0); H.counts.fill(0); H.swings = 0; H.starT = 0; H.skullT = 0;
   SLOT.spinning = false; SLOT.killC = 0; SLOT.pity = 0; SLOT.combo = 0; SLOT.resolveT = 0; SLOT.glow = 0; SLOT.lastLabel = '';
@@ -1481,12 +1488,32 @@ function nearestEnemy(x, y, maxD, exclude) {
   return best;
 }
 
-function heroStrike() {
+// R21: a foe touched by a lone dash takes the strike at once (orange, big number, hitstop)
+function dashCut(e, crit) {
+  const B = BLADE[bladeT()], sk = B.sk;
+  H.strikeNow = true; DSRC = 0;
+  damageEnemy(e, H.def.dmg * swordMult() * sk * (crit ? 2 : 1) * rnd(0.9, 1.1), crit, H.dx * 60, H.dy * 60, true);
+  H.strikeNow = false; DSRC = 2;
+  gaugeAdd(GAUGE_HIT * 4);
+  if (!H.lungeHit) { G.stats.strikes = (G.stats.strikes | 0) + 1; flash(C.CR, 0.1); }
+  H.lungeHit++; G.stats.strikeHits = (G.stats.strikeHits | 0) + 1;
+  G.hitstop = Math.max(G.hitstop, 0.07); shake(0.25);
+  fx('fx_smear_y', e.x, e.y - e.def.h * 0.45, Math.atan2(H.dy, H.dx), 1.3, false, true);
+  for (let s = 0; s < 6; s++) particle(e.x, e.y - e.def.h * 0.45, rnd(-60, 60), rnd(-60, 10), 120, 0.25, s & 1 ? C.CR : C.YL, 1);
+  explain('strike');
+}
+// R21: the end of a lone dash: an instant strike swing along the dash direction (it may whiff: then it is spent)
+function dashLunge() {
+  H.atkAng = Math.atan2(H.dy, H.dx); H.face = Math.cos(H.atkAng) >= 0 ? 1 : -1;
+  H.st = H_ATK; H.at = 0; H.struck = true; H.dir = 0; H.atkCd = H.def.cd;
+  H.strikeSw = true; heroStrike(true);
+}
+function heroStrike(lunge) {
   const d = H.def, T = bladeT(), B = BLADE[T], sk = H.strikeSw ? B.sk : 1, mult = swordMult() * sk;
   H.strikeSw = false; H.strikeNow = sk > 1;
   DSRC = 0;
   const cx = H.x, cy = H.y - 7, range = heroRange() + (sk > 1 ? 8 : 0), arc = heroArc() + (sk > 1 ? 60 : 0);
-  if (sk > 1) { G.stats.strikes = (G.stats.strikes | 0) + 1; ring(cx, H.y - 3, 6, range + 4, 0.28, C.CR, 0); flash(C.CR, 0.12); }
+  if (sk > 1) ring(cx, H.y - 3, 6, range + 4, 0.28, C.CR, 0);
   const half = arc * Math.PI / 360;
   let any = false, anyCrit = false, kills0 = G.kills;
   // visible tier: one smear per hit fanned across the arc, gold (T3) / violet (T5) outer layer
@@ -1504,7 +1531,7 @@ function heroStrike() {
   H.swings++;
   for (let i = 0; i < ENEMIES.length; i++) {
     const e = ENEMIES[i];
-    if (!e.on || e.st === E_DIE || e.st === E_SPAWN) continue;
+    if (!e.on || e.st === E_DIE || e.st === E_SPAWN || (lunge && e.dashHit === G.dashId)) continue;
     const dx = e.x - cx, dy = (e.y - e.def.h * 0.4) - cy;
     const dist = Math.sqrt(dx * dx + dy * dy);
     if (dist > range + e.def.r) continue;
@@ -1533,7 +1560,7 @@ function heroStrike() {
     sfx('nova');
     areaDamage(H.x, H.y - 4, 32, d.dmg * swordMult() * 0.6, 120, false);
   }
-  if (any && sk > 1) { G.hitstop = Math.max(G.hitstop, 0.1); shake(0.3); explain('strike'); }
+  if (any && sk > 1) { G.hitstop = Math.max(G.hitstop, 0.1); shake(0.3); explain('strike'); flash(C.CR, 0.12); if (!(lunge && H.lungeHit)) G.stats.strikes = (G.stats.strikes | 0) + 1; }
   H.strikeNow = false;
   if (any) {
     G.hitstop = Math.max(G.hitstop, anyCrit ? B.hs + 0.09 : B.hs);
@@ -1566,7 +1593,9 @@ function tryDash(sx, sy) {
   H.dx = dx / l; H.dy = dy / l;
   const chain = G.time - (H.lastDash === undefined ? -9 : H.lastDash) < DASH_CHAIN;
   H.lastDash = G.time; G.dashN = (G.dashN | 0) + 1;
-  if (!chain) { H.strikeT = 0.18 + STRIKE_WIN; H.atkCd = Math.min(H.atkCd, 0); }   // R16: the first swing after a lone dash is a strike (a chained dash has no cover and no strike)
+  // R21: the dash IS the strike. A lone dash cuts every foe it passes through and ends in a lunge slash ahead
+  // (strike damage, wider + farther). No waiting window, no "first swing after". A chained dash only bumps (no strike).
+  H.lunge = !chain; H.lungeHit = 0;
   H.dashT = 0.18; H.dashCd = 0; H.dashInv = !chain; if (!chain) H.iT = Math.max(H.iT, DASH_IF); G.dashId++;   // a chained dash moves but gives no cover
   if (Math.abs(H.dx) > 0.2) H.face = H.dx > 0 ? 1 : -1;
   sfx('dash');
@@ -1610,18 +1639,21 @@ function updateHero(dt) {
       H.fireT -= dt;
       if (H.fireT <= 0) { H.fireT = 0.04; const hz = grab(HAZ); if (hz) { hz.x = H.x; hz.y = H.y; hz.t = 0; hz.life = 2.2; hz.tick = 0; hz.dmg = 3 * H.cores[CO_EMBER]; } }
     }
+    if (H.lunge && Math.random() < 0.8) particle(H.x + rnd(-2, 2), H.y - 6 + rnd(-2, 2), -H.dx * 40, -H.dy * 40, 0, 0.22, Math.random() < 0.5 ? C.CR : C.YL, 1);   // R21: a striking dash trails orange
     const bm = H.cls === 'blademaster';
     if (bm && Math.random() < 0.6) fx('fx_slash', H.x + rnd(-3, 3), H.y - 6 + rnd(-3, 3), Math.atan2(H.dy, H.dx), 2);
     for (let i = 0; i < ENEMIES.length; i++) {
       const e = ENEMIES[i];
       if (!e.on || e.st === E_DIE || e.st === E_SPAWN || e.dashHit === G.dashId) continue;
       const dx = e.x - H.x, dy = e.y - H.y, rr = (bm ? 14 : 10) + e.def.r;
-      if (dx * dx + dy * dy < rr * rr) {
+      if (dx * dx + dy * dy < (rr + (H.lunge ? 6 : 0)) * (rr + (H.lunge ? 6 : 0))) {
         e.dashHit = G.dashId;
         const crit = Math.random() < critChance();
+        if (H.lunge) { dashCut(e, crit); continue; }   // R21: a lone dash cuts through = strike
         DSRC = 0; damageEnemy(e, H.def.dmg * swordMult() * (bm ? 1.6 : 0.8) * (crit ? 2 : 1), crit, H.dx * 20, H.dy * 20, true); DSRC = 2;
       }
     }
+    if (H.dashT <= 0 && H.lunge) { H.lunge = false; dashLunge(); }   // R21: the dash ends in a slash ahead
   } else if (H.moving) {
     const sp = heroSpeed() * (H.st === H_ATK ? 0.75 : 1);
     H.x += mx * sp * dt; H.y += my * sp * dt;
@@ -2419,7 +2451,7 @@ const CODEX_TOTAL = CODEX.length + HIDDEN.length;
 
 function defaultMeta() {
   return {
-    v: META_V, souls: 0, ore: 0, blade: 1, life: 0, ward: 0, symc: 0,
+    v: META_V, souls: 0, ore: 0, blade: 1, life: 0, ward: 0, symc: 0, zoom: 1, bond: 0, secrets: {},
     relics: { fate: 0, breath: 0, furnace: 0 },
     reels: [{ s: 0, l: 0 }, { s: 0, l: 0 }, { s: 0, l: 0 }],
     codex: {}, hidden: { gild: 0, voidr: 0, breaker: 0 }, mythic: {},
@@ -2468,6 +2500,9 @@ function migrateMeta(raw) {
   m.souls = Math.max(0, fin(+m.souls, 0) | 0); m.ore = Math.max(0, fin(+m.ore, 0) | 0);
   m.blade = clamp(m.blade | 0, 1, 5);
   m.symc = clamp(raw.symc | 0, 0, SYM_CAP_MAX - SYM_CAP0);   // R19: 문양 연마
+  m.zoom = clamp(raw.zoom === undefined ? 1 : raw.zoom | 0, 0, ZOOMS.length - 1);   // R21: 화면 크기
+  m.bond = clamp(fin(+raw.bond, 0) | 0, 0, 999);   // R21: bond with the companion
+  if (!m.secrets || typeof m.secrets !== 'object') m.secrets = {};   // R21: hidden gimmicks found
   if (raw.v === 1) { m.life = 0; m.ward = 0; m.reels = defaultMeta().reels; migrateV1(raw, m); }
   else {
     const r = raw.relics || {};
@@ -2493,6 +2528,7 @@ function loadMeta() {
   return migrateMeta(raw);
 }
 let MS = loadMeta();
+BATTLE_ZOOM = ZOOMS[MS.zoom | 0] || 1.15;   // R21
 function saveMeta() { MS.lastSeen = Date.now(); lsSet(META_KEY, MS); }
 function codexHas(k) { return !!MS.codex[k]; }
 function codexCount() { let n = 0; for (const c of CODEX) if (MS.codex[c.k]) n++; for (const h of HIDDEN) if (MS.hidden[h.id]) n++; return n; }
@@ -4903,7 +4939,7 @@ const EXPLS = {
   fountain:{ ico: 'icon_heart', t: '버프 샘', a: '밟으면 한 번만 효과가 납니다.', b: '체력이 70% 미만이면 30% 회복, 아니면 8초 공격 +25%.' },
   path:    { ico: 'icon_star',  t: '길이 열렸다', a: '방의 적을 모두 쓰러뜨리면 문이 열립니다. 서두를 필요는 없습니다.', b: '초록 화살표를 따라 다음 방에 들어가면 다음 웨이브가 시작됩니다.' },
   fork:    { ico: 'icon_star',  t: '갈림길', a: '문 위 벽에 그 방의 보상과 위험이 적혀 있습니다. 가고 싶은 문으로 걸어 들어가면 됩니다.', b: '한쪽 문을 지나면 다른 쪽은 닫힙니다.' },
-  strike:  { ico: 'icon_atk',   t: '대쉬 강타', a: '대쉬한 직후 첫 공격은 강타가 됩니다. 더 넓고 몇 배 셉니다.', b: '적 쪽으로 대쉬해 들어가세요. 운명검 단계가 오를수록 세집니다.' },
+  strike:  { ico: 'icon_atk',   t: '대쉬 강타', a: '대쉬 자체가 강타입니다. 지나가는 적을 베고, 끝에서 앞을 한 번 더 벱니다.', b: '적을 향해 대쉬하세요. 연달아 대쉬하면 강타가 없습니다.' },
   comp:    { ico: 'icon_star',  t: '등불지기 (동료)', a: '함께 싸우는 동료입니다. 정예를 도발해 끌고 가고, 다음 방을 미리 정찰합니다.', b: '위험할 때는 질문을 던집니다. 버튼으로 답하면 그대로 전투에 반영됩니다.' },
 };
 const EXPL_ORDER = ['wave', 'path', 'fork', 'spin', 'reels', 'pair', 'triple', 'sword', 'shield', 'skull', 'star', 'coin', 'blank', 'symlv', 'combo', 'perfect', 'fever', 'loot', 'core', 'gamble', 'goldv', 'voidv', 'goblin', 'elite', 'nemesis', 'boss', 'strike', 'comp', 'altar', 'stele', 'chest', 'smith', 'torch', 'fountain'];
@@ -6547,7 +6583,7 @@ function renderPause() {
     if (hid) h += '<div style="color:#9a93a8">아직 만나지 않은 것 ' + hid + '개 · 처음 만나면 여기에 추가됩니다</div>';
     h += '</div><button class="btn gold" data-a="pback">닫기</button></div>';
   } else {
-    h = '<div class="pmenu panel"><div class="h1">일시정지</div>' + buffPauseHtml() + '<button class="btn gold" data-a="pcont">계속</button><button class="btn line" data-a="pguide">가이드 · 용어집</button><button class="btn line" data-a="pforge">주조장으로</button><div class="cap">주조장으로 가면 이번 출정은 쓰러진 것으로 정산됩니다</div></div>';
+    h = '<div class="pmenu panel"><div class="h1">일시정지</div>' + buffPauseHtml() + '<button class="btn gold" data-a="pcont">계속</button><button class="btn line" data-a="pguide">가이드 · 용어집</button><div class="zrow"><span>화면 크기</span>' + ZOOM_N.map(function (n, i) { return '<button class="btn line' + ((MS.zoom | 0) === i ? ' on' : '') + '" data-a="zoom" data-v="' + i + '">' + n + '</button>'; }).join('') + '</div><button class="btn line" data-a="pforge">주조장으로</button><div class="cap">주조장으로 가면 이번 출정은 쓰러진 것으로 정산됩니다</div></div>';
   }
   $('pause').innerHTML = h;
 }
@@ -6880,6 +6916,7 @@ function uiAction(a, v, el) {
   if (a === 'pause') { pauseOpen(); return; }
   if (a === 'pcont') { pauseClose(); return; }
   if (a === 'pguide') { UI.pauseView = 1; sfx('tick'); return; }
+  if (a === 'zoom') { MS.zoom = setZoom(+v); saveMeta(); UI.pzKey = -1; sfx('tick'); return; }
   if (a === 'explok') { explClose(); sfx('tick'); return; }
   if (a === 'pback') { UI.pauseView = 0; sfx('tick'); return; }
   if (a === 'pforge') { pauseToForge(); return; }

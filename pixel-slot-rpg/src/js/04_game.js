@@ -167,7 +167,7 @@ function resetRun() {
   G.evOrder = shuffleEvents(); G.evIdx = 0; G.combo = 0; G.comboT = 0; G.gobPending = 0; G.raidT = 0; G.raidWarn = 0; G.lootShow = null; G.cards = []; G.triBig = null; G.multPop = 0; G.nearT = 0; G.reelHi = null;
   clearPool(MINIONS);
   H.x = 97; H.y = 200; H.cls = 'wanderer'; H.def = CLASSES.wanderer; H.mhp = H.def.hp; H.hp = H.mhp; H.shield = 0;
-  H.face = 1; H.dir = 0; H.st = H_IDLE; H.at = 0; H.atkCd = 0.4; H.iT = 0; H.flash = 0; H.dashT = 0; H.dashCd = 0; H.lastDash = -9; H.strikeT = 0; H.strikeSw = false; H.strikeNow = false;
+  H.face = 1; H.dir = 0; H.st = H_IDLE; H.at = 0; H.atkCd = 0.4; H.iT = 0; H.flash = 0; H.dashT = 0; H.dashCd = 0; H.lastDash = -9; H.strikeT = 0; H.strikeSw = false; H.lunge = false; H.lungeHit = 0; H.strikeNow = false;
   H.magnetT = 0; H.absorbT = 0; H.charges = 0; H.evolved = false; H.guardT = 0;
   H.auras.length = 0; H.auraLv.fill(0); H.auraT.fill(0); H.cores.fill(0); H.counts.fill(0); H.swings = 0; H.starT = 0; H.skullT = 0;
   SLOT.spinning = false; SLOT.killC = 0; SLOT.pity = 0; SLOT.combo = 0; SLOT.resolveT = 0; SLOT.glow = 0; SLOT.lastLabel = '';
@@ -385,12 +385,32 @@ function nearestEnemy(x, y, maxD, exclude) {
   return best;
 }
 
-function heroStrike() {
+// R21: a foe touched by a lone dash takes the strike at once (orange, big number, hitstop)
+function dashCut(e, crit) {
+  const B = BLADE[bladeT()], sk = B.sk;
+  H.strikeNow = true; DSRC = 0;
+  damageEnemy(e, H.def.dmg * swordMult() * sk * (crit ? 2 : 1) * rnd(0.9, 1.1), crit, H.dx * 60, H.dy * 60, true);
+  H.strikeNow = false; DSRC = 2;
+  gaugeAdd(GAUGE_HIT * 4);
+  if (!H.lungeHit) { G.stats.strikes = (G.stats.strikes | 0) + 1; flash(C.CR, 0.1); }
+  H.lungeHit++; G.stats.strikeHits = (G.stats.strikeHits | 0) + 1;
+  G.hitstop = Math.max(G.hitstop, 0.07); shake(0.25);
+  fx('fx_smear_y', e.x, e.y - e.def.h * 0.45, Math.atan2(H.dy, H.dx), 1.3, false, true);
+  for (let s = 0; s < 6; s++) particle(e.x, e.y - e.def.h * 0.45, rnd(-60, 60), rnd(-60, 10), 120, 0.25, s & 1 ? C.CR : C.YL, 1);
+  explain('strike');
+}
+// R21: the end of a lone dash: an instant strike swing along the dash direction (it may whiff: then it is spent)
+function dashLunge() {
+  H.atkAng = Math.atan2(H.dy, H.dx); H.face = Math.cos(H.atkAng) >= 0 ? 1 : -1;
+  H.st = H_ATK; H.at = 0; H.struck = true; H.dir = 0; H.atkCd = H.def.cd;
+  H.strikeSw = true; heroStrike(true);
+}
+function heroStrike(lunge) {
   const d = H.def, T = bladeT(), B = BLADE[T], sk = H.strikeSw ? B.sk : 1, mult = swordMult() * sk;
   H.strikeSw = false; H.strikeNow = sk > 1;
   DSRC = 0;
   const cx = H.x, cy = H.y - 7, range = heroRange() + (sk > 1 ? 8 : 0), arc = heroArc() + (sk > 1 ? 60 : 0);
-  if (sk > 1) { G.stats.strikes = (G.stats.strikes | 0) + 1; ring(cx, H.y - 3, 6, range + 4, 0.28, C.CR, 0); flash(C.CR, 0.12); }
+  if (sk > 1) ring(cx, H.y - 3, 6, range + 4, 0.28, C.CR, 0);
   const half = arc * Math.PI / 360;
   let any = false, anyCrit = false, kills0 = G.kills;
   // visible tier: one smear per hit fanned across the arc, gold (T3) / violet (T5) outer layer
@@ -408,7 +428,7 @@ function heroStrike() {
   H.swings++;
   for (let i = 0; i < ENEMIES.length; i++) {
     const e = ENEMIES[i];
-    if (!e.on || e.st === E_DIE || e.st === E_SPAWN) continue;
+    if (!e.on || e.st === E_DIE || e.st === E_SPAWN || (lunge && e.dashHit === G.dashId)) continue;
     const dx = e.x - cx, dy = (e.y - e.def.h * 0.4) - cy;
     const dist = Math.sqrt(dx * dx + dy * dy);
     if (dist > range + e.def.r) continue;
@@ -437,7 +457,7 @@ function heroStrike() {
     sfx('nova');
     areaDamage(H.x, H.y - 4, 32, d.dmg * swordMult() * 0.6, 120, false);
   }
-  if (any && sk > 1) { G.hitstop = Math.max(G.hitstop, 0.1); shake(0.3); explain('strike'); }
+  if (any && sk > 1) { G.hitstop = Math.max(G.hitstop, 0.1); shake(0.3); explain('strike'); flash(C.CR, 0.12); if (!(lunge && H.lungeHit)) G.stats.strikes = (G.stats.strikes | 0) + 1; }
   H.strikeNow = false;
   if (any) {
     G.hitstop = Math.max(G.hitstop, anyCrit ? B.hs + 0.09 : B.hs);
@@ -470,7 +490,9 @@ function tryDash(sx, sy) {
   H.dx = dx / l; H.dy = dy / l;
   const chain = G.time - (H.lastDash === undefined ? -9 : H.lastDash) < DASH_CHAIN;
   H.lastDash = G.time; G.dashN = (G.dashN | 0) + 1;
-  if (!chain) { H.strikeT = 0.18 + STRIKE_WIN; H.atkCd = Math.min(H.atkCd, 0); }   // R16: the first swing after a lone dash is a strike (a chained dash has no cover and no strike)
+  // R21: the dash IS the strike. A lone dash cuts every foe it passes through and ends in a lunge slash ahead
+  // (strike damage, wider + farther). No waiting window, no "first swing after". A chained dash only bumps (no strike).
+  H.lunge = !chain; H.lungeHit = 0;
   H.dashT = 0.18; H.dashCd = 0; H.dashInv = !chain; if (!chain) H.iT = Math.max(H.iT, DASH_IF); G.dashId++;   // a chained dash moves but gives no cover
   if (Math.abs(H.dx) > 0.2) H.face = H.dx > 0 ? 1 : -1;
   sfx('dash');
@@ -514,18 +536,21 @@ function updateHero(dt) {
       H.fireT -= dt;
       if (H.fireT <= 0) { H.fireT = 0.04; const hz = grab(HAZ); if (hz) { hz.x = H.x; hz.y = H.y; hz.t = 0; hz.life = 2.2; hz.tick = 0; hz.dmg = 3 * H.cores[CO_EMBER]; } }
     }
+    if (H.lunge && Math.random() < 0.8) particle(H.x + rnd(-2, 2), H.y - 6 + rnd(-2, 2), -H.dx * 40, -H.dy * 40, 0, 0.22, Math.random() < 0.5 ? C.CR : C.YL, 1);   // R21: a striking dash trails orange
     const bm = H.cls === 'blademaster';
     if (bm && Math.random() < 0.6) fx('fx_slash', H.x + rnd(-3, 3), H.y - 6 + rnd(-3, 3), Math.atan2(H.dy, H.dx), 2);
     for (let i = 0; i < ENEMIES.length; i++) {
       const e = ENEMIES[i];
       if (!e.on || e.st === E_DIE || e.st === E_SPAWN || e.dashHit === G.dashId) continue;
       const dx = e.x - H.x, dy = e.y - H.y, rr = (bm ? 14 : 10) + e.def.r;
-      if (dx * dx + dy * dy < rr * rr) {
+      if (dx * dx + dy * dy < (rr + (H.lunge ? 6 : 0)) * (rr + (H.lunge ? 6 : 0))) {
         e.dashHit = G.dashId;
         const crit = Math.random() < critChance();
+        if (H.lunge) { dashCut(e, crit); continue; }   // R21: a lone dash cuts through = strike
         DSRC = 0; damageEnemy(e, H.def.dmg * swordMult() * (bm ? 1.6 : 0.8) * (crit ? 2 : 1), crit, H.dx * 20, H.dy * 20, true); DSRC = 2;
       }
     }
+    if (H.dashT <= 0 && H.lunge) { H.lunge = false; dashLunge(); }   // R21: the dash ends in a slash ahead
   } else if (H.moving) {
     const sp = heroSpeed() * (H.st === H_ATK ? 0.75 : 1);
     H.x += mx * sp * dt; H.y += my * sp * dt;

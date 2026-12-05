@@ -87,7 +87,7 @@ const CODEX_TOTAL = CODEX.length + HIDDEN.length;
 
 function defaultMeta() {
   return {
-    v: META_V, souls: 0, ore: 0, blade: 1, life: 0, ward: 0, symc: 0,
+    v: META_V, souls: 0, ore: 0, blade: 1, life: 0, ward: 0, symc: 0, zoom: 1, bond: 0, secrets: {},
     relics: { fate: 0, breath: 0, furnace: 0 },
     reels: [{ s: 0, l: 0 }, { s: 0, l: 0 }, { s: 0, l: 0 }],
     codex: {}, hidden: { gild: 0, voidr: 0, breaker: 0 }, mythic: {},
@@ -136,6 +136,9 @@ function migrateMeta(raw) {
   m.souls = Math.max(0, fin(+m.souls, 0) | 0); m.ore = Math.max(0, fin(+m.ore, 0) | 0);
   m.blade = clamp(m.blade | 0, 1, 5);
   m.symc = clamp(raw.symc | 0, 0, SYM_CAP_MAX - SYM_CAP0);   // R19: 문양 연마
+  m.zoom = clamp(raw.zoom === undefined ? 1 : raw.zoom | 0, 0, ZOOMS.length - 1);   // R21: 화면 크기
+  m.bond = clamp(fin(+raw.bond, 0) | 0, 0, 999);   // R21: bond with the companion
+  if (!m.secrets || typeof m.secrets !== 'object') m.secrets = {};   // R21: hidden gimmicks found
   if (raw.v === 1) { m.life = 0; m.ward = 0; m.reels = defaultMeta().reels; migrateV1(raw, m); }
   else {
     const r = raw.relics || {};
@@ -161,6 +164,7 @@ function loadMeta() {
   return migrateMeta(raw);
 }
 let MS = loadMeta();
+BATTLE_ZOOM = ZOOMS[MS.zoom | 0] || 1.15;   // R21
 function saveMeta() { MS.lastSeen = Date.now(); lsSet(META_KEY, MS); }
 function codexHas(k) { return !!MS.codex[k]; }
 function codexCount() { let n = 0; for (const c of CODEX) if (MS.codex[c.k]) n++; for (const h of HIDDEN) if (MS.hidden[h.id]) n++; return n; }

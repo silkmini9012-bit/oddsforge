@@ -256,7 +256,7 @@ function renderPause() {
     if (hid) h += '<div style="color:#9a93a8">아직 만나지 않은 것 ' + hid + '개 · 처음 만나면 여기에 추가됩니다</div>';
     h += '</div><button class="btn gold" data-a="pback">닫기</button></div>';
   } else {
-    h = '<div class="pmenu panel"><div class="h1">일시정지</div>' + buffPauseHtml() + '<button class="btn gold" data-a="pcont">계속</button><button class="btn line" data-a="pguide">가이드 · 용어집</button><button class="btn line" data-a="pforge">주조장으로</button><div class="cap">주조장으로 가면 이번 출정은 쓰러진 것으로 정산됩니다</div></div>';
+    h = '<div class="pmenu panel"><div class="h1">일시정지</div>' + buffPauseHtml() + '<button class="btn gold" data-a="pcont">계속</button><button class="btn line" data-a="pguide">가이드 · 용어집</button><div class="zrow"><span>화면 크기</span>' + ZOOM_N.map(function (n, i) { return '<button class="btn line' + ((MS.zoom | 0) === i ? ' on' : '') + '" data-a="zoom" data-v="' + i + '">' + n + '</button>'; }).join('') + '</div><button class="btn line" data-a="pforge">주조장으로</button><div class="cap">주조장으로 가면 이번 출정은 쓰러진 것으로 정산됩니다</div></div>';
   }
   $('pause').innerHTML = h;
 }
@@ -589,6 +589,7 @@ function uiAction(a, v, el) {
   if (a === 'pause') { pauseOpen(); return; }
   if (a === 'pcont') { pauseClose(); return; }
   if (a === 'pguide') { UI.pauseView = 1; sfx('tick'); return; }
+  if (a === 'zoom') { MS.zoom = setZoom(+v); saveMeta(); UI.pzKey = -1; sfx('tick'); return; }
   if (a === 'explok') { explClose(); sfx('tick'); return; }
   if (a === 'pback') { UI.pauseView = 0; sfx('tick'); return; }
   if (a === 'pforge') { pauseToForge(); return; }
