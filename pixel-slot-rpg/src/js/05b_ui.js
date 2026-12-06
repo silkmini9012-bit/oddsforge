@@ -199,7 +199,7 @@ function tabLore() {
   for (const G_ of LORE_GROUPS) {
     const g = loreGroup(G_[0]); if (!g.N) continue;
     const open = UI.loreG === G_[0];
-    h += '<div class="logrp' + (open ? ' on' : '') + '" data-a="loreg" data-v="' + G_[0] + '"><div class="row"><span>' + G_[1] + '</span><span class="num">' + g.n + ' / ' + g.N + '</span></div><div class="bar"><i style="width:' + (g.n / g.N * 100).toFixed(1) + '%"></i></div></div>';
+    h += '<div class="logrp' + (open ? ' on' : '') + '" data-a="loreg" data-v="' + G_[0] + '"><div class="row"><span>' + G_[1] + '</span><span class="num">' + fmt(g.n) + ' / ' + fmt(g.N) + '</span></div><div class="bar"><i style="width:' + (g.n / g.N * 100).toFixed(1) + '%"></i></div></div>';
     if (!open) continue;
     h += '<div class="lolines">';
     for (const k in LN) {
