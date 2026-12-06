@@ -350,7 +350,7 @@ const nanCheck = () => {
     const dly = await page.evaluate(() => { const F = window.__ff, m = F.meta(); m.stats.bestWave = 6; m.unl.daily = 2; F.tab(4); return new Promise(r => setTimeout(() => { const d = !!document.querySelector('#pg [data-a=daily]'); F.tab(0); setTimeout(() => r({ tabs: document.querySelectorAll('#tb button').length, daily: d, next: (document.querySelector('.nxt') || {}).innerText || '' }), 200); }, 200)); });
     ok('10a run end shows unlock progress', r.state === 3 && r.unl === 1 && /해금 진척/.test(resTxt) && /유물 상자/.test(resTxt), JSON.stringify(r).slice(0, 200));
     ok('10b first unlock cut-in -> 강화 tab with chest, opened once', cut.on && !closed.unl && closed.st === 5 && /새 기능 해금/.test(cut.txt) && after.unl === 2 && after.tab === 1 && after.chest && pull.ore === 50 && pull.res, JSON.stringify([cut.on, after, pull]));
-    ok('10c R23: the 임무 tab is always there (6 tabs); the daily challenge card appears inside it only after the daily unlock; next-unlock card on 출정', after.tabs === 6 && dly.tabs === 6 && !pre && dly.daily && /다음 해금/.test(dly.next), JSON.stringify([r.tabsBefore, after.tabs, pre, dly]));
+    ok('10c R23: the 임무 tab is always there (7 tabs since R27: +영웅); the daily challenge card appears inside it only after the daily unlock; next-unlock card on 출정', after.tabs === 7 && dly.tabs === 7 && !pre && dly.daily && /다음 해금/.test(dly.next), JSON.stringify([r.tabsBefore, after.tabs, pre, dly]));
     const auto = await page.evaluate(async () => {
       const F = window.__ff, m = F.meta(); m.unl.daily = 1; F.G.state = 3; F.G.goT = 3;
       await new Promise(r => setTimeout(r, 200)); const shown = document.getElementById('unl').classList.contains('on');

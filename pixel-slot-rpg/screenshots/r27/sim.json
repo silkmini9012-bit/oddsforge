@@ -1,5 +1,3 @@
-{"note":"tests/sim27.js, bot, fresh save, 600 s cap, 3 runs each (node tests/sim27.js 3 <legacy> fresh 600)",
- "fresh":{"wave":7.5,"firstHit":66,"hpAtW4":0.94},
- "legacy":{"wave":13,"firstHit":109,"runs":[6,11,22]},
- "mid":{"wave":16,"legacyWave":19.7},
- "geared":{"wave":23.7,"note":"7 hero(4) items +5, time-capped"}}
+{"note":"tests/sim27.js, bot, fresh save, 600 s cap; 8 runs each (3 + 5) on the final R27 build. node tests/sim27.js N 0|1 fresh 600",
+ "fresh":{"wave":11.4,"hpAtW4":82,"firstHit":78.8,"runs":[12,6,6,19,12,7,23,6]},
+ "legacy":{"wave":16.0,"hpAtW4":96,"firstHit":76.8,"runs":[11,18,18,22,12,12,23,12]}}
