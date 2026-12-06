@@ -76,7 +76,7 @@ function symUp(s) {
 const DEPTH_FOLLOW = 0.55;   // R21b: slot + sword grow with the floor only partly (3.5x tougher foes on floor 2 -> x2 damage)
 function unitU() { return unitHp(G.wave) * Math.pow(depthHp(G.depth), DEPTH_FOLLOW); }
 function slotMul(sym) {
-  let m = SPIN_POW * wakeMul() * rrSlot() * SLOT_BLADE[bladeT()] * metaDmgMult() * (1 + 0.08 * H.cores[CO_ATK]) * (G.altarT > 0 ? 2 : 1) * aiDmgMul();   // R13: the fountain's attack buff, once
+  let m = bal().slot * gSlot() * gAtk() * SPIN_POW * wakeMul() * rrSlot() * SLOT_BLADE[bladeT()] * metaDmgMult() * (1 + 0.08 * H.cores[CO_ATK]) * (G.altarT > 0 ? 2 : 1) * aiDmgMul();   // R13: the fountain's attack buff, once
   if (sym !== undefined && CLASS_SYM[H.cls] === sym) m *= 1.3;
   if (sym !== undefined) m *= symPow(sym);   // R19: the symbol's level
   return m;
@@ -84,12 +84,12 @@ function slotMul(sym) {
 let BASIC_K = 2.0;   // R19: the sword carries the first rooms while the slot is still low level (was 0.8: the slot did everything)
 function basicMult() {
   const T = bladeT();
-  return BASIC_K * Math.min(1.5, (1 + 0.1 * (T - 1)) * metaDmgMult() * (1 + 0.08 * H.cores[CO_ATK])) * aiDmgMul();   // R13: buff outside the 1.5 cap, once
+  return bal().atk * gAtk() * BASIC_K * Math.min(1.5, (1 + 0.1 * (T - 1)) * metaDmgMult() * (1 + 0.08 * H.cores[CO_ATK])) * aiDmgMul();   // R13: buff outside the 1.5 cap, once
 }
 function gaugeAdd(n) {
   if (G.state !== ST_RUN && G.state !== ST_EVOLVE) return;
   const mm = maxMom();
-  const gk = n * GAUGE_K * (G.daily && G.daily.id === 2 ? 1.3 : 1) * (G.curse ? curseGaugeMul() : 1);   // R26: 과한 손 charges faster
+  const gk = n * GAUGE_K * (G.daily && G.daily.id === 2 ? 1.3 : 1) * (G.curse ? curseGaugeMul() : 1) * gGauge();   // R26 / R27: 과한 손 charges faster
   if (SLOT.mom >= mm) { if (G.curse) curseOverflow(gk); SLOT.gauge = 100; return; }
   SLOT.gauge += gk;
   while (SLOT.gauge >= 100 && SLOT.mom < mm) { SLOT.gauge -= 100; SLOT.mom++; G.spinPop = 0.5; sfx('tick'); if (!autoSpinOn() && !TUT.on) explain('spin'); }
@@ -113,7 +113,7 @@ function trySpin(free) {
     SLOT.mom--;
     if (full) SLOT.gauge = 0;
   }
-  G.stats.spins++; G.spinAt = G.time; cntAdd('spin', 1); if (G.curse) curseSpin();   // R26   // R11: the keeper's lantern burns on turned fate
+  G.stats.spins++; G.spinAt = G.time; cntAdd('spin', 1); if (G.curse) curseSpin(); skSpin();   // R26 / R27   // R11: the keeper's lantern burns on turned fate
   if (G.lastSpinT >= 0) G.stats.spinGap += G.ct - G.lastSpinT;
   G.lastSpinT = G.ct;
   if (!free && autoSpinOn() && (G.stats.gSpins | 0) >= 5) hint('auto');
@@ -250,7 +250,7 @@ function applySpin(r, p) {
   explainSpin(r);
   const a = r[0], b = r[1], c = r[2];
   if (a === b && b === c) {
-    SLOT.pity = 0; masterAdd('triple'); G.stats.triples++; cntAdd('triple', 1); G.stats.tripleT.push(G.ct); H.counts[a]++; G.stats.triMax = Math.max(G.stats.triMax || 0, G.ct - G.lastTriT); G.lastTriT = G.ct;
+    SLOT.pity = 0; masterAdd('triple'); skTriple(); G.stats.triples++; cntAdd('triple', 1); G.stats.tripleT.push(G.ct); H.counts[a]++; G.stats.triMax = Math.max(G.stats.triMax || 0, G.ct - G.lastTriT); G.lastTriT = G.ct;
     aiOnSpin(true, a);
     if (a === S_COIN) G.coinTriples++;
     if (a === S_SKULL) G.stats.skullT++;
@@ -371,7 +371,7 @@ function tripleEffect(a, p) {
     ring(H.x, H.y - 6, 4, 140, 0.6, C.V2, 0);
   }
 }
-function goldGain(n) { n = curseGold(n); G.gold += n; G.score += n; }
+function goldGain(n) { n = gGold(curseGold(n)); G.gold += n; G.score += n; }
 function checkBank() {
   // R8: no prompt in combat; the bank picks the triple itself (low HP -> skull heal, else the class symbol / sword)
   if (SLOT.bank >= 5 && SLOT.forceSym < 0) { G.pick = { t: 0 }; sfx('fate'); fatePick(autoFateSym(), true); }
@@ -538,6 +538,7 @@ function rollGrade(floor) {
 function dropLoot(x, y, floor, kind) {
   const g = rollGrade(floor);
   const o = orb(kind === 'chest' ? 7 : 6, x, y, g, 0);
+  if (kind === 'chest' && G.state === ST_RUN) gearDrop('chest', x, y);   // R27
   if (g >= 1 && G.state === ST_RUN) explain('loot');
   if (o) { o.life = 60; o.vz = rnd(60, 90); }
   // R10: the loot explanation card replaces the old 'loot' hint

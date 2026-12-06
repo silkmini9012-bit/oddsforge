@@ -295,7 +295,7 @@ body.focus #c{filter:saturate(.25) brightness(.65);transition:filter .12s}
 .chest{display:flex;align-items:center;gap:12px;padding:10px 12px}
 .chest .tx{flex:1;min-width:0}
 .dly{padding:14px}
-.tp.scr{overflow-y:auto;touch-action:pan-y;-webkit-overflow-scrolling:touch}
+.tp.scr{overflow-y:auto;touch-action:pan-y;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}.tp.scr>*{flex-shrink:0}
 .tb button .nw{position:absolute;top:6px;right:24%;width:8px;height:8px;border-radius:4px;background:var(--bl)}
 #unl{z-index:25;background:rgba(11,10,15,.82)}
 .ucut{width:100%;max-width:330px;display:flex;flex-direction:column;align-items:center;gap:10px;padding:22px 18px;box-sizing:border-box;background:rgba(22,19,28,.97);border:2px solid var(--au);animation:tribi2 .45s cubic-bezier(.2,1.6,.4,1)}
@@ -449,6 +449,7 @@ body.focus #c{filter:saturate(.25) brightness(.65);transition:filter .12s}
 #cls .h1{font-size:25px;color:var(--au);text-align:center}
 #cls .sub{font-size:12.5px;color:var(--tx);text-align:center;margin-top:-4px;line-height:1.35}
 #cls .cards{display:flex;gap:7px;width:100%;max-width:380px}
+#cls .cards.c3{gap:5px}#cls .cards.c3 .cc{padding:8px 6px 7px}#cls .cards.c3 .nm{font-size:15px}#cls .cards.c3 .why,#cls .cards.c3 .sk{font-size:10.5px}#cls .cards.c3 .pick{font-size:13px}
 #cls .cc{flex:1 1 0;display:flex;flex-direction:column;gap:5px;padding:9px 8px 8px;border-radius:13px;border:2px solid var(--cc);background:rgba(22,19,28,.97);box-shadow:0 4px 0 #000;color:var(--tx);text-align:left;position:relative;animation:ban .25s ease-out}
 #cls .cc .rl{font-size:11px;font-weight:900;color:var(--cc)}
 #cls .cc .nm{font-size:17px;font-weight:900;color:#fff}
@@ -546,6 +547,36 @@ body.focus #c{filter:saturate(.25) brightness(.65);transition:filter .12s}
 #cls .cc .pick{border-color:var(--op-rim);background:var(--op-bg);color:var(--op-tx)}
 #cls .cc:has(.rec) .pick{border-color:var(--sh-rim);background:var(--op-df-bg);color:var(--op-df-tx)}
 #cls .vs{background:var(--sh-bg);border:1px solid var(--op-rim);color:#e8dff3}
+
+/* R27: the 영웅 tab */
+.htb{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.htb button{height:38px;border-radius:10px;border:1px solid var(--ln);background:var(--pn);color:var(--tx);font-size:14px;font-weight:900}.htb button.on{border-color:var(--au);color:var(--au);background:#2a2333}
+.hsum .row,.panel .row{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.eqg{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:8px}
+.eqs{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 2px;border-radius:10px;border:2px solid var(--gc);background:#0f0d14;color:var(--tx);min-height:76px}
+.eqs.sel,.gcell.sel{box-shadow:0 0 0 2px #fff}.eqs .emp{opacity:.25}.eqs .sn{font-size:10.5px;color:var(--dm);font-weight:800}.eqs .si{font-size:11px;font-weight:800;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+img.gi{image-rendering:pixelated;display:block}
+.gdet{border:2px solid var(--gc)!important}.gdh{display:flex;align-items:center;gap:10px}.gdh>div{flex:1;min-width:0}.gdn{font-size:16px;font-weight:900}
+.gx{height:32px;padding:0 10px;border-radius:8px;border:1px solid var(--ln);background:var(--pn2);color:var(--tx);font-weight:800}
+.gst{display:flex;flex-direction:column;gap:2px;margin:8px 0 4px;font-size:12.5px}.gst .mn{font-size:14px;font-weight:900;color:#fff}.gsk{color:#8ee6ff;font-weight:800;margin-top:3px}
+.gbt{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin-top:8px}.gbt .btn{height:40px;font-size:13px;padding:0}.gbt .btn[disabled]{opacity:.35}
+.gres{margin-top:4px;font-weight:900}.up{color:#7dffb0}.dn{color:#ff8a8a}
+.gsum{display:grid;grid-template-columns:1fr 1fr;gap:2px 10px;margin-top:6px;font-size:12px}
+.setl{display:flex;flex-direction:column;font-size:11.5px;color:var(--dm);margin-top:5px}.setl b{color:var(--tx)}.setl.on b{color:var(--au)}
+.gflt{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px}.gflt button{height:30px;padding:0 9px;border-radius:15px;border:1px solid var(--ln);background:var(--pn2);color:var(--tx);font-size:12px;font-weight:800}.gflt button.on{border-color:var(--au);color:var(--au)}
+.ggrid{display:grid;grid-template-columns:repeat(6,1fr);gap:5px}
+.gcell{position:relative;aspect-ratio:1;border-radius:9px;border:2px solid var(--gc);background:#0f0d14;display:flex;align-items:center;justify-content:center;padding:0}
+.gcell .ge{position:absolute;right:2px;bottom:1px;font-size:10px;color:#fff;text-shadow:0 1px 0 #000}.gcell .gw,.gcell .gl{position:absolute;left:1px;top:1px;font-size:8.5px;font-style:normal;font-weight:900;padding:0 2px;border-radius:3px;background:var(--au);color:#2a1f0d}.gcell .gl{left:auto;right:1px;background:#8a7fa0;color:#fff}
+.skq{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin-top:8px}
+.sks{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:58px;padding:4px;border-radius:10px;border:1.5px dashed var(--ln);background:#0f0d14;color:var(--tx);text-align:center}
+.sks b{font-size:12px}.sks small{font-size:10px;color:var(--dm)}.sks.on{border:1.5px solid #8ee6ff}.sks.lock{opacity:.55}
+.skl{display:flex;flex-direction:column;gap:2px;padding:6px 0;border-top:1px solid #2a2433;font-size:12px}.skl b{color:#fff}.skl em{font-style:normal;font-size:11px;color:#8ee6ff}
+.skb{display:flex;gap:5px;flex-wrap:wrap;margin-top:3px}.skb .btn{height:32px;font-size:12px;padding:0 10px}
+.skall{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}.skall span{font-size:11px;padding:2px 6px;border-radius:6px;background:#0f0d14;color:#5a4f6a}.skall span.on{color:#8ee6ff;background:#162430}
+.ctree{display:flex;flex-direction:column;gap:8px}
+.cnode{display:flex;flex-direction:column;gap:1px;padding:6px 7px;border-radius:9px;background:#0f0d14;border:1.5px solid #2f2940;opacity:.6}
+.cnode b{font-size:13px;color:#fff}.cnode small{font-size:10.5px;color:var(--dm);line-height:1.25}.cnode em{font-style:normal;font-size:10.5px;color:var(--dm)}
+.cnode.root{opacity:1;align-items:center;border-color:var(--au)}.cnode.met{opacity:1;border-color:var(--cc,var(--au))}.cnode.met em{color:var(--au)}
+.cbr{border-left:3px solid var(--cc)!important}.cbr .t1{margin-bottom:6px;--cc:inherit}.cbr .c3{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}.cnode .sk{color:#8ee6ff}
 </style>
 </head>
 <body>
@@ -1354,14 +1385,14 @@ function flash(col, a) { G.flash = Math.max(G.flash, a || 0.25); G.flashCol = co
 
 /* ---------------- hero stats ---------------- */
 function heroDmgMult() {
-  return metaDmgMult() * (1 + 0.08 * H.cores[CO_ATK]) * aiDmgMul() * rrDmg() * gearDmg() * funDmg();
+  return metaDmgMult() * (1 + 0.08 * H.cores[CO_ATK]) * aiDmgMul() * rrDmg() * gearDmg() * funDmg() * gAtk();   // R27: permanent gear + skills
 }
 // R16: the sword grows with the wave (it used to stay flat while foes grew 1.18x a wave, fading to 1-5% of damage)
 let SW_EXP = 0.75, STRIKE_WIN = 0.6;
 function swordScale() { return Math.pow(Math.max(1, unitU() / 18), SW_EXP); }
 function swordMult() { return basicMult() * swordScale(); }
-function critChance() { return 0.05 + 0.1 * H.cores[CO_CRIT] + lightCrit() + comboCrit(); }
-function heroSpeed() { return H.def.spd * (1 + 0.15 * H.cores[CO_SWIFT]) * aiSpdMul() * rrSpd() * troSpd(); }
+function critChance() { return 0.05 + 0.1 * H.cores[CO_CRIT] + lightCrit() + comboCrit() + gCrit(); }
+function heroSpeed() { return H.def.spd * (1 + 0.15 * H.cores[CO_SWIFT]) * aiSpdMul() * rrSpd() * troSpd() * gSpd(); }
 
 const BOSS_ENRAGE_T = 45, BOSS_POW_EXP = 0.15, BOSS_REST_HEAL = 0.05;
 // R6: the tyrant's HP follows forge combat power, so a strong forge cannot burst it in seconds
@@ -1384,7 +1415,7 @@ function resetRun() {
   G.deadT = 0; G.victory = false; G.victoryT = 0; G.bossDie = 0; G.flashFull = false; G.burst = 0; G.goT = 0; G.newBest = false; G.bossRef = null; G.echoT = 0;
   G.banner.t = 99; G.toast.t = 99; msgReset(); explReset(); G.focusT = 0; G.sres = null; G.breakT = 0; G.stats = newStats(); G.dmg.fill(0); G.spinAt = 0;
   G.waveT = 0; G.spawnAcc = 0; G.ct = 0; G.lastBoom = 0; G.lastTriT = 0; G.lastSpinT = -1; G.lastGSpin = -1; G.feverT = 0; G.feverAcc = 0; G.stormT = 0; G.stormN = 0; G.chainT = 0; G.healKillT = 0;
-  G.altarT = 0; G.riskT = 0; G.zoomT = 0; G.lootSlowT = 0; G.slowT = 0; G.pick = null; G.piece = null; G.pieceQ = 0; G.pieceNext.length = 0; G.ev = null; partyReset(); gearReset(); clsReset(); G.clsPend = false; G.master = 0; G.masterFull = false;
+  G.altarT = 0; G.riskT = 0; G.zoomT = 0; G.lootSlowT = 0; G.slowT = 0; G.pick = null; G.piece = null; G.pieceQ = 0; G.pieceNext.length = 0; G.ev = null; partyReset(); gearReset(); clsReset(); cls2Reset(); G.clsPend = false; G.master = 0; G.masterFull = false;
   G.evOrder = shuffleEvents(); G.evIdx = 0; G.combo = 0; G.comboT = 0; G.gobPending = 0; G.raidT = 0; G.raidWarn = 0; G.lootShow = null; G.cards = []; G.triBig = null; G.multPop = 0; G.nearT = 0; G.reelHi = null;
   clearPool(MINIONS);
   H.x = 97; H.y = 200; H.cls = 'wanderer'; H.def = CLASSES.wanderer; H.mhp = H.def.hp; H.hp = H.mhp; H.shield = 0;
@@ -1396,6 +1427,7 @@ function resetRun() {
   for (let i = 0; i < SLOT.pend.length; i++) SLOT.pend[i].on = false;
   sigilResetRun();
   funReset();                                     // R23 (before the max HP is set)
+  gearCalc();                                     // R27: the worn gear before the max HP is set
   metaResetRun();
   runInitReels(); symReset(); perfReset(); mindReset(); secReset(); lifeReset();
   for (let r = 0; r < 3; r++) {
@@ -1413,6 +1445,7 @@ function resetRun() {
   powerBump();
   tutStart();
   curseStart();   // R26: one curse per run (none in the tutorial)
+  skReset(); G.loot27 = []; G.loot27Done = null;   // R27: gear stats + skills for this run
   aiReset(); tfReset(); tfQueueMeta(); G.hitN = 0;
   keeperStart();                                  // R11: alone at first; the cage / the reunion
   buffReset();                                    // R12: the effect chips start empty
@@ -1435,6 +1468,7 @@ function startWave(w) {
   G.wave = clamp(w, 1, WAVE_COUNT); cleanStart();   // R20
   G.waveT = 0; G.pieceGiven = false; G.combatEv = false; G.waveSp = 0; G.waveN = WAVE_N[G.wave - 1]; G.breakT = 0; G.waveLeft = G.waveN; G.travel = false;
   if (G.wave === 2) explain('wave');
+  if (w > 1 || G.depth > 1) skWave();   // R27: 수호의 빛 / 망령 소환
   masterCheck();                                  // R18: the class choice comes from 숙련 (earned), not from the wave number
   G.qLen = 0; G.qIdx = 0;
   if (W.boss) { const q = G.queue[G.qLen++]; q.t = T_BOSS; bossPoint(q); q.vr = 0; }
@@ -1491,6 +1525,7 @@ function damageEnemy(e, dmg, crit, kx, ky, melee) {
   if (!e.on || e.st === E_DIE || e.st === E_SPAWN) return false;
   dmg = fin(dmg, 0) * troDmg(DSRC);                   // R18: equipped trophies
   if (G.curse) { if (DASHHIT) dmg *= curseDashMul(); dmg *= curseAtkMul(); }   // R26: curses (no curse = untouched)
+  if (gearOn()) { if (DASHHIT) dmg *= gDash(); dmg *= gFoe(e); }   // R27: dash / elite / execute (legacy = untouched)
   if (e.nem) dmg *= nemTake(e, DSRC);                 // R18: a nemesis resists the build that killed you
   if (e.def.boss && dmg > 0) {   // R10-3: the tyrant takes at most BOSS_CAP of its HP per second at full rate (the rest at BOSS_OVER) — no 6 s kills
     if (!(G.time - (e.capT || 0) < 1)) { e.capT = G.time; e.capD = 0; }
@@ -1526,6 +1561,8 @@ function damageEnemy(e, dmg, crit, kx, ky, melee) {
 
 function killEnemy(e) {
   if (DASHHIT && G.curse) curseDashKill();   // R26: 겁 없는 발 counts dash kills
+  skKill(e);   // R27
+  if (e.def.boss) gearDrop('boss', e.x, e.y, true); else if (e.gob) gearDrop('gob', e.x, e.y); else if (e.def.elite) gearDrop('elite', e.x, e.y);   // R27: gear + skill books
   e.st = E_DIE; e.at = 0; e.hp = 0;
   const d = e.def, hy = e.y - d.h * 0.5;
   const ns = d.boss ? 30 : d.elite ? 10 : rndi(4, 6);
@@ -1567,7 +1604,8 @@ function hurtHero(dmg, src, fx_, fy_) {
   if (H.st === H_DEAD || G.state !== ST_RUN || tutHold() || G.bonusT > 0) return;
   if (scrSlow()) return;   // R26: no hit lands while a scratch card is up
   if (H.iT > 0 || (H.dashT > 0 && H.dashInv !== false) || H.guardT > 0) { if (H.guardT <= 0) perfCheck(src, fx_ !== undefined); return; }   // R20: blocked by a fresh dash = 간발
-  dmg = fin(dmg, 0) * troTaken();
+  if (gearOn() && skDodge()) { H.iT = 0.3; return; }   // R27: 그림자 걸음
+  dmg = fin(dmg, 0) * troTaken() * gTaken();   // R27: armour / skills
   const orig = dmg;
   if (src && src.def) G.lastSrc = { t: src.t, nem: src.nem ? src.nem.id : 0 }; else if (fx_ !== undefined) G.lastSrc = { t: 4, nem: 0 };   // R18: who hit you last (a bolt = a wraith)
   dmg *= mythicDmgTaken() * wardMul() * rrTaken() * gearTaken() * tensionMul(H.hp / H.mhp, G.wave);   // R10-3: multipliers first, then the shield
@@ -1580,6 +1618,7 @@ function hurtHero(dmg, src, fx_, fy_) {
   if (dmg > 0) { mindHurt(G.lastHit); G.noHitT = 0; aiOnHurt(); G.hitN = (G.hitN | 0) + 1; troOnHurt(src); if (src && src.nem && src.nem.tr.indexOf('vp') >= 0 && src.on) src.hp = Math.min(src.mhp, src.hp + src.mhp * 0.06); }
   H.hp -= dmg; H.iT = 0.6; H.flash = 0.08;
   if (dmg > 0) lifeHurt(dmg);   // R22
+  if (dmg > 0) skHurt(src, dmg);   // R27
   { // 3px recoil away from the source
     const sx = src ? src.x : fx_, sy = src ? src.y : fy_;
     if (sx === sx && sx !== undefined) {
@@ -1595,6 +1634,7 @@ function hurtHero(dmg, src, fx_, fy_) {
     damageEnemy(src, orig * 0.6 * heroDmgMult(), false, dx / l * 80, dy / l * 80, false);
   }
   if (H.hp <= H.mhp * 0.2 && aiLowHp()) return;     // R9: the lantern keeper's one rescue
+  if (H.hp <= 0 && skPhoenix()) return;   // R27: 불사조
   if (H.hp <= 0 && tryFateIntervention()) return;
   if (H.hp <= 0) {
     H.hp = 0; H.st = H_DEAD; H.at = 0; G.deadT = 0;
@@ -1621,7 +1661,7 @@ function nearestEnemy(x, y, maxD, exclude) {
 function dashCut(e, crit) {
   const B = BLADE[bladeT()], sk = B.sk;
   H.strikeNow = true; DSRC = 0; DASHHIT = true;
-  damageEnemy(e, H.def.dmg * swordMult() * sk * (crit ? 2 : 1) * rnd(0.9, 1.1), crit, H.dx * 140, H.dy * 140, true);
+  damageEnemy(e, H.def.dmg * swordMult() * sk * (crit ? gCritX() : 1) * rnd(0.9, 1.1), crit, H.dx * 140, H.dy * 140, true);
   DASHHIT = false;
   dashBurn(e);
   H.strikeNow = false; DSRC = 2;
@@ -1639,7 +1679,7 @@ function dashLunge() {
   const t = nearestEnemy(H.x, H.y - 7, heroRange() + 16, null);   // a light aim: the nearest foe ahead (within 70 degrees)
   if (t) { const a = Math.atan2((t.y - t.def.h * 0.4) - (H.y - 7), t.x - H.x); let da = a - H.atkAng; while (da > Math.PI) da -= 6.2832; while (da < -Math.PI) da += 6.2832; if (Math.abs(da) < 1.22) H.atkAng = a; }
   H.face = Math.cos(H.atkAng) >= 0 ? 1 : -1;
-  H.st = H_ATK; H.at = 0; H.struck = true; H.dir = 0; H.atkCd = H.def.cd;
+  H.st = H_ATK; H.at = 0; H.struck = true; H.dir = 0; H.atkCd = H.def.cd / gAspd();
   H.strikeSw = true; DASHHIT = true; heroStrike(true); DASHHIT = false;
 }
 function heroStrike(lunge) {
@@ -1675,10 +1715,11 @@ function heroStrike(lunge) {
     while (da > Math.PI) da -= 6.2832; while (da < -Math.PI) da += 6.2832;
     if (Math.abs(da) > half && dist > e.def.r + 4) continue;
     const crit = Math.random() < critChance();
-    const dmg = d.dmg * mult * (crit ? 2 : 1) * rnd(0.9, 1.1);
+    const dmg = d.dmg * mult * (crit ? gCritX() : 1) * rnd(0.9, 1.1);
     gaugeAdd(GAUGE_HIT * (sk > 1 ? 4 : 1));
     const l = dist || 1, kb = B.kb * (sk > 1 ? 4 : 1);
     damageEnemy(e, dmg, crit, dx / l * kb, dy / l * kb, true);
+    skHit(e, dmg);   // R27
     if (sk > 1) G.stats.strikeHits = (G.stats.strikeHits | 0) + 1;
     const np = (T >= 2 ? 6 : 3) + (crit ? 2 : 0);
     for (let s = 0; s < np; s++) particle(e.x - dx / l * 3, e.y - e.def.h * 0.45, rnd(-50, 50), rnd(-60, 10), 120, 0.25, s & 1 ? C.CR : (T >= 3 ? C.YL : C.L2), 1);
@@ -1735,7 +1776,7 @@ function tryDash(sx, sy) {
   H.lunge = !chain; H.lungeHit = 0;
   H.dashT = 0.18; H.dashCd = 0; H.dashInv = !chain && curseDashCover(); if (!chain) H.iT = Math.max(H.iT, curseDashIF(chain)); G.dashId++;   // R26: 겁 없는 발 = no cover   // a chained dash moves but gives no cover
   if (Math.abs(H.dx) > 0.2) H.face = H.dx > 0 ? 1 : -1;
-  sfx('dash');
+  sfx('dash'); skDash();   // R27
   fx(H.def.fx, H.x + H.dx * 4, H.y - 7 + H.dy * 4, Math.atan2(H.dy, H.dx), 0.8, false, true);
   burst(H.x, H.y - 2, 6, [C.L1, C.P3], 40, 0.3);
   return true;
@@ -1787,7 +1828,7 @@ function updateHero(dt) {
         e.dashHit = G.dashId;
         const crit = Math.random() < critChance();
         if (H.lunge) { dashCut(e, crit); continue; }   // R21: a lone dash cuts through = strike
-        DSRC = 0; DASHHIT = true; damageEnemy(e, H.def.dmg * swordMult() * (bm ? 1.6 : 0.8) * (crit ? 2 : 1), crit, H.dx * 20, H.dy * 20, true); DSRC = 2; DASHHIT = false;
+        DSRC = 0; DASHHIT = true; damageEnemy(e, H.def.dmg * swordMult() * (bm ? 1.6 : 0.8) * (crit ? gCritX() : 1), crit, H.dx * 20, H.dy * 20, true); DSRC = 2; DASHHIT = false;
       }
     }
     if (H.dashT <= 0 && H.lunge) { H.lunge = false; dashLunge(); }   // R21: the dash ends in a slash ahead
@@ -1823,7 +1864,7 @@ function updateHero(dt) {
         H.strikeSw = H.strikeT > 0; H.strikeT = 0;
         H.atkAng = Math.atan2((t.y - t.def.h * 0.4) - (H.y - 7), t.x - H.x);
         H.face = Math.cos(H.atkAng) >= 0 ? 1 : -1;
-        H.atkCd = H.def.cd;
+        H.atkCd = H.def.cd / gAspd();
         if (inLight()) FT.swIn++; else FT.swOut++;
       }
     }
@@ -2205,7 +2246,7 @@ function updateProjectiles(dt) {
       if (seen) continue;
       if (p.hn < 10) p.hits[p.hn++] = e.id;
       const crit = Math.random() < critChance();
-      DSRC = p.src; damageEnemy(e, p.dmg * (crit ? 2 : 1), crit, p.vx * 0.5, p.vy * 0.5, false); DSRC = 2;
+      DSRC = p.src; damageEnemy(e, p.dmg * (crit ? gCritX() : 1), crit, p.vx * 0.5, p.vy * 0.5, false); DSRC = 2;
       if (p.k !== 1) { p.on = false; break; }
     }
   }
@@ -2216,7 +2257,7 @@ function collectOrb(o) {
   // absorb combo: each pickup within 0.5 s of the last climbs a semitone (12 steps = one octave)
   G.combo = G.comboT > 0 ? G.combo + 1 : 1; G.comboT = 0.5;
   if (o.k === 0) {
-    const g = curseGold(o.val);   // R26: 탐욕의 저주
+    const g = gGold(curseGold(o.val));   // R26: 탐욕의 저주 · R27: 금화 획득
     G.gold += g; G.score += g + 5 * H.cores[CO_MIDAS] * g; sfxCombo(G.combo); cntAdd('gold', g); if (o.fun) funCoin(o);
   } else if (o.k === 1) { healHero(o.val, true); sfx('buff'); }
   else if (o.k === 2) { explain('core'); const c = randomCore(); if (c >= 0) { addCore(c); codexAdd('core_' + c, CORES[c].name); banner('코어 획득 · ' + CORES[c].name, 'c', CORES[c].l.join(' '), 'w', 1.5); } else { G.gold += 30; } sfx('card'); }
@@ -2479,6 +2520,7 @@ function update(dt) {
   if (G.state === ST_CLASS) { clsUpdate(rdt); return; }
   askUpdate(rdt); gearTick(rdt);
   if (G.clsPend && G.state === ST_RUN && !TF.on && !EXPL.cur && (G.travel || G.breakT > 0)) { G.clsPend = false; if (clsOpen()) return; }   // R18: once the room is cleared
+  if (G.cls2Pend && G.state === ST_RUN && !TF.on && !EXPL.cur && (G.travel || G.breakT > 0)) { G.cls2Pend = false; if (cls2Open()) return; }   // R27: the second change
   if (G.hitstop > 0) { G.hitstop -= dt; buffUpdate(rdt); return; }
   // RUN (G.ct = combat clock: the 30 s triple promise and boom gaps are measured in fighting time)
   G.ct += dt;
@@ -2505,6 +2547,7 @@ function update(dt) {
   updateWaves(dt);
   metaUpdateRun(dt);
   updateMythic(dt);
+  skTick(dt);   // R27
   if (G.triT > 0) G.triT -= dt;
   if (H.st === H_DEAD) { G.deadT += rdt; if (G.deadT > 0.2) endRun(false); }   // R25: the exit screen within 0.35 s (real time)
   if (G.victoryT > 0) { G.victoryT -= dt; if (G.victoryT <= 0) nextFloor(); }   // R17 endless: no stop, straight to the next floor
@@ -2540,7 +2583,7 @@ const CLASS_BONUS = { wanderer: [0, 0], blademaster: [30, 4], warden: [15, 1], r
 const LIFE_COST = [40, 80, 140, 220, 320, 450, 600, 800];   // index = current level
 const WARD_COST = [80, 180, 340, 560, 850];
 const LIFE_MAX = LIFE_COST.length, WARD_MAX = WARD_COST.length;
-function wardMul() { return Math.pow(0.92, MS.ward | 0); }
+function wardMul() { return Math.pow(bal().ward, MS.ward | 0); }
 
 // ---- relics (ore) ----
 const RELICS = [
@@ -2614,6 +2657,7 @@ function defaultMeta() {
     nem: null,   // R18 숙적 (filled and checked by NM())
     cnt: {}, ach: {}, achSeen: {}, title: '', q: null,   // R23 임무 (checked by questMeta())
     heard: {}, heardN: 0, lore: {},   // R24 동료 어록 (checked by loreMeta() once the banks are in)
+    inv: [], eq: {}, stone: 0, uid: 1, gearSeen: {}, skills: {}, skEq: ['', '', '', ''], cls2: {},   // R27 gear / skills / 2nd class
     lastCurse: '',   // R26: the last run's curse (the next run never repeats it)
     today: null,   // R25 { d: dayIndex, n: runs finished today, lose: falls since the last return }
   };
@@ -2713,7 +2757,7 @@ function metaResetRun() {
   H.mhp = heroMaxHpBase(H.cls); H.hp = H.mhp;
   G.lastSrc = null; nemRunStart();   // R18: the nemeses you left alone grew
 }
-function heroMaxHpBase(cls) { return CLASSES[cls].hp + 20 * (MS.life | 0) + gearHp() + (G.funHp | 0); }
+function heroMaxHpBase(cls) { return Math.round(gHp(CLASSES[cls].hp * bal().hp + bal().life * (MS.life | 0))) + gearHp() + (G.funHp | 0); }   // R27: weaker start, gear
 function bladeT() { return clamp(MS.blade | 0, 1, 5); }
 function heroArc() { return BLADE[bladeT()].arc + (CLASS_BONUS[H.cls] || [0, 0])[0]; }
 function heroRange() { return BLADE[bladeT()].range + (CLASS_BONUS[H.cls] || [0, 0])[1]; }
@@ -2833,11 +2877,13 @@ function deathAdvice() {
   return { head: head, need: need, text: head + ' — ' + need + ' 필요했습니다.', tab: tab };
 }
 function bankRun(extracted) {
+  gearRunEnd();   // R27: the run's gear and skill books go into the bag
   const before = UNLOCKS.map(function (u) { return u.cur(); });   // R7 unlock progress is measured from before this run counted
   let kept;
   if (extracted) kept = Math.round(G.souls * (1 + 0.1 * G.depth));
   else if (!G.descended) kept = G.souls;                               // the shallows are safe
   else kept = Math.round(G.souls * 0.35);
+  kept = Math.round(kept * gSoul());   // R27: 영혼 획득
   const ore = G.oreRun;
   MS.souls += kept; MS.ore += ore;
   MS.stats.runs++; MS.stats.earned += kept; cntAdd('run', 1); achCheck('deep');
@@ -3024,6 +3070,7 @@ function upOptions() {
   o.push({ id: 'life', name: '생명', lv: MS.life, max: LIFE_MAX, cost: LIFE_COST[MS.life] || 0, cur: 'S', apply: function () { MS.life++; } });
   o.push({ id: 'ward', name: '수호', lv: MS.ward, max: WARD_MAX, cost: WARD_COST[MS.ward] || 0, cur: 'S', apply: function () { MS.ward++; } });
   for (const R of RELICS) { const lv = MS.relics[R.id]; o.push({ id: R.id, name: R.name, lv: lv, max: R.max, cost: R.cost[lv] || 0, cur: 'O', apply: function () { MS.relics[R.id] = lv + 1; } }); }
+  for (const op of o) op.cost = Math.round(op.cost * (op.cur === 'S' ? bal().cost : bal().ore));   // R27: growth costs more
   return o;
 }
 function canPay(op) { return op.lv < op.max && (op.cur === 'S' ? MS.souls : MS.ore) >= op.cost; }
@@ -3288,7 +3335,7 @@ function symUp(s) {
 const DEPTH_FOLLOW = 0.55;   // R21b: slot + sword grow with the floor only partly (3.5x tougher foes on floor 2 -> x2 damage)
 function unitU() { return unitHp(G.wave) * Math.pow(depthHp(G.depth), DEPTH_FOLLOW); }
 function slotMul(sym) {
-  let m = SPIN_POW * wakeMul() * rrSlot() * SLOT_BLADE[bladeT()] * metaDmgMult() * (1 + 0.08 * H.cores[CO_ATK]) * (G.altarT > 0 ? 2 : 1) * aiDmgMul();   // R13: the fountain's attack buff, once
+  let m = bal().slot * gSlot() * gAtk() * SPIN_POW * wakeMul() * rrSlot() * SLOT_BLADE[bladeT()] * metaDmgMult() * (1 + 0.08 * H.cores[CO_ATK]) * (G.altarT > 0 ? 2 : 1) * aiDmgMul();   // R13: the fountain's attack buff, once
   if (sym !== undefined && CLASS_SYM[H.cls] === sym) m *= 1.3;
   if (sym !== undefined) m *= symPow(sym);   // R19: the symbol's level
   return m;
@@ -3296,12 +3343,12 @@ function slotMul(sym) {
 let BASIC_K = 2.0;   // R19: the sword carries the first rooms while the slot is still low level (was 0.8: the slot did everything)
 function basicMult() {
   const T = bladeT();
-  return BASIC_K * Math.min(1.5, (1 + 0.1 * (T - 1)) * metaDmgMult() * (1 + 0.08 * H.cores[CO_ATK])) * aiDmgMul();   // R13: buff outside the 1.5 cap, once
+  return bal().atk * gAtk() * BASIC_K * Math.min(1.5, (1 + 0.1 * (T - 1)) * metaDmgMult() * (1 + 0.08 * H.cores[CO_ATK])) * aiDmgMul();   // R13: buff outside the 1.5 cap, once
 }
 function gaugeAdd(n) {
   if (G.state !== ST_RUN && G.state !== ST_EVOLVE) return;
   const mm = maxMom();
-  const gk = n * GAUGE_K * (G.daily && G.daily.id === 2 ? 1.3 : 1) * (G.curse ? curseGaugeMul() : 1);   // R26: 과한 손 charges faster
+  const gk = n * GAUGE_K * (G.daily && G.daily.id === 2 ? 1.3 : 1) * (G.curse ? curseGaugeMul() : 1) * gGauge();   // R26 / R27: 과한 손 charges faster
   if (SLOT.mom >= mm) { if (G.curse) curseOverflow(gk); SLOT.gauge = 100; return; }
   SLOT.gauge += gk;
   while (SLOT.gauge >= 100 && SLOT.mom < mm) { SLOT.gauge -= 100; SLOT.mom++; G.spinPop = 0.5; sfx('tick'); if (!autoSpinOn() && !TUT.on) explain('spin'); }
@@ -3325,7 +3372,7 @@ function trySpin(free) {
     SLOT.mom--;
     if (full) SLOT.gauge = 0;
   }
-  G.stats.spins++; G.spinAt = G.time; cntAdd('spin', 1); if (G.curse) curseSpin();   // R26   // R11: the keeper's lantern burns on turned fate
+  G.stats.spins++; G.spinAt = G.time; cntAdd('spin', 1); if (G.curse) curseSpin(); skSpin();   // R26 / R27   // R11: the keeper's lantern burns on turned fate
   if (G.lastSpinT >= 0) G.stats.spinGap += G.ct - G.lastSpinT;
   G.lastSpinT = G.ct;
   if (!free && autoSpinOn() && (G.stats.gSpins | 0) >= 5) hint('auto');
@@ -3462,7 +3509,7 @@ function applySpin(r, p) {
   explainSpin(r);
   const a = r[0], b = r[1], c = r[2];
   if (a === b && b === c) {
-    SLOT.pity = 0; masterAdd('triple'); G.stats.triples++; cntAdd('triple', 1); G.stats.tripleT.push(G.ct); H.counts[a]++; G.stats.triMax = Math.max(G.stats.triMax || 0, G.ct - G.lastTriT); G.lastTriT = G.ct;
+    SLOT.pity = 0; masterAdd('triple'); skTriple(); G.stats.triples++; cntAdd('triple', 1); G.stats.tripleT.push(G.ct); H.counts[a]++; G.stats.triMax = Math.max(G.stats.triMax || 0, G.ct - G.lastTriT); G.lastTriT = G.ct;
     aiOnSpin(true, a);
     if (a === S_COIN) G.coinTriples++;
     if (a === S_SKULL) G.stats.skullT++;
@@ -3583,7 +3630,7 @@ function tripleEffect(a, p) {
     ring(H.x, H.y - 6, 4, 140, 0.6, C.V2, 0);
   }
 }
-function goldGain(n) { n = curseGold(n); G.gold += n; G.score += n; }
+function goldGain(n) { n = gGold(curseGold(n)); G.gold += n; G.score += n; }
 function checkBank() {
   // R8: no prompt in combat; the bank picks the triple itself (low HP -> skull heal, else the class symbol / sword)
   if (SLOT.bank >= 5 && SLOT.forceSym < 0) { G.pick = { t: 0 }; sfx('fate'); fatePick(autoFateSym(), true); }
@@ -3750,6 +3797,7 @@ function rollGrade(floor) {
 function dropLoot(x, y, floor, kind) {
   const g = rollGrade(floor);
   const o = orb(kind === 'chest' ? 7 : 6, x, y, g, 0);
+  if (kind === 'chest' && G.state === ST_RUN) gearDrop('chest', x, y);   // R27
   if (g >= 1 && G.state === ST_RUN) explain('loot');
   if (o) { o.life = 60; o.vz = rnd(60, 90); }
   // R10: the loot explanation card replaces the old 'loot' hint
@@ -5450,13 +5498,13 @@ const CLS = { on: false, opts: [], rec: 0, t: 0, picked: '' };
 // rooms); when it is full (and from wave MASTER_MINW) the choice opens once the room is cleared — never mid-fight.
 let MASTER_NEED = 150, MASTER_MINW = 7;
 const MASTER_PTS = { kill: 0.6, elite: 10, triple: 5, clear: 3 };
-function masterAdd(k) { if (H.evolved || G.daily) return; G.master = Math.min(MASTER_NEED, (G.master || 0) + MASTER_PTS[k]); masterCheck(); }
+function masterAdd(k) { if (H.evolved) master2Add(k); if (H.evolved || G.daily) return; G.master = Math.min(MASTER_NEED, (G.master || 0) + MASTER_PTS[k]); masterCheck(); }
 function masterCheck() {
   if (H.evolved || G.daily || G.clsPend || G.masterFull) return;
   if ((G.master || 0) >= MASTER_NEED && waveNo() >= MASTER_MINW) { G.clsPend = true; G.masterFull = true; toast('숙련 가득 · 방을 비우면 전직', 'y', 'icon_star', 2.4); }
 }
 function masterPct() { return Math.floor((G.master || 0) / MASTER_NEED * 100); }
-function clsReset() { CLS.on = false; CLS.opts = []; CLS.t = 0; CLS.picked = ''; }
+function clsReset() { CLS.tier = 1; CLS.on = false; CLS.opts = []; CLS.t = 0; CLS.picked = ''; }
 // one attack class and one defence/support class; which ones follows the symbols fate gave this run
 function clsOffer() {
   const c = H.counts || [0, 0, 0, 0];
@@ -5476,7 +5524,7 @@ function clsOpen() {
 }
 function clsRows(cls) {
   const A = CLASSES[H.cls], B = CLASSES[cls];
-  const hp0 = Math.round(H.mhp), hp1 = Math.round(B.hp + 20 * (MS.life | 0) + gearHp());
+  const hp0 = Math.round(H.mhp), hp1 = Math.round(gHp(B.hp * bal().hp + bal().life * (MS.life | 0)) + gearHp());
   return [
     ['공격력', Math.round(A.dmg * 10), Math.round(B.dmg * 10)],
     ['공격 속도', (1 / A.cd).toFixed(1), (1 / B.cd).toFixed(1)],
@@ -5486,6 +5534,7 @@ function clsRows(cls) {
 }
 function clsPick(i, auto) {
   if (!CLS.on) return false;
+  if (CLS.tier === 2) return cls2Pick(CLS.opts[clamp(i | 0, 0, CLS.opts.length - 1)], auto);   // R27
   const cls = CLS.opts[clamp(i | 0, 0, 1)];
   CLS.on = false; CLS.picked = cls; G.state = ST_RUN;
   G.stats.clsPick = cls; G.stats.clsAuto = !!auto;
@@ -7976,7 +8025,7 @@ function exitBlock() {
   let h = '<div class="exit">';
   if (X) {
     h += '<div class="ln"><span>오늘</span><b class="num">' + X.n + '번째 판</b></div>';
-    h += '<div class="exl"><div class="cap">마지막 판</div><div class="ext">' + X.title + '</div><div class="exs num">심연 ' + X.depth + '층 · ' + X.wave + '웨이브</div>' + (X.f.curse ? '<div class="exs exk">이번 판의 저주 · ' + X.f.curse.n + '</div>' : '') + '</div>';
+    h += '<div class="exl"><div class="cap">마지막 판</div><div class="ext">' + X.title + '</div><div class="exs num">심연 ' + X.depth + '층 · ' + X.wave + '웨이브</div>' + (X.f.curse ? '<div class="exs exk">이번 판의 저주 · ' + X.f.curse.n + '</div>' : '') + (gearRunLine() ? '<div class="exs exk">' + gearRunLine() + '</div>' : '') + '</div>';   // R27: what the run left in the bag
   }
   h += '<div class="exc2">' + EXIT_CALM + '</div>';
   h += '<div class="btns exb2"><button class="btn exb" data-a="again">다음 판</button><button class="btn exb" data-a="toforge">여기까지</button></div></div>';
@@ -8251,6 +8300,609 @@ function scrPaint() {
 }
 function scrState() {
   return { up: SCR.up, p: +SCR.p.toFixed(4), px: +(SCR.p * SCR_TRACK).toFixed(2), ph: SCR.ph, d: SCR.d, held: SCR.held, revealed: SCR.revealed, idle: +SCR.idle.toFixed(2), kind: SCR.r ? SCR.r.kind : '', grade: SCR.r ? SCR.r.g : -1, ts: scrSlow() ? SCR_SLOW : 1, q: SCR.q.length, hint: !!(SCR.el && SCR.el.querySelector('.hnt').style.opacity === '1') };
+}
+
+/* ================================================================
+   R27: permanent gear. 7 slots × 6 grades × 8 bases = 336 named items (GEAR_CAT), each drop rolls its main stat,
+   sub stats (by grade) and, from 희귀 up, a skill. Kept in MS.inv, worn in MS.eq. Enhance +0..+15 with 강화석 + 영혼
+   (falling success rates; from +10 a failure drops one level). Dismantle -> 강화석. Sets (영웅+): 2 / 4 pieces.
+   Where it comes from: elites, the tyrant, golden goblins, field chests, the run's end. Rare and slow by design.
+   R27.legacy = true (tests of older rounds): no gear, no skills, the R26 balance — everything returns its neutral value.
+   ================================================================ */
+const R27 = { legacy: false };
+// ---- balance (R27: a weaker start, slower growth). legacy restores the R26 numbers ----
+const BAL27 = { hp: 0.75, life: 12, atk: 0.7, slot: 0.74, cost: 2, ward: 0.95, ore: 1.5 };
+const BAL_OLD = { hp: 1, life: 20, atk: 1, slot: 1, cost: 1, ward: 0.92, ore: 1 };
+function bal() { return R27.legacy ? BAL_OLD : BAL27; }
+
+const GSLOTS = [
+  { id: 'wpn', n: '무기', main: 'atk', mv: [3, 6, 10, 15, 22, 32] },
+  { id: 'helm', n: '투구', main: 'hp', mv: [6, 12, 20, 32, 48, 72] },
+  { id: 'armor', n: '갑옷', main: 'dr', mv: [2, 3, 4.5, 6.5, 8.5, 11] },
+  { id: 'glove', n: '장갑', main: 'aspd', mv: [2, 4, 6, 9, 12, 16] },
+  { id: 'boots', n: '신발', main: 'spd', mv: [2, 4, 6, 8, 10, 13] },
+  { id: 'ring', n: '반지', main: 'crit', mv: [1, 2, 3, 4.5, 6.5, 9] },
+  { id: 'neck', n: '목걸이', main: 'slot', mv: [3, 5, 8, 12, 17, 24] },
+];
+const GSLOT_IDX = {}; GSLOTS.forEach(function (s, i) { GSLOT_IDX[s.id] = i; });
+const GPRE = [
+  ['낡은', '녹슨', '투박한', '헐거운', '갈라진', '무딘', '빛바랜', '허름한'],
+  ['단단한', '강철', '숙련공의', '날렵한', '견고한', '정교한', '순례자의', '파수꾼의'],
+  ['서리 맺힌', '불꽃 어린', '폭풍의', '달빛', '독니', '그림자', '바람결', '수정'],
+  ['용사의', '기사단장의', '사냥왕의', '맹세의', '영웅왕의', '폭군 사냥꾼의', '심연 탐험가의', '성기사의'],
+  ['고대 왕의', '별을 삼킨', '용의 숨결', '잊힌 신의', '천둥군주의', '영겁의', '피의 군주', '여명의'],
+  ['운명을 벤', '세계수의', '시간을 묶은', '별이 잠든', '심연을 삼킨', '신살자의', '영원한 불꽃의', '창세의'],
+];
+const GNOUN = {
+  wpn: ['단검', '장검', '대검', '도끼', '창', '낫', '철퇴', '쌍검'],
+  helm: ['두건', '투구', '철모', '왕관', '가면', '머리띠', '뿔투구', '관'],
+  armor: ['가죽옷', '사슬갑옷', '판금갑옷', '로브', '흉갑', '망토', '비늘갑옷', '전투복'],
+  glove: ['장갑', '건틀릿', '손목대', '손싸개', '주먹보호대', '팔찌', '완갑', '손등갑'],
+  boots: ['신발', '장화', '각반', '경갑화', '샌들', '발싸개', '철화', '질주화'],
+  ring: ['반지', '인장 반지', '고리', '쌍가락지', '원환', '가락지', '문장 반지', '맹약의 고리'],
+  neck: ['목걸이', '부적', '펜던트', '성표', '메달', '목장식', '호부', '염주'],
+};
+// stat keys: name, unit, sub-stat value per grade [min..max at 일반, scaled by grade]
+const GSTAT = {
+  atk: { n: '공격력', u: '%', sub: 1.5 }, hp: { n: '최대 체력', u: '', sub: 5 }, hpP: { n: '최대 체력', u: '%', sub: 1.5 },
+  dr: { n: '받는 피해 감소', u: '%', sub: 0.8 }, crit: { n: '치명타 확률', u: '%', sub: 0.8 }, critD: { n: '치명타 피해', u: '%', sub: 4 },
+  aspd: { n: '공격 속도', u: '%', sub: 1.2 }, spd: { n: '이동 속도', u: '%', sub: 1 }, gauge: { n: '게이지 충전', u: '%', sub: 1.5 },
+  soul: { n: '영혼 획득', u: '%', sub: 2 }, gold: { n: '금화 획득', u: '%', sub: 3 }, vamp: { n: '처치 시 회복', u: '', sub: 0.3 },
+  dash: { n: '대시 피해', u: '%', sub: 3 }, slot: { n: '슬롯 피해', u: '%', sub: 1.5 }, boss: { n: '정예·폭군 피해', u: '%', sub: 2.5 },
+};
+const GSUB_KEYS = ['atk', 'hp', 'hpP', 'dr', 'crit', 'critD', 'aspd', 'spd', 'gauge', 'soul', 'gold', 'vamp', 'dash', 'slot', 'boss'];
+const GSUB_N = [0, 1, 1, 2, 3, 4];
+const GSUB_GM = [1, 1.5, 2.2, 3, 4, 5.5];          // sub-stat size by grade
+// sets: 영웅+ items, base index % 4
+const GSETS = [
+  { n: '폭풍', b2: { aspd: 8 }, b4sk: ['thunder', 3], d2: '공격 속도 +8%', d4: '천둥 일격 3단계' },
+  { n: '철벽', b2: { dr: 6 }, b4sk: ['guardian', 4], d2: '받는 피해 -6%', d4: '수호의 빛 4단계' },
+  { n: '혈월', b2: { vamp: 2 }, b4sk: ['berserk', 4], d2: '처치 시 회복 +2', d4: '광전사 4단계' },
+  { n: '성운', b2: { gauge: 10 }, b4sk: ['spinpow', 4], d2: '게이지 충전 +10%', d4: '운명 증폭 4단계' },
+];
+// the catalog: index = slot*48 + grade*8 + i
+const GEAR_CAT = [];
+for (let s = 0; s < GSLOTS.length; s++) for (let g = 0; g < 6; g++) for (let i = 0; i < 8; i++) {
+  const S = GSLOTS[s];
+  GEAR_CAT.push({ c: GEAR_CAT.length, s: s, sl: S.id, g: g, i: i, n: GPRE[g][i] + ' ' + GNOUN[S.id][i], mv: S.mv[g] * (0.92 + 0.02 * i), set: g >= 3 ? i % 4 : -1 });
+}
+const GEAR_N = GEAR_CAT.length;   // 336
+// drops: grade weights (shifted up by the source and the floor)
+const GEAR_GP = [0.55, 0.28, 0.12, 0.04, 0.009, 0.001];
+const GEAR_DROP = { elite: 0.18, boss: 1, gob: 0.25, chest: 0.05 };
+const BOOK_DROP = { elite: 0.06, boss: 0.5, gob: 0.1, chest: 0.04 };
+const INV_MAX = 80;
+const ENH_MAX = 15;
+const ENH_P = [1, 1, 0.95, 0.9, 0.8, 0.7, 0.6, 0.5, 0.4, 0.33, 0.27, 0.2, 0.15, 0.1, 0.06];
+const DIS_STONE = [1, 2, 5, 12, 30, 80];
+function gearOn() { return !R27.legacy; }
+function enhCost(it) { const n = it.e | 0; return { stone: Math.ceil((n + 1) * (it.g + 1) * 1.2), soul: Math.round(15 * Math.pow(n + 1, 1.5) * (1 + it.g * 0.6)) }; }
+function rollGearGrade(shift) {
+  let r = Math.random(), g = 0;
+  const w = GEAR_GP.slice();
+  for (let k = 0; k < (shift | 0); k++) { for (let j = 5; j > 0; j--) { const mv = w[j - 1] * 0.35; w[j] += mv; w[j - 1] -= mv; } }
+  for (g = 0; g < 5; g++) { if (r < w[g]) break; r -= w[g]; }
+  return g;
+}
+// one new item of grade g (a random slot unless given)
+function gearMake(g, slot) {
+  const s = slot === undefined ? rndi(0, GSLOTS.length - 1) : slot, i = rndi(0, 7);
+  const B = GEAR_CAT[s * 48 + g * 8 + i];
+  const it = { u: 0, c: B.c, g: g, sl: B.sl, e: 0, m: +(0.9 + Math.random() * 0.2).toFixed(3), s: [], k: '', lk: false };
+  const keys = GSUB_KEYS.filter(function (k) { return k !== GSLOTS[s].main; });
+  for (let n = 0; n < GSUB_N[g]; n++) {
+    const k = keys.splice(rndi(0, keys.length - 1), 1)[0];
+    const v = GSTAT[k].sub * GSUB_GM[g] * (0.7 + Math.random() * 0.6);
+    it.s.push([k, k === 'hp' ? Math.round(v) : +v.toFixed(1)]);
+  }
+  if (g >= 2) it.k = skRollFor(B.sl, g, i);
+  return it;
+}
+function gearBase(it) { return GEAR_CAT[it.c]; }
+function gearMain(it) { const B = gearBase(it); const v = B.mv * it.m * (1 + 0.06 * (it.e | 0)); return GSLOTS[B.s].main === 'hp' ? Math.round(v) : +v.toFixed(1); }
+function gearName(it) { return gearBase(it).n + ((it.e | 0) ? ' +' + it.e : ''); }
+function gearSkLv(it) { return it.k ? Math.min(5, Math.max(1, it.g - 1) + ((it.e | 0) >= 10 ? 1 : 0)) : 0; }
+function gearScore(it) {   // one number to compare items (the bag sorts by it)
+  let p = gearMain(it) * (GSLOTS[gearBase(it).s].main === 'hp' ? 0.25 : 1);
+  for (const sv of it.s) p += sv[1] * (sv[0] === 'hp' ? 0.25 : 1) * 0.8;
+  return Math.round((p + (it.k ? 6 * gearSkLv(it) : 0)) * 10) / 10;
+}
+/* ---------------- save ---------------- */
+function gearMeta() {
+  if (!Array.isArray(MS.inv)) MS.inv = [];
+  if (!MS.eq || typeof MS.eq !== 'object') MS.eq = {};
+  for (const S of GSLOTS) if (!(S.id in MS.eq)) MS.eq[S.id] = 0;
+  MS.stone = MS.stone | 0; MS.uid = Math.max(1, MS.uid | 0);
+  if (!MS.gearSeen || typeof MS.gearSeen !== 'object') MS.gearSeen = {};
+  MS.inv = MS.inv.filter(function (it) { return it && GEAR_CAT[it.c]; });
+  for (const k in MS.eq) if (MS.eq[k] && !MS.inv.some(function (it) { return it.u === MS.eq[k]; })) MS.eq[k] = 0;
+  skMeta(); cls2Meta();
+}
+function invAdd(it) {
+  gearMeta();
+  it.u = MS.uid++;
+  MS.inv.push(it); MS.gearSeen[it.c] = 1;
+  if (MS.inv.length > INV_MAX) {   // full: the weakest unworn, unlocked item is melted
+    let wi = -1, ws = 1e9;
+    MS.inv.forEach(function (x, i) { if (x.lk || gearWorn(x.u) || x === it) return; const sc = x.g * 100 + gearScore(x); if (sc < ws) { ws = sc; wi = i; } });
+    if (wi >= 0) { MS.stone += DIS_STONE[MS.inv[wi].g]; MS.inv.splice(wi, 1); }
+  }
+  return it;
+}
+function gearWorn(u) { if (!MS.eq) return false; for (const k in MS.eq) if (MS.eq[k] === u) return k; return false; }
+function invGet(u) { return (MS.inv || []).find(function (x) { return x.u === u; }) || null; }
+function gearEquipped() { gearMeta(); const o = []; for (const S of GSLOTS) { const it = invGet(MS.eq[S.id]); if (it) o.push(it); } return o; }
+function gearWear(u) {
+  const it = invGet(u); if (!it) return false;
+  MS.eq[it.sl] = it.u; saveMeta(); gearCalc(); uiDirty(); sfx('buy');
+  return true;
+}
+function gearTakeOff(sl) { if (!MS.eq || !MS.eq[sl]) return false; MS.eq[sl] = 0; saveMeta(); gearCalc(); uiDirty(); sfx('tick'); return true; }
+function gearLock(u) { const it = invGet(u); if (!it) return false; it.lk = !it.lk; saveMeta(); uiDirty(); return it.lk; }
+function gearDismantle(u, quiet) {
+  const i = (MS.inv || []).findIndex(function (x) { return x.u === u; }); if (i < 0) return 0;
+  const it = MS.inv[i]; if (it.lk || gearWorn(u)) { if (!quiet) toast(it.lk ? '잠긴 장비입니다' : '착용 중인 장비입니다', 'd'); return 0; }
+  let st = DIS_STONE[it.g]; for (let n = 0; n < (it.e | 0); n++) st += Math.floor(enhCostAt(it.g, n).stone / 2);
+  MS.inv.splice(i, 1); MS.stone += st;
+  if (!quiet) { saveMeta(); toast('분해 · 강화석 +' + st, 'c', 'icon_gem'); sfx('tick'); uiDirty(); }
+  return st;
+}
+function enhCostAt(g, n) { return enhCost({ g: g, e: n }); }
+function gearDismantleLow(maxG) {   // 일괄 분해: unworn, unlocked, grade <= maxG
+  let n = 0, st = 0;
+  for (const it of (MS.inv || []).slice()) if (it.g <= maxG && !it.lk && !gearWorn(it.u)) { st += gearDismantle(it.u, true); n++; }
+  if (n) { saveMeta(); toast(n + '개 분해 · 강화석 +' + st, 'c', 'icon_gem'); sfx('buy'); uiDirty(); } else toast('분해할 장비가 없습니다', 'd');
+  return { n: n, st: st };
+}
+// enhance: returns 'ok' | 'fail' | 'down' | 'max' | 'poor'
+function gearEnhance(u, rnd01) {
+  const it = invGet(u); if (!it) return '';
+  const n = it.e | 0; if (n >= ENH_MAX) { toast('이미 최고 강화', 'd'); return 'max'; }
+  const c = enhCost(it);
+  if (MS.stone < c.stone || MS.souls < c.soul) { toast(MS.stone < c.stone ? '강화석 ' + (c.stone - MS.stone) + ' 부족' : '영혼 ' + (c.soul - MS.souls) + ' 부족', 'r'); sfx('miss'); return 'poor'; }
+  MS.stone -= c.stone; MS.souls -= c.soul;
+  const r = rnd01 === undefined ? Math.random() : rnd01;
+  let res;
+  if (r < ENH_P[n]) { it.e = n + 1; res = 'ok'; toast('강화 성공 · ' + gearName(it), 'y', 'icon_star'); sfx('rare'); }
+  else if (n >= 10) { it.e = n - 1; res = 'down'; toast('강화 실패 · 단계 하락 +' + it.e, 'r'); sfx('miss'); }
+  else { res = 'fail'; toast('강화 실패 · 단계 유지', 'd'); sfx('miss'); }
+  MS.stats.enh = (MS.stats.enh | 0) + 1;
+  saveMeta(); gearCalc(); uiDirty();
+  return res;
+}
+/* ---------------- stats: everything worn (+ skills + class) folded into one object ---------------- */
+function gsZero() { const o = {}; for (const k in GSTAT) o[k] = 0; return o; }
+let GS = gsZero();
+let GSK = {};          // active skills this run: id -> level
+function gearCalc() {
+  GS = gsZero(); GSK = {};
+  if (!gearOn() || typeof MS === 'undefined' || !MS) return GS;
+  gearMeta();
+  const sets = [0, 0, 0, 0];
+  for (const it of gearEquipped()) {
+    const B = gearBase(it);
+    GS[GSLOTS[B.s].main] += gearMain(it);
+    for (const sv of it.s) GS[sv[0]] += sv[1];
+    if (it.k) skGrant(it.k, gearSkLv(it));
+    if (B.set >= 0) sets[B.set]++;
+  }
+  sets.forEach(function (n, i) {
+    const S = GSETS[i];
+    if (n >= 2) for (const k in S.b2) GS[k] += S.b2[k];
+    if (n >= 4) skGrant(S.b4sk[0], S.b4sk[1]);
+  });
+  skCalcLearned();
+  cls2Calc();
+  for (const id in GSK) { const D = SKILLS[id]; if (D && D.stat) D.stat(GSK[id], GS); }
+  GS.dr = Math.min(GS.dr, 60); GS.crit = Math.min(GS.crit, 60);
+  return GS;
+}
+function gearSets() { const sets = [0, 0, 0, 0]; for (const it of gearEquipped()) { const B = gearBase(it); if (B.set >= 0) sets[B.set]++; } return sets; }
+// hooks (all neutral in legacy)
+function gAtk() { return gearOn() ? (1 + GS.atk / 100) * skAtkMul() : 1; }
+function gSlot() { return gearOn() ? 1 + GS.slot / 100 : 1; }
+function gHp(base) { return gearOn() ? (base + GS.hp) * (1 + GS.hpP / 100) : base; }
+function gTaken() { return gearOn() ? (1 - GS.dr / 100) * skTakenMul() : 1; }
+function gCrit() { return gearOn() ? GS.crit / 100 : 0; }
+function gCritX() { return 2 + (gearOn() ? GS.critD / 100 : 0); }
+function gAspd() { return gearOn() ? Math.max(0.5, 1 + GS.aspd / 100 + skAspdAdd()) : 1; }
+function gSpd() { return gearOn() ? 1 + GS.spd / 100 + skSpdAdd() : 1; }
+function gGauge() { return gearOn() ? 1 + GS.gauge / 100 : 1; }
+function gGold(n) { return gearOn() && n > 0 ? Math.round(n * (1 + GS.gold / 100)) : n; }
+function gSoul() { return gearOn() ? 1 + GS.soul / 100 : 1; }
+function gDash() { return gearOn() ? 1 + GS.dash / 100 : 1; }
+function gFoe(e) { if (!gearOn()) return 1; let m = 1; if (e.def.boss || e.def.elite) m *= 1 + GS.boss / 100; return m * skFoeMul(e); }
+function gearPower() {   // shown on the hero tab
+  const g = GS; return Math.round(100 * (1 + g.atk / 100) * (1 + g.slot / 200) * (1 + g.crit / 100 * (1 + g.critD / 100)) * (1 + g.aspd / 200) * (1 + (g.hp / 100 + g.hpP / 100) / 2) / (1 - g.dr / 100) - 100);
+}
+/* ---------------- drops in a run ---------------- */
+// src: 'elite' | 'boss' | 'gob' | 'chest' | 'end'
+function gearDrop(src, x, y, force) {
+  if (!gearOn() || TUT.on || G.daily) return null;
+  if (!G.loot27) G.loot27 = [];
+  const out = [];
+  if (force || Math.random() < (GEAR_DROP[src] || 0)) {
+    const shift = (src === 'boss' ? 2 : src === 'elite' ? 1 : 0) + Math.max(0, (G.depth || 1) - 1);
+    let g = rollGearGrade(shift); if (src === 'boss') g = Math.max(1, g);
+    const it = gearMake(g);
+    G.loot27.push({ t: 'gear', it: it, src: src });
+    out.push(it);
+    if (x !== undefined) { ring(x, y, 4, 26, 0.4, GRADES[g].pc, 0); numS(x, y - 18, GSLOTS[GSLOT_IDX[it.sl]].n, GRADES[g].c); }
+    if (g >= 2) toast('장비 · ' + GRADES[g].n + ' ' + gearBase(it).n, GRADES[g].c, 'icon_gem', 2, 1.8);
+  }
+  if (Math.random() < (BOOK_DROP[src] || 0)) {
+    const id = SK_IDS[rndi(0, SK_IDS.length - 1)];
+    G.loot27.push({ t: 'book', id: id, src: src });
+    toast('스킬서 · ' + SKILLS[id].n, 'c', 'icon_star', 2, 1.8);
+  }
+  return out;
+}
+// the run's end: one item from wave 4, one more from wave 8, one per tyrant felled (kept even on a fall)
+function gearRunEnd() {
+  G.loot27 = G.loot27 || [];
+  if (!gearOn() || G.daily) return [];
+  const w = waveNo(), got = [];
+  let n = (w >= 4 ? 1 : 0) + (w >= 8 ? 1 : 0);
+  for (let k = 0; k < n; k++) { const it = gearMake(rollGearGrade(Math.floor(w / 12))); G.loot27.push({ t: 'gear', it: it, src: 'end' }); }
+  if (w >= 6 && Math.random() < 0.25) G.loot27.push({ t: 'book', id: SK_IDS[rndi(0, SK_IDS.length - 1)] });
+  for (const L of G.loot27) {
+    if (L.t === 'gear') { invAdd(L.it); got.push(L); }
+    else if (L.t === 'book') { skBook(L.id); got.push(L); }
+  }
+  G.loot27Done = got;
+  G.loot27 = [];
+  return got;
+}
+// one line for the exit screen
+function gearRunLine() {
+  const L = G.loot27Done || []; if (!L.length) return '';
+  const best = L.filter(function (x) { return x.t === 'gear'; }).sort(function (a, b) { return b.it.g - a.it.g; })[0];
+  const bk = L.filter(function (x) { return x.t === 'book'; }).length;
+  return '얻은 장비 ' + L.filter(function (x) { return x.t === 'gear'; }).length + '개' + (best ? ' · 최고 ' + GRADES[best.it.g].n + ' ' + gearBase(best.it).n : '') + (bk ? ' · 스킬서 ' + bk + '권' : '');
+}
+/* ---------------- item icons: tiny pixel art drawn once per slot × grade ---------------- */
+// o = outline (dark grade tint), w = grade colour, h = highlight, m = steel, b = brown (grip / leather)
+const GICO_ART = {
+  wpn: ['.........ooo', '........ohho', '.......ohwo.', '......ohwo..', '.....ohwo...', '..o.ohwo....', '..oohwo.....', '...obo......', '..obbo......', '.obbo.o.....', 'obbo........', 'ooo.........'],
+  helm: ['....oooo....', '..oowwwwoo..', '.owwhhwwwwo.', '.owhwwwwwwo.', 'owwwwwwwwwwo', 'owmmmmmmmmwo', 'owmoommoomwo', 'owmoommoomwo', '.owmmmmmmwo.', '.ow.o..o.wo.', '.oo......oo.'],
+  armor: ['.oo......oo.', 'owwo....owwo', 'owwwoooowwwo', 'owhwwwwwwwwo', '.owwwmmwwwo.', '.owwwmmwwwo.', '.owhwwwwwwo.', '.owwwwwwwwo.', '.owwwmmwwwo.', '.owwwwwwwwo.', '..oooooooo..'],
+  glove: ['...o.o.o....', '..owowowo...', '..owowowoo..', '..owowowowo.', '..ohwwwwwwo.', '..owwwwwwwo.', '..owwwwwwo..', '..ommmmmmo..', '..ommmmmmo..', '..oooooooo..'],
+  boots: ['...oooo.....', '...owwo.....', '...ohwo.....', '...owwo.....', '...owwo.....', '...owwoo....', '...ohwwwoo..', '...owwwwwwo.', '..ommmmmmmo.', '..oooooooo..'],
+  ring: ['....ohho....', '...ohwwho...', '....owwo....', '..oooooooo..', '.ommmmmmmmo.', 'omo......omo', 'omo......omo', 'omo......omo', '.ommmmmmmmo.', '..oooooooo..'],
+  neck: ['oo........oo', '.om......mo.', '..om....mo..', '...om..mo...', '....ommo....', '....owwo....', '...owhwwo...', '...owwwwo...', '....owwo....', '.....oo.....'],
+};
+const GICO = {};
+function gearIcoURL(sl, g) {
+  const key = sl + g; if (GICO[key]) return GICO[key];
+  const art = GICO_ART[sl] || GICO_ART.ring, h = art.length, w = art[0].length;
+  const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+  const cx = cv.getContext('2d'), col = GRADES[g].css;
+  const pal = { o: null, w: col, h: '#ffffff', m: '#9a93a8', b: '#7a4a2a' };
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const ch = art[y][x]; if (ch === '.') continue;
+    if (ch === 'o') { cx.fillStyle = col; cx.globalAlpha = 1; cx.fillRect(x, y, 1, 1); cx.fillStyle = '#000'; cx.globalAlpha = 0.55; cx.fillRect(x, y, 1, 1); cx.globalAlpha = 1; continue; }
+    cx.fillStyle = pal[ch] || col; cx.fillRect(x, y, 1, 1);
+  }
+  GICO[key] = cv.toDataURL();
+  return GICO[key];
+}
+function gearIco(sl, g, sc) { const art = GICO_ART[sl] || GICO_ART.ring; return '<img class="gi" alt="" src="' + gearIcoURL(sl, g) + '" style="width:' + art[0].length * (sc || 3) + 'px;height:' + art.length * (sc || 3) + 'px">'; }
+
+/* ================================================================
+   R27: skills. 40 passive / triggered skills (levels 1..5, a source can push one to 10 by stacking).
+   Sources: 스킬서 learned into up to 4 slots (MS.skills / MS.skEq), a 희귀+ item's own skill, a 4-piece set, the 2nd class.
+   Everything fires on its own (no new buttons): on a hit, a kill, a hurt, a dash, a spin, a triple, a wave start, a timer.
+   ================================================================ */
+// d(lv) = the one-line description; slots = which items may carry it; stat(lv, GS) = a plain stat skill
+const SKILLS = {
+  thunder: { n: '천둥 일격', d: function (l) { return '적중 시 ' + (8 + 2 * l) + '% 확률로 번개'; }, slots: 'wpn glove' },
+  flamekill: { n: '화염 폭발', d: function (l) { return '처치 시 ' + (10 + 3 * l) + '% 확률로 주변 폭발'; }, slots: 'wpn neck' },
+  frost: { n: '서리 손길', d: function (l) { return '적중 시 ' + (10 + 3 * l) + '% 확률로 둔화'; }, slots: 'glove wpn' },
+  bleed: { n: '출혈', d: function (l) { return '적중 시 3초간 공격력의 ' + (20 + 10 * l) + '% 지속 피해'; }, slots: 'wpn' },
+  vampire: { n: '피의 갈증', d: function (l) { return '처치 시 체력 ' + (1 + l) + ' 회복'; }, slots: 'neck ring armor' },
+  berserk: { n: '광전사', d: function (l) { return '체력 50% 이하일 때 공격력 +' + (8 + 4 * l) + '%'; }, slots: 'helm wpn' },
+  guardian: { n: '수호의 빛', d: function (l) { return '웨이브 시작 시 보호막 (최대 체력의 ' + (4 + 2 * l) + '%)'; }, slots: 'armor helm' },
+  thorns: { n: '가시 갑옷', d: function (l) { return '맞으면 받은 피해의 ' + (30 + 15 * l) + '% 반사'; }, slots: 'armor' },
+  dodge: { n: '그림자 걸음', d: function (l) { return '맞을 때 ' + (4 + 2 * l) + '% 확률로 피해 무시'; }, slots: 'boots armor' },
+  swift: { n: '바람 걸음', d: function (l) { return '대시 후 2초간 이동 속도 +' + (15 + 5 * l) + '%'; }, slots: 'boots' },
+  dashblade: { n: '질풍 베기', d: function (l) { return '대시 피해 +' + (15 + 10 * l) + '%'; }, slots: 'boots glove', stat: function (l, s) { s.dash += 15 + 10 * l; } },
+  dashshield: { n: '대시 보호막', d: function (l) { return '대시할 때 보호막 (최대 체력의 ' + (1 + l * 0.5) + '%, 3초마다)'; }, slots: 'boots armor' },
+  luck: { n: '행운', d: function (l) { return '영혼 획득 +' + (5 + 3 * l) + '%'; }, slots: 'ring neck helm', stat: function (l, s) { s.soul += 5 + 3 * l; } },
+  greedy: { n: '황금 손', d: function (l) { return '금화 획득 +' + (8 + 4 * l) + '%'; }, slots: 'glove ring', stat: function (l, s) { s.gold += 8 + 4 * l; } },
+  critup: { n: '매의 눈', d: function (l) { return '치명타 확률 +' + (2 + 1.5 * l) + '%'; }, slots: 'ring helm', stat: function (l, s) { s.crit += 2 + 1.5 * l; } },
+  critdmg: { n: '급소 찌르기', d: function (l) { return '치명타 피해 +' + (10 + 8 * l) + '%'; }, slots: 'wpn ring', stat: function (l, s) { s.critD += 10 + 8 * l; } },
+  spinpow: { n: '운명 증폭', d: function (l) { return '슬롯 피해 +' + (5 + 4 * l) + '%'; }, slots: 'neck ring', stat: function (l, s) { s.slot += 5 + 4 * l; } },
+  gaugeup: { n: '빠른 충전', d: function (l) { return '게이지 충전 +' + (5 + 3 * l) + '%'; }, slots: 'neck glove', stat: function (l, s) { s.gauge += 5 + 3 * l; } },
+  tripleheal: { n: '행운의 치유', d: function (l) { return '트리플 시 체력 ' + (3 + 2 * l) + '% 회복'; }, slots: 'neck helm' },
+  triplebolt: { n: '운명의 벼락', d: function (l) { return '트리플 시 적 ' + (4 + l) + '명에게 벼락'; }, slots: 'neck wpn' },
+  spinshield: { n: '회전 방패', d: function (l) { return '스핀마다 보호막 (최대 체력의 ' + (1 + 0.5 * l) + '%)'; }, slots: 'armor ring' },
+  execute: { n: '처형', d: function (l) { return '체력 15% 이하인 적에게 피해 +' + (20 + 10 * l) + '%'; }, slots: 'wpn glove' },
+  bossbane: { n: '폭군 사냥꾼', d: function (l) { return '정예·폭군 피해 +' + (8 + 5 * l) + '%'; }, slots: 'wpn helm', stat: function (l, s) { s.boss += 8 + 5 * l; } },
+  regen: { n: '재생', d: function (l) { return '5초마다 체력 ' + (0.5 + 0.3 * l).toFixed(1) + '% 회복'; }, slots: 'armor helm neck' },
+  lastward: { n: '불굴', d: function (l) { return '체력 25% 이하일 때 받는 피해 -' + (8 + 4 * l) + '%'; }, slots: 'armor helm' },
+  rage: { n: '분노', d: function (l) { return '맞을 때마다 3초간 공격력 +' + (3 + 2 * l) + '% (5번 중첩)'; }, slots: 'helm glove' },
+  chain: { n: '연쇄 처치', d: function (l) { return '처치마다 2초간 공격 속도 +' + (2 * l) + '% (5번 중첩)'; }, slots: 'glove boots' },
+  soulharvest: { n: '영혼 수확', d: function (l) { return '처치 시 ' + (3 + l) + '% 확률로 영혼 +1'; }, slots: 'ring neck' },
+  shockwave: { n: '충격파', d: function (l) { return '6초마다 주변 적을 밀치고 공격력 ' + (100 + 30 * l) + '% 피해'; }, slots: 'armor wpn' },
+  starfall: { n: '별똥별', d: function (l) { return '8초마다 적 3명에게 공격력 ' + (150 + 40 * l) + '% 별 낙하'; }, slots: 'neck helm' },
+  poisonaura: { n: '독 장막', d: function (l) { return '2초마다 주변 적에게 공격력 ' + (40 + 15 * l) + '% 독 피해'; }, slots: 'armor neck' },
+  minion: { n: '망령 소환', d: function (l) { return '웨이브 시작 시 해골 병사 ' + (l >= 3 ? 2 : 1) + '기 소환'; }, slots: 'neck ring' },
+  ironskin: { n: '강철 피부', d: function (l) { return '받는 피해 -' + (2 + 1.5 * l) + '%'; }, slots: 'armor helm boots', stat: function (l, s) { s.dr += 2 + 1.5 * l; } },
+  vigor: { n: '활력', d: function (l) { return '최대 체력 +' + (4 + 3 * l) + '%'; }, slots: 'helm armor', stat: function (l, s) { s.hpP += 4 + 3 * l; } },
+  fury: { n: '맹공', d: function (l) { return '공격 속도 +' + (3 + 2 * l) + '%'; }, slots: 'glove wpn', stat: function (l, s) { s.aspd += 3 + 2 * l; } },
+  might: { n: '완력', d: function (l) { return '공격력 +' + (3 + 2 * l) + '%'; }, slots: 'wpn glove', stat: function (l, s) { s.atk += 3 + 2 * l; } },
+  phoenix: { n: '불사조', d: function (l) { return '판마다 한 번, 쓰러질 때 체력 ' + (10 + 5 * l) + '%로 부활'; }, slots: 'neck armor' },
+  timewarp: { n: '시간 왜곡', d: function (l) { return '맞을 때 ' + (10 + 3 * l) + '% 확률로 주변 적 1초 기절'; }, slots: 'boots ring' },
+  echo: { n: '메아리 일격', d: function (l) { return '적중 시 ' + (6 + 2 * l) + '% 확률로 한 번 더 타격'; }, slots: 'wpn glove' },
+  goldrain: { n: '금빛 비', d: function (l) { return '처치 시 ' + (3 + l) + '% 확률로 금화 추가'; }, slots: 'ring boots' },
+};
+const SK_IDS = Object.keys(SKILLS);   // 40
+const SK_MAX = 5, SK_TOP = 10;
+const SK_SLOT_N = 4;
+// a 희귀+ item's skill: one of those its slot may carry (the same base always leans to the same skill)
+function skRollFor(sl, g, i) {
+  const pool = SK_IDS.filter(function (id) { return SKILLS[id].slots.split(' ').indexOf(sl) >= 0; });
+  if (g >= 5) return pool[i % pool.length];   // a mythic always carries its own
+  return pool[rndi(0, pool.length - 1)];
+}
+function skGrant(id, lv) { if (!SKILLS[id] || !(lv > 0)) return; GSK[id] = Math.min(SK_TOP, (GSK[id] | 0) + lv); }
+function skLv(id) { return gearOn() ? GSK[id] | 0 : 0; }
+/* ---------------- learned skills (스킬서) ---------------- */
+function skMeta() {
+  if (!MS.skills || typeof MS.skills !== 'object') MS.skills = {};
+  if (!Array.isArray(MS.skEq)) MS.skEq = [];
+  while (MS.skEq.length < SK_SLOT_N) MS.skEq.push('');
+  MS.skEq.length = SK_SLOT_N;
+  for (let i = 0; i < SK_SLOT_N; i++) if (MS.skEq[i] && !MS.skills[MS.skEq[i]]) MS.skEq[i] = '';
+}
+// slot unlocks: 1 from the start, 2 at best wave 8, 3 after a tyrant falls, 4 on floor 3
+const SK_UNLOCK = [
+  { d: '처음부터', ok: function () { return true; } },
+  { d: '최고 기록 8웨이브', ok: function () { return (MS.stats.bestWave | 0) >= 8; } },
+  { d: '폭군 1회 처치', ok: function () { return ((MS.prog && MS.prog.bossKills) | 0) >= 1; } },
+  { d: '심연 3층 도달', ok: function () { return (MS.stats.deepest | 0) >= 3; } },
+];
+function skSlotOpen(i) { return !!(SK_UNLOCK[i] && SK_UNLOCK[i].ok()); }
+function skBook(id) {
+  skMeta();
+  const S = MS.skills[id];
+  if (!S) { MS.skills[id] = { lv: 1, xp: 0 }; const free = MS.skEq.findIndex(function (x, i) { return !x && skSlotOpen(i); }); if (free >= 0) MS.skEq[free] = id; }
+  else S.xp = (S.xp | 0) + 1;
+  return MS.skills[id];
+}
+function skUpCost(lv) { return { xp: lv, soul: 120 * lv * lv }; }
+function skLevelUp(id) {
+  skMeta(); const S = MS.skills[id]; if (!S) return false;
+  if (S.lv >= SK_MAX) { toast('이미 최고 단계', 'd'); return false; }
+  const c = skUpCost(S.lv);
+  if ((S.xp | 0) < c.xp) { toast('같은 스킬서 ' + (c.xp - (S.xp | 0)) + '권 더 필요', 'r'); sfx('miss'); return false; }
+  if (MS.souls < c.soul) { toast('영혼 ' + (c.soul - MS.souls) + ' 부족', 'r'); sfx('miss'); return false; }
+  S.xp -= c.xp; MS.souls -= c.soul; S.lv++;
+  saveMeta(); gearCalc(); uiDirty(); sfx('rare'); toast(SKILLS[id].n + ' ' + S.lv + '단계', 'y', 'icon_star');
+  return true;
+}
+function skEquip(id, slot) {
+  skMeta(); if (!MS.skills[id]) return false;
+  if (slot === undefined) slot = MS.skEq.findIndex(function (x, i) { return !x && skSlotOpen(i); });
+  if (slot < 0 || !skSlotOpen(slot)) { toast('빈 스킬 칸이 없습니다', 'd'); return false; }
+  for (let i = 0; i < SK_SLOT_N; i++) if (MS.skEq[i] === id) MS.skEq[i] = '';
+  MS.skEq[slot] = id; saveMeta(); gearCalc(); uiDirty(); sfx('buy');
+  return true;
+}
+function skUnequip(slot) { skMeta(); if (!MS.skEq[slot]) return false; MS.skEq[slot] = ''; saveMeta(); gearCalc(); uiDirty(); sfx('tick'); return true; }
+function skCalcLearned() { skMeta(); for (let i = 0; i < SK_SLOT_N; i++) { const id = MS.skEq[i]; if (id && skSlotOpen(i) && MS.skills[id]) skGrant(id, MS.skills[id].lv); } }
+// where an active skill comes from (the skill tab lists it)
+function skSources() {
+  const o = {};
+  const add = function (id, s, lv) { (o[id] = o[id] || []).push(s + ' ' + lv); };
+  skMeta();
+  for (let i = 0; i < SK_SLOT_N; i++) { const id = MS.skEq[i]; if (id && skSlotOpen(i) && MS.skills[id]) add(id, '스킬서', MS.skills[id].lv); }
+  for (const it of gearEquipped()) if (it.k) add(it.k, GSLOTS[GSLOT_IDX[it.sl]].n, gearSkLv(it));
+  gearSets().forEach(function (n, i) { if (n >= 4) add(GSETS[i].b4sk[0], GSETS[i].n + ' 세트', GSETS[i].b4sk[1]); });
+  return o;
+}
+/* ---------------- in a run ---------------- */
+const SKR = { cd: {}, rage: 0, rageT: 0, chain: 0, chainT: 0, swiftT: 0, phoenix: false, regenT: 0, n: {} };
+function skReset() {
+  SKR.cd = {}; SKR.rage = 0; SKR.rageT = 0; SKR.chain = 0; SKR.chainT = 0; SKR.swiftT = 0; SKR.phoenix = false; SKR.regenT = 5; SKR.n = {};
+  gearCalc();
+}
+function skCount(id) { SKR.n[id] = (SKR.n[id] | 0) + 1; }
+function skReady(id, cd) { const t = SKR.cd[id] || 0; if (G.time < t) return false; SKR.cd[id] = G.time + cd; return true; }
+function skBase() { return H.def.dmg * swordMult(); }
+function skBolt(e, dmg) {
+  const b = grab(BOLTS); if (b) { b.x0 = e.x + rnd(-6, 6); b.y0 = e.y - 60; b.x1 = e.x; b.y1 = e.y - e.def.h * 0.5; b.t = 0; }
+  const d0 = DSRC; DSRC = 3; damageEnemy(e, dmg, false, 0, 0, false); DSRC = d0;
+}
+function skFoes(n, near) {
+  const o = [];
+  for (let i = 0; i < ENEMIES.length; i++) { const e = ENEMIES[i]; if (e.on && e.st !== E_DIE && e.st !== E_SPAWN) o.push(e); }
+  if (near) o.sort(function (a, b) { return (a.x - H.x) * (a.x - H.x) + (a.y - H.y) * (a.y - H.y) - (b.x - H.x) * (b.x - H.x) - (b.y - H.y) * (b.y - H.y); });
+  else for (let i = o.length - 1; i > 0; i--) { const j = rndi(0, i), t = o[i]; o[i] = o[j]; o[j] = t; }
+  return o.slice(0, n);
+}
+// multipliers read by the damage / taken code
+function skAtkMul() {
+  let m = 1;
+  const b = skLv('berserk'); if (b && H.hp <= H.mhp * 0.5) m *= 1 + (8 + 4 * b) / 100;
+  const r = skLv('rage'); if (r && SKR.rageT > 0) m *= 1 + SKR.rage * (3 + 2 * r) / 100;
+  return m;
+}
+function skTakenMul() { const l = skLv('lastward'); return l && H.hp <= H.mhp * 0.25 ? 1 - (8 + 4 * l) / 100 : 1; }
+function skAspdAdd() { const l = skLv('chain'); return l && SKR.chainT > 0 ? SKR.chain * 2 * l / 100 : 0; }
+function skSpdAdd() { const l = skLv('swift'); return l && SKR.swiftT > 0 ? (15 + 5 * l) / 100 : 0; }
+function skFoeMul(e) { const l = skLv('execute'); return l && e.hp <= e.mhp * 0.15 ? 1 + (20 + 10 * l) / 100 : 1; }
+// a melee hit landed (heroStrike)
+let SK_IN = false;
+function skHit(e, dmg) {
+  if (!gearOn() || SK_IN || !e) return;
+  SK_IN = true;
+  let l;
+  if ((l = skLv('thunder')) && Math.random() < (8 + 2 * l) / 100 && e.on) { skBolt(e, skBase() * (2 + 0.5 * l)); skCount('thunder'); }
+  if ((l = skLv('frost')) && Math.random() < (10 + 3 * l) / 100 && e.on) { e.slowT = Math.max(e.slowT, 1.5); skCount('frost'); }
+  if ((l = skLv('bleed')) && e.on) { e.bleedT = 3; e.bleedD = skBase() * (0.2 + 0.1 * l) / 3; e.bleedTick = 1; }
+  if ((l = skLv('echo')) && Math.random() < (6 + 2 * l) / 100 && e.on) { const d0 = DSRC; DSRC = 0; damageEnemy(e, dmg, false, 0, 0, true); DSRC = d0; skCount('echo'); }
+  SK_IN = false;
+}
+function skKill(e) {
+  if (!gearOn() || H.st === H_DEAD) return;
+  let l;
+  if (GS.vamp > 0) healHero(GS.vamp, false);
+  if ((l = skLv('vampire'))) { healHero(1 + l, false); skCount('vampire'); }
+  if ((l = skLv('flamekill')) && Math.random() < (10 + 3 * l) / 100 && !SK_IN) {
+    SK_IN = true; ring(e.x, e.y - 4, 4, 30, 0.3, C.OR, 0); const d0 = DSRC; DSRC = 3; areaDamage(e.x, e.y, 28, skBase() * (1.5 + 0.4 * l), 90, false); DSRC = d0; SK_IN = false; skCount('flamekill');
+  }
+  if ((l = skLv('chain'))) { SKR.chain = Math.min(5, (SKR.chainT > 0 ? SKR.chain : 0) + 1); SKR.chainT = 2; }
+  if ((l = skLv('soulharvest')) && Math.random() < (3 + l) / 100) { addSouls(1); skCount('soulharvest'); }
+  if ((l = skLv('goldrain')) && Math.random() < (3 + l) / 100) { orb(0, e.x, e.y - 4, Math.max(1, G.wave), 0); skCount('goldrain'); }
+}
+// before the hit lands: true = the blow is ignored
+function skDodge() {
+  const l = skLv('dodge');
+  if (l && Math.random() < (4 + 2 * l) / 100) { numS(H.x, H.y - 26, '회피', 'c'); skCount('dodge'); return true; }
+  return false;
+}
+function skHurt(src, dmg) {
+  if (!gearOn() || H.st === H_DEAD) return;
+  let l;
+  if ((l = skLv('thorns')) && src && src.on && src.def) { const d0 = DSRC; DSRC = 3; damageEnemy(src, dmg * (30 + 15 * l) / 100 * gAtk(), false, 0, 0, false); DSRC = d0; skCount('thorns'); }
+  if ((l = skLv('rage'))) { SKR.rage = Math.min(5, (SKR.rageT > 0 ? SKR.rage : 0) + 1); SKR.rageT = 3; }
+  if ((l = skLv('timewarp')) && Math.random() < (10 + 3 * l) / 100 && skReady('timewarp', 4)) {
+    for (const e of skFoes(99, true)) { const dx = e.x - H.x, dy = e.y - H.y; if (dx * dx + dy * dy < 50 * 50) e.stunT = Math.max(e.stunT || 0, 1); }
+    ring(H.x, H.y - 6, 4, 50, 0.35, C.B3, 0); skCount('timewarp');
+  }
+}
+// the hero falls: 불사조
+function skPhoenix() {
+  const l = skLv('phoenix'); if (!l || SKR.phoenix) return false;
+  SKR.phoenix = true; H.hp = Math.max(1, Math.round(H.mhp * (10 + 5 * l) / 100)); H.iT = 1.5;
+  banner('불사조', 'o', '체력 ' + (10 + 5 * l) + '%로 일어섰다', 'w', 1.4, 'icon_heart', 3); sfx('rare');
+  ring(H.x, H.y - 6, 4, 40, 0.5, C.OR, 0); skCount('phoenix');
+  return true;
+}
+function skDash() {
+  if (!gearOn()) return;
+  let l;
+  if ((l = skLv('swift'))) SKR.swiftT = 2;
+  if ((l = skLv('dashshield')) && skReady('dashshield', 3)) { H.shield = Math.min(H.mhp * 0.6, H.shield + H.mhp * (1 + 0.5 * l) / 100); skCount('dashshield'); }
+}
+function skSpin() {
+  if (!gearOn()) return;
+  const l = skLv('spinshield'); if (l) { H.shield = Math.min(H.mhp * 0.6, H.shield + H.mhp * (1 + 0.5 * l) / 100); skCount('spinshield'); }
+}
+function skTriple() {
+  if (!gearOn()) return;
+  let l;
+  if ((l = skLv('tripleheal'))) { healHero(H.mhp * (3 + 2 * l) / 100, true); skCount('tripleheal'); }
+  if ((l = skLv('triplebolt'))) { for (const e of skFoes(4 + l, false)) skBolt(e, skBase() * 3); skCount('triplebolt'); }
+}
+function skWave() {
+  if (!gearOn()) return;
+  let l;
+  if ((l = skLv('guardian'))) { H.shield = Math.min(H.mhp * 0.6, H.shield + H.mhp * (4 + 2 * l) / 100); skCount('guardian'); }
+  if ((l = skLv('minion'))) { summonMinions(l >= 3 ? 2 : 1, 12); skCount('minion'); }
+}
+function skTick(dt) {
+  if (!gearOn() || H.st === H_DEAD || G.state !== ST_RUN) return;
+  if (SKR.rageT > 0) SKR.rageT -= dt;
+  if (SKR.chainT > 0) SKR.chainT -= dt;
+  if (SKR.swiftT > 0) SKR.swiftT -= dt;
+  let l;
+  if ((l = skLv('regen'))) { SKR.regenT -= dt; if (SKR.regenT <= 0) { SKR.regenT = 5; healHero(H.mhp * (0.5 + 0.3 * l) / 100, false); skCount('regen'); } }
+  const fight = skFoes(1, true).length > 0;
+  if (fight && (l = skLv('shockwave')) && skReady('shockwave', 6)) {
+    ring(H.x, H.y - 4, 4, 44, 0.3, C.CR, 0); const d0 = DSRC; DSRC = 3; areaDamage(H.x, H.y, 40, skBase() * (1 + 0.3 * l), 160, false); DSRC = d0; skCount('shockwave');
+  }
+  if (fight && (l = skLv('starfall')) && skReady('starfall', 8)) { for (const e of skFoes(3, false)) { skBolt(e, skBase() * (1.5 + 0.4 * l)); ring(e.x, e.y - 2, 2, 16, 0.3, C.V2, 0); } skCount('starfall'); }
+  if (fight && (l = skLv('poisonaura')) && skReady('poisonaura', 2)) { ring(H.x, H.y - 2, 6, 32, 0.4, C.G3, 0); const d0 = DSRC; DSRC = 3; areaDamage(H.x, H.y, 30, skBase() * (0.4 + 0.15 * l), 0, false); DSRC = d0; skCount('poisonaura'); }
+  // bleeding foes
+  for (let i = 0; i < ENEMIES.length; i++) {
+    const e = ENEMIES[i];
+    if (!e.on || !(e.bleedT > 0) || e.st === E_DIE) continue;
+    e.bleedT -= dt; e.bleedTick -= dt;
+    if (e.bleedTick <= 0) { e.bleedTick = 1; const d0 = DSRC; DSRC = 3; damageEnemy(e, e.bleedD, false, 0, 0, false); DSRC = d0; }
+  }
+}
+
+/* ================================================================
+   R27: the second class change — 4 first classes × 3 branches = 12 final classes.
+   After the first change (검성 / 수호자 / 사신 / 성수) 숙련 fills again (MASTER2_NEED) and, from wave 10 (or any wave
+   below floor 1), the room's end offers that class's three branches. H.cls stays the first class (its powers stay);
+   H.sub is the branch: its own stats and its own skill (level 4) on top.
+   MS.cls2 records which branches you have reached (the 전직 tab shows the whole tree).
+   ================================================================ */
+const CLS2 = {
+  blademaster: [
+    { id: 'swordfiend', n: '검귀', tag: '치명 일격', why: '치명타가 터질 때마다 적이 사라진다', st: { crit: 8, critD: 35 }, sk: 'critdmg', css: '#ff4d6d' },
+    { id: 'swordking', n: '검황', tag: '무거운 참격', why: '느리지만 한 번에 크게 · 주변을 밀어낸다', st: { atk: 14, aspd: -6 }, sk: 'shockwave', css: '#ff9f43' },
+    { id: 'galeblade', n: '질풍검사', tag: '대시가 곧 공격', why: '쉬지 않고 달리며 벤다', st: { dash: 45, spd: 10 }, sk: 'dashblade', css: '#ffd166' },
+  ],
+  warden: [
+    { id: 'paladin', n: '성기사', tag: '치유의 방패', why: '버티는 동안 체력이 저절로 찬다', st: { hpP: 12 }, sk: 'regen', css: '#ffe8a3' },
+    { id: 'bulwark', n: '철벽', tag: '움직이는 성채', why: '맞을수록 적이 다친다', st: { dr: 10 }, sk: 'thorns', css: '#4aa8ff' },
+    { id: 'judge', n: '심판자', tag: '반격의 기절', why: '맞는 순간 주변의 시간이 멈춘다', st: { atk: 8, boss: 12 }, sk: 'timewarp', css: '#9fd3ff' },
+  ],
+  reaper: [
+    { id: 'vampire', n: '흡혈귀', tag: '피의 갈증', why: '처치마다 크게 회복한다', st: { vamp: 2 }, sk: 'vampire', css: '#e0475b' },
+    { id: 'plague', n: '역병술사', tag: '독 장막', why: '곁에 오는 적은 녹아내린다', st: { hpP: 6 }, sk: 'poisonaura', css: '#6ff2b0' },
+    { id: 'lich', n: '망령군주', tag: '해골 군단', why: '웨이브마다 해골 병사를 부른다', st: { slot: 10 }, sk: 'minion', css: '#b8f5c9' },
+  ],
+  starseer: [
+    { id: 'archmage', n: '대마법사', tag: '별똥별', why: '멀리 있는 적에게 별이 떨어진다', st: { atk: 6 }, sk: 'starfall', css: '#c49bff' },
+    { id: 'chrono', n: '시간술사', tag: '서리와 정지', why: '적을 느리게 하고 멈춰 세운다', st: { spd: 8 }, sk: 'frost', css: '#8ee6ff' },
+    { id: 'astro', n: '점성술사', tag: '운명의 별자리', why: '슬롯이 더 자주 · 더 세게 돈다', st: { gauge: 15, slot: 10 }, sk: 'spinpow', css: '#ffb3f0' },
+  ],
+};
+const CLS2_BY = {};
+for (const k in CLS2) CLS2[k].forEach(function (c) { c.base = k; CLS2_BY[c.id] = c; });
+const CLS2_IDS = Object.keys(CLS2_BY);   // 12
+let MASTER2_NEED = 220, MASTER2_MINW = 10;
+function cls2Meta() { if (!MS.cls2 || typeof MS.cls2 !== 'object') MS.cls2 = {}; }
+function cls2Reset() { H.sub = ''; G.master2 = 0; G.cls2Pend = false; G.master2Full = false; }
+function cls2Def() { return H.sub ? CLS2_BY[H.sub] : null; }
+function cls2Calc() {
+  const D = typeof H !== 'undefined' && H.sub ? CLS2_BY[H.sub] : null; if (!D) return;
+  for (const k in D.st) GS[k] += D.st[k];
+  skGrant(D.sk, 4);
+}
+function master2Add(k) {
+  if (!gearOn() || !H.evolved || H.sub || G.daily || !CLS2[H.cls]) return;
+  G.master2 = Math.min(MASTER2_NEED, (G.master2 || 0) + MASTER_PTS[k]);
+  if (!G.cls2Pend && !G.master2Full && G.master2 >= MASTER2_NEED && (waveNo() >= MASTER2_MINW || (G.depth || 1) >= 2)) {
+    G.cls2Pend = true; G.master2Full = true; toast('숙련 가득 · 방을 비우면 2차 전직', 'y', 'icon_star', 2, 2.4);
+  }
+}
+function master2Pct() { return Math.floor((G.master2 || 0) / MASTER2_NEED * 100); }
+// opens the choice (the same screen as the first change, three cards)
+function cls2Open() {
+  if (!H.evolved || H.sub || CLS.on || !CLS2[H.cls]) return false;
+  CLS.tier = 2; CLS.opts = CLS2[H.cls].map(function (c) { return c.id; });
+  CLS.rec = H.hp / H.mhp < 0.5 ? (H.cls === 'warden' ? 1 : H.cls === 'reaper' ? 0 : 0) : 0;
+  CLS.on = true; CLS.t = 0; G.state = ST_CLASS;
+  input.stickId = -1; input.kx = input.ky = 0;
+  sfx('card');
+  return true;
+}
+function cls2Pick(id, auto) {
+  const D = CLS2_BY[id]; if (!D) return false;
+  CLS.on = false; CLS.tier = 1; CLS.picked = id; G.state = ST_RUN;
+  H.sub = id; G.stats.cls2Pick = id; G.stats.cls2Auto = !!auto;
+  cls2Meta(); const first = !MS.cls2[id]; MS.cls2[id] = (MS.cls2[id] | 0) + 1;
+  if (first) MS.stone = (MS.stone | 0) + 20;
+  codexAdd('cls2_' + id, D.n);
+  const ratio = H.hp / H.mhp; gearCalc(); H.mhp = heroMaxHpBase(H.cls); H.hp = Math.max(1, Math.round(H.mhp * Math.max(ratio, 0.6)));
+  banner('2차 전직 · ' + D.n, 'y', D.tag + ' · ' + SKILLS[D.sk].n + ' 4단계' + (first ? ' · 첫 도달 강화석 +20' : ''), 'w', 1.8, 'icon_star', 3);
+  sfx('evolve'); flash(C.YL, 0.2);
+  ring(H.x, H.y - 7, 4, 60, 0.5, C.YL, 0);
+  H.iT = Math.max(H.iT, 1);
+  saveMeta();
+  return true;
+}
+function cls2Title() { const D = cls2Def(); return D ? D.n : CLASSES[H.cls].title; }
+function cls2Rows(id) {
+  const D = CLS2_BY[id], o = [];
+  for (const k in D.st) o.push([GSTAT[k].n, (D.st[k] > 0 ? '+' : '') + D.st[k] + GSTAT[k].u]);
+  return o;
 }
 
 /* ================================================================
@@ -8706,7 +9358,7 @@ const TABS = [['go', '출정'], ['up', '강화'], ['reel', '운명의 릴'], ['b
 SVG.dare = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="17" rx="2"/><path d="M8 2v4M16 2v4M4 10h16"/><path d="m9.5 15 2 2 3.5-4"/></svg>';
 SVG.nem = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3c-4 0-7 3-7 7 0 2.5 1.2 4.3 3 5.5V19h8v-3.5c1.8-1.2 3-3 3-5.5 0-4-3-7-7-7z"/><circle cx="9.5" cy="10.5" r="1.2" fill="currentColor"/><circle cx="14.5" cy="10.5" r="1.2" fill="currentColor"/><path d="M10 19v2M14 19v2"/></svg>';
 // R18: the tab list (숙적 is always last; 도전 joins once unlocked)
-function tabKeys() { return [0, 1, 2, 3, 4, 5]; }   // R23: 임무 is always there (the daily challenge lives inside it)
+function tabKeys() { return [0, 1, 2, 3, 4, 6, 5]; }   // R27: 영웅 (6) before 숙적   // R23: 임무 is always there (the daily challenge lives inside it)
 TABS.push(['nem', '숙적']);
 function tabCount() { return tabKeys().length; }
 
@@ -8719,7 +9371,7 @@ function renderHub() {
   const keys = tabKeys();
   for (let i = 0; i < n; i++) { const T = TABS[keys[i]], dot = (UI.newTab === i || (keys[i] === 5 && NM().pend.length) || (keys[i] === 4 && questClaimable())) && UI.tab !== i; tb += '<button data-a="tab" data-v="' + i + '" class="' + (UI.tab === i ? 'on' : '') + '">' + SVG[T[0]] + '<span>' + T[1] + '</span>' + (dot ? '<i class="nw"></i>' : '') + '</button>'; }
   const tbe = $('tb'); tbe.innerHTML = tb; tbe.style.gridTemplateColumns = 'repeat(' + n + ',1fr)';
-  $('pg').innerHTML = '<div class="tp' + (UI.tab === 1 || UI.tab === 0 || keys[UI.tab] === 5 || keys[UI.tab] === 4 ? ' scr' : '') + '">' + [tabGo, tabUp, tabReel, tabCodex, tabQuest, tabNem][keys[UI.tab]]() + '</div>';
+  $('pg').innerHTML = '<div class="tp' + (UI.tab === 1 || UI.tab === 0 || keys[UI.tab] >= 4 ? ' scr' : '') + '">' + [tabGo, tabUp, tabReel, tabCodex, tabQuest, tabNem, tabHero][keys[UI.tab]]() + '</div>';
   UI.stageEl = UI.tab === 0 ? document.querySelector('.stage .hero i') : null;
 }
 function stageScale() { return window.innerHeight >= 700 ? 6 : 4; }
@@ -8765,8 +9417,8 @@ function tabUp() {
   let h = '';
   h += card('blade', sp('icon_atk', 5), '운명검 ' + t + '단계', t < 5 ? '다음: ' + BLADE[t + 1].d : BLADE[5].d);
   { const sc = MS.symc | 0, cap = SYM_CAP0 + sc; h += card('sym', sp('icon_star', 5), '문양 연마 ' + sc + '단계', sc < SYM_CAP_MAX - SYM_CAP0 ? '슬롯 문양 최고 단계 ' + cap + ' → ' + (cap + 1) : '슬롯 문양 최고 단계 ' + cap); }
-  h += card('life', sp('icon_heart', 5), '생명 단련 ' + MS.life + '단계', '최대 체력 +20 · 지금 +' + MS.life * 20);
-  h += card('ward', sp('icon_shield', 5), '수호 각인 ' + MS.ward + '단계', '받는 피해 -8% · 지금 -' + Math.round((1 - wardMul()) * 100) + '%');
+  h += card('life', sp('icon_heart', 5), '생명 단련 ' + MS.life + '단계', '최대 체력 +' + bal().life + ' · 지금 +' + MS.life * bal().life);
+  h += card('ward', sp('icon_shield', 5), '수호 각인 ' + MS.ward + '단계', '받는 피해 -' + Math.round((1 - bal().ward) * 100) + '% · 지금 -' + Math.round((1 - wardMul()) * 100) + '%');
   h += '<div class="rel panel' + fl('fate') + fl('breath') + fl('furnace') + '"><div class="row"><div class="nm">유물</div><div class="cap">광석으로 강화 · 누르면 바로 강화</div></div><div class="slots">';
   for (const R of RELICS) {
     const op = by[R.id], lv = op.lv;
@@ -9270,6 +9922,7 @@ function uiFly(sym, reel, tx, ty, pair) {
 function titleTap() { if (MS.stats.runs > 0 || G.offline) enterForge(); else resetRun(); }
 function uiAction(a, v, el) {
   if (a === 'snd') { setMute(!Snd.muted); UI.hud.snd = null; return; }
+  if (heroAction(a, v)) return;   // R27: the 영웅 tab
   if (a === 'title') { if (G.state === ST_TITLE) titleTap(); return; }
   if (a === 'unlclose') { seenUnlocks(); return; }
   if (a === 'tab') { seenUnlocks(); UI.lore = false; UI.tab = +v; if (UI.newTab === +v) UI.newTab = -1; UI.sheet = -1; UI.cx = -1; sfx('tick'); uiDirty(); return; }
@@ -9655,11 +10308,12 @@ function syncParty(st) {
   }
   // class choice
   const ce = $('cls');
-  const ck = st === ST_CLASS && CLS.on ? CLS.opts.join('|') + CLS.rec : '';
+  const ck = st === ST_CLASS && CLS.on ? (CLS.tier | 0) + CLS.opts.join('|') + CLS.rec : '';
   if (PU.cls !== ck) { PU.cls = ck; if (ck) renderClass(); ce.classList.toggle('on', !!ck); }
   if (ck) { const b = $('clstm'); if (b) b.style.width = (clamp(1 - CLS.t / 25, 0, 1) * 100).toFixed(0) + '%'; const c = $('clscap'); if (c) setTxt(c, 'clscap', Math.max(1, Math.ceil(25 - CLS.t)) + '초 뒤 추천 직업으로 자동 선택'); }
 }
 function renderClass() {
+  if (CLS.tier === 2) { renderClass2(); return; }   // R27
   const hp = Math.round(H.hp / H.mhp * 100);
   let h = '<div class="h1">전직 · 하나를 고르세요</div><div class="sub">지금 ' + CLASSES[H.cls].title + ' · 체력 ' + hp + '% · 폭군까지 ' + (WAVE_COUNT - G.wave) + '웨이브</div><div class="cards">';
   CLS.opts.forEach(function (cls, i) {
@@ -9674,6 +10328,21 @@ function renderClass() {
   });
   const why = CLS.rec === 1 ? '체력이 ' + hp + '%로 낮습니다. 남은 길이 길어서 버티는 직업이 안전합니다.' : '체력이 넉넉합니다. 공격형으로 빨리 끝내면 덜 맞습니다.';
   h += '</div><div class="vs">공격형은 적을 빨리 줄여 맞을 일을 없애고, ' + CLS_INFO[CLS.opts[1]].role + '은 맞아도 버팁니다. ' + why + '</div><div class="tm"><i id="clstm"></i></div><div class="sub" id="clscap"></div>';
+  $('cls').innerHTML = h;
+  UI.hud.clscap = null;
+}
+// R27: the second change — the first class's three branches
+function renderClass2() {
+  const hp = Math.round(H.hp / H.mhp * 100);
+  let h = '<div class="h1">2차 전직 · 하나를 고르세요</div><div class="sub">지금 ' + CLASSES[H.cls].title + ' · 체력 ' + hp + '% · 고른 길은 이번 판 끝까지 갑니다</div><div class="cards c3">';
+  CLS.opts.forEach(function (id, i) {
+    const D = CLS2_BY[id];
+    h += '<div class="cc" style="--cc:' + D.css + '">' + (i === CLS.rec ? '<span class="rec">추천</span>' : '') +
+      '<div class="rl">' + D.tag + '</div><div class="nm">' + D.n + '</div><div class="why">' + D.why + '</div><div class="st">';
+    for (const r of cls2Rows(id)) h += '<div><span>' + r[0] + '</span><span class="up">' + r[1] + '</span></div>';
+    h += '</div><div class="sk">' + SKILLS[D.sk].n + ' 4단계 · ' + SKILLS[D.sk].d(4) + '</div><button class="pick" data-a="clspick" data-v="' + i + '">' + D.n + '</button></div>';
+  });
+  h += '</div><div class="vs">' + CLASSES[H.cls].title + '의 힘은 그대로 남고, 고른 길의 능력이 더해집니다.</div><div class="tm"><i id="clstm"></i></div><div class="sub" id="clscap"></div>';
   $('cls').innerHTML = h;
   UI.hud.clscap = null;
 }
@@ -10010,6 +10679,142 @@ function buffPauseHtml() {
 }
 
 /* ================================================================
+   R27: the 영웅 tab — 장비 (7 slots, sets, stats, the gear codex), 가방 (the bag: filter, enhance, lock, dismantle),
+   스킬 (4 skill slots, learned skills, what gear / sets / class grant), 전직 (the class tree: 1 → 4 → 12).
+   ================================================================ */
+SVG.hero = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 5-3.5 8.5-7 10-3.5-1.5-7-5-7-10V6z"/><path d="M9 12l2 2 4-4"/></svg>';
+TABS.push(['hero', '영웅']);   // index 6; shown before 숙적 (tabKeys)
+const HUI = { tab: 0, sel: 0, filt: -1, enhRes: '' };
+const HTABS = ['장비', '가방', '스킬', '전직'];
+function gStatLine(k, v) { const S = GSTAT[k]; return S.n + ' ' + (v > 0 ? '+' : '') + (Math.round(v * 10) / 10) + S.u; }
+function gItemCell(it, act) {
+  const B = gearBase(it), worn = gearWorn(it.u);
+  return '<button class="gcell' + (HUI.sel === it.u ? ' sel' : '') + '" style="--gc:' + GRADES[it.g].css + '" data-a="' + (act || 'gsel') + '" data-v="' + it.u + '">' + gearIco(B.sl, it.g, 3) +
+    ((it.e | 0) ? '<b class="ge num">+' + it.e + '</b>' : '') + (worn ? '<i class="gw">착용</i>' : '') + (it.lk ? '<i class="gl">잠금</i>' : '') + '</button>';
+}
+function gDetail(it) {
+  const B = gearBase(it), S = GSLOTS[B.s], worn = gearWorn(it.u), n = it.e | 0;
+  let h = '<div class="gdet panel" style="--gc:' + GRADES[it.g].css + '"><div class="gdh">' + gearIco(B.sl, it.g, 4) + '<div><div class="gdn" style="color:' + GRADES[it.g].css + '">' + gearName(it) + '</div><div class="cap">' + GRADES[it.g].n + ' ' + S.n + (B.set >= 0 ? ' · ' + GSETS[B.set].n + ' 세트' : '') + ' · 점수 ' + gearScore(it) + '</div></div><button class="gx" data-a="gsel" data-v="0">닫기</button></div>';
+  h += '<div class="gst"><div class="mn">' + gStatLine(S.main, gearMain(it)) + '</div>';
+  for (const sv of it.s) h += '<div>' + gStatLine(sv[0], sv[1]) + '</div>';
+  if (it.k) h += '<div class="gsk">' + SKILLS[it.k].n + ' ' + gearSkLv(it) + '단계 · ' + SKILLS[it.k].d(gearSkLv(it)) + '</div>';
+  if (B.set >= 0) { const SS = GSETS[B.set]; h += '<div class="cap">세트 2개: ' + SS.d2 + ' · 4개: ' + SS.d4 + '</div>'; }
+  h += '</div>';
+  const cur = !worn && MS.eq[it.sl] ? invGet(MS.eq[it.sl]) : null;
+  if (cur) h += '<div class="cap">지금 착용: ' + gearName(cur) + ' (점수 ' + gearScore(cur) + ') → ' + (gearScore(it) >= gearScore(cur) ? '<span class="up">더 좋음</span>' : '<span class="dn">더 약함</span>') + '</div>';
+  if (n < ENH_MAX) { const c = enhCost(it); h += '<div class="cap">강화 +' + n + ' → +' + (n + 1) + ' · 성공 ' + Math.round(ENH_P[n] * 100) + '%' + (n >= 10 ? ' · 실패하면 1단계 하락' : '') + ' · 강화석 ' + c.stone + ' · 영혼 ' + fmt(c.soul) + '</div>'; }
+  if (HUI.enhRes) h += '<div class="gres">' + HUI.enhRes + '</div>';
+  h += '<div class="gbt">' + (worn ? '<button class="btn line" data-a="goff" data-v="' + it.sl + '">해제</button>' : '<button class="btn gold" data-a="gwear" data-v="' + it.u + '">착용</button>') +
+    '<button class="btn line" data-a="genh" data-v="' + it.u + '"' + (n >= ENH_MAX ? ' disabled' : '') + '>강화</button>' +
+    '<button class="btn line" data-a="glock" data-v="' + it.u + '">' + (it.lk ? '잠금 해제' : '잠금') + '</button>' +
+    '<button class="btn line" data-a="gdis" data-v="' + it.u + '"' + (worn || it.lk ? ' disabled' : '') + '>분해</button></div></div>';
+  return h;
+}
+function tabHero() {
+  gearCalc();
+  let h = '<div class="htb">';
+  HTABS.forEach(function (n, i) { h += '<button class="' + (HUI.tab === i ? 'on' : '') + '" data-a="htab" data-v="' + i + '">' + n + '</button>'; });
+  h += '</div>';
+  if (R27.legacy) h += '<div class="panel ef">이 판은 이전 규칙으로 진행 중입니다</div>';
+  h += [heroEquip, heroBag, heroSkills, heroClass][HUI.tab]();
+  return h;
+}
+function heroEquip() {
+  let h = '<div class="panel hsum"><div class="row"><div class="nm">장착 장비</div><div class="cap">장비 전투력 +' + gearPower() + '% · 강화석 <b class="num">' + fmt(MS.stone) + '</b></div></div><div class="eqg">';
+  for (const S of GSLOTS) {
+    const it = invGet(MS.eq[S.id]);
+    h += '<button class="eqs' + (it && HUI.sel === it.u ? ' sel' : '') + '" style="--gc:' + (it ? GRADES[it.g].css : '#3a3346') + '" data-a="' + (it ? 'gsel' : 'gfilt') + '" data-v="' + (it ? it.u : GSLOT_IDX[S.id]) + '">' +
+      (it ? gearIco(S.id, it.g, 3) : '<span class="emp">' + gearIco(S.id, 0, 3) + '</span>') + '<span class="sn">' + S.n + '</span><span class="si">' + (it ? gearBase(it).n.split(' ').pop() + ((it.e | 0) ? ' +' + it.e : '') : '비어 있음') + '</span></button>';
+  }
+  h += '</div></div>';
+  const sel = HUI.sel && invGet(HUI.sel);
+  if (sel) h += gDetail(sel);
+  const keys = Object.keys(GS).filter(function (k) { return GS[k]; });
+  h += '<div class="panel"><div class="nm">능력치 합계</div><div class="gsum">' + (keys.length ? keys.map(function (k) { return '<div>' + gStatLine(k, GS[k]) + '</div>'; }).join('') : '<div class="cap">장비가 없습니다. 정예·폭군·상자와 판 끝에서 얻습니다.</div>') + '</div></div>';
+  const sets = gearSets();
+  h += '<div class="panel"><div class="nm">세트 (영웅 이상)</div>';
+  GSETS.forEach(function (S, i) { h += '<div class="setl' + (sets[i] >= 2 ? ' on' : '') + '"><b>' + S.n + ' ' + sets[i] + '/4</b><span>2개 ' + S.d2 + ' · 4개 ' + S.d4 + '</span></div>'; });
+  h += '</div>';
+  const seen = Object.keys(MS.gearSeen || {}).length;
+  h += '<div class="panel"><div class="row"><div class="nm">장비 도감</div><div class="cap num">' + seen + ' / ' + GEAR_N + '</div></div><div class="bar"><i style="width:' + (seen / GEAR_N * 100).toFixed(1) + '%"></i></div>';
+  h += '<div class="cap" style="margin-top:6px">등급별 등장 확률 · 일반 55% · 고급 28% · 희귀 12% · 영웅 4% · 전설 0.9% · 신화 0.1% (정예·폭군·깊은 층일수록 위로)</div></div>';
+  return h;
+}
+function heroBag() {
+  const inv = (MS.inv || []).slice().filter(function (it) { return HUI.filt < 0 || GSLOT_IDX[it.sl] === HUI.filt; });
+  inv.sort(function (a, b) { return b.g - a.g || gearScore(b) - gearScore(a); });
+  let h = '<div class="panel"><div class="row"><div class="nm">가방 <span class="num">' + (MS.inv || []).length + ' / ' + INV_MAX + '</span></div><div class="cap">강화석 <b class="num">' + fmt(MS.stone) + '</b> · 가득 차면 가장 약한 장비가 녹습니다</div></div><div class="gflt">';
+  h += '<button class="' + (HUI.filt < 0 ? 'on' : '') + '" data-a="gfilt" data-v="-1">전체</button>';
+  GSLOTS.forEach(function (S, i) { h += '<button class="' + (HUI.filt === i ? 'on' : '') + '" data-a="gfilt" data-v="' + i + '">' + S.n + '</button>'; });
+  h += '</div></div>';
+  const sel = HUI.sel && invGet(HUI.sel);
+  if (sel) h += gDetail(sel);
+  h += '<div class="ggrid">' + (inv.length ? inv.map(function (it) { return gItemCell(it); }).join('') : '<div class="cap">비어 있습니다</div>') + '</div>';
+  h += '<div class="two"><button class="btn line" data-a="gdislow" data-v="1">일반·고급 모두 분해</button><button class="btn line" data-a="gdislow" data-v="2">희귀까지 분해</button></div>';
+  return h;
+}
+function heroSkills() {
+  skMeta(); gearCalc();
+  let h = '<div class="panel"><div class="row"><div class="nm">스킬 칸</div><div class="cap">스킬서로 배우고 칸에 넣으면 판마다 저절로 발동</div></div><div class="skq">';
+  for (let i = 0; i < SK_SLOT_N; i++) {
+    const id = MS.skEq[i], open = skSlotOpen(i);
+    if (!open) h += '<div class="sks lock"><b>잠김</b><small>' + SK_UNLOCK[i].d + '</small></div>';
+    else if (id) h += '<button class="sks on" data-a="skun" data-v="' + i + '"><b>' + SKILLS[id].n + ' ' + MS.skills[id].lv + '</b><small>누르면 빼기</small></button>';
+    else h += '<div class="sks"><b>빈 칸</b><small>아래에서 넣기</small></div>';
+  }
+  h += '</div></div>';
+  const act = skSources(), ids = Object.keys(act);
+  h += '<div class="panel"><div class="nm">이번 판에 발동하는 스킬 <span class="num">' + ids.length + '</span></div>';
+  if (!ids.length) h += '<div class="cap">아직 없습니다. 희귀 이상 장비, 4개 세트, 2차 전직, 스킬서가 스킬을 줍니다.</div>';
+  for (const id of ids) { const lv = Math.min(SK_TOP, act[id].reduce(function (s, x) { return s + (+x.split(' ').pop()); }, 0)); h += '<div class="skl"><b>' + SKILLS[id].n + ' ' + lv + '단계</b><span>' + SKILLS[id].d(lv) + '</span><em>' + act[id].join(' · ') + '</em></div>'; }
+  h += '</div>';
+  const learned = SK_IDS.filter(function (id) { return MS.skills[id]; });
+  h += '<div class="panel"><div class="row"><div class="nm">배운 스킬</div><div class="cap num">' + learned.length + ' / ' + SK_IDS.length + '</div></div>';
+  if (!learned.length) h += '<div class="cap">스킬서는 정예 6% · 폭군 50% · 황금 고블린 · 상자 · 6웨이브 이후 판 끝에서 나옵니다.</div>';
+  for (const id of learned) {
+    const S = MS.skills[id], c = skUpCost(S.lv), eq = MS.skEq.indexOf(id) >= 0;
+    h += '<div class="skl"><b>' + SKILLS[id].n + ' ' + S.lv + '단계</b><span>' + SKILLS[id].d(S.lv) + '</span><div class="skb">' +
+      (eq ? '<span class="cap">장착 중</span>' : '<button class="btn line" data-a="skeq" data-v="' + id + '">넣기</button>') +
+      (S.lv < SK_MAX ? '<button class="btn line" data-a="skup" data-v="' + id + '">올리기 · 스킬서 ' + (S.xp | 0) + '/' + c.xp + ' · 영혼 ' + fmt(c.soul) + '</button>' : '<span class="cap">최고 단계</span>') + '</div></div>';
+  }
+  h += '</div>';
+  h += '<div class="panel"><div class="nm">스킬 도감</div><div class="skall">' + SK_IDS.map(function (id) { return '<span class="' + (MS.skills[id] ? 'on' : '') + '">' + SKILLS[id].n + '</span>'; }).join('') + '</div></div>';
+  return h;
+}
+function heroClass() {
+  cls2Meta();
+  let h = '<div class="panel"><div class="nm">전직의 길 · 1 → 4 → 12</div><div class="cap">1차: 숙련 ' + MASTER_NEED + ' · ' + MASTER_MINW + '웨이브부터 · 2차: 1차 뒤 숙련 ' + MASTER2_NEED + ' · ' + MASTER2_MINW + '웨이브부터 (심연 2층부터는 언제든) · 첫 도달마다 강화석 +20</div></div>';
+  h += '<div class="ctree"><div class="cnode root"><b>떠돌이</b><small>모든 여정의 시작</small></div>';
+  for (const base of ['blademaster', 'warden', 'reaper', 'starseer']) {
+    const met = codexHas('cls_' + base);
+    h += '<div class="cbr panel" style="--cc:' + CLS_CSS[base] + '"><div class="cnode t1' + (met ? ' met' : '') + '"><b>' + CLASSES[base].title + '</b><small>' + CLS_INFO[base].role + ' · ' + CLASS_LINES[base].join(' · ') + '</small></div><div class="c3">';
+    for (const D of CLS2[base]) {
+      const n = MS.cls2[D.id] | 0;
+      h += '<div class="cnode t2' + (n ? ' met' : '') + '" style="--cc:' + D.css + '"><b>' + D.n + '</b><small>' + D.tag + '</small><small>' + cls2Rows(D.id).map(function (r) { return r[0] + ' ' + r[1]; }).join(' · ') + '</small><small class="sk">' + SKILLS[D.sk].n + ' 4단계</small><em>' + (n ? n + '번 도달' : '미도달') + '</em></div>';
+    }
+    h += '</div></div>';
+  }
+  h += '</div>';
+  return h;
+}
+// actions of the tab (called first by uiAction)
+function heroAction(a, v) {
+  if (a === 'htab') { HUI.tab = clamp(+v, 0, 3); HUI.sel = 0; HUI.enhRes = ''; sfx('tick'); uiDirty(); return true; }
+  if (a === 'gsel') { HUI.sel = +v || 0; HUI.enhRes = ''; sfx('tick'); uiDirty(); return true; }
+  if (a === 'gfilt') { HUI.filt = +v; if (HUI.tab === 0) HUI.tab = 1; HUI.sel = 0; sfx('tick'); uiDirty(); return true; }
+  if (a === 'gwear') { gearWear(+v); return true; }
+  if (a === 'goff') { gearTakeOff(v); return true; }
+  if (a === 'genh') { const r = gearEnhance(+v); HUI.enhRes = r === 'ok' ? '<span class="up">성공</span>' : r === 'fail' ? '<span class="dn">실패 · 단계 유지</span>' : r === 'down' ? '<span class="dn">실패 · 1단계 하락</span>' : ''; uiDirty(); return true; }
+  if (a === 'glock') { gearLock(+v); return true; }
+  if (a === 'gdis') { if (gearDismantle(+v)) HUI.sel = 0; return true; }
+  if (a === 'gdislow') { gearDismantleLow(+v); HUI.sel = 0; return true; }
+  if (a === 'skeq') { skEquip(v); return true; }
+  if (a === 'skun') { skUnequip(+v); return true; }
+  if (a === 'skup') { skLevelUp(v); return true; }
+  return false;
+}
+
+/* ================================================================
    Main: input wiring (registered once), fixed-timestep loop, boot
    ================================================================ */
 // canvas input = the movement stick only (anywhere on the battlefield); every button is a DOM element (05b_ui.js)
@@ -10185,7 +10990,9 @@ window.addEventListener('keydown', onKey);
 window.addEventListener('keyup', onKey);
 window.addEventListener('resize', resize);
 window.addEventListener('orientationchange', function () { setTimeout(resize, 120); });
-document.addEventListener('touchmove', function (e) { if (e.cancelable && !(e.target.closest && e.target.closest('.cxGrid'))) e.preventDefault(); }, { passive: false });
+// R27: every scrollable list may scroll (the 강화 tab, the codex, quests, gear, skills, pause lists); the battlefield never pans
+const SCROLL_SEL = '.cxGrid,.tp.scr,.loList,.bfl,.guide,.gsl,.scrl';
+document.addEventListener('touchmove', function (e) { if (e.cancelable && !(e.target.closest && e.target.closest(SCROLL_SEL))) e.preventDefault(); }, { passive: false });
 document.addEventListener('gesturestart', function (e) { e.preventDefault(); });
 document.addEventListener('contextmenu', function (e) { e.preventDefault(); });
 document.addEventListener('visibilitychange', function () { if (!document.hidden) sndResume(); else revFlush(); });   // R25: a hidden tab never keeps the BGM ducked
@@ -10255,6 +11062,13 @@ window.__ff = {
   curseForce: function (id) { CURSE_FORCE = id || null; if (G.state === ST_RUN) { if (id === 'none') G.curse = null; else if (CURSE_DEF[id]) { G.curse = null; const f = CURSE_FORCE; TUT.on = false; curseStart(); CURSE_FORCE = f; } } return G.curse; },   // R26
   curse: function () { return G.curse; }, CURSE_DEF: CURSE_DEF, SCR: SCR,
   scr: { on: function (x) { return scrDown(x || 100); }, drag: function (px) { return scrMove((SCR.downX || 0) + px); }, release: function () { return scrUp(); }, state: scrState },
+  // R27: gear / skills / the 2nd class / the balance switch (legacy(true) = R26 numbers, no gear, no skills: older tests)
+  R27: R27, legacy: function (on) { R27.legacy = on !== false; gearCalc(); if (G.state === ST_RUN || G.state === ST_CLASS) { const r = H.hp / H.mhp; H.mhp = heroMaxHpBase(H.cls); H.hp = Math.max(1, Math.round(H.mhp * r)); } return R27.legacy; },
+  GEAR_CAT: GEAR_CAT, GSLOTS: GSLOTS, GSETS: GSETS, SKILLS: SKILLS, SK_IDS: SK_IDS, CLS2: CLS2, CLS2_BY: CLS2_BY, ENH_P: ENH_P, BAL27: BAL27,
+  gearMake: gearMake, invAdd: invAdd, invGet: invGet, gearWear: gearWear, gearTakeOff: gearTakeOff, gearEnhance: gearEnhance, gearDismantle: gearDismantle, gearDismantleLow: gearDismantleLow, gearLock: gearLock,
+  gearCalc: gearCalc, gearDrop: gearDrop, gearRunEnd: gearRunEnd, gearMain: gearMain, gearName: gearName, gearScore: gearScore, enhCost: enhCost, rollGearGrade: rollGearGrade, gearPower: gearPower,
+  GS: function () { return GS; }, GSK: function () { return GSK; }, SKR: SKR, skBook: skBook, skEquip: skEquip, skUnequip: skUnequip, skLevelUp: skLevelUp, skSlotOpen: skSlotOpen, skSources: skSources,
+  cls2Open: cls2Open, cls2Pick: cls2Pick, master2Add: master2Add, heroMaxHpBase: heroMaxHpBase,
   tune: function (code) { return eval(code); },   // balance runs (tests/r10c_sim.js) adjust numbers in place
   god: function (on) { H.mhp = on ? 1e6 : H.def.hp; H.hp = H.mhp; },
 };

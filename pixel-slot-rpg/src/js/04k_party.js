@@ -235,13 +235,13 @@ const CLS = { on: false, opts: [], rec: 0, t: 0, picked: '' };
 // rooms); when it is full (and from wave MASTER_MINW) the choice opens once the room is cleared — never mid-fight.
 let MASTER_NEED = 150, MASTER_MINW = 7;
 const MASTER_PTS = { kill: 0.6, elite: 10, triple: 5, clear: 3 };
-function masterAdd(k) { if (H.evolved || G.daily) return; G.master = Math.min(MASTER_NEED, (G.master || 0) + MASTER_PTS[k]); masterCheck(); }
+function masterAdd(k) { if (H.evolved) master2Add(k); if (H.evolved || G.daily) return; G.master = Math.min(MASTER_NEED, (G.master || 0) + MASTER_PTS[k]); masterCheck(); }
 function masterCheck() {
   if (H.evolved || G.daily || G.clsPend || G.masterFull) return;
   if ((G.master || 0) >= MASTER_NEED && waveNo() >= MASTER_MINW) { G.clsPend = true; G.masterFull = true; toast('숙련 가득 · 방을 비우면 전직', 'y', 'icon_star', 2.4); }
 }
 function masterPct() { return Math.floor((G.master || 0) / MASTER_NEED * 100); }
-function clsReset() { CLS.on = false; CLS.opts = []; CLS.t = 0; CLS.picked = ''; }
+function clsReset() { CLS.tier = 1; CLS.on = false; CLS.opts = []; CLS.t = 0; CLS.picked = ''; }
 // one attack class and one defence/support class; which ones follows the symbols fate gave this run
 function clsOffer() {
   const c = H.counts || [0, 0, 0, 0];
@@ -261,7 +261,7 @@ function clsOpen() {
 }
 function clsRows(cls) {
   const A = CLASSES[H.cls], B = CLASSES[cls];
-  const hp0 = Math.round(H.mhp), hp1 = Math.round(B.hp + 20 * (MS.life | 0) + gearHp());
+  const hp0 = Math.round(H.mhp), hp1 = Math.round(gHp(B.hp * bal().hp + bal().life * (MS.life | 0)) + gearHp());
   return [
     ['공격력', Math.round(A.dmg * 10), Math.round(B.dmg * 10)],
     ['공격 속도', (1 / A.cd).toFixed(1), (1 / B.cd).toFixed(1)],
@@ -271,6 +271,7 @@ function clsRows(cls) {
 }
 function clsPick(i, auto) {
   if (!CLS.on) return false;
+  if (CLS.tier === 2) return cls2Pick(CLS.opts[clamp(i | 0, 0, CLS.opts.length - 1)], auto);   // R27
   const cls = CLS.opts[clamp(i | 0, 0, 1)];
   CLS.on = false; CLS.picked = cls; G.state = ST_RUN;
   G.stats.clsPick = cls; G.stats.clsAuto = !!auto;

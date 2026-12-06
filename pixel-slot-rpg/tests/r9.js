@@ -12,7 +12,7 @@ const ok = (n, pass, info) => { results.push(pass); console.log((pass ? 'PASS ' 
 (async () => {
   const browser = await chromium.launch();
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
-  const page = await ctx.newPage();
+  const page = await ctx.newPage(); await require('./_pre')(page);   // R26/R27: the rules this round was written for
   const errs = [], plog = [];
   page.on('console', m => { if (m.type() === 'error') errs.push(m.text()); else if (/FateAI/.test(m.text())) plog.push(m.text()); });
   page.on('pageerror', e => errs.push(e.message));

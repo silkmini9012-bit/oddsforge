@@ -13,7 +13,7 @@ const latin = [];
 const grab = async (page, n) => { const t = await page.evaluate(() => document.body.innerText); const m = t.match(/[A-Za-z]+/g); if (m) latin.push(n + ':' + m.slice(0, 4).join('/')); };
 async function newPage(browser, w, h) {
   const ctx = await browser.newContext({ viewport: { width: w || 390, height: h || 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
-  const page = await ctx.newPage();
+  const page = await ctx.newPage(); await require('./_pre')(page);   // R26/R27: the rules this round was written for
   page._errs = [];
   page.on('console', m => { if (m.type() === 'error') page._errs.push(m.text()); });
   page.on('pageerror', e => page._errs.push(e.message));

@@ -1,0 +1,5 @@
+{"note":"tests/sim27.js, bot, fresh save, 600 s cap, 3 runs each (node tests/sim27.js 3 <legacy> fresh 600)",
+ "fresh":{"wave":7.5,"firstHit":66,"hpAtW4":0.94},
+ "legacy":{"wave":13,"firstHit":109,"runs":[6,11,22]},
+ "mid":{"wave":16,"legacyWave":19.7},
+ "geared":{"wave":23.7,"note":"7 hero(4) items +5, time-capped"}}

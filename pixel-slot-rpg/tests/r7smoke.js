@@ -5,7 +5,7 @@ const path = require('path');
   const out = process.argv[2] || 'tests/out/r7';
   const browser = await chromium.launch();
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true });
-  const page = await ctx.newPage();
+  const page = await ctx.newPage(); await require('./_pre')(page);   // R26/R27: the rules this round was written for
   const errs = [];
   page.on('console', m => { if (m.type() === 'error' || m.type() === 'warning') errs.push(m.type() + ': ' + m.text()); });
   page.on('pageerror', e => errs.push('pageerror: ' + e.message + ' ' + (e.stack || '').split('\n').slice(0, 3).join(' | ')));

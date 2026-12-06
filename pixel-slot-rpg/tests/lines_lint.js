@@ -55,7 +55,7 @@ const all = (re, s) => { const r = []; let m; while ((m = re.exec(s))) r.push(m[
 
 (async () => {
   const browser = await chromium.launch();
-  const page = await browser.newPage();
+  const page = await browser.newPage(); await require('./_pre')(page);   // R26/R27: the rules this round was written for
   const errs = [];
   page.on('pageerror', e => errs.push(e.message));
   await page.goto('file://' + path.resolve(__dirname, '..', 'index.html'));

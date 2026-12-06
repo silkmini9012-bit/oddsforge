@@ -31,7 +31,7 @@ const FOE = (hp) => `(function () { const F = window.__ff, H = F.H; const e = F.
 (async () => {
   const browser = await chromium.launch();
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
-  const page = await ctx.newPage();
+  const page = await ctx.newPage(); await require('./_pre')(page, { curse: null });   // R27: R26 balance (curses are set by the test itself)
   const errs = [];
   page.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
   page.on('pageerror', e => errs.push(e.message));

@@ -10,7 +10,7 @@ function ok(name, pass, info) { results.push({ name, pass, info }); console.log(
 
 async function newPage(browser, w, h, dpr) {
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: dpr || 1, isMobile: true, hasTouch: true });
-  const page = await ctx.newPage();
+  const page = await ctx.newPage(); await require('./_pre')(page);   // R26/R27: the rules this round was written for
   page._errs = [];
   page.on('console', m => { if (m.type() === 'error' || (m.type() === 'warning' && /nan/i.test(m.text()))) page._errs.push(m.text()); });
   page.on('pageerror', e => page._errs.push('pageerror: ' + e.message));

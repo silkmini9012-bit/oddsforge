@@ -45,7 +45,7 @@ function exitBlock() {
   let h = '<div class="exit">';
   if (X) {
     h += '<div class="ln"><span>오늘</span><b class="num">' + X.n + '번째 판</b></div>';
-    h += '<div class="exl"><div class="cap">마지막 판</div><div class="ext">' + X.title + '</div><div class="exs num">심연 ' + X.depth + '층 · ' + X.wave + '웨이브</div>' + (X.f.curse ? '<div class="exs exk">이번 판의 저주 · ' + X.f.curse.n + '</div>' : '') + '</div>';
+    h += '<div class="exl"><div class="cap">마지막 판</div><div class="ext">' + X.title + '</div><div class="exs num">심연 ' + X.depth + '층 · ' + X.wave + '웨이브</div>' + (X.f.curse ? '<div class="exs exk">이번 판의 저주 · ' + X.f.curse.n + '</div>' : '') + (gearRunLine() ? '<div class="exs exk">' + gearRunLine() + '</div>' : '') + '</div>';   // R27: what the run left in the bag
   }
   h += '<div class="exc2">' + EXIT_CALM + '</div>';
   h += '<div class="btns exb2"><button class="btn exb" data-a="again">다음 판</button><button class="btn exb" data-a="toforge">여기까지</button></div></div>';

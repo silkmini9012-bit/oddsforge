@@ -33,14 +33,14 @@ const stat = (a) => a.length ? { avg: Math.round(a.reduce((x, y) => x + y, 0) / 
 (async () => {
   const browser = await chromium.launch();
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
-  const page = await ctx.newPage();
+  const page = await ctx.newPage(); await require('./_pre')(page);   // R26/R27: the rules this round was written for
   const errs = [];
   page.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
   page.on('pageerror', e => errs.push(e.message));
   await page.goto('file://' + path.resolve(__dirname, '..', 'index.html'));
   await page.waitForFunction(() => window.__ff && window.__ff.META);
   await page.waitForTimeout(300);
-  await page.evaluate(() => { localStorage.clear(); window.__ff.reloadMeta(); });
+  await page.evaluate(() => { localStorage.clear(); window.__ff.reloadMeta(); window.__ff.SCR.off = true; });   // R26: this file checks the timer presenter (R25 contract); the scratch card for 희귀+ spoils is tests/r26.js
   // every sound is logged with its time (the reveal sound must come after the silence)
   await page.evaluate(() => { const F = window.__ff; for (const k of ['revealFx', 'revFlush', 'REVEAL_T', 'REV', 'DUCK', 'duckStart', 'duckRelease', 'duckReset', 'duckLevel', 'setMute', 'Snd', 'exitTitle', 'todayRec']) window[k] = F[k]; window.__snd = []; try { F.sndInit(); } catch (e) { } });
 

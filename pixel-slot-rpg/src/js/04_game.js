@@ -135,14 +135,14 @@ function flash(col, a) { G.flash = Math.max(G.flash, a || 0.25); G.flashCol = co
 
 /* ---------------- hero stats ---------------- */
 function heroDmgMult() {
-  return metaDmgMult() * (1 + 0.08 * H.cores[CO_ATK]) * aiDmgMul() * rrDmg() * gearDmg() * funDmg();
+  return metaDmgMult() * (1 + 0.08 * H.cores[CO_ATK]) * aiDmgMul() * rrDmg() * gearDmg() * funDmg() * gAtk();   // R27: permanent gear + skills
 }
 // R16: the sword grows with the wave (it used to stay flat while foes grew 1.18x a wave, fading to 1-5% of damage)
 let SW_EXP = 0.75, STRIKE_WIN = 0.6;
 function swordScale() { return Math.pow(Math.max(1, unitU() / 18), SW_EXP); }
 function swordMult() { return basicMult() * swordScale(); }
-function critChance() { return 0.05 + 0.1 * H.cores[CO_CRIT] + lightCrit() + comboCrit(); }
-function heroSpeed() { return H.def.spd * (1 + 0.15 * H.cores[CO_SWIFT]) * aiSpdMul() * rrSpd() * troSpd(); }
+function critChance() { return 0.05 + 0.1 * H.cores[CO_CRIT] + lightCrit() + comboCrit() + gCrit(); }
+function heroSpeed() { return H.def.spd * (1 + 0.15 * H.cores[CO_SWIFT]) * aiSpdMul() * rrSpd() * troSpd() * gSpd(); }
 
 const BOSS_ENRAGE_T = 45, BOSS_POW_EXP = 0.15, BOSS_REST_HEAL = 0.05;
 // R6: the tyrant's HP follows forge combat power, so a strong forge cannot burst it in seconds
@@ -165,7 +165,7 @@ function resetRun() {
   G.deadT = 0; G.victory = false; G.victoryT = 0; G.bossDie = 0; G.flashFull = false; G.burst = 0; G.goT = 0; G.newBest = false; G.bossRef = null; G.echoT = 0;
   G.banner.t = 99; G.toast.t = 99; msgReset(); explReset(); G.focusT = 0; G.sres = null; G.breakT = 0; G.stats = newStats(); G.dmg.fill(0); G.spinAt = 0;
   G.waveT = 0; G.spawnAcc = 0; G.ct = 0; G.lastBoom = 0; G.lastTriT = 0; G.lastSpinT = -1; G.lastGSpin = -1; G.feverT = 0; G.feverAcc = 0; G.stormT = 0; G.stormN = 0; G.chainT = 0; G.healKillT = 0;
-  G.altarT = 0; G.riskT = 0; G.zoomT = 0; G.lootSlowT = 0; G.slowT = 0; G.pick = null; G.piece = null; G.pieceQ = 0; G.pieceNext.length = 0; G.ev = null; partyReset(); gearReset(); clsReset(); G.clsPend = false; G.master = 0; G.masterFull = false;
+  G.altarT = 0; G.riskT = 0; G.zoomT = 0; G.lootSlowT = 0; G.slowT = 0; G.pick = null; G.piece = null; G.pieceQ = 0; G.pieceNext.length = 0; G.ev = null; partyReset(); gearReset(); clsReset(); cls2Reset(); G.clsPend = false; G.master = 0; G.masterFull = false;
   G.evOrder = shuffleEvents(); G.evIdx = 0; G.combo = 0; G.comboT = 0; G.gobPending = 0; G.raidT = 0; G.raidWarn = 0; G.lootShow = null; G.cards = []; G.triBig = null; G.multPop = 0; G.nearT = 0; G.reelHi = null;
   clearPool(MINIONS);
   H.x = 97; H.y = 200; H.cls = 'wanderer'; H.def = CLASSES.wanderer; H.mhp = H.def.hp; H.hp = H.mhp; H.shield = 0;
@@ -177,6 +177,7 @@ function resetRun() {
   for (let i = 0; i < SLOT.pend.length; i++) SLOT.pend[i].on = false;
   sigilResetRun();
   funReset();                                     // R23 (before the max HP is set)
+  gearCalc();                                     // R27: the worn gear before the max HP is set
   metaResetRun();
   runInitReels(); symReset(); perfReset(); mindReset(); secReset(); lifeReset();
   for (let r = 0; r < 3; r++) {
@@ -194,6 +195,7 @@ function resetRun() {
   powerBump();
   tutStart();
   curseStart();   // R26: one curse per run (none in the tutorial)
+  skReset(); G.loot27 = []; G.loot27Done = null;   // R27: gear stats + skills for this run
   aiReset(); tfReset(); tfQueueMeta(); G.hitN = 0;
   keeperStart();                                  // R11: alone at first; the cage / the reunion
   buffReset();                                    // R12: the effect chips start empty
@@ -216,6 +218,7 @@ function startWave(w) {
   G.wave = clamp(w, 1, WAVE_COUNT); cleanStart();   // R20
   G.waveT = 0; G.pieceGiven = false; G.combatEv = false; G.waveSp = 0; G.waveN = WAVE_N[G.wave - 1]; G.breakT = 0; G.waveLeft = G.waveN; G.travel = false;
   if (G.wave === 2) explain('wave');
+  if (w > 1 || G.depth > 1) skWave();   // R27: 수호의 빛 / 망령 소환
   masterCheck();                                  // R18: the class choice comes from 숙련 (earned), not from the wave number
   G.qLen = 0; G.qIdx = 0;
   if (W.boss) { const q = G.queue[G.qLen++]; q.t = T_BOSS; bossPoint(q); q.vr = 0; }
@@ -272,6 +275,7 @@ function damageEnemy(e, dmg, crit, kx, ky, melee) {
   if (!e.on || e.st === E_DIE || e.st === E_SPAWN) return false;
   dmg = fin(dmg, 0) * troDmg(DSRC);                   // R18: equipped trophies
   if (G.curse) { if (DASHHIT) dmg *= curseDashMul(); dmg *= curseAtkMul(); }   // R26: curses (no curse = untouched)
+  if (gearOn()) { if (DASHHIT) dmg *= gDash(); dmg *= gFoe(e); }   // R27: dash / elite / execute (legacy = untouched)
   if (e.nem) dmg *= nemTake(e, DSRC);                 // R18: a nemesis resists the build that killed you
   if (e.def.boss && dmg > 0) {   // R10-3: the tyrant takes at most BOSS_CAP of its HP per second at full rate (the rest at BOSS_OVER) — no 6 s kills
     if (!(G.time - (e.capT || 0) < 1)) { e.capT = G.time; e.capD = 0; }
@@ -307,6 +311,8 @@ function damageEnemy(e, dmg, crit, kx, ky, melee) {
 
 function killEnemy(e) {
   if (DASHHIT && G.curse) curseDashKill();   // R26: 겁 없는 발 counts dash kills
+  skKill(e);   // R27
+  if (e.def.boss) gearDrop('boss', e.x, e.y, true); else if (e.gob) gearDrop('gob', e.x, e.y); else if (e.def.elite) gearDrop('elite', e.x, e.y);   // R27: gear + skill books
   e.st = E_DIE; e.at = 0; e.hp = 0;
   const d = e.def, hy = e.y - d.h * 0.5;
   const ns = d.boss ? 30 : d.elite ? 10 : rndi(4, 6);
@@ -348,7 +354,8 @@ function hurtHero(dmg, src, fx_, fy_) {
   if (H.st === H_DEAD || G.state !== ST_RUN || tutHold() || G.bonusT > 0) return;
   if (scrSlow()) return;   // R26: no hit lands while a scratch card is up
   if (H.iT > 0 || (H.dashT > 0 && H.dashInv !== false) || H.guardT > 0) { if (H.guardT <= 0) perfCheck(src, fx_ !== undefined); return; }   // R20: blocked by a fresh dash = 간발
-  dmg = fin(dmg, 0) * troTaken();
+  if (gearOn() && skDodge()) { H.iT = 0.3; return; }   // R27: 그림자 걸음
+  dmg = fin(dmg, 0) * troTaken() * gTaken();   // R27: armour / skills
   const orig = dmg;
   if (src && src.def) G.lastSrc = { t: src.t, nem: src.nem ? src.nem.id : 0 }; else if (fx_ !== undefined) G.lastSrc = { t: 4, nem: 0 };   // R18: who hit you last (a bolt = a wraith)
   dmg *= mythicDmgTaken() * wardMul() * rrTaken() * gearTaken() * tensionMul(H.hp / H.mhp, G.wave);   // R10-3: multipliers first, then the shield
@@ -361,6 +368,7 @@ function hurtHero(dmg, src, fx_, fy_) {
   if (dmg > 0) { mindHurt(G.lastHit); G.noHitT = 0; aiOnHurt(); G.hitN = (G.hitN | 0) + 1; troOnHurt(src); if (src && src.nem && src.nem.tr.indexOf('vp') >= 0 && src.on) src.hp = Math.min(src.mhp, src.hp + src.mhp * 0.06); }
   H.hp -= dmg; H.iT = 0.6; H.flash = 0.08;
   if (dmg > 0) lifeHurt(dmg);   // R22
+  if (dmg > 0) skHurt(src, dmg);   // R27
   { // 3px recoil away from the source
     const sx = src ? src.x : fx_, sy = src ? src.y : fy_;
     if (sx === sx && sx !== undefined) {
@@ -376,6 +384,7 @@ function hurtHero(dmg, src, fx_, fy_) {
     damageEnemy(src, orig * 0.6 * heroDmgMult(), false, dx / l * 80, dy / l * 80, false);
   }
   if (H.hp <= H.mhp * 0.2 && aiLowHp()) return;     // R9: the lantern keeper's one rescue
+  if (H.hp <= 0 && skPhoenix()) return;   // R27: 불사조
   if (H.hp <= 0 && tryFateIntervention()) return;
   if (H.hp <= 0) {
     H.hp = 0; H.st = H_DEAD; H.at = 0; G.deadT = 0;
@@ -402,7 +411,7 @@ function nearestEnemy(x, y, maxD, exclude) {
 function dashCut(e, crit) {
   const B = BLADE[bladeT()], sk = B.sk;
   H.strikeNow = true; DSRC = 0; DASHHIT = true;
-  damageEnemy(e, H.def.dmg * swordMult() * sk * (crit ? 2 : 1) * rnd(0.9, 1.1), crit, H.dx * 140, H.dy * 140, true);
+  damageEnemy(e, H.def.dmg * swordMult() * sk * (crit ? gCritX() : 1) * rnd(0.9, 1.1), crit, H.dx * 140, H.dy * 140, true);
   DASHHIT = false;
   dashBurn(e);
   H.strikeNow = false; DSRC = 2;
@@ -420,7 +429,7 @@ function dashLunge() {
   const t = nearestEnemy(H.x, H.y - 7, heroRange() + 16, null);   // a light aim: the nearest foe ahead (within 70 degrees)
   if (t) { const a = Math.atan2((t.y - t.def.h * 0.4) - (H.y - 7), t.x - H.x); let da = a - H.atkAng; while (da > Math.PI) da -= 6.2832; while (da < -Math.PI) da += 6.2832; if (Math.abs(da) < 1.22) H.atkAng = a; }
   H.face = Math.cos(H.atkAng) >= 0 ? 1 : -1;
-  H.st = H_ATK; H.at = 0; H.struck = true; H.dir = 0; H.atkCd = H.def.cd;
+  H.st = H_ATK; H.at = 0; H.struck = true; H.dir = 0; H.atkCd = H.def.cd / gAspd();
   H.strikeSw = true; DASHHIT = true; heroStrike(true); DASHHIT = false;
 }
 function heroStrike(lunge) {
@@ -456,10 +465,11 @@ function heroStrike(lunge) {
     while (da > Math.PI) da -= 6.2832; while (da < -Math.PI) da += 6.2832;
     if (Math.abs(da) > half && dist > e.def.r + 4) continue;
     const crit = Math.random() < critChance();
-    const dmg = d.dmg * mult * (crit ? 2 : 1) * rnd(0.9, 1.1);
+    const dmg = d.dmg * mult * (crit ? gCritX() : 1) * rnd(0.9, 1.1);
     gaugeAdd(GAUGE_HIT * (sk > 1 ? 4 : 1));
     const l = dist || 1, kb = B.kb * (sk > 1 ? 4 : 1);
     damageEnemy(e, dmg, crit, dx / l * kb, dy / l * kb, true);
+    skHit(e, dmg);   // R27
     if (sk > 1) G.stats.strikeHits = (G.stats.strikeHits | 0) + 1;
     const np = (T >= 2 ? 6 : 3) + (crit ? 2 : 0);
     for (let s = 0; s < np; s++) particle(e.x - dx / l * 3, e.y - e.def.h * 0.45, rnd(-50, 50), rnd(-60, 10), 120, 0.25, s & 1 ? C.CR : (T >= 3 ? C.YL : C.L2), 1);
@@ -516,7 +526,7 @@ function tryDash(sx, sy) {
   H.lunge = !chain; H.lungeHit = 0;
   H.dashT = 0.18; H.dashCd = 0; H.dashInv = !chain && curseDashCover(); if (!chain) H.iT = Math.max(H.iT, curseDashIF(chain)); G.dashId++;   // R26: 겁 없는 발 = no cover   // a chained dash moves but gives no cover
   if (Math.abs(H.dx) > 0.2) H.face = H.dx > 0 ? 1 : -1;
-  sfx('dash');
+  sfx('dash'); skDash();   // R27
   fx(H.def.fx, H.x + H.dx * 4, H.y - 7 + H.dy * 4, Math.atan2(H.dy, H.dx), 0.8, false, true);
   burst(H.x, H.y - 2, 6, [C.L1, C.P3], 40, 0.3);
   return true;
@@ -568,7 +578,7 @@ function updateHero(dt) {
         e.dashHit = G.dashId;
         const crit = Math.random() < critChance();
         if (H.lunge) { dashCut(e, crit); continue; }   // R21: a lone dash cuts through = strike
-        DSRC = 0; DASHHIT = true; damageEnemy(e, H.def.dmg * swordMult() * (bm ? 1.6 : 0.8) * (crit ? 2 : 1), crit, H.dx * 20, H.dy * 20, true); DSRC = 2; DASHHIT = false;
+        DSRC = 0; DASHHIT = true; damageEnemy(e, H.def.dmg * swordMult() * (bm ? 1.6 : 0.8) * (crit ? gCritX() : 1), crit, H.dx * 20, H.dy * 20, true); DSRC = 2; DASHHIT = false;
       }
     }
     if (H.dashT <= 0 && H.lunge) { H.lunge = false; dashLunge(); }   // R21: the dash ends in a slash ahead
@@ -604,7 +614,7 @@ function updateHero(dt) {
         H.strikeSw = H.strikeT > 0; H.strikeT = 0;
         H.atkAng = Math.atan2((t.y - t.def.h * 0.4) - (H.y - 7), t.x - H.x);
         H.face = Math.cos(H.atkAng) >= 0 ? 1 : -1;
-        H.atkCd = H.def.cd;
+        H.atkCd = H.def.cd / gAspd();
         if (inLight()) FT.swIn++; else FT.swOut++;
       }
     }
@@ -986,7 +996,7 @@ function updateProjectiles(dt) {
       if (seen) continue;
       if (p.hn < 10) p.hits[p.hn++] = e.id;
       const crit = Math.random() < critChance();
-      DSRC = p.src; damageEnemy(e, p.dmg * (crit ? 2 : 1), crit, p.vx * 0.5, p.vy * 0.5, false); DSRC = 2;
+      DSRC = p.src; damageEnemy(e, p.dmg * (crit ? gCritX() : 1), crit, p.vx * 0.5, p.vy * 0.5, false); DSRC = 2;
       if (p.k !== 1) { p.on = false; break; }
     }
   }
@@ -997,7 +1007,7 @@ function collectOrb(o) {
   // absorb combo: each pickup within 0.5 s of the last climbs a semitone (12 steps = one octave)
   G.combo = G.comboT > 0 ? G.combo + 1 : 1; G.comboT = 0.5;
   if (o.k === 0) {
-    const g = curseGold(o.val);   // R26: 탐욕의 저주
+    const g = gGold(curseGold(o.val));   // R26: 탐욕의 저주 · R27: 금화 획득
     G.gold += g; G.score += g + 5 * H.cores[CO_MIDAS] * g; sfxCombo(G.combo); cntAdd('gold', g); if (o.fun) funCoin(o);
   } else if (o.k === 1) { healHero(o.val, true); sfx('buff'); }
   else if (o.k === 2) { explain('core'); const c = randomCore(); if (c >= 0) { addCore(c); codexAdd('core_' + c, CORES[c].name); banner('코어 획득 · ' + CORES[c].name, 'c', CORES[c].l.join(' '), 'w', 1.5); } else { G.gold += 30; } sfx('card'); }
@@ -1260,6 +1270,7 @@ function update(dt) {
   if (G.state === ST_CLASS) { clsUpdate(rdt); return; }
   askUpdate(rdt); gearTick(rdt);
   if (G.clsPend && G.state === ST_RUN && !TF.on && !EXPL.cur && (G.travel || G.breakT > 0)) { G.clsPend = false; if (clsOpen()) return; }   // R18: once the room is cleared
+  if (G.cls2Pend && G.state === ST_RUN && !TF.on && !EXPL.cur && (G.travel || G.breakT > 0)) { G.cls2Pend = false; if (cls2Open()) return; }   // R27: the second change
   if (G.hitstop > 0) { G.hitstop -= dt; buffUpdate(rdt); return; }
   // RUN (G.ct = combat clock: the 30 s triple promise and boom gaps are measured in fighting time)
   G.ct += dt;
@@ -1286,6 +1297,7 @@ function update(dt) {
   updateWaves(dt);
   metaUpdateRun(dt);
   updateMythic(dt);
+  skTick(dt);   // R27
   if (G.triT > 0) G.triT -= dt;
   if (H.st === H_DEAD) { G.deadT += rdt; if (G.deadT > 0.2) endRun(false); }   // R25: the exit screen within 0.35 s (real time)
   if (G.victoryT > 0) { G.victoryT -= dt; if (G.victoryT <= 0) nextFloor(); }   // R17 endless: no stop, straight to the next floor

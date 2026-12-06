@@ -14,7 +14,7 @@ const grab = async (page, n) => { const t = await page.evaluate(() => document.b
 (async () => {
   const browser = await chromium.launch();
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
-  const page = await ctx.newPage();
+  const page = await ctx.newPage(); await require('./_pre')(page);   // R26/R27: the rules this round was written for
   const errs = [];
   page.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
   page.on('pageerror', e => errs.push(e.message));
@@ -146,7 +146,7 @@ const grab = async (page, n) => { const t = await page.evaluate(() => document.b
     cx.n === 10 && /철의 맹세/.test(cx.t0) && /^\?$/.test(cx.t5.trim()) && /힌트: 검 · \? · \?/.test(cx.info5), JSON.stringify(cx));
 
   // ---- P11: UI must not cover the field (390x760, a phone with browser bars) ----
-  const pg = await ctx.newPage();
+  const pg = await ctx.newPage(); await require('./_pre')(pg);   // R26/R27: the rules this round was written for
   await pg.setViewportSize({ width: 390, height: 760 });
   pg.on('pageerror', e => errs.push(e.message));
   await pg.goto('file://' + path.resolve(__dirname, '..', 'index.html'));

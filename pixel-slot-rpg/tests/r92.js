@@ -11,7 +11,7 @@ const ok = (n, pass, info) => { results.push(pass); console.log((pass ? 'PASS ' 
 
 async function newPage(browser, w, h, dpr) {
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: dpr || 2 });
-  const page = await ctx.newPage();
+  const page = await ctx.newPage(); await require('./_pre')(page);   // R26/R27: the rules this round was written for
   page._errs = [];
   page.on('console', m => { if (m.type() === 'error') page._errs.push(m.text()); });
   page.on('pageerror', e => page._errs.push(e.message));

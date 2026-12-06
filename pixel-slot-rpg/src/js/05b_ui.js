@@ -33,7 +33,7 @@ const TABS = [['go', '출정'], ['up', '강화'], ['reel', '운명의 릴'], ['b
 SVG.dare = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="17" rx="2"/><path d="M8 2v4M16 2v4M4 10h16"/><path d="m9.5 15 2 2 3.5-4"/></svg>';
 SVG.nem = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3c-4 0-7 3-7 7 0 2.5 1.2 4.3 3 5.5V19h8v-3.5c1.8-1.2 3-3 3-5.5 0-4-3-7-7-7z"/><circle cx="9.5" cy="10.5" r="1.2" fill="currentColor"/><circle cx="14.5" cy="10.5" r="1.2" fill="currentColor"/><path d="M10 19v2M14 19v2"/></svg>';
 // R18: the tab list (숙적 is always last; 도전 joins once unlocked)
-function tabKeys() { return [0, 1, 2, 3, 4, 5]; }   // R23: 임무 is always there (the daily challenge lives inside it)
+function tabKeys() { return [0, 1, 2, 3, 4, 6, 5]; }   // R27: 영웅 (6) before 숙적   // R23: 임무 is always there (the daily challenge lives inside it)
 TABS.push(['nem', '숙적']);
 function tabCount() { return tabKeys().length; }
 
@@ -46,7 +46,7 @@ function renderHub() {
   const keys = tabKeys();
   for (let i = 0; i < n; i++) { const T = TABS[keys[i]], dot = (UI.newTab === i || (keys[i] === 5 && NM().pend.length) || (keys[i] === 4 && questClaimable())) && UI.tab !== i; tb += '<button data-a="tab" data-v="' + i + '" class="' + (UI.tab === i ? 'on' : '') + '">' + SVG[T[0]] + '<span>' + T[1] + '</span>' + (dot ? '<i class="nw"></i>' : '') + '</button>'; }
   const tbe = $('tb'); tbe.innerHTML = tb; tbe.style.gridTemplateColumns = 'repeat(' + n + ',1fr)';
-  $('pg').innerHTML = '<div class="tp' + (UI.tab === 1 || UI.tab === 0 || keys[UI.tab] === 5 || keys[UI.tab] === 4 ? ' scr' : '') + '">' + [tabGo, tabUp, tabReel, tabCodex, tabQuest, tabNem][keys[UI.tab]]() + '</div>';
+  $('pg').innerHTML = '<div class="tp' + (UI.tab === 1 || UI.tab === 0 || keys[UI.tab] >= 4 ? ' scr' : '') + '">' + [tabGo, tabUp, tabReel, tabCodex, tabQuest, tabNem, tabHero][keys[UI.tab]]() + '</div>';
   UI.stageEl = UI.tab === 0 ? document.querySelector('.stage .hero i') : null;
 }
 function stageScale() { return window.innerHeight >= 700 ? 6 : 4; }
@@ -92,8 +92,8 @@ function tabUp() {
   let h = '';
   h += card('blade', sp('icon_atk', 5), '운명검 ' + t + '단계', t < 5 ? '다음: ' + BLADE[t + 1].d : BLADE[5].d);
   { const sc = MS.symc | 0, cap = SYM_CAP0 + sc; h += card('sym', sp('icon_star', 5), '문양 연마 ' + sc + '단계', sc < SYM_CAP_MAX - SYM_CAP0 ? '슬롯 문양 최고 단계 ' + cap + ' → ' + (cap + 1) : '슬롯 문양 최고 단계 ' + cap); }
-  h += card('life', sp('icon_heart', 5), '생명 단련 ' + MS.life + '단계', '최대 체력 +20 · 지금 +' + MS.life * 20);
-  h += card('ward', sp('icon_shield', 5), '수호 각인 ' + MS.ward + '단계', '받는 피해 -8% · 지금 -' + Math.round((1 - wardMul()) * 100) + '%');
+  h += card('life', sp('icon_heart', 5), '생명 단련 ' + MS.life + '단계', '최대 체력 +' + bal().life + ' · 지금 +' + MS.life * bal().life);
+  h += card('ward', sp('icon_shield', 5), '수호 각인 ' + MS.ward + '단계', '받는 피해 -' + Math.round((1 - bal().ward) * 100) + '% · 지금 -' + Math.round((1 - wardMul()) * 100) + '%');
   h += '<div class="rel panel' + fl('fate') + fl('breath') + fl('furnace') + '"><div class="row"><div class="nm">유물</div><div class="cap">광석으로 강화 · 누르면 바로 강화</div></div><div class="slots">';
   for (const R of RELICS) {
     const op = by[R.id], lv = op.lv;
@@ -597,6 +597,7 @@ function uiFly(sym, reel, tx, ty, pair) {
 function titleTap() { if (MS.stats.runs > 0 || G.offline) enterForge(); else resetRun(); }
 function uiAction(a, v, el) {
   if (a === 'snd') { setMute(!Snd.muted); UI.hud.snd = null; return; }
+  if (heroAction(a, v)) return;   // R27: the 영웅 tab
   if (a === 'title') { if (G.state === ST_TITLE) titleTap(); return; }
   if (a === 'unlclose') { seenUnlocks(); return; }
   if (a === 'tab') { seenUnlocks(); UI.lore = false; UI.tab = +v; if (UI.newTab === +v) UI.newTab = -1; UI.sheet = -1; UI.cx = -1; sfx('tick'); uiDirty(); return; }
@@ -982,11 +983,12 @@ function syncParty(st) {
   }
   // class choice
   const ce = $('cls');
-  const ck = st === ST_CLASS && CLS.on ? CLS.opts.join('|') + CLS.rec : '';
+  const ck = st === ST_CLASS && CLS.on ? (CLS.tier | 0) + CLS.opts.join('|') + CLS.rec : '';
   if (PU.cls !== ck) { PU.cls = ck; if (ck) renderClass(); ce.classList.toggle('on', !!ck); }
   if (ck) { const b = $('clstm'); if (b) b.style.width = (clamp(1 - CLS.t / 25, 0, 1) * 100).toFixed(0) + '%'; const c = $('clscap'); if (c) setTxt(c, 'clscap', Math.max(1, Math.ceil(25 - CLS.t)) + '초 뒤 추천 직업으로 자동 선택'); }
 }
 function renderClass() {
+  if (CLS.tier === 2) { renderClass2(); return; }   // R27
   const hp = Math.round(H.hp / H.mhp * 100);
   let h = '<div class="h1">전직 · 하나를 고르세요</div><div class="sub">지금 ' + CLASSES[H.cls].title + ' · 체력 ' + hp + '% · 폭군까지 ' + (WAVE_COUNT - G.wave) + '웨이브</div><div class="cards">';
   CLS.opts.forEach(function (cls, i) {
@@ -1001,6 +1003,21 @@ function renderClass() {
   });
   const why = CLS.rec === 1 ? '체력이 ' + hp + '%로 낮습니다. 남은 길이 길어서 버티는 직업이 안전합니다.' : '체력이 넉넉합니다. 공격형으로 빨리 끝내면 덜 맞습니다.';
   h += '</div><div class="vs">공격형은 적을 빨리 줄여 맞을 일을 없애고, ' + CLS_INFO[CLS.opts[1]].role + '은 맞아도 버팁니다. ' + why + '</div><div class="tm"><i id="clstm"></i></div><div class="sub" id="clscap"></div>';
+  $('cls').innerHTML = h;
+  UI.hud.clscap = null;
+}
+// R27: the second change — the first class's three branches
+function renderClass2() {
+  const hp = Math.round(H.hp / H.mhp * 100);
+  let h = '<div class="h1">2차 전직 · 하나를 고르세요</div><div class="sub">지금 ' + CLASSES[H.cls].title + ' · 체력 ' + hp + '% · 고른 길은 이번 판 끝까지 갑니다</div><div class="cards c3">';
+  CLS.opts.forEach(function (id, i) {
+    const D = CLS2_BY[id];
+    h += '<div class="cc" style="--cc:' + D.css + '">' + (i === CLS.rec ? '<span class="rec">추천</span>' : '') +
+      '<div class="rl">' + D.tag + '</div><div class="nm">' + D.n + '</div><div class="why">' + D.why + '</div><div class="st">';
+    for (const r of cls2Rows(id)) h += '<div><span>' + r[0] + '</span><span class="up">' + r[1] + '</span></div>';
+    h += '</div><div class="sk">' + SKILLS[D.sk].n + ' 4단계 · ' + SKILLS[D.sk].d(4) + '</div><button class="pick" data-a="clspick" data-v="' + i + '">' + D.n + '</button></div>';
+  });
+  h += '</div><div class="vs">' + CLASSES[H.cls].title + '의 힘은 그대로 남고, 고른 길의 능력이 더해집니다.</div><div class="tm"><i id="clstm"></i></div><div class="sub" id="clscap"></div>';
   $('cls').innerHTML = h;
   UI.hud.clscap = null;
 }

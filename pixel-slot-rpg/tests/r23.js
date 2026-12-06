@@ -27,7 +27,7 @@ const step = (n) => `(function () { const F = window.__ff; for (let i = 0; i < $
 (async () => {
   const browser = await chromium.launch();
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
-  const page = await ctx.newPage();
+  const page = await ctx.newPage(); await require('./_pre')(page);   // R26/R27: the rules this round was written for
   const errs = [];
   page.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
   page.on('pageerror', e => errs.push(e.message));
@@ -173,7 +173,7 @@ const step = (n) => `(function () { const F = window.__ff; for (let i = 0; i < $
     const stage = await page.evaluate(() => (document.querySelector('.stage') || {}).innerText || '');
     await page.screenshot({ path: out + '/8_title_stage.png' });
     ok('Q4 the 임무 tab: always there, a dot when a reward waits, the sortie card leads to it; claiming pays; the title shows on the sortie stage',
-      t0.tabs.length === 6 && t0.tabs[4] === '임무' && t0.dot && /받을 보상/.test(t0.card) && t1.tab === 4 && /오늘의 임무/.test(t1.txt) && /업적/.test(t1.txt) && /칭호/.test(t1.txt) &&
+      t0.tabs.length === 7 && /* R27: +영웅 tab */  t0.tabs[4] === '임무' && t0.dot && /받을 보상/.test(t0.card) && t1.tab === 4 && /오늘의 임무/.test(t1.txt) && /업적/.test(t1.txt) && /칭호/.test(t1.txt) &&
       t2.souls - s0 === 80 + 100 && t2.title === '풋내기 사냥꾼' && /«풋내기 사냥꾼»/.test(stage), JSON.stringify([t0, t1.tab, t2.souls - s0, t2.title, stage]));
   }
   // ---- Q5 the daily challenge lives in the 임무 tab once unlocked

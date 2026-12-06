@@ -26,7 +26,7 @@ const CLASS_BONUS = { wanderer: [0, 0], blademaster: [30, 4], warden: [15, 1], r
 const LIFE_COST = [40, 80, 140, 220, 320, 450, 600, 800];   // index = current level
 const WARD_COST = [80, 180, 340, 560, 850];
 const LIFE_MAX = LIFE_COST.length, WARD_MAX = WARD_COST.length;
-function wardMul() { return Math.pow(0.92, MS.ward | 0); }
+function wardMul() { return Math.pow(bal().ward, MS.ward | 0); }
 
 // ---- relics (ore) ----
 const RELICS = [
@@ -100,6 +100,7 @@ function defaultMeta() {
     nem: null,   // R18 숙적 (filled and checked by NM())
     cnt: {}, ach: {}, achSeen: {}, title: '', q: null,   // R23 임무 (checked by questMeta())
     heard: {}, heardN: 0, lore: {},   // R24 동료 어록 (checked by loreMeta() once the banks are in)
+    inv: [], eq: {}, stone: 0, uid: 1, gearSeen: {}, skills: {}, skEq: ['', '', '', ''], cls2: {},   // R27 gear / skills / 2nd class
     lastCurse: '',   // R26: the last run's curse (the next run never repeats it)
     today: null,   // R25 { d: dayIndex, n: runs finished today, lose: falls since the last return }
   };
@@ -199,7 +200,7 @@ function metaResetRun() {
   H.mhp = heroMaxHpBase(H.cls); H.hp = H.mhp;
   G.lastSrc = null; nemRunStart();   // R18: the nemeses you left alone grew
 }
-function heroMaxHpBase(cls) { return CLASSES[cls].hp + 20 * (MS.life | 0) + gearHp() + (G.funHp | 0); }
+function heroMaxHpBase(cls) { return Math.round(gHp(CLASSES[cls].hp * bal().hp + bal().life * (MS.life | 0))) + gearHp() + (G.funHp | 0); }   // R27: weaker start, gear
 function bladeT() { return clamp(MS.blade | 0, 1, 5); }
 function heroArc() { return BLADE[bladeT()].arc + (CLASS_BONUS[H.cls] || [0, 0])[0]; }
 function heroRange() { return BLADE[bladeT()].range + (CLASS_BONUS[H.cls] || [0, 0])[1]; }
@@ -319,11 +320,13 @@ function deathAdvice() {
   return { head: head, need: need, text: head + ' — ' + need + ' 필요했습니다.', tab: tab };
 }
 function bankRun(extracted) {
+  gearRunEnd();   // R27: the run's gear and skill books go into the bag
   const before = UNLOCKS.map(function (u) { return u.cur(); });   // R7 unlock progress is measured from before this run counted
   let kept;
   if (extracted) kept = Math.round(G.souls * (1 + 0.1 * G.depth));
   else if (!G.descended) kept = G.souls;                               // the shallows are safe
   else kept = Math.round(G.souls * 0.35);
+  kept = Math.round(kept * gSoul());   // R27: 영혼 획득
   const ore = G.oreRun;
   MS.souls += kept; MS.ore += ore;
   MS.stats.runs++; MS.stats.earned += kept; cntAdd('run', 1); achCheck('deep');
@@ -510,6 +513,7 @@ function upOptions() {
   o.push({ id: 'life', name: '생명', lv: MS.life, max: LIFE_MAX, cost: LIFE_COST[MS.life] || 0, cur: 'S', apply: function () { MS.life++; } });
   o.push({ id: 'ward', name: '수호', lv: MS.ward, max: WARD_MAX, cost: WARD_COST[MS.ward] || 0, cur: 'S', apply: function () { MS.ward++; } });
   for (const R of RELICS) { const lv = MS.relics[R.id]; o.push({ id: R.id, name: R.name, lv: lv, max: R.max, cost: R.cost[lv] || 0, cur: 'O', apply: function () { MS.relics[R.id] = lv + 1; } }); }
+  for (const op of o) op.cost = Math.round(op.cost * (op.cur === 'S' ? bal().cost : bal().ore));   // R27: growth costs more
   return o;
 }
 function canPay(op) { return op.lv < op.max && (op.cur === 'S' ? MS.souls : MS.ore) >= op.cost; }

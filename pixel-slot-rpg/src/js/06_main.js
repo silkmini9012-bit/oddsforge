@@ -174,7 +174,9 @@ window.addEventListener('keydown', onKey);
 window.addEventListener('keyup', onKey);
 window.addEventListener('resize', resize);
 window.addEventListener('orientationchange', function () { setTimeout(resize, 120); });
-document.addEventListener('touchmove', function (e) { if (e.cancelable && !(e.target.closest && e.target.closest('.cxGrid'))) e.preventDefault(); }, { passive: false });
+// R27: every scrollable list may scroll (the 강화 tab, the codex, quests, gear, skills, pause lists); the battlefield never pans
+const SCROLL_SEL = '.cxGrid,.tp.scr,.loList,.bfl,.guide,.gsl,.scrl';
+document.addEventListener('touchmove', function (e) { if (e.cancelable && !(e.target.closest && e.target.closest(SCROLL_SEL))) e.preventDefault(); }, { passive: false });
 document.addEventListener('gesturestart', function (e) { e.preventDefault(); });
 document.addEventListener('contextmenu', function (e) { e.preventDefault(); });
 document.addEventListener('visibilitychange', function () { if (!document.hidden) sndResume(); else revFlush(); });   // R25: a hidden tab never keeps the BGM ducked
@@ -244,6 +246,13 @@ window.__ff = {
   curseForce: function (id) { CURSE_FORCE = id || null; if (G.state === ST_RUN) { if (id === 'none') G.curse = null; else if (CURSE_DEF[id]) { G.curse = null; const f = CURSE_FORCE; TUT.on = false; curseStart(); CURSE_FORCE = f; } } return G.curse; },   // R26
   curse: function () { return G.curse; }, CURSE_DEF: CURSE_DEF, SCR: SCR,
   scr: { on: function (x) { return scrDown(x || 100); }, drag: function (px) { return scrMove((SCR.downX || 0) + px); }, release: function () { return scrUp(); }, state: scrState },
+  // R27: gear / skills / the 2nd class / the balance switch (legacy(true) = R26 numbers, no gear, no skills: older tests)
+  R27: R27, legacy: function (on) { R27.legacy = on !== false; gearCalc(); if (G.state === ST_RUN || G.state === ST_CLASS) { const r = H.hp / H.mhp; H.mhp = heroMaxHpBase(H.cls); H.hp = Math.max(1, Math.round(H.mhp * r)); } return R27.legacy; },
+  GEAR_CAT: GEAR_CAT, GSLOTS: GSLOTS, GSETS: GSETS, SKILLS: SKILLS, SK_IDS: SK_IDS, CLS2: CLS2, CLS2_BY: CLS2_BY, ENH_P: ENH_P, BAL27: BAL27,
+  gearMake: gearMake, invAdd: invAdd, invGet: invGet, gearWear: gearWear, gearTakeOff: gearTakeOff, gearEnhance: gearEnhance, gearDismantle: gearDismantle, gearDismantleLow: gearDismantleLow, gearLock: gearLock,
+  gearCalc: gearCalc, gearDrop: gearDrop, gearRunEnd: gearRunEnd, gearMain: gearMain, gearName: gearName, gearScore: gearScore, enhCost: enhCost, rollGearGrade: rollGearGrade, gearPower: gearPower,
+  GS: function () { return GS; }, GSK: function () { return GSK; }, SKR: SKR, skBook: skBook, skEquip: skEquip, skUnequip: skUnequip, skLevelUp: skLevelUp, skSlotOpen: skSlotOpen, skSources: skSources,
+  cls2Open: cls2Open, cls2Pick: cls2Pick, master2Add: master2Add, heroMaxHpBase: heroMaxHpBase,
   tune: function (code) { return eval(code); },   // balance runs (tests/r10c_sim.js) adjust numbers in place
   god: function (on) { H.mhp = on ? 1e6 : H.def.hp; H.hp = H.mhp; },
 };
