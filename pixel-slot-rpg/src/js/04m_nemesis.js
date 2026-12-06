@@ -166,6 +166,7 @@ function nemKilled(e) {
   const r = e.nem, N = NM();
   if (G.nemRef === e) G.nemRef = null;
   lifeNemDown();   // R22
+  cntAdd('nem', 1);   // R23
   const i = N.list.indexOf(r); if (i >= 0) N.list.splice(i, 1);
   N.slay++;
   N.pend.push({ nm: r.nm, tr: r.tr.slice(), g: clamp(r.lv, 1, 5) });

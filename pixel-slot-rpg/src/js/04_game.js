@@ -119,7 +119,7 @@ function orb(k, x, y, val, ab) {
   const a = Math.random() * 6.283, s = rnd(15, 45);
   o.k = k; o.x = x; o.y = y; o.vx = Math.cos(a) * s; o.vy = Math.sin(a) * s * 0.6; o.z = 0; o.vz = rnd(40, 70);
   o.val = val; o.ab = ab | 0; o.t = 0; o.life = k === 4 ? 999 : (k >= 2 ? 40 : 30);
-  o.pull = false;
+  o.pull = false; o.fun = 0;
   return o;
 }
 // R10: banner / toast go through the one message channel (04i_msg.js); prio 1 flavor, 2 normal, 3 key, 4 answer to a tap
@@ -135,7 +135,7 @@ function flash(col, a) { G.flash = Math.max(G.flash, a || 0.25); G.flashCol = co
 
 /* ---------------- hero stats ---------------- */
 function heroDmgMult() {
-  return metaDmgMult() * (1 + 0.08 * H.cores[CO_ATK]) * aiDmgMul() * rrDmg() * gearDmg();
+  return metaDmgMult() * (1 + 0.08 * H.cores[CO_ATK]) * aiDmgMul() * rrDmg() * gearDmg() * funDmg();
 }
 // R16: the sword grows with the wave (it used to stay flat while foes grew 1.18x a wave, fading to 1-5% of damage)
 let SW_EXP = 0.75, STRIKE_WIN = 0.6;
@@ -175,6 +175,7 @@ function resetRun() {
   SLOT.gauge = 0; SLOT.mult = 1; SLOT.bank = 0; SLOT.forceSym = -1; SLOT.forced = 0; SLOT.near = false;
   for (let i = 0; i < SLOT.pend.length; i++) SLOT.pend[i].on = false;
   sigilResetRun();
+  funReset();                                     // R23 (before the max HP is set)
   metaResetRun();
   runInitReels(); symReset(); perfReset(); mindReset(); secReset(); lifeReset();
   for (let r = 0; r < 3; r++) {
@@ -307,6 +308,7 @@ function killEnemy(e) {
   for (let s = 0; s < ns; s++) { const a = Math.random() * 6.283, sp = rnd(30, 80); particle(e.x, hy, Math.cos(a) * sp, Math.sin(a) * sp - 40, 220, rnd(0.35, 0.6), d.deb[s % 3], 2); }
   particle(e.x, hy - 2, rnd(-4, 4), -22, -6, 0.9, e.vr === 2 ? C.PK : C.B3, 2); // soul wisp
   if (d.boss) { G.bossDie = 0.0001; aiEmit('boss', { phase: 'kill' }); }
+  cntAdd('kill', 1); if (d.elite) cntAdd('elite', 1); if (d.boss) cntAdd('boss', 1); if (e.gob) cntAdd('gob', 1);   // R23
   if (G.rr && G.rr.leech && H.st !== H_DEAD) H.hp = Math.min(H.mhp, H.hp + H.mhp * 0.01);
   metaOnKill(e); mindKill(); lifeKill(e);
   troOnKill(e);
@@ -985,7 +987,7 @@ function collectOrb(o) {
   G.combo = G.comboT > 0 ? G.combo + 1 : 1; G.comboT = 0.5;
   if (o.k === 0) {
     const g = o.val;
-    G.gold += g; G.score += g + 5 * H.cores[CO_MIDAS] * g; sfxCombo(G.combo);
+    G.gold += g; G.score += g + 5 * H.cores[CO_MIDAS] * g; sfxCombo(G.combo); cntAdd('gold', g); if (o.fun) funCoin(o);
   } else if (o.k === 1) { healHero(o.val, true); sfx('buff'); }
   else if (o.k === 2) { explain('core'); const c = randomCore(); if (c >= 0) { addCore(c); codexAdd('core_' + c, CORES[c].name); banner('코어 획득 · ' + CORES[c].name, 'c', CORES[c].l.join(' '), 'w', 1.5); } else { G.gold += 30; } sfx('card'); }
   else if (o.k === 3) { // gamble core
@@ -1185,7 +1187,7 @@ function waveEnd() {
   masterAdd('clear');
   hint('absorb');
   sfx('wave');
-  if (routeEnd(w)) { lifeClear(); return; }     // R10-2: the room is cleared: its door opens, no countdown
+  if (routeEnd(w)) { lifeClear(); cntAdd('room', 1); funRoom(); return; }     // R10-2: the room is cleared: its door opens, no countdown
   G.breakT = WAVE_BREAK;
   banner(waveNo() + ' 웨이브 클리어', 'g', w + 1 === WAVE_COUNT ? '다음은 폭군입니다 · 숨을 고르세요' : '3초 뒤 ' + (waveNo() + 1) + ' 웨이브', 'w', 1.6, 'icon_star', 3);
 }
@@ -1251,6 +1253,7 @@ function update(dt) {
   brainUpdate(dt);
   mindUpdate(dt); secUpdate(dt); propsUpdate(dt);   // R21
   lifeUpdate(dt);   // R22
+  funUpdate(dt);    // R23
   gaugeAdd(GAUGE_TIME * dt);
   updateHero(dt);
   worldUpdate(dt);

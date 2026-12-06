@@ -187,6 +187,7 @@ function forkPick(i) {
 }
 // walking into the next room starts its first wave; every door closes behind the hero
 function enterRoom(r) {
+  funEnd(false); FUN.wait = 0;                    // R23: a happening stays in its room
   for (const c of RT.cors) { if (c.open) c.open = false; if (c.to !== r.id && RT.rooms[c.to].tier === r.tier) c.shut = true; }
   routeAct(r.id);
   RT.node = r.id; r.visited = r.seen = true; G.travel = false; RT.from = -1;
@@ -256,6 +257,7 @@ function worldReset() {
   objPlace();
   propsBuild();                                   // R21b: pots, crates, barrels, bones, candles, webs, puddles
   nemPlace();                                     // R18: nemeses of this floor wait in zone rooms
+  funEnd(false); FUN.wait = 0;
   G.bonusT = 0; G.bonusRet = null; G.rr = {}; G.travel = false; G.curseW = 0; WD.near = null; WD.nearKey = ''; WD.amb = null; WD.roll = -1; WD.torchRes = '';
   WD.torch.t = 0; WD.torch.cd = 0; WD.torch.lit = 0;
   camSnap();
@@ -385,6 +387,7 @@ function chestUnseal(o) {
   sfx('boss'); shake(0.3);
 }
 function chestOpen(o) {
+  cntAdd('chest', 1);   // R23
   o.st = 2; o.used = true;
   const g = wroll() < 0.3 ? (Math.random() < 0.2 ? 4 : 3) : 2; o.grade = g;
   dropLoot(o.x, o.y + 6, g, 'chest');
@@ -440,6 +443,7 @@ function torchFail() {
   toast('횃불이 꺼졌습니다 · 15초 뒤 다시 도전', 'd', undefined, 3); sfx('miss');
 }
 function fountainUse(o) {
+  cntAdd('fountain', 1);   // R23
   o.used = true;
   // R12: the heal is a popup only (no chip); the attack buff is a chip → popup + fly-in, 1.0 s banner
   lifeFountain(H.hp < H.mhp * 0.7);   // R22

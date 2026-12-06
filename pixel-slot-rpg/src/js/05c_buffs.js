@@ -38,6 +38,8 @@ const BUFF_DEFS = [
     on: function () { return G.chainT > 0; }, left: function () { return G.chainT; }, total: function () { return 3; } },
   { id: 'magnet', ico: 'icon_gold', n: '자석', txt: '구슬을 끌어당김', kind: 'b', col: '#ffd166', ci: C.YL, unit: 's', body: '', src: [], fly: false,
     on: function () { return H.magnetT > 0; }, left: function () { return H.magnetT; }, total: function () { return 4; } },
+  { id: 'fun', ico: 'icon_star', get n() { return FUN_DEFS[FUN.k] ? FUN_DEFS[FUN.k].s : '사건'; }, get txt() { return FUN_DEFS[FUN.k] ? FUN_DEFS[FUN.k].n + ' · ' + FUN_DEFS[FUN.k].d : '방 사건'; }, kind: 'b', col: '#ffd166', ci: C.YL, unit: 's', body: '', src: [], fly: false,
+    on: function () { return FUN.on; }, left: function () { return Math.max(0, FUN.dur - FUN.t); }, total: function () { return FUN.dur || 1; } },   // R23
   // ---- debuffs ----
   { id: 'curse', ico: 'icon_mom', n: '저주', txt: '받는 피해 +25%', kind: 'd', col: '#c77dff', ci: C.V2, unit: 'w', body: 'curse', src: [], fly: true,
     on: function () { return cursed(); }, left: function () { return Math.max(0, G.curseW - G.wave + 1); }, total: function () { return 3; } },

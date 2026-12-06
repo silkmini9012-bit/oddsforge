@@ -29,11 +29,11 @@ const SVG = {
   reel: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M9 5v14M15 5v14"/><circle cx="6" cy="12" r=".8" fill="currentColor"/><circle cx="12" cy="12" r=".8" fill="currentColor"/><circle cx="18" cy="12" r=".8" fill="currentColor"/></svg>',
   book: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5V5a2 2 0 0 1 2-2h14v16H6a2 2 0 0 0-2 2.5z"/><path d="M8 7h8M8 11h6"/></svg>',
 };
-const TABS = [['go', '출정'], ['up', '강화'], ['reel', '운명의 릴'], ['book', '도감'], ['dare', '도전']];
+const TABS = [['go', '출정'], ['up', '강화'], ['reel', '운명의 릴'], ['book', '도감'], ['dare', '임무']];
 SVG.dare = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="17" rx="2"/><path d="M8 2v4M16 2v4M4 10h16"/><path d="m9.5 15 2 2 3.5-4"/></svg>';
 SVG.nem = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3c-4 0-7 3-7 7 0 2.5 1.2 4.3 3 5.5V19h8v-3.5c1.8-1.2 3-3 3-5.5 0-4-3-7-7-7z"/><circle cx="9.5" cy="10.5" r="1.2" fill="currentColor"/><circle cx="14.5" cy="10.5" r="1.2" fill="currentColor"/><path d="M10 19v2M14 19v2"/></svg>';
 // R18: the tab list (숙적 is always last; 도전 joins once unlocked)
-function tabKeys() { const k = [0, 1, 2, 3]; if (unlocked('daily')) k.push(4); k.push(5); return k; }
+function tabKeys() { return [0, 1, 2, 3, 4, 5]; }   // R23: 임무 is always there (the daily challenge lives inside it)
 TABS.push(['nem', '숙적']);
 function tabCount() { return tabKeys().length; }
 
@@ -44,16 +44,16 @@ function renderHub() {
   let tb = '';
   const n = tabCount(); if (UI.tab >= n) UI.tab = 0;
   const keys = tabKeys();
-  for (let i = 0; i < n; i++) { const T = TABS[keys[i]], dot = (UI.newTab === i || (keys[i] === 5 && NM().pend.length)) && UI.tab !== i; tb += '<button data-a="tab" data-v="' + i + '" class="' + (UI.tab === i ? 'on' : '') + '">' + SVG[T[0]] + '<span>' + T[1] + '</span>' + (dot ? '<i class="nw"></i>' : '') + '</button>'; }
+  for (let i = 0; i < n; i++) { const T = TABS[keys[i]], dot = (UI.newTab === i || (keys[i] === 5 && NM().pend.length) || (keys[i] === 4 && questClaimable())) && UI.tab !== i; tb += '<button data-a="tab" data-v="' + i + '" class="' + (UI.tab === i ? 'on' : '') + '">' + SVG[T[0]] + '<span>' + T[1] + '</span>' + (dot ? '<i class="nw"></i>' : '') + '</button>'; }
   const tbe = $('tb'); tbe.innerHTML = tb; tbe.style.gridTemplateColumns = 'repeat(' + n + ',1fr)';
-  $('pg').innerHTML = '<div class="tp' + (UI.tab === 1 || UI.tab === 0 || keys[UI.tab] === 5 ? ' scr' : '') + '">' + [tabGo, tabUp, tabReel, tabCodex, tabDaily, tabNem][keys[UI.tab]]() + '</div>';
+  $('pg').innerHTML = '<div class="tp' + (UI.tab === 1 || UI.tab === 0 || keys[UI.tab] === 5 || keys[UI.tab] === 4 ? ' scr' : '') + '">' + [tabGo, tabUp, tabReel, tabCodex, tabQuest, tabNem][keys[UI.tab]]() + '</div>';
   UI.stageEl = UI.tab === 0 ? document.querySelector('.stage .hero i') : null;
 }
 function stageScale() { return window.innerHeight >= 700 ? 6 : 4; }
 function tabGo() {
   const t = bladeT(), best = MS.stats.bestWave | 0;
   let h = '<div class="stage"><div class="hero">' + sp('hero_wanderer_idle', stageScale()) + '</div><div class="floor"></div>' +
-    '<div class="cls">떠돌이</div><div class="badge">운명검 ' + t + '단계 <span class="pw">· 전투력 ' + fmt(metaPower()) + '</span></div></div>';
+    (MS.title ? '<div class="ttl">«' + MS.title + '»</div>' : '') + '<div class="cls">떠돌이</div><div class="badge">운명검 ' + t + '단계 <span class="pw">· 전투력 ' + fmt(metaPower()) + '</span></div></div>';
   h += '<div class="recs"><div class="rec panel"><div class="cap">최고 깊이</div><b class="num">' + MS.stats.deepest + '층</b></div>' +
     '<div class="rec panel"><div class="cap">최고 기록</div><b class="num">' + (best ? best + '웨이브' : '없음') + '</b></div>' +
     '<div class="rec panel"><div class="cap">출정</div><b class="num">' + MS.stats.runs + '회</b></div></div>';
@@ -61,6 +61,7 @@ function tabGo() {
     const o = G.offline, hr = Math.floor(o.mins / 60), mn = o.mins % 60;
     h += '<div class="claim panel"><div class="ic">' + ICO.ore(4) + '</div><div class="t"><b>광석 ' + o.ore + ' 제련 완료</b>' + (hr ? hr + '시간' + (mn ? ' ' + mn + '분' : '') : mn + '분') + ' 동안 화로가 일했습니다</div><button class="btn gold" data-a="claim">받기</button></div>';
   }
+  h += questCard();   // R23
   h += nextCard();
   h += '<div class="goWrap"><button class="btn gold go" data-a="go">출정하기</button><div class="cap">끝없는 심연 · 12웨이브마다 폭군 · 매번 다른 길</div></div>';
   return h;
@@ -401,7 +402,7 @@ function syncFx() {
   const ban = $('ban');
   if (bon) {
     const key = b.s + '|' + b.sub + '|' + b.id;
-    if (UI.banKey !== key) { UI.banKey = key; ban.children[0].textContent = b.s; ban.children[0].className = 'b1 c-' + (b.col || 'y'); ban.children[1].textContent = b.sub || ''; ban.classList.remove('on'); void ban.offsetWidth; }
+    if (UI.banKey !== key) { UI.banKey = key; ban.children[0].textContent = b.s; ban.children[0].className = 'b1 c-' + (b.col || 'y'); ban.children[1].textContent = b.sub || ''; ban.classList.remove('on'); void ban.offsetWidth; ban._on = false; }   // R23: re-show at once (a banner replacing another with no frame between stayed hidden)
   }
   if (ban._on !== bon) { ban._on = bon; ban.classList.toggle('on', bon); }
   // R14b: while the fork door cards are up (incl. the 1.2 s after a pick) the banner sits right under them, never on them
@@ -571,6 +572,11 @@ function uiAction(a, v, el) {
   if (a === 'tab') { seenUnlocks(); UI.tab = +v; if (UI.newTab === +v) UI.newTab = -1; UI.sheet = -1; UI.cx = -1; sfx('tick'); uiDirty(); return; }
   if (a === 'go') { if (G.state === ST_FORGE) startRunFromForge(); return; }
   if (a === 'claim') { claimOffline(); return; }
+  if (a === 'qclaim') { questClaim(+v); return; }                       // R23 임무
+  if (a === 'qbonus') { questBonus(); return; }
+  if (a === 'aclaim') { achClaim(v); return; }
+  if (a === 'ttlset') { titleSet(v || ''); return; }
+  if (a === 'qtab') { UI.tab = 4; UI.sheet = -1; UI.cx = -1; sfx('tick'); uiDirty(); return; }
   if (a === 'tclaim') { const q = ('' + v).split(':'); if (trophyClaim(+q[0], q[1])) uiDirty(); return; }
   if (a === 'tequip') { if (trophyToggle(v)) uiDirty(); return; }
   if (a === 'up') { buyUpgrade(v); return; }

@@ -30,7 +30,7 @@ function lifeLog(k) { LIFE.log.push({ t: +G.time.toFixed(1), k: k }); if (LIFE.l
 // has something real to say (an object nearby not yet told about, an unannounced elite, low HP). The moments the player
 // caused (a high five, a gift and its amount), the tyrant at half, floors, the
 // nemesis, the briefing) are not flavour.
-const LIFE_CORE = { highfive: 1, gift_gold: 1, gift_heal: 1, gift_ore: 1, boss_half: 1, descend: 1, nem: 1, nemdown: 1, down: 1 };
+const LIFE_CORE = { fun_rain: 1, fun_pots: 1, fun_shroom: 1, fun_star: 1, fun_sack: 1, fun_jelly: 1, fun_good: 1, fun_meh: 1, highfive: 1, gift_gold: 1, gift_heal: 1, gift_ore: 1, boss_half: 1, descend: 1, nem: 1, nemdown: 1, down: 1 };
 function keeperNews() {
   if (H.hp < H.mhp * 0.35) return true;
   for (const o of OBJ) if (!o.talked && o.k !== 'cage' && (!o.used || o.k === 'smith') && objActive(o) && nearObj(o, 200)) return true;
@@ -148,7 +148,7 @@ function lifeUpdate(dt) {
   lifeBarks(dt);
 }
 function lifeHighFive() {
-  LIFE.hi5Cd = 12; LIFE.hi5++; G.stats.hi5 = (G.stats.hi5 | 0) + 1;
+  LIFE.hi5Cd = 12; LIFE.hi5++; G.stats.hi5 = (G.stats.hi5 | 0) + 1; cntAdd('hi5', 1);
   const mx = (H.x + COMP.x) / 2, my = (H.y + COMP.y) / 2 - 12;
   numS(mx, my - 6, '짝!', 'y');
   for (let k = 0; k < 10; k++) { const a = k / 10 * 6.283; particle(mx, my, Math.cos(a) * 50, Math.sin(a) * 40, 60, 0.4, k & 1 ? C.YL : C.CR, 1); }

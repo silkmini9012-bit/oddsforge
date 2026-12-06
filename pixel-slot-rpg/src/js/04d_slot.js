@@ -111,7 +111,7 @@ function trySpin(free) {
     SLOT.mom--;
     if (full) SLOT.gauge = 0;
   }
-  G.stats.spins++; G.spinAt = G.time;   // R11: the keeper's lantern burns on turned fate
+  G.stats.spins++; G.spinAt = G.time; cntAdd('spin', 1);   // R11: the keeper's lantern burns on turned fate
   if (G.lastSpinT >= 0) G.stats.spinGap += G.ct - G.lastSpinT;
   G.lastSpinT = G.ct;
   if (!free && autoSpinOn() && (G.stats.gSpins | 0) >= 5) hint('auto');
@@ -226,7 +226,7 @@ function applySpin(r, p) {
   explainSpin(r);
   const a = r[0], b = r[1], c = r[2];
   if (a === b && b === c) {
-    SLOT.pity = 0; masterAdd('triple'); G.stats.triples++; G.stats.tripleT.push(G.ct); H.counts[a]++; G.stats.triMax = Math.max(G.stats.triMax || 0, G.ct - G.lastTriT); G.lastTriT = G.ct;
+    SLOT.pity = 0; masterAdd('triple'); G.stats.triples++; cntAdd('triple', 1); G.stats.tripleT.push(G.ct); H.counts[a]++; G.stats.triMax = Math.max(G.stats.triMax || 0, G.ct - G.lastTriT); G.lastTriT = G.ct;
     aiOnSpin(true, a);
     if (a === S_COIN) G.coinTriples++;
     if (a === S_SKULL) G.stats.skullT++;

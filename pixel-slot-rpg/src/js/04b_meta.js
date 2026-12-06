@@ -98,6 +98,7 @@ function defaultMeta() {
     prog: { triples: 0, skullT: 0, coinT: 0, fevers: 0, bossKills: 0 },
     unl: {}, pityH: 0, pityL: 0, chestPity: 0, dailyDone: '',
     nem: null,   // R18 숙적 (filled and checked by NM())
+    cnt: {}, ach: {}, achSeen: {}, title: '', q: null,   // R23 임무 (checked by questMeta())
   };
 }
 const V1_RELIC_COST = { whet: [20, 45, 90, 180, 360], heart: [20, 45, 90, 180, 360], coil: [40, 120], sieve: [30, 90, 270], socket: [60] };
@@ -194,7 +195,7 @@ function metaResetRun() {
   H.mhp = heroMaxHpBase(H.cls); H.hp = H.mhp;
   G.lastSrc = null; nemRunStart();   // R18: the nemeses you left alone grew
 }
-function heroMaxHpBase(cls) { return CLASSES[cls].hp + 20 * (MS.life | 0) + gearHp(); }
+function heroMaxHpBase(cls) { return CLASSES[cls].hp + 20 * (MS.life | 0) + gearHp() + (G.funHp | 0); }
 function bladeT() { return clamp(MS.blade | 0, 1, 5); }
 function heroArc() { return BLADE[bladeT()].arc + (CLASS_BONUS[H.cls] || [0, 0])[0]; }
 function heroRange() { return BLADE[bladeT()].range + (CLASS_BONUS[H.cls] || [0, 0])[1]; }
@@ -319,7 +320,7 @@ function bankRun(extracted) {
   else kept = Math.round(G.souls * 0.35);
   const ore = G.oreRun;
   MS.souls += kept; MS.ore += ore;
-  MS.stats.runs++; MS.stats.earned += kept;
+  MS.stats.runs++; MS.stats.earned += kept; cntAdd('run', 1); achCheck('deep');
   if (extracted) { MS.stats.extracts++; MS.stats.clears++; }
   MS.stats.deepest = Math.max(MS.stats.deepest, G.depth);
   const reach = G.wave + (G.depth - 1) * WAVE_COUNT;
@@ -438,6 +439,7 @@ function nextFloor() {
   if (COMP.on) { COMP.x = H.x - 14; COMP.y = H.y + 4; }
   healHero(H.mhp * 0.5, true);
   lifeFloor();   // R22
+  cntAdd('floor', 1); achCheck('deep');   // R23
   startWave(1); G.spawnT = 2;
   banner('심연 ' + G.depth + '층', 'r', waveNo() + ' 웨이브 · ' + (DEPTH_MOD[depthIdx(G.depth)] || '더 강한 적'), 'w', 1.8, 'icon_kills');
   sfx('boss'); shake(0.5);
@@ -452,6 +454,7 @@ function doDescend() {
   clearPool(ENEMIES); clearPool(PROJ); clearPool(ORBS); G.bossRef = null; G.victoryT = 0; G.bossDie = 0;
   healHero(H.mhp * 0.5, true);
   lifeFloor();   // R22
+  cntAdd('floor', 1); achCheck('deep');   // R23
   startWave(8);
   G.state = ST_RUN; G.spawnT = 2;
   banner('심연 ' + G.depth + '층', 'r', DEPTH_MOD[depthIdx(G.depth)], 'w', 1.8, 'icon_kills');

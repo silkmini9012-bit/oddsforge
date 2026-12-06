@@ -204,6 +204,7 @@ function drawWorld() {
     if (o.k === 5) ringP(o.x, o.y - o.z - 3, 5, C.V2, 2, G.time * 40, true);
   }
   drawProps();   // R21b
+  drawFun();     // R23
   // rings beneath actors
   for (let i = 0; i < RINGS.length; i++) {
     const r = RINGS[i]; if (!r.on) continue;

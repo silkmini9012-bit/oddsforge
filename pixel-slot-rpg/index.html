@@ -309,6 +309,25 @@ body.focus #c{filter:saturate(.25) brightness(.65);transition:filter .12s}
 .res .ln b{font-weight:900;color:#fff}
 .miss{text-align:left;padding:12px 14px;border-radius:var(--r);background:rgba(224,66,74,.1);border:1px solid rgba(224,66,74,.45);font-size:13.5px;font-weight:700;line-height:1.45}
 .nmc{margin-top:10px;padding:12px 14px;text-align:left}.nmc .nm{font-size:17px;font-weight:900}.nmc .ef{margin-top:4px}.nmc .cap{margin-top:3px}
+.stage .ttl{font-size:13px;font-weight:800;color:var(--au);margin-bottom:2px}
+.qp{margin-top:10px;padding:12px 14px;text-align:left}.qp .nm{font-size:17px;font-weight:900}
+.qh{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:4px}
+.qr{display:flex;gap:10px;align-items:center}.qr>div{flex:1;min-width:0}
+.qrow{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--ln)}.qrow:first-of-type{border-top:0}
+.qrow .tx{flex:1;min-width:0}.qrow .bar{margin-top:5px}.qrow .cap{margin-top:3px}
+.qrow.rdy .ef{color:#fff}.qrow.rdy .bar i{background:linear-gradient(90deg,#f0b94a,#ffd166)}
+.qrow.dn{opacity:.55}
+.qb{flex:none;min-height:38px;padding:0 14px;font-size:14px}
+.qok{flex:none;font-size:13px;font-weight:800;color:var(--mi)}
+.qrw{flex:none;display:flex;align-items:center;gap:3px;font-size:12.5px;font-weight:800;color:var(--dm)}
+.qlv{font-size:11px;padding:1px 6px;border-radius:6px;margin-right:2px}.qlv.l0{background:rgba(111,242,176,.15);color:var(--mi)}.qlv.l1{background:rgba(122,92,255,.18);color:#c9bcff}.qlv.l2{background:rgba(255,107,107,.18);color:#ff9a9a}
+.qpips{display:inline-flex;gap:3px;vertical-align:middle}.qpips i{width:7px;height:7px;border-radius:50%;border:1px solid var(--au)}.qpips i.f{background:var(--au)}
+.tchips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.tchip{padding:6px 10px;border-radius:999px;border:1.5px solid var(--ln);font-size:13px;font-weight:800;color:var(--tx);background:var(--pn2)}
+.tchip.on{border-color:var(--au);color:var(--au);background:rgba(255,209,102,.1)}.tchip.off{color:var(--dm)}
+.qcard{display:flex;align-items:center;gap:12px;padding:10px 12px;margin-top:10px;width:100%;box-sizing:border-box;text-align:left}
+.qcard .tx{flex:1;min-width:0}.qcard .sw{flex:none;font-size:13px;font-weight:900;color:var(--au)}
+.qcard.rdy{border-color:#ffd166;box-shadow:0 0 0 1px #ffd166 inset}
 .nmc.pend{border-color:#ffd166;box-shadow:0 0 0 1px #ffd166 inset}
 .nmc .tch{display:grid;gap:8px;margin-top:8px}.nmc .tch .btn{display:flex;flex-direction:column;align-items:flex-start;text-align:left;padding:8px 12px}.nmc .tch small{font-weight:700;opacity:.85}
 .tgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
@@ -1255,7 +1274,7 @@ function orb(k, x, y, val, ab) {
   const a = Math.random() * 6.283, s = rnd(15, 45);
   o.k = k; o.x = x; o.y = y; o.vx = Math.cos(a) * s; o.vy = Math.sin(a) * s * 0.6; o.z = 0; o.vz = rnd(40, 70);
   o.val = val; o.ab = ab | 0; o.t = 0; o.life = k === 4 ? 999 : (k >= 2 ? 40 : 30);
-  o.pull = false;
+  o.pull = false; o.fun = 0;
   return o;
 }
 // R10: banner / toast go through the one message channel (04i_msg.js); prio 1 flavor, 2 normal, 3 key, 4 answer to a tap
@@ -1271,7 +1290,7 @@ function flash(col, a) { G.flash = Math.max(G.flash, a || 0.25); G.flashCol = co
 
 /* ---------------- hero stats ---------------- */
 function heroDmgMult() {
-  return metaDmgMult() * (1 + 0.08 * H.cores[CO_ATK]) * aiDmgMul() * rrDmg() * gearDmg();
+  return metaDmgMult() * (1 + 0.08 * H.cores[CO_ATK]) * aiDmgMul() * rrDmg() * gearDmg() * funDmg();
 }
 // R16: the sword grows with the wave (it used to stay flat while foes grew 1.18x a wave, fading to 1-5% of damage)
 let SW_EXP = 0.75, STRIKE_WIN = 0.6;
@@ -1311,6 +1330,7 @@ function resetRun() {
   SLOT.gauge = 0; SLOT.mult = 1; SLOT.bank = 0; SLOT.forceSym = -1; SLOT.forced = 0; SLOT.near = false;
   for (let i = 0; i < SLOT.pend.length; i++) SLOT.pend[i].on = false;
   sigilResetRun();
+  funReset();                                     // R23 (before the max HP is set)
   metaResetRun();
   runInitReels(); symReset(); perfReset(); mindReset(); secReset(); lifeReset();
   for (let r = 0; r < 3; r++) {
@@ -1443,6 +1463,7 @@ function killEnemy(e) {
   for (let s = 0; s < ns; s++) { const a = Math.random() * 6.283, sp = rnd(30, 80); particle(e.x, hy, Math.cos(a) * sp, Math.sin(a) * sp - 40, 220, rnd(0.35, 0.6), d.deb[s % 3], 2); }
   particle(e.x, hy - 2, rnd(-4, 4), -22, -6, 0.9, e.vr === 2 ? C.PK : C.B3, 2); // soul wisp
   if (d.boss) { G.bossDie = 0.0001; aiEmit('boss', { phase: 'kill' }); }
+  cntAdd('kill', 1); if (d.elite) cntAdd('elite', 1); if (d.boss) cntAdd('boss', 1); if (e.gob) cntAdd('gob', 1);   // R23
   if (G.rr && G.rr.leech && H.st !== H_DEAD) H.hp = Math.min(H.mhp, H.hp + H.mhp * 0.01);
   metaOnKill(e); mindKill(); lifeKill(e);
   troOnKill(e);
@@ -2121,7 +2142,7 @@ function collectOrb(o) {
   G.combo = G.comboT > 0 ? G.combo + 1 : 1; G.comboT = 0.5;
   if (o.k === 0) {
     const g = o.val;
-    G.gold += g; G.score += g + 5 * H.cores[CO_MIDAS] * g; sfxCombo(G.combo);
+    G.gold += g; G.score += g + 5 * H.cores[CO_MIDAS] * g; sfxCombo(G.combo); cntAdd('gold', g); if (o.fun) funCoin(o);
   } else if (o.k === 1) { healHero(o.val, true); sfx('buff'); }
   else if (o.k === 2) { explain('core'); const c = randomCore(); if (c >= 0) { addCore(c); codexAdd('core_' + c, CORES[c].name); banner('코어 획득 · ' + CORES[c].name, 'c', CORES[c].l.join(' '), 'w', 1.5); } else { G.gold += 30; } sfx('card'); }
   else if (o.k === 3) { // gamble core
@@ -2321,7 +2342,7 @@ function waveEnd() {
   masterAdd('clear');
   hint('absorb');
   sfx('wave');
-  if (routeEnd(w)) { lifeClear(); return; }     // R10-2: the room is cleared: its door opens, no countdown
+  if (routeEnd(w)) { lifeClear(); cntAdd('room', 1); funRoom(); return; }     // R10-2: the room is cleared: its door opens, no countdown
   G.breakT = WAVE_BREAK;
   banner(waveNo() + ' 웨이브 클리어', 'g', w + 1 === WAVE_COUNT ? '다음은 폭군입니다 · 숨을 고르세요' : '3초 뒤 ' + (waveNo() + 1) + ' 웨이브', 'w', 1.6, 'icon_star', 3);
 }
@@ -2387,6 +2408,7 @@ function update(dt) {
   brainUpdate(dt);
   mindUpdate(dt); secUpdate(dt); propsUpdate(dt);   // R21
   lifeUpdate(dt);   // R22
+  funUpdate(dt);    // R23
   gaugeAdd(GAUGE_TIME * dt);
   updateHero(dt);
   worldUpdate(dt);
@@ -2509,6 +2531,7 @@ function defaultMeta() {
     prog: { triples: 0, skullT: 0, coinT: 0, fevers: 0, bossKills: 0 },
     unl: {}, pityH: 0, pityL: 0, chestPity: 0, dailyDone: '',
     nem: null,   // R18 숙적 (filled and checked by NM())
+    cnt: {}, ach: {}, achSeen: {}, title: '', q: null,   // R23 임무 (checked by questMeta())
   };
 }
 const V1_RELIC_COST = { whet: [20, 45, 90, 180, 360], heart: [20, 45, 90, 180, 360], coil: [40, 120], sieve: [30, 90, 270], socket: [60] };
@@ -2605,7 +2628,7 @@ function metaResetRun() {
   H.mhp = heroMaxHpBase(H.cls); H.hp = H.mhp;
   G.lastSrc = null; nemRunStart();   // R18: the nemeses you left alone grew
 }
-function heroMaxHpBase(cls) { return CLASSES[cls].hp + 20 * (MS.life | 0) + gearHp(); }
+function heroMaxHpBase(cls) { return CLASSES[cls].hp + 20 * (MS.life | 0) + gearHp() + (G.funHp | 0); }
 function bladeT() { return clamp(MS.blade | 0, 1, 5); }
 function heroArc() { return BLADE[bladeT()].arc + (CLASS_BONUS[H.cls] || [0, 0])[0]; }
 function heroRange() { return BLADE[bladeT()].range + (CLASS_BONUS[H.cls] || [0, 0])[1]; }
@@ -2730,7 +2753,7 @@ function bankRun(extracted) {
   else kept = Math.round(G.souls * 0.35);
   const ore = G.oreRun;
   MS.souls += kept; MS.ore += ore;
-  MS.stats.runs++; MS.stats.earned += kept;
+  MS.stats.runs++; MS.stats.earned += kept; cntAdd('run', 1); achCheck('deep');
   if (extracted) { MS.stats.extracts++; MS.stats.clears++; }
   MS.stats.deepest = Math.max(MS.stats.deepest, G.depth);
   const reach = G.wave + (G.depth - 1) * WAVE_COUNT;
@@ -2849,6 +2872,7 @@ function nextFloor() {
   if (COMP.on) { COMP.x = H.x - 14; COMP.y = H.y + 4; }
   healHero(H.mhp * 0.5, true);
   lifeFloor();   // R22
+  cntAdd('floor', 1); achCheck('deep');   // R23
   startWave(1); G.spawnT = 2;
   banner('심연 ' + G.depth + '층', 'r', waveNo() + ' 웨이브 · ' + (DEPTH_MOD[depthIdx(G.depth)] || '더 강한 적'), 'w', 1.8, 'icon_kills');
   sfx('boss'); shake(0.5);
@@ -2863,6 +2887,7 @@ function doDescend() {
   clearPool(ENEMIES); clearPool(PROJ); clearPool(ORBS); G.bossRef = null; G.victoryT = 0; G.bossDie = 0;
   healHero(H.mhp * 0.5, true);
   lifeFloor();   // R22
+  cntAdd('floor', 1); achCheck('deep');   // R23
   startWave(8);
   G.state = ST_RUN; G.spawnT = 2;
   banner('심연 ' + G.depth + '층', 'r', DEPTH_MOD[depthIdx(G.depth)], 'w', 1.8, 'icon_kills');
@@ -3203,7 +3228,7 @@ function trySpin(free) {
     SLOT.mom--;
     if (full) SLOT.gauge = 0;
   }
-  G.stats.spins++; G.spinAt = G.time;   // R11: the keeper's lantern burns on turned fate
+  G.stats.spins++; G.spinAt = G.time; cntAdd('spin', 1);   // R11: the keeper's lantern burns on turned fate
   if (G.lastSpinT >= 0) G.stats.spinGap += G.ct - G.lastSpinT;
   G.lastSpinT = G.ct;
   if (!free && autoSpinOn() && (G.stats.gSpins | 0) >= 5) hint('auto');
@@ -3318,7 +3343,7 @@ function applySpin(r, p) {
   explainSpin(r);
   const a = r[0], b = r[1], c = r[2];
   if (a === b && b === c) {
-    SLOT.pity = 0; masterAdd('triple'); G.stats.triples++; G.stats.tripleT.push(G.ct); H.counts[a]++; G.stats.triMax = Math.max(G.stats.triMax || 0, G.ct - G.lastTriT); G.lastTriT = G.ct;
+    SLOT.pity = 0; masterAdd('triple'); G.stats.triples++; cntAdd('triple', 1); G.stats.tripleT.push(G.ct); H.counts[a]++; G.stats.triMax = Math.max(G.stats.triMax || 0, G.ct - G.lastTriT); G.lastTriT = G.ct;
     aiOnSpin(true, a);
     if (a === S_COIN) G.coinTriples++;
     if (a === S_SKULL) G.stats.skullT++;
@@ -4484,6 +4509,7 @@ function forkPick(i) {
 }
 // walking into the next room starts its first wave; every door closes behind the hero
 function enterRoom(r) {
+  funEnd(false); FUN.wait = 0;                    // R23: a happening stays in its room
   for (const c of RT.cors) { if (c.open) c.open = false; if (c.to !== r.id && RT.rooms[c.to].tier === r.tier) c.shut = true; }
   routeAct(r.id);
   RT.node = r.id; r.visited = r.seen = true; G.travel = false; RT.from = -1;
@@ -4553,6 +4579,7 @@ function worldReset() {
   objPlace();
   propsBuild();                                   // R21b: pots, crates, barrels, bones, candles, webs, puddles
   nemPlace();                                     // R18: nemeses of this floor wait in zone rooms
+  funEnd(false); FUN.wait = 0;
   G.bonusT = 0; G.bonusRet = null; G.rr = {}; G.travel = false; G.curseW = 0; WD.near = null; WD.nearKey = ''; WD.amb = null; WD.roll = -1; WD.torchRes = '';
   WD.torch.t = 0; WD.torch.cd = 0; WD.torch.lit = 0;
   camSnap();
@@ -4682,6 +4709,7 @@ function chestUnseal(o) {
   sfx('boss'); shake(0.3);
 }
 function chestOpen(o) {
+  cntAdd('chest', 1);   // R23
   o.st = 2; o.used = true;
   const g = wroll() < 0.3 ? (Math.random() < 0.2 ? 4 : 3) : 2; o.grade = g;
   dropLoot(o.x, o.y + 6, g, 'chest');
@@ -4737,6 +4765,7 @@ function torchFail() {
   toast('횃불이 꺼졌습니다 · 15초 뒤 다시 도전', 'd', undefined, 3); sfx('miss');
 }
 function fountainUse(o) {
+  cntAdd('fountain', 1);   // R23
   o.used = true;
   // R12: the heal is a popup only (no chip); the attack buff is a chip → popup + fly-in, 1.0 s banner
   lifeFountain(H.hp < H.mhp * 0.7);   // R22
@@ -5829,6 +5858,7 @@ function nemKilled(e) {
   const r = e.nem, N = NM();
   if (G.nemRef === e) G.nemRef = null;
   lifeNemDown();   // R22
+  cntAdd('nem', 1);   // R23
   const i = N.list.indexOf(r); if (i >= 0) N.list.splice(i, 1);
   N.slay++;
   N.pend.push({ nm: r.nm, tr: r.tr.slice(), g: clamp(r.lv, 1, 5) });
@@ -6468,7 +6498,9 @@ function propsReset() { for (const p of RPROPS) { p.vx = p.vy = 0; } }
 function shards(x, y, n, c1, c2, spd) { for (let k = 0; k < n; k++) particle(x + rnd(-2, 2), y - rnd(1, 6), rnd(-spd, spd), rnd(-spd * 1.2, -10), 200, rnd(0.35, 0.7), k & 1 ? c1 : c2, k % 3 ? 1 : 2); }
 function propBreak(p, dx, dy) {
   if (p.broke) return;
+  if (p.gold) { p.broke = true; shards(p.x, p.y, 14, C.YL, C.OR, 55); sfx('hit'); funPot(p); return; }   // R23: a goblin pot
   lifeProp(p.k === 'skull' ? 'bones' : p.k);   // R22: the keeper notices, now and then
+  if (p.k === 'pot' || p.k === 'crate' || p.k === 'bones') cntAdd('prop', 1);
   if (p.k === 'pot') {
     p.broke = true; shards(p.x, p.y, 12, C.BR2, C.BR1, 50); sfx('hit');
     if (Math.random() < 0.3) { const o = orb(0, p.x, p.y - 3, Math.max(1, G.wave), 0); if (o) o.vz = 50; }
@@ -6479,7 +6511,7 @@ function propBreak(p, dx, dy) {
     const l = Math.sqrt(dx * dx + dy * dy) || 1;
     if (p.fire > 0) { propBurst(p); return; }
     p.hp--;
-    if (p.hp <= 0 && Math.abs(p.vx) + Math.abs(p.vy) < 20) { p.broke = true; shards(p.x, p.y, 14, C.BR2, C.BR1, 60); sfx('hit'); return; }
+    if (p.hp <= 0 && Math.abs(p.vx) + Math.abs(p.vy) < 20) { p.broke = true; shards(p.x, p.y, 14, C.BR2, C.BR1, 60); sfx('hit'); cntAdd('prop', 1); return; }
     p.vx = dx / l * 150; p.vy = dy / l * 150; sfx('swing');
   } else if (p.k === 'bones') { bonesScatter(p, dx, dy, 1.6); }
   else if (p.k === 'candle') { candleOut(p); }
@@ -6598,6 +6630,7 @@ function drawProps() {
     const x = Math.round(p.x + camX), y = Math.round(p.y + camY);
     if (p.k === 'puddle') { v.globalAlpha = 0.55; v.fillStyle = PAL[C.B1]; for (let yy = -3; yy <= 3; yy++) { const w = Math.round(9 * Math.sqrt(1 - (yy * yy) / 10)); v.fillRect(x - w, y + yy, w * 2, 1); } v.globalAlpha = 0.35; rectP(x - 4, y - 1, 3, 1, C.B3); v.globalAlpha = 1; continue; }
     if (p.k === 'web') { if (p.broke) { v.globalAlpha = 0.4; lineP(p.x - 5, p.y - 6, p.x - 2, p.y + 2, C.L2, true); v.globalAlpha = 1; continue; } v.globalAlpha = 0.6; for (let k = 0; k < 4; k++) lineP(p.x, p.y - 8, p.x - 7 + k * 4.6, p.y + 3, C.L1, true); lineP(p.x - 5, p.y - 2, p.x + 5, p.y - 2, C.L1, true); lineP(p.x - 3, p.y - 5, p.x + 3, p.y - 5, C.L1, true); v.globalAlpha = 1; continue; }
+    if (p.gold && !p.broke) continue;   // R23: drawn by drawFun
     if (p.broke && p.k !== 'skull') { rectP(x - 3, y, 2, 1, p.k === 'bones' ? C.L2 : C.BR1); rectP(x + 1, y - 1, 2, 1, p.k === 'bones' ? C.L1 : C.BR2); continue; }
     if (p.k === 'pot') { rectP(x - 3, y - 6, 6, 6, C.BR2); rectP(x - 2, y - 8, 4, 2, C.BR1); rectP(x - 2, y - 5, 1, 3, C.BR3); rectP(x - 3, y, 6, 1, C.K); }
     else if (p.k === 'crate') { rectP(x - 5, y - 9, 10, 9, C.BR1); rectP(x - 5, y - 9, 10, 1, C.BR3); rectP(x - 5, y - 5, 10, 1, C.BR2); lineP(p.x - 5, p.y - 9, p.x + 4, p.y - 1, C.BR2, true); rectP(x - 5, y, 10, 1, C.K); }
@@ -6824,6 +6857,16 @@ lnAdd('torch_portal', '횃불이 포탈을 열었어!|셋 다 켜니 포탈이�
 lnAdd('torch_ambush', '매복이다! 함정이었어|횃불 켜니 적이 튀어나와|매복! 등 붙이고 싸워|함정이었네, 조심해|사방에서 튀어나왔어|30%가 매복이었어|횃불이 적을 불렀어|매복 경보!|숨어 있던 놈들이다|함정이야, 침착하게|매복조 출현, 싸우자|횃불의 저주, 매복이야|우릴 기다리고 있었네|매복이다, 뭉치면 신호 줄게|기습이야!|불빛에 놈들이 몰려와|횃불 퍼즐, 함정이었어|매복! 슬롯 준비해|놈들이 숨어 있었어|이런, 매복이다');
 lnAdd('torch_curse', '저주와 유물이 같이 왔어|횃불이 저주를 불렀어, 대신 유물|저주야… 근데 유물도 있어|20%의 저주, 유물이 위로해|빛과 어둠이 같이 왔네|저주 걸렸어, 유물 챙겨|유물 얻고 저주 받았어|대가 있는 보상이네|저주가 붙었어, 조심|유물 하나, 저주 하나|횃불 퍼즐, 반반 결과|저주야, 내가 걷어 줄게|유물은 좋은데 저주가|저주 기운이 퍼져|횃불이 심술을 부렸어|유물의 대가는 저주|저주 중엔 조심해|저주 받았지만 강해졌어|횃불의 장난이야|저주와 선물, 동시에');
 lnAdd('tf', '와, 변신했어!|그 힘 뭐야, 대단해|운명이 너를 바꿨어|빛이 너를 감쌌어|새로운 힘이다!|변신! 멋있다|저 기운, 엄청나|힘이 넘쳐 보여|운명의 문양이 깨어났어|각성했구나!|와, 눈이 부셔|이제 진짜 강해졌어|문양의 힘이 폭발해|변신 성공, 소름|이 힘이면 폭군도 문제없어|운명이 응답했어|신화 같은 장면이야|새로운 모습, 잘 어울려|힘이 솟구친다!|각성의 순간이야');
+// ---- R23: 방 사건 · 임무 ----
+lnAdd('fun_rain', '하늘에서 금화가 쏟아져!|금화 비다! 얼른 주워!|우산 말고 주머니 펴!|반짝반짝, 금화가 내려!|이런 비라면 매일 좋아|금화 소나기야, 뛰어!|머리 조심, 금화 떨어져|심연이 오늘 후하네!|금화가 비처럼 내린다!|줍는 사람이 임자야!|짤랑짤랑, 들리지?|빨리 주워, 곧 그친대!|꿈 아니야, 진짜 금화야|모아, 모아, 다 모아!|금빛 빗방울이다!|하늘 문이 열렸나 봐!|이 비는 맞아도 돼!|금화 한 닢도 놓치지 마|웬 횡재야, 금화 비!|손 벌려, 금화 온다!');
+lnAdd('fun_pots', '반짝이는 항아리가 생겼어!|도깨비 항아리야, 깨 봐!|안에 뭐가 들었을까?|항아리 다섯 개, 다 깨자!|하나쯤은 꽝일지도 몰라|도깨비가 두고 갔나 봐|깨는 맛이 있겠는데?|금빛 항아리다, 어서!|행운이 숨어 있대!|칼로 톡 치면 열려!|대쉬로 쨍그랑 해 봐!|장난일까, 선물일까?|항아리마다 다른 게 있어|하나씩 깨 보자!|쨍그랑 소리 좋다!|이번엔 뭐가 나올까?|도깨비 항아리 놓치지 마|다 깨면 기분 좋겠다!|금빛이 새어 나와!|와, 항아리 축제다!');
+lnAdd('fun_shroom', '행운 버섯이 돋았어!|버섯 밟아 봐, 힘이 나!|빨강은 공격, 초록은 체력!|금빛 버섯은 영혼이래|버섯 세 개, 다 먹자!|이 버섯은 먹어도 돼!|심연 버섯, 맛있겠다|먹으면 판 내내 강해져|버섯 냄새 좋은데?|밟기만 하면 돼!|행운이 자라났어!|버섯 따러 가자!|쑥쑥 강해지는 버섯이야|독버섯 아니야, 걱정 마|버섯 놓치면 아까워!|몸에 좋은 버섯이래|바닥에 버섯이 났어!|오늘 저녁은 버섯이다|버섯 하나에 힘이 불끈!|버섯 다 먹고 가자!');
+lnAdd('fun_star', '별똥별이 떨어진다!|빛나는 원 안에 서 있어!|저기 떨어져, 원으로 가!|별을 받아, 어서!|소원 빌 시간이야!|원 안에서 기다려!|별이 내려온다, 받아!|하늘이 선물을 던졌어|반짝, 저기야!|별 받으면 슬롯이 차!|빛나는 자리로 뛰어!|별똥별 세 개 온대!|놓치지 말고 받아!|원 밖이면 사라져!|별빛이 떨어지는 곳!|하나, 둘, 셋, 별이야!|머리 위를 봐, 별이야!|별 잡는 놀이 하자!|떨어지는 곳에 서 봐|별이 너를 찾아온다!');
+lnAdd('fun_sack', '주머니가 도망간다!|보물 주머니야, 잡아!|저거 발이 달렸어!|대쉬로 잡아 봐!|구석으로 몰아!|거기 서, 보물 주머니!|짤랑거리며 도망쳐!|빨리 잡아, 곧 사라져!|안에 보물이 가득이래|저 녀석 엄청 빨라!|벽으로 몰면 잡혀!|놓치면 아까워!|쫓아, 쫓아!|주머니 사냥이다!|보따리가 뛰어다녀!|저기 숨는다, 따라가!|잡으면 보물이야!|날쌘 주머니네!|한 번에 덮쳐!|주머니가 놀리는 것 같아');
+lnAdd('fun_jelly', '금빛 젤리가 나왔어!|젤리 건드리면 금화야!|말랑말랑, 터뜨려!|해치지 않아, 귀여워!|젤리 사냥 시작!|톡 치면 퐁 터져!|금화 품은 젤리래|젤리가 통통 튄다!|다 터뜨려 보자!|퐁퐁 소리 좋다!|젤리 잡기 놀이다!|저기도 하나 있어!|말랑한 금화 주머니야|젤리가 도망 다녀!|하나도 놓치지 마!|귀엽지만 터뜨리자|반짝 젤리, 어서!|몸으로 부딪쳐 봐!|젤리 비가 내렸나?|금빛 젤리 축제다!');
+lnAdd('fun_good', '대단해, 거의 다 챙겼어!|오늘 운 좋다!|이 맛에 모험하지!|짭짤했다, 그치?|완벽했어!|손이 빠르네!|다 챙겼다, 멋져!|횡재했다!|이런 날만 있으면 좋겠다|잘했어, 주머니 두둑해|신났다, 또 오면 좋겠다|실력이 운을 불렀네|이야, 깔끔하다!|덕분에 나도 신났어|최고였어!|오늘 일진 좋네!|놓친 게 없네!|역시 너야!|기분 좋은 쉬는 시간!|이건 자랑해도 돼!');
+lnAdd('fun_meh', '아쉽다, 다음엔 잡자|조금 놓쳤네, 괜찮아|다음엔 더 빨리!|그래도 조금은 챙겼어|아깝다, 거의 다였는데|괜찮아, 또 올 거야|다음 기회가 있어|휴, 빨랐다 그치?|놓친 건 잊자!|아쉬워도 웃자|다음엔 내가 알려 줄게|조금은 건졌잖아|연습했다 치자|다음 방에 또 있을지도|아까워라!|괜찮아, 길은 길어|운이 조금 모자랐네|다음엔 꼭 다 챙기자|그래도 재밌었지?|숨 고르고 가자');
+lnAdd('quest_done', '오늘 임무 하나 끝!|임무 완료, 나중에 받자|해냈다, 임무 끝!|임무 하나 해치웠어!|오늘 할 일 하나 끝!|임무 달성, 보상 기다려|잘했어, 임무 완료야|하나 끝, 남은 건?|임무 완료, 멋져!|약속 하나 지켰네|보상은 야영지에서 받자|임무 끝, 신난다!|오늘 몫 하나 했어|착착 해내는구나|임무 하나 클리어!|오늘도 하나 해냈다|보상 챙기는 거 잊지 마|임무 완료, 기분 좋다|체크 하나 더!|그렇지, 임무 끝!');
 
 /* ================================================================
    R22: the keeper's life. More moments it notices (each with a bank of 20+ lines in 04r_lines), small gestures over
@@ -6857,7 +6900,7 @@ function lifeLog(k) { LIFE.log.push({ t: +G.time.toFixed(1), k: k }); if (LIFE.l
 // has something real to say (an object nearby not yet told about, an unannounced elite, low HP). The moments the player
 // caused (a high five, a gift and its amount), the tyrant at half, floors, the
 // nemesis, the briefing) are not flavour.
-const LIFE_CORE = { highfive: 1, gift_gold: 1, gift_heal: 1, gift_ore: 1, boss_half: 1, descend: 1, nem: 1, nemdown: 1, down: 1 };
+const LIFE_CORE = { fun_rain: 1, fun_pots: 1, fun_shroom: 1, fun_star: 1, fun_sack: 1, fun_jelly: 1, fun_good: 1, fun_meh: 1, highfive: 1, gift_gold: 1, gift_heal: 1, gift_ore: 1, boss_half: 1, descend: 1, nem: 1, nemdown: 1, down: 1 };
 function keeperNews() {
   if (H.hp < H.mhp * 0.35) return true;
   for (const o of OBJ) if (!o.talked && o.k !== 'cage' && (!o.used || o.k === 'smith') && objActive(o) && nearObj(o, 200)) return true;
@@ -6975,7 +7018,7 @@ function lifeUpdate(dt) {
   lifeBarks(dt);
 }
 function lifeHighFive() {
-  LIFE.hi5Cd = 12; LIFE.hi5++; G.stats.hi5 = (G.stats.hi5 | 0) + 1;
+  LIFE.hi5Cd = 12; LIFE.hi5++; G.stats.hi5 = (G.stats.hi5 | 0) + 1; cntAdd('hi5', 1);
   const mx = (H.x + COMP.x) / 2, my = (H.y + COMP.y) / 2 - 12;
   numS(mx, my - 6, '짝!', 'y');
   for (let k = 0; k < 10; k++) { const a = k / 10 * 6.283; particle(mx, my, Math.cos(a) * 50, Math.sin(a) * 40, 60, 0.4, k & 1 ? C.YL : C.CR, 1); }
@@ -7034,6 +7077,409 @@ function drawEmote(x, y) {
   else if (k === 'gift') { P(-2, -1, 5, 4, C.R2); P(0, -1, 1, 4, C.YL); P(-2, 0, 5, 1, C.YL); P(-1, -2, 1, 1, C.YL); P(1, -2, 1, 1, C.YL); }
   v.globalAlpha = 1;
 }
+
+/* ================================================================
+   R23: 즐길거리. Two simple things to enjoy and use up, nothing to learn.
+   1) 방 사건 — after a room is cleared, now and then (45%) a short happening starts in it (8-15 s). Walking and the
+      dash are all it takes; leaving the room ends it. One at a time, never the same twice in a row.
+        rain   금화 비      coins fall around you; each one picked up is gold and a soul
+        pots   도깨비 항아리  five shining pots; break them for a prize (coins, souls, a heal, a spin, ore, or a dud)
+        shroom 행운 버섯     three mushrooms; stepping on one makes you stronger for the rest of the run
+        star   별똥별       three stars fall one after another; stand in the glowing circle to catch them
+        sack   보물 주머니    a treasure sack runs from you; catch it (corner it, dash) for a graded chest
+        jelly  금빛 젤리     eight harmless jellies wobble about; touch one and it pops into coins
+   2) 임무 — three missions a day (easy · normal · hard, the same for everyone that day) and a bonus for all three;
+      achievements in tiers, each tier a reward and a title to wear on the sortie screen.
+   ================================================================ */
+const FUN_DEFS = {
+  rain:   { n: '금화 비', s: '금화비', d: '떨어지는 금화를 주우세요', dur: 8 },
+  pots:   { n: '도깨비 항아리', s: '항아리', d: '반짝이는 항아리를 깨 보세요', dur: 15 },
+  shroom: { n: '행운 버섯', s: '버섯', d: '버섯을 밟으면 이번 판 내내 강해집니다', dur: 15 },
+  star:   { n: '별똥별', s: '별똥별', d: '빛나는 원 안에 서 있으세요', dur: 12 },
+  sack:   { n: '보물 주머니', s: '주머니', d: '도망치는 주머니를 잡으세요', dur: 10 },
+  jelly:  { n: '금빛 젤리', s: '젤리', d: '젤리를 건드리면 금화가 터집니다', dur: 12 },
+};
+const FUN_KEYS = ['rain', 'pots', 'shroom', 'star', 'sack', 'jelly'];
+const SHROOM = [
+  { k: 'atk', ci: C.R3, n: '공격 +5%' },
+  { k: 'hp', ci: C.G3, n: '최대 체력 +10' },
+  { k: 'soul', ci: C.YL, n: '영혼' },
+];
+const FUN = { on: false, k: '', t: 0, dur: 0, room: -1, last: '', wait: 0, got: 0, tot: 0, items: [], acc: 0, star: null, starN: 0, chance: 0.45, off: false, force: '', log: [], res: [] };
+function funReset() {
+  FUN.on = false; FUN.k = ''; FUN.wait = 0; FUN.items.length = 0; FUN.star = null; FUN.res.length = 0;
+  G.funAtk = 0; G.funHp = 0;
+}
+function funDmg() { return 1 + (G.funAtk || 0); }
+function funRoomRect() { const r = RT.rooms[FUN.room]; return r || null; }
+function funPt(r, m) { return { x: rnd(r.wx0 + m, r.wx1 - m), y: rnd(r.wy0 + m + 10, r.wy1 - m) }; }
+// a room was cleared: maybe a happening (not in the tyrant's room, not while the tutorial holds the run)
+function funRoom() {
+  if (FUN.off || FUN.on || FUN.wait > 0 || G.state !== ST_RUN) return false;
+  const r = RT.rooms[RT.from]; if (!r || r.kind === 'boss') return false;
+  if (typeof TUT !== 'undefined' && TUT.on) return false;
+  if (!FUN.force && Math.random() >= FUN.chance) return false;
+  FUN.wait = FUN.force ? 0.05 : 2.4; FUN.room = r.id;   // 2.4 s: after the clear banner has left the screen
+  return true;
+}
+function funStart(k, roomId) {
+  if (FUN.on) funEnd(false);
+  const r = RT.rooms[roomId !== undefined ? roomId : FUN.room]; if (!r) return false;
+  if (!k) { const a = FUN_KEYS.filter(function (x) { return x !== FUN.last; }); k = a[(Math.random() * a.length) | 0]; }
+  const D = FUN_DEFS[k]; if (!D) return false;
+  FUN.on = true; FUN.k = k; FUN.last = k; FUN.room = r.id; FUN.t = 0; FUN.dur = D.dur; FUN.got = 0; FUN.tot = 0; FUN.acc = 0; FUN.items.length = 0; FUN.star = null; FUN.starN = 0; FUN.res.length = 0; FUN.next = 0;
+  if (k === 'pots') {
+    for (let i = 0; i < 5; i++) {
+      const a = i / 5 * 6.283 + rnd(-0.2, 0.2), x = clamp(r.cx + Math.cos(a) * 46, r.wx0 + 14, r.wx1 - 14), y = clamp(r.cy + Math.sin(a) * 34, r.wy0 + 24, r.wy1 - 12);
+      const p = propAdd('pot', x, y, r.id); p.gold = true; FUN.items.push(p);
+    }
+    FUN.tot = 5;
+  } else if (k === 'shroom') {
+    for (let i = 0; i < 3; i++) { const q = funPt(r, 24); FUN.items.push({ x: q.x, y: q.y, s: i, on: true, ph: Math.random() * 6 }); }
+    FUN.tot = 3;
+  } else if (k === 'sack') {
+    const q = funPt(r, 30); FUN.items.push({ x: q.x, y: q.y, vx: 0, vy: 0, on: true, hop: 0 }); FUN.tot = 1;
+  } else if (k === 'jelly') {
+    for (let i = 0; i < 8; i++) { const q = funPt(r, 18); const a = Math.random() * 6.283; FUN.items.push({ x: q.x, y: q.y, vx: Math.cos(a) * 14, vy: Math.sin(a) * 10, on: true, ph: Math.random() * 6 }); }
+    FUN.tot = 8;
+  } else if (k === 'star') { FUN.tot = 3; funStarNext(); }
+  banner(D.n, 'y', D.d, 'w', 1.6, 'icon_star', 3);   // key: it has to be seen to be played (8-15 s)
+  sfx('variant');
+  if (COMP.on) lifeSay('fun_' + k, null, 'wow', 2);
+  return true;
+}
+function funStarNext() {
+  const r = funRoomRect(); if (!r) return;
+  let x = H.x, y = H.y;
+  for (let i = 0; i < 12; i++) { const a = Math.random() * 6.283, d = rnd(36, 64); x = clamp(H.x + Math.cos(a) * d, r.wx0 + 16, r.wx1 - 16); y = clamp(H.y + Math.sin(a) * d * 0.8, r.wy0 + 22, r.wy1 - 12); if (Math.hypot(x - H.x, y - H.y) > 28) break; }
+  FUN.star = { x: x, y: y, t: 0, fall: 1.9 };
+}
+function funGot(n, x, y, s, col) { FUN.got += n; if (s) numS(x, y - 10, s, col || 'y'); }
+function funEnd(show) {
+  if (!FUN.on) return;
+  const k = FUN.k, D = FUN_DEFS[k];
+  for (const p of FUN.items) if (p.gold && !p.broke) { const i = RPROPS.indexOf(p); if (i >= 0) RPROPS.splice(i, 1); burst(p.x, p.y - 4, 4, [C.L1, C.L2], 30, 0.4); }
+  const good = k === 'rain' ? FUN.got >= Math.max(1, FUN.tot * 0.6) : k === 'sack' ? FUN.got >= 1 : k === 'pots' ? FUN.got >= 4 : k === 'star' ? FUN.got >= 2 : k === 'jelly' ? FUN.got >= 6 : FUN.got >= 3;
+  FUN.log.push({ k: k, got: FUN.got, tot: FUN.tot, good: good, show: !!show });
+  if (FUN.log.length > 40) FUN.log.shift();
+  FUN.on = false; FUN.items.length = 0; FUN.star = null;
+  if (!show) return;
+  if (FUN.got > 0) cntAdd('fun', 1);
+  const sum = FUN.res.length ? FUN.res.join(' · ') : '아무것도 못 챙겼다';
+  toast(D.n + ' · ' + sum, good ? 'y' : 'd', 'icon_star', 2);
+  if (COMP.on) lifeSay(good ? 'fun_good' : 'fun_meh', null, good ? 'joy' : 'calm', 2);
+}
+function funRes(s) { if (FUN.res.indexOf(s) < 0 && FUN.res.length < 3) FUN.res.push(s); }
+// the prize in a goblin pot
+function funPot(p) {
+  cntAdd('pot', 1);
+  const x = Math.random(), w = Math.max(1, G.wave);
+  ring(p.x, p.y - 4, 2, 14, 0.35, C.YL, 0);
+  if (x < 0.35) { for (let i = 0; i < 6; i++) { const o = orb(0, p.x, p.y - 3, w, 0); if (o) o.fun = 1; } funGot(1, p.x, p.y, '금화!', 'y'); funRes('금화'); sfx('coin'); }
+  else if (x < 0.55) { const s = 4 * w * soulMul(); addSouls(s); funGot(1, p.x, p.y, '영혼 +' + s, 'c'); funRes('영혼 +' + s); sfx('ding'); }
+  else if (x < 0.70) { healHero(H.mhp * 0.15, true); funGot(1, p.x, p.y, '회복!', 'g'); funRes('회복'); sfx('buff'); }
+  else if (x < 0.85) { gaugeAdd(100); funGot(1, p.x, p.y, '슬롯 +1', 'p'); funRes('슬롯 +1'); sfx('variant'); }
+  else if (x < 0.95) { G.oreRun = (G.oreRun | 0) + 2; funGot(1, p.x, p.y, '광석 +2', 'o'); funRes('광석'); sfx('buy'); }
+  else { burst(p.x, p.y - 6, 10, [C.L2, C.P3], 40, 0.6); funGot(1, p.x, p.y, '꽝!', 'w'); sfx('miss'); }
+}
+function funUpdate(dt) {
+  if (FUN.wait > 0) {
+    FUN.wait -= dt;
+    if (FUN.wait <= 0) { const k = FUN.force || ''; FUN.force = ''; if (G.travel && RT.cur === FUN.room) funStart(k); }
+    return;
+  }
+  if (!FUN.on) return;
+  const r = funRoomRect();
+  if (!r || G.state !== ST_RUN || H.st === H_DEAD || !G.travel || RT.node !== FUN.room) { funEnd(false); return; }
+  FUN.t += dt;
+  const k = FUN.k, w = Math.max(1, G.wave);
+  if (k === 'rain') {
+    if (FUN.t < FUN.dur - 0.8) {
+      FUN.acc += dt * 5;
+      while (FUN.acc >= 1) {
+        FUN.acc -= 1;
+        const a = Math.random() * 6.283, d = rnd(10, 70);
+        const o = orb(0, clamp(H.x + Math.cos(a) * d, r.wx0 + 6, r.wx1 - 6), clamp(H.y + Math.sin(a) * d * 0.7, r.wy0 + 14, r.wy1 - 4), w, 0);
+        if (o) { o.fun = 1; o.vx = 0; o.vy = 0; o.z = rnd(50, 80); o.vz = -30; o.life = 14; FUN.tot++; }
+      }
+    }
+  } else if (k === 'pots') {
+    if (FUN.items.every(function (p) { return p.broke; })) { funEnd(true); return; }
+  } else if (k === 'shroom') {
+    for (const m of FUN.items) {
+      if (!m.on) continue;
+      if (Math.hypot(m.x - H.x, m.y - H.y) < 9) {
+        m.on = false; cntAdd('shroom', 1); const S = SHROOM[m.s];
+        if (S.k === 'atk') { G.funAtk = (G.funAtk || 0) + 0.05; funGot(1, m.x, m.y, '공격 +5%', 'o'); funRes('공격 +5%'); }
+        else if (S.k === 'hp') { G.funHp = (G.funHp | 0) + 10; H.mhp += 10; healHero(10, false); funGot(1, m.x, m.y, '최대 체력 +10', 'g'); funRes('최대 체력 +10'); }
+        else { const s = 6 * w * soulMul(); addSouls(s); funGot(1, m.x, m.y, '영혼 +' + s, 'c'); funRes('영혼 +' + s); }
+        burst(m.x, m.y - 4, 8, [S.ci, C.CR], 40, 0.5); sfx('buff');
+      }
+    }
+    if (FUN.items.every(function (m) { return !m.on; })) { funEnd(true); return; }
+  } else if (k === 'star') {
+    const S = FUN.star;
+    if (S) {
+      S.t += dt;
+      if (S.t >= S.fall) {
+        FUN.starN++;
+        if (Math.hypot(S.x - H.x, S.y - H.y) < 16) {
+          cntAdd('star', 1); gaugeAdd(35); const s = 3 * w * soulMul(); addSouls(s);
+          funGot(1, S.x, S.y, '별 +1', 'y'); funRes('별 ' + FUN.got + '개'); FUN.res[0] = '별 ' + FUN.got + '개';
+          ring(S.x, S.y, 2, 26, 0.5, C.YL, 0); burst(S.x, S.y - 3, 16, [C.YL, C.CR, C.OR], 70, 0.7); sfx('jackpot'); shake(0.15);
+        } else { burst(S.x, S.y - 2, 8, [C.L2, C.P3], 30, 0.5); sfx('miss'); }
+        FUN.star = null;
+        if (FUN.starN < 3) { FUN.items.length = 0; setTimeout0(funStarNext, 0.5); } else { funEnd(true); return; }
+      }
+    }
+    if (FUN.next > 0) { FUN.next -= dt; if (FUN.next <= 0 && FUN.on && !FUN.star) funStarNext(); }
+  } else if (k === 'sack') {
+    const s = FUN.items[0];
+    if (s && s.on) {
+      const dx = s.x - H.x, dy = s.y - H.y, d = Math.hypot(dx, dy) || 1;
+      if (d < 9 || (H.dashT > 0 && d < 14)) {
+        s.on = false; cntAdd('sack', 1); funGot(1, s.x, s.y, '잡았다!', 'y'); funRes('등급 상자');
+        dropLoot(s.x, s.y - 4, rndi(2, 3), 'chest'); for (let i = 0; i < 4; i++) { const o = orb(0, s.x, s.y - 3, w, 0); if (o) o.fun = 1; }
+        sfx('jackpot'); shake(0.2); funEnd(true); return;
+      }
+      s.hop += dt;
+      if (d < 64) { const sp = heroSpeed() * 0.82; s.vx += (dx / d * sp - s.vx) * Math.min(1, dt * 6); s.vy += (dy / d * sp - s.vy) * Math.min(1, dt * 6); }
+      else { s.vx *= Math.pow(0.1, dt); s.vy *= Math.pow(0.1, dt); }
+      s.x += s.vx * dt; s.y += s.vy * dt;
+      // the walls stop it; sliding along them it gets cornered
+      if (s.x < r.wx0 + 6) { s.x = r.wx0 + 6; s.vx = Math.abs(s.vx) * 0.2; } if (s.x > r.wx1 - 6) { s.x = r.wx1 - 6; s.vx = -Math.abs(s.vx) * 0.2; }
+      if (s.y < r.wy0 + 16) { s.y = r.wy0 + 16; s.vy = Math.abs(s.vy) * 0.2; } if (s.y > r.wy1 - 4) { s.y = r.wy1 - 4; s.vy = -Math.abs(s.vy) * 0.2; }
+      if (Math.random() < dt * 3) particle(s.x, s.y - 2, rnd(-10, 10), -10, 40, 0.4, C.YL, 1);
+    }
+  } else if (k === 'jelly') {
+    for (const j of FUN.items) {
+      if (!j.on) continue;
+      j.ph += dt * 5; j.x += j.vx * dt; j.y += j.vy * dt;
+      if (Math.random() < dt * 0.8) { const a = Math.random() * 6.283; j.vx = Math.cos(a) * 14; j.vy = Math.sin(a) * 10; }
+      if (j.x < r.wx0 + 6 || j.x > r.wx1 - 6) { j.vx = -j.vx; j.x = clamp(j.x, r.wx0 + 6, r.wx1 - 6); }
+      if (j.y < r.wy0 + 16 || j.y > r.wy1 - 4) { j.vy = -j.vy; j.y = clamp(j.y, r.wy0 + 16, r.wy1 - 4); }
+      if (Math.hypot(j.x - H.x, j.y - H.y) < 9) {
+        j.on = false; cntAdd('jelly', 1); funGot(1, j.x, j.y, '퐁!', 'y'); FUN.res[0] = '젤리 ' + FUN.got + '개';
+        for (let i = 0; i < 2; i++) { const o = orb(0, j.x, j.y - 3, w, 0); if (o) o.fun = 1; }
+        burst(j.x, j.y - 3, 10, [C.YL, C.OR, C.CR], 50, 0.5); sfx('coin');
+      }
+    }
+    if (FUN.items.every(function (j) { return !j.on; })) { funEnd(true); return; }
+  }
+  if (FUN.t >= FUN.dur) {
+    if (k === 'rain') { const n = FUN.got; if (n) { FUN.res.length = 0; FUN.res.push('금화 ' + n + '닢', '영혼 +' + n * soulMul()); } }
+    funEnd(true);
+  }
+}
+// a short wait without timers (the game clock can be paused or slowed)
+function setTimeout0(fn, s) { FUN.next = s; }
+// a fun coin was picked up (collectOrb): gold as usual and a soul
+function funCoin(o) { if (FUN.k === 'rain' && FUN.on) FUN.got++; addSouls(soulMul()); }
+
+/* ---------------- drawing (on the floor, under the actors) ---------------- */
+function drawFun() {
+  for (const p of RPROPS) {
+    if (!p.gold || p.broke || !onScreen(p.x, p.y, 20)) continue;
+    const x = Math.round(p.x + camX), y = Math.round(p.y + camY);
+    rectP(x - 3, y - 6, 6, 6, C.OR); rectP(x - 2, y - 8, 4, 2, C.YL); rectP(x - 2, y - 5, 1, 3, C.CR); rectP(x - 3, y, 6, 1, C.K);
+    if (((G.time * 6 + p.x) | 0) % 4 === 0) rectP(x + 2 + rnd(-1, 1), y - 10 + rnd(-2, 2), 1, 1, C.CR);
+  }
+  if (!FUN.on) return;
+  const k = FUN.k, t = G.time;
+  if (k === 'shroom') for (const m of FUN.items) {
+    if (!m.on || !onScreen(m.x, m.y, 20)) continue;
+    const x = Math.round(m.x + camX), y = Math.round(m.y + camY), b = Math.round(Math.sin(t * 3 + m.ph)), S = SHROOM[m.s];
+    rectP(x - 1, y - 3, 2, 3, C.CR); rectP(x - 3, y - 6 + b, 6, 3, S.ci); rectP(x - 2, y - 7 + b, 4, 1, S.ci); rectP(x - 2, y - 5 + b, 1, 1, C.CR); rectP(x + 1, y - 6 + b, 1, 1, C.CR); rectP(x - 3, y, 6, 1, C.K);
+    v.globalAlpha = 0.25 + 0.15 * Math.sin(t * 4 + m.ph); ringP(m.x, m.y - 3, 7, S.ci, 2, t * 40, true); v.globalAlpha = 1;
+  }
+  else if (k === 'jelly') for (const j of FUN.items) {
+    if (!j.on || !onScreen(j.x, j.y, 20)) continue;
+    const x = Math.round(j.x + camX), y = Math.round(j.y + camY), sq = Math.round(Math.sin(j.ph));
+    rectP(x - 4 - sq, y - 4 + sq, 8 + sq * 2, 4 - sq, C.YL); rectP(x - 3, y - 5 + sq, 6, 1, C.YL); rectP(x - 2, y - 3 + sq, 1, 1, C.K); rectP(x + 1, y - 3 + sq, 1, 1, C.K); rectP(x - 3, y - 4 + sq, 1, 1, C.CR); rectP(x - 4, y, 8, 1, C.OR);
+  }
+  else if (k === 'sack') { const s = FUN.items[0]; if (s && s.on) {
+    const hop = Math.abs(Math.sin(s.hop * 12)) * (Math.abs(s.vx) + Math.abs(s.vy) > 8 ? 3 : 1);
+    spr(M.shadow_m, 0, s.x, s.y + 1, false, false, true);
+    const x = Math.round(s.x + camX), y = Math.round(s.y + camY - hop);
+    rectP(x - 4, y - 7, 8, 7, C.BR2); rectP(x - 3, y - 8, 6, 1, C.BR2); rectP(x - 2, y - 10, 4, 2, C.BR1); rectP(x - 1, y - 11, 2, 1, C.YL); rectP(x - 2, y - 5, 1, 2, C.BR3); rectP(x + 1, y - 4, 2, 2, C.YL);
+    rectP(x - 4, y - 1, 8, 1, C.BR1);
+  } }
+  else if (k === 'star' && FUN.star) {
+    const S = FUN.star, u = S.t / S.fall;
+    ringP(S.x, S.y, 16, C.YL, 2, t * 60, true);
+    v.globalAlpha = 0.6; ringP(S.x, S.y, Math.max(1, 16 * (1 - u)), C.CR, 1, 0, true); v.globalAlpha = 0.15; ringP(S.x, S.y, 12, C.YL, 1, 0, true); ringP(S.x, S.y, 8, C.YL, 1, 0, true); v.globalAlpha = 1;
+    if (u > 0.55) { const f = (u - 0.55) / 0.45, sx = S.x + 40 * (1 - f), sy = S.y - 110 * (1 - f); lineP(sx, sy, sx + 10, sy - 26, C.OR, true); rectP(Math.round(sx + camX) - 1, Math.round(sy + camY) - 1, 3, 3, C.CR); }
+  }
+}
+
+/* ================================================================
+   임무: counters (lifetime in MS.cnt), today's three missions (MS.q), achievements (MS.ach = tiers claimed), titles
+   ================================================================ */
+const QPOOL = [
+  { k: 'kill', n: [120, 250, 450], t: '적 {n}마리 처치' },
+  { k: 'elite', n: [2, 4, 7], t: '정예 {n}마리 처치' },
+  { k: 'spin', n: [25, 50, 90], t: '슬롯 {n}번 돌리기' },
+  { k: 'triple', n: [3, 6, 10], t: '트리플 {n}번' },
+  { k: 'room', n: [6, 12, 20], t: '방 {n}개 비우기' },
+  { k: 'fun', n: [2, 4, 7], t: '방 사건 {n}번 즐기기' },
+  { k: 'gold', n: [300, 800, 1600], t: '금화 {n} 모으기' },
+  { k: 'prop', n: [10, 25, 45], t: '방의 물건 {n}개 부수기' },
+  { k: 'hi5', n: [1, 3, 5], t: '동료와 하이파이브 {n}번' },
+  { k: 'gob', n: [1, 2, 4], t: '황금 고블린 {n}마리 잡기' },
+  { k: 'boss', n: [1, 1, 2], t: '폭군 {n}번 쓰러뜨리기' },
+  { k: 'chest', n: [1, 2, 4], t: '봉인된 상자 {n}개 열기' },
+  { k: 'fountain', n: [1, 2, 4], t: '버프 샘 {n}번 쓰기' },
+  { k: 'run', n: [1, 2, 3], t: '출정 {n}번' },
+  { k: 'floor', n: [1, 1, 2], t: '심연 아래로 {n}번 내려가기' },
+];
+const Q_REW = [{ s: 80, o: 15 }, { s: 150, o: 25 }, { s: 250, o: 40 }], Q_BONUS = { s: 200, o: 50 };
+const ACH = [
+  { k: 'kill', at: [100, 1000, 5000, 20000], t: '적 {n}마리 처치', ti: ['풋내기 사냥꾼', '노련한 사냥꾼', '학살자', '심연의 칼날'] },
+  { k: 'elite', at: [5, 30, 100], t: '정예 {n}마리 처치', ti: ['정예 사냥꾼', '정예 파괴자', '정예의 악몽'] },
+  { k: 'boss', at: [1, 5, 20], t: '폭군 {n}번 처치', ti: ['폭군 사냥꾼', '폭군의 천적', '폭군 학살자'] },
+  { k: 'gob', at: [3, 15, 50], t: '황금 고블린 {n}마리', ti: ['금빛 추격자', '고블린 수집가', '황금 손아귀'] },
+  { k: 'spin', at: [50, 500, 2000], t: '슬롯 {n}번 돌리기', ti: ['릴 견습생', '릴 장인', '운명의 손잡이'] },
+  { k: 'triple', at: [10, 100, 500], t: '트리플 {n}번', ti: ['행운아', '세 개의 별', '운명의 총아'] },
+  { k: 'room', at: [20, 150, 600], t: '방 {n}개 비우기', ti: ['길잡이', '탐험가', '심연의 지도'] },
+  { k: 'fun', at: [5, 30, 100], t: '방 사건 {n}번', ti: ['구경꾼', '축제 손님', '사건 수집가'] },
+  { k: 'gold', at: [1000, 10000, 100000], t: '금화 {n} 모으기', ti: ['동전 줍기', '금화 부자', '황금 산'] },
+  { k: 'prop', at: [30, 300, 1000], t: '물건 {n}개 부수기', ti: ['말썽꾼', '파괴왕', '항아리의 적'] },
+  { k: 'hi5', at: [3, 20, 100], t: '하이파이브 {n}번', ti: ['손바닥 친구', '짝꿍', '영혼의 단짝'] },
+  { k: 'nem', at: [1, 5, 15], t: '숙적 {n}명 처치', ti: ['복수자', '숙적 사냥꾼', '원한의 끝'] },
+  { k: 'run', at: [5, 30, 100], t: '출정 {n}번', ti: ['떠돌이 모험가', '단골 모험가', '끝없는 발걸음'] },
+  { k: 'chest', at: [3, 20, 60], t: '봉인된 상자 {n}개', ti: ['자물쇠 따개', '보물 사냥꾼', '보물고 주인'] },
+  { k: 'deep', at: [2, 3, 5], t: '심연 {n}층 도달', ti: ['심연 방문자', '심연 탐사자', '심연 걷는 자'] },
+  { k: 'star', at: [5, 30, 100], t: '별똥별 {n}개 받기', ti: ['별 줍는 아이', '별지기', '별똥별 사냥꾼'] },
+  { k: 'pot', at: [10, 60, 200], t: '도깨비 항아리 {n}개', ti: ['항아리 깨기', '도깨비 친구', '도깨비 대장'] },
+  { k: 'sack', at: [3, 15, 50], t: '보물 주머니 {n}번 잡기', ti: ['날쌘 손', '주머니 사냥꾼', '보따리 도둑'] },
+  { k: 'jelly', at: [20, 150, 500], t: '금빛 젤리 {n}개', ti: ['말랑 손', '젤리 장수', '젤리 왕'] },
+  { k: 'shroom', at: [5, 30, 100], t: '행운 버섯 {n}개', ti: ['버섯 맛보기', '버섯 미식가', '버섯 박사'] },
+];
+const ACH_REW = [{ s: 100, o: 10 }, { s: 400, o: 30 }, { s: 1200, o: 80 }, { s: 3000, o: 150 }];
+const ACH_TOTAL = ACH.reduce(function (a, x) { return a + x.at.length; }, 0);
+function questMeta() {
+  if (!MS.cnt || typeof MS.cnt !== 'object' || Array.isArray(MS.cnt)) MS.cnt = {};
+  if (!MS.ach || typeof MS.ach !== 'object' || Array.isArray(MS.ach)) MS.ach = {};
+  if (!MS.achSeen || typeof MS.achSeen !== 'object') MS.achSeen = {};
+  if (typeof MS.title !== 'string') MS.title = '';
+  questEnsure();
+}
+function cntOf(k) { return k === 'deep' ? (MS.stats.deepest | 0) : (MS.cnt[k] | 0); }
+// today's missions: the same three for everyone that day (seeded by the day), one of each difficulty
+function questToday(day) {
+  const rnd_ = seededRandom(day * 104729 + 7), idx = [];
+  while (idx.length < 3) { const i = (rnd_() * QPOOL.length) | 0; if (idx.indexOf(i) < 0) idx.push(i); }
+  return idx.map(function (i, d) { return { i: i, d: d, c: 0, got: 0 }; });
+}
+function questEnsure() {
+  const day = dayIndex();
+  if (!MS.q || typeof MS.q !== 'object' || MS.q.day !== day || !Array.isArray(MS.q.l) || MS.q.l.length !== 3) MS.q = { day: day, l: questToday(day), bonus: 0 };
+}
+function questInfo(q) { const P = QPOOL[q.i], n = P.n[q.d]; return { k: P.k, n: n, c: Math.min(n, q.c | 0), t: P.t.replace('{n}', fmt(n)), done: (q.c | 0) >= n, rew: Q_REW[q.d] }; }
+function cntAdd(k, n) {
+  n = n || 1;
+  questMeta();
+  MS.cnt[k] = (MS.cnt[k] | 0) + n;
+  for (const q of MS.q.l) {
+    if (QPOOL[q.i].k !== k) continue;
+    const need = QPOOL[q.i].n[q.d], was = q.c | 0;
+    q.c = Math.min(need, was + n);
+    if (was < need && q.c >= need && G.state === ST_RUN) { toast('임무 완료 · ' + questInfo(q).t, 'g', 'icon_star', 1); if (COMP.on) lifeSay('quest_done', null, 'cheer', 1); }
+  }
+  achCheck(k);
+}
+function achCheck(k) {
+  questMeta();
+  for (const A of ACH) {
+    if (A.k !== k) continue;
+    const v = cntOf(k), seen = MS.achSeen[k] | 0;
+    let tier = 0; while (tier < A.at.length && v >= A.at[tier]) tier++;
+    if (tier > seen) { MS.achSeen[k] = tier; if (G.state === ST_RUN) toast('업적 · ' + A.ti[tier - 1], 'y', 'icon_star', 1); }
+  }
+}
+function achInfo(A) {
+  const got = MS.ach[A.k] | 0, v = cntOf(A.k);
+  if (got >= A.at.length) return { A: A, got: got, done: true, ready: false, v: v, n: A.at[A.at.length - 1] };
+  const n = A.at[got];
+  return { A: A, got: got, done: false, ready: v >= n, v: Math.min(v, n), n: n, t: A.t.replace('{n}', fmt(n)), ti: A.ti[got], rew: ACH_REW[got] };
+}
+function questClaim(i) {
+  questEnsure();
+  const q = MS.q.l[i | 0]; if (!q) return false;
+  const I = questInfo(q); if (!I.done || q.got) return false;
+  q.got = 1; MS.souls += I.rew.s; MS.ore += I.rew.o; saveMeta(); sfx('buy'); uiDirty();
+  toast('보상 · 영혼 +' + I.rew.s + ' · 광석 +' + I.rew.o, 'y', 'icon_gem');
+  return true;
+}
+function questBonus() {
+  questEnsure();
+  if (MS.q.bonus || !MS.q.l.every(function (q) { return q.got; })) return false;
+  MS.q.bonus = 1; MS.souls += Q_BONUS.s; MS.ore += Q_BONUS.o; saveMeta(); sfx('jackpot'); uiDirty();
+  toast('오늘의 임무 모두 완료 · 영혼 +' + Q_BONUS.s + ' · 광석 +' + Q_BONUS.o, 'y', 'icon_gem');
+  return true;
+}
+function achClaim(k) {
+  const A = ACH.find(function (x) { return x.k === k; }); if (!A) return false;
+  const I = achInfo(A); if (!I.ready) return false;
+  MS.ach[k] = I.got + 1; MS.souls += I.rew.s; MS.ore += I.rew.o;
+  if (!MS.title) MS.title = I.ti;
+  saveMeta(); sfx('legend'); uiDirty();
+  toast('칭호 «' + I.ti + '» · 영혼 +' + I.rew.s + ' · 광석 +' + I.rew.o, 'y', 'icon_star');
+  return true;
+}
+function titlesOwned() { const r = []; for (const A of ACH) { const g = MS.ach[A.k] | 0; for (let i = 0; i < g; i++) r.push(A.ti[i]); } return r; }
+function titleSet(t) { if (t && titlesOwned().indexOf(t) < 0) return false; MS.title = t || ''; saveMeta(); uiDirty(); sfx('tick'); return true; }
+function questClaimable() {
+  questMeta();
+  for (const q of MS.q.l) if (!q.got && questInfo(q).done) return true;
+  if (!MS.q.bonus && MS.q.l.every(function (q) { return q.got; })) return true;
+  for (const A of ACH) if (achInfo(A).ready) return true;
+  return false;
+}
+function achDone() { let n = 0; for (const A of ACH) n += Math.min(A.at.length, MS.ach[A.k] | 0); return n; }
+
+/* ---------------- the 임무 tab ---------------- */
+function tabQuest() {
+  questMeta();
+  let h = '<div class="h1">임무</div>';
+  if (unlocked('daily')) {
+    const r = dailyRule(), done = MS.dailyDone === todayKey();
+    h += '<div class="panel qp"><div class="row qr"><div><div class="cap">일일 도전 · 오늘의 규칙</div><div class="nm">' + r.n + '</div><div class="ef">' + r.d + '</div><div class="cap">' + (done ? '오늘 보상 받음 · 연습은 언제든' : '오늘 처음 마치면 영혼 2배') + '</div></div><button class="btn gold qb" data-a="daily">도전</button></div></div>';
+  }
+  h += '<div class="panel qp"><div class="row qh"><div class="nm">오늘의 임무</div><div class="cap">날마다 바뀝니다</div></div>';
+  const LV = ['쉬움', '보통', '어려움'];
+  for (let i = 0; i < 3; i++) {
+    const q = MS.q.l[i], I = questInfo(q);
+    const btn = q.got ? '<span class="qok">받음</span>' : I.done ? '<button class="btn gold qb" data-a="qclaim" data-v="' + i + '">받기</button>' : '<span class="qrw num">' + ICO.soul() + I.rew.s + ' ' + ICO.ore() + I.rew.o + '</span>';
+    h += '<div class="qrow' + (I.done && !q.got ? ' rdy' : '') + '"><div class="tx"><div class="ef"><b class="qlv l' + i + '">' + LV[i] + '</b> ' + I.t + '</div><div class="bar"><i style="width:' + Math.round(I.c / I.n * 100) + '%"></i></div><div class="cap num">' + fmt(I.c) + '/' + fmt(I.n) + '</div></div>' + btn + '</div>';
+  }
+  const all = MS.q.l.every(function (q) { return q.got; });
+  h += '<div class="qrow bonus"><div class="tx"><div class="ef">셋 모두 완료 보너스</div><div class="cap">영혼 ' + Q_BONUS.s + ' · 광석 ' + Q_BONUS.o + '</div></div>' + (MS.q.bonus ? '<span class="qok">받음</span>' : all ? '<button class="btn gold qb" data-a="qbonus">받기</button>' : '<span class="qrw">임무 ' + MS.q.l.filter(function (q) { return q.got; }).length + '/3</span>') + '</div></div>';
+  // titles
+  const own = titlesOwned();
+  h += '<div class="panel qp"><div class="row qh"><div class="nm">칭호</div><div class="cap">' + (MS.title ? '지금 «' + MS.title + '»' : '업적을 받으면 칭호가 생깁니다') + '</div></div>';
+  if (own.length) { h += '<div class="tchips">'; for (const t of own) h += '<button class="tchip' + (MS.title === t ? ' on' : '') + '" data-a="ttlset" data-v="' + t + '">' + t + '</button>'; h += (MS.title ? '<button class="tchip off" data-a="ttlset" data-v="">떼기</button>' : '') + '</div>'; }
+  h += '</div>';
+  // achievements: ready first, then in progress (closest first), then done
+  const L = ACH.map(achInfo).sort(function (a, b) { return (b.ready - a.ready) || (a.done - b.done) || ((b.v / b.n) - (a.v / a.n)); });
+  h += '<div class="panel qp"><div class="row qh"><div class="nm">업적</div><div class="cap num">' + achDone() + '/' + ACH_TOTAL + '</div></div>';
+  for (const I of L) {
+    const A = I.A, pips = A.at.map(function (x, i) { return '<i class="' + (i < I.got ? 'f' : '') + '"></i>'; }).join('');
+    if (I.done) { h += '<div class="qrow dn"><div class="tx"><div class="ef">' + A.ti[A.ti.length - 1] + ' <span class="qpips">' + pips + '</span></div><div class="cap">' + A.t.replace('{n}', fmt(I.n)) + ' · 모두 완료</div></div><span class="qok">완료</span></div>'; continue; }
+    const btn = I.ready ? '<button class="btn gold qb" data-a="aclaim" data-v="' + A.k + '">받기</button>' : '<span class="qrw num">' + ICO.soul() + fmt(I.rew.s) + '</span>';
+    h += '<div class="qrow' + (I.ready ? ' rdy' : '') + '"><div class="tx"><div class="ef">' + I.t + ' <span class="qpips">' + pips + '</span></div><div class="bar"><i style="width:' + Math.round(I.v / I.n * 100) + '%"></i></div><div class="cap num">' + fmt(I.v) + '/' + fmt(I.n) + ' · 칭호 «' + I.ti + '»</div></div>' + btn + '</div>';
+  }
+  h += '</div>';
+  return h;
+}
+// the sortie tab: a one-line mission card (what is left today, or a reward waiting)
+function questCard() {
+  questMeta();
+  const left = MS.q.l.filter(function (q) { return !questInfo(q).done; }).length, rdy = questClaimable();
+  return '<button class="qcard panel' + (rdy ? ' rdy' : '') + '" data-a="qtab"><div class="ic">' + sp('icon_star', 4) + '</div><div class="tx"><div class="cap">오늘의 임무</div><div class="ef">' + (rdy ? '받을 보상이 있습니다' : left ? '남은 임무 ' + left + '개' : '오늘 임무 모두 완료') + '</div></div><span class="sw">' + (rdy ? '받기' : '보기') + '</span></button>';
+}
+
+questMeta();
 
 /* ================================================================
    Rendering (canvas = battle art only; HUD, menus and every word are DOM)
@@ -7241,6 +7687,7 @@ function drawWorld() {
     if (o.k === 5) ringP(o.x, o.y - o.z - 3, 5, C.V2, 2, G.time * 40, true);
   }
   drawProps();   // R21b
+  drawFun();     // R23
   // rings beneath actors
   for (let i = 0; i < RINGS.length; i++) {
     const r = RINGS[i]; if (!r.on) continue;
@@ -7483,11 +7930,11 @@ const SVG = {
   reel: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M9 5v14M15 5v14"/><circle cx="6" cy="12" r=".8" fill="currentColor"/><circle cx="12" cy="12" r=".8" fill="currentColor"/><circle cx="18" cy="12" r=".8" fill="currentColor"/></svg>',
   book: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5V5a2 2 0 0 1 2-2h14v16H6a2 2 0 0 0-2 2.5z"/><path d="M8 7h8M8 11h6"/></svg>',
 };
-const TABS = [['go', '출정'], ['up', '강화'], ['reel', '운명의 릴'], ['book', '도감'], ['dare', '도전']];
+const TABS = [['go', '출정'], ['up', '강화'], ['reel', '운명의 릴'], ['book', '도감'], ['dare', '임무']];
 SVG.dare = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="17" rx="2"/><path d="M8 2v4M16 2v4M4 10h16"/><path d="m9.5 15 2 2 3.5-4"/></svg>';
 SVG.nem = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3c-4 0-7 3-7 7 0 2.5 1.2 4.3 3 5.5V19h8v-3.5c1.8-1.2 3-3 3-5.5 0-4-3-7-7-7z"/><circle cx="9.5" cy="10.5" r="1.2" fill="currentColor"/><circle cx="14.5" cy="10.5" r="1.2" fill="currentColor"/><path d="M10 19v2M14 19v2"/></svg>';
 // R18: the tab list (숙적 is always last; 도전 joins once unlocked)
-function tabKeys() { const k = [0, 1, 2, 3]; if (unlocked('daily')) k.push(4); k.push(5); return k; }
+function tabKeys() { return [0, 1, 2, 3, 4, 5]; }   // R23: 임무 is always there (the daily challenge lives inside it)
 TABS.push(['nem', '숙적']);
 function tabCount() { return tabKeys().length; }
 
@@ -7498,16 +7945,16 @@ function renderHub() {
   let tb = '';
   const n = tabCount(); if (UI.tab >= n) UI.tab = 0;
   const keys = tabKeys();
-  for (let i = 0; i < n; i++) { const T = TABS[keys[i]], dot = (UI.newTab === i || (keys[i] === 5 && NM().pend.length)) && UI.tab !== i; tb += '<button data-a="tab" data-v="' + i + '" class="' + (UI.tab === i ? 'on' : '') + '">' + SVG[T[0]] + '<span>' + T[1] + '</span>' + (dot ? '<i class="nw"></i>' : '') + '</button>'; }
+  for (let i = 0; i < n; i++) { const T = TABS[keys[i]], dot = (UI.newTab === i || (keys[i] === 5 && NM().pend.length) || (keys[i] === 4 && questClaimable())) && UI.tab !== i; tb += '<button data-a="tab" data-v="' + i + '" class="' + (UI.tab === i ? 'on' : '') + '">' + SVG[T[0]] + '<span>' + T[1] + '</span>' + (dot ? '<i class="nw"></i>' : '') + '</button>'; }
   const tbe = $('tb'); tbe.innerHTML = tb; tbe.style.gridTemplateColumns = 'repeat(' + n + ',1fr)';
-  $('pg').innerHTML = '<div class="tp' + (UI.tab === 1 || UI.tab === 0 || keys[UI.tab] === 5 ? ' scr' : '') + '">' + [tabGo, tabUp, tabReel, tabCodex, tabDaily, tabNem][keys[UI.tab]]() + '</div>';
+  $('pg').innerHTML = '<div class="tp' + (UI.tab === 1 || UI.tab === 0 || keys[UI.tab] === 5 || keys[UI.tab] === 4 ? ' scr' : '') + '">' + [tabGo, tabUp, tabReel, tabCodex, tabQuest, tabNem][keys[UI.tab]]() + '</div>';
   UI.stageEl = UI.tab === 0 ? document.querySelector('.stage .hero i') : null;
 }
 function stageScale() { return window.innerHeight >= 700 ? 6 : 4; }
 function tabGo() {
   const t = bladeT(), best = MS.stats.bestWave | 0;
   let h = '<div class="stage"><div class="hero">' + sp('hero_wanderer_idle', stageScale()) + '</div><div class="floor"></div>' +
-    '<div class="cls">떠돌이</div><div class="badge">운명검 ' + t + '단계 <span class="pw">· 전투력 ' + fmt(metaPower()) + '</span></div></div>';
+    (MS.title ? '<div class="ttl">«' + MS.title + '»</div>' : '') + '<div class="cls">떠돌이</div><div class="badge">운명검 ' + t + '단계 <span class="pw">· 전투력 ' + fmt(metaPower()) + '</span></div></div>';
   h += '<div class="recs"><div class="rec panel"><div class="cap">최고 깊이</div><b class="num">' + MS.stats.deepest + '층</b></div>' +
     '<div class="rec panel"><div class="cap">최고 기록</div><b class="num">' + (best ? best + '웨이브' : '없음') + '</b></div>' +
     '<div class="rec panel"><div class="cap">출정</div><b class="num">' + MS.stats.runs + '회</b></div></div>';
@@ -7515,6 +7962,7 @@ function tabGo() {
     const o = G.offline, hr = Math.floor(o.mins / 60), mn = o.mins % 60;
     h += '<div class="claim panel"><div class="ic">' + ICO.ore(4) + '</div><div class="t"><b>광석 ' + o.ore + ' 제련 완료</b>' + (hr ? hr + '시간' + (mn ? ' ' + mn + '분' : '') : mn + '분') + ' 동안 화로가 일했습니다</div><button class="btn gold" data-a="claim">받기</button></div>';
   }
+  h += questCard();   // R23
   h += nextCard();
   h += '<div class="goWrap"><button class="btn gold go" data-a="go">출정하기</button><div class="cap">끝없는 심연 · 12웨이브마다 폭군 · 매번 다른 길</div></div>';
   return h;
@@ -7855,7 +8303,7 @@ function syncFx() {
   const ban = $('ban');
   if (bon) {
     const key = b.s + '|' + b.sub + '|' + b.id;
-    if (UI.banKey !== key) { UI.banKey = key; ban.children[0].textContent = b.s; ban.children[0].className = 'b1 c-' + (b.col || 'y'); ban.children[1].textContent = b.sub || ''; ban.classList.remove('on'); void ban.offsetWidth; }
+    if (UI.banKey !== key) { UI.banKey = key; ban.children[0].textContent = b.s; ban.children[0].className = 'b1 c-' + (b.col || 'y'); ban.children[1].textContent = b.sub || ''; ban.classList.remove('on'); void ban.offsetWidth; ban._on = false; }   // R23: re-show at once (a banner replacing another with no frame between stayed hidden)
   }
   if (ban._on !== bon) { ban._on = bon; ban.classList.toggle('on', bon); }
   // R14b: while the fork door cards are up (incl. the 1.2 s after a pick) the banner sits right under them, never on them
@@ -8025,6 +8473,11 @@ function uiAction(a, v, el) {
   if (a === 'tab') { seenUnlocks(); UI.tab = +v; if (UI.newTab === +v) UI.newTab = -1; UI.sheet = -1; UI.cx = -1; sfx('tick'); uiDirty(); return; }
   if (a === 'go') { if (G.state === ST_FORGE) startRunFromForge(); return; }
   if (a === 'claim') { claimOffline(); return; }
+  if (a === 'qclaim') { questClaim(+v); return; }                       // R23 임무
+  if (a === 'qbonus') { questBonus(); return; }
+  if (a === 'aclaim') { achClaim(v); return; }
+  if (a === 'ttlset') { titleSet(v || ''); return; }
+  if (a === 'qtab') { UI.tab = 4; UI.sheet = -1; UI.cx = -1; sfx('tick'); uiDirty(); return; }
   if (a === 'tclaim') { const q = ('' + v).split(':'); if (trophyClaim(+q[0], q[1])) uiDirty(); return; }
   if (a === 'tequip') { if (trophyToggle(v)) uiDirty(); return; }
   if (a === 'up') { buyUpgrade(v); return; }
@@ -8460,6 +8913,8 @@ const BUFF_DEFS = [
     on: function () { return G.chainT > 0; }, left: function () { return G.chainT; }, total: function () { return 3; } },
   { id: 'magnet', ico: 'icon_gold', n: '자석', txt: '구슬을 끌어당김', kind: 'b', col: '#ffd166', ci: C.YL, unit: 's', body: '', src: [], fly: false,
     on: function () { return H.magnetT > 0; }, left: function () { return H.magnetT; }, total: function () { return 4; } },
+  { id: 'fun', ico: 'icon_star', get n() { return FUN_DEFS[FUN.k] ? FUN_DEFS[FUN.k].s : '사건'; }, get txt() { return FUN_DEFS[FUN.k] ? FUN_DEFS[FUN.k].n + ' · ' + FUN_DEFS[FUN.k].d : '방 사건'; }, kind: 'b', col: '#ffd166', ci: C.YL, unit: 's', body: '', src: [], fly: false,
+    on: function () { return FUN.on; }, left: function () { return Math.max(0, FUN.dur - FUN.t); }, total: function () { return FUN.dur || 1; } },   // R23
   // ---- debuffs ----
   { id: 'curse', ico: 'icon_mom', n: '저주', txt: '받는 피해 +25%', kind: 'd', col: '#c77dff', ci: C.V2, unit: 'w', body: 'curse', src: [], fly: true,
     on: function () { return cursed(); }, left: function () { return Math.max(0, G.curseW - G.wave + 1); }, total: function () { return 3; } },

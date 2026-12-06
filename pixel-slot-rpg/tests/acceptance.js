@@ -346,10 +346,11 @@ const nanCheck = () => {
     const after = await page.evaluate(() => ({ tab: window.__ff.ui.tab, unl: window.__ff.meta().unl.chest, chest: !!document.querySelector('.chest [data-a=chest]'), tabs: document.querySelectorAll('#tb button').length }));
     await page.click('.chest [data-a=chest]'); await page.waitForTimeout(200);
     const pull = await page.evaluate(() => ({ ore: window.__ff.meta().ore, res: !!window.__ff.ui.chestRes }));
-    const dly = await page.evaluate(() => { const F = window.__ff, m = F.meta(); m.stats.bestWave = 6; m.unl.daily = 2; F.tab(0); return new Promise(r => setTimeout(() => r({ tabs: document.querySelectorAll('#tb button').length, next: (document.querySelector('.nxt') || {}).innerText || '' }), 200)); });
+    const pre = await page.evaluate(() => { const F = window.__ff; F.tab(4); return new Promise(r => setTimeout(() => r(!!document.querySelector('#pg [data-a=daily]')), 200)); });
+    const dly = await page.evaluate(() => { const F = window.__ff, m = F.meta(); m.stats.bestWave = 6; m.unl.daily = 2; F.tab(4); return new Promise(r => setTimeout(() => { const d = !!document.querySelector('#pg [data-a=daily]'); F.tab(0); setTimeout(() => r({ tabs: document.querySelectorAll('#tb button').length, daily: d, next: (document.querySelector('.nxt') || {}).innerText || '' }), 200); }, 200)); });
     ok('10a run end shows unlock progress', r.state === 3 && r.unl === 1 && /해금 진척/.test(resTxt) && /유물 상자/.test(resTxt), JSON.stringify(r).slice(0, 200));
     ok('10b first unlock cut-in -> 강화 tab with chest, opened once', cut.on && !closed.unl && closed.st === 5 && /새 기능 해금/.test(cut.txt) && after.unl === 2 && after.tab === 1 && after.chest && pull.ore === 50 && pull.res, JSON.stringify([cut.on, after, pull]));
-    ok('10c 도전 tab only after the daily unlock (R18: + the 숙적 tab, always there); next-unlock card on 출정', after.tabs === 5 && dly.tabs === 6 && /다음 해금/.test(dly.next), JSON.stringify([r.tabsBefore, after.tabs, dly]));
+    ok('10c R23: the 임무 tab is always there (6 tabs); the daily challenge card appears inside it only after the daily unlock; next-unlock card on 출정', after.tabs === 6 && dly.tabs === 6 && !pre && dly.daily && /다음 해금/.test(dly.next), JSON.stringify([r.tabsBefore, after.tabs, pre, dly]));
     const auto = await page.evaluate(async () => {
       const F = window.__ff, m = F.meta(); m.unl.daily = 1; F.G.state = 3; F.G.goT = 3;
       await new Promise(r => setTimeout(r, 200)); const shown = document.getElementById('unl').classList.contains('on');
@@ -368,7 +369,7 @@ const nanCheck = () => {
     const grab = async (n) => texts.push([n, await page.evaluate(() => document.body.innerText)]);
     await grab('title');
     await page.evaluate(() => { const F = window.__ff, m = F.meta(); m.stats.runs = 3; m.stats.bestWave = 7; m.unl.chest = 2; m.unl.daily = 2; F.enterForge(); });
-    for (let t = 0; t < 5; t++) { await page.evaluate(t => window.__ff.tab(t), t); await page.waitForTimeout(120); await grab('tab' + t); }
+    for (let t = 0; t < 6; t++) { await page.evaluate(t => window.__ff.tab(t), t); await page.waitForTimeout(120); await grab('tab' + t); }
     await page.evaluate(() => { const F = window.__ff; F.start(); F.god(true); F.offerPiece(2); });
     await page.waitForTimeout(400); await grab('battle');
     await page.evaluate(() => { const F = window.__ff, A = F.VIS; F.SLOT.bank = 5; F.checkBank(); F.dropLoot(F.H.x, F.H.y, 4, 'loot'); const o = F.dropLoot(A.x0 + 30, A.y0 + 40, 2, 'chest'); if (o) o.t = -99; });

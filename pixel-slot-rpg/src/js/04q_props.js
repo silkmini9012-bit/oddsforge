@@ -41,7 +41,9 @@ function propsReset() { for (const p of RPROPS) { p.vx = p.vy = 0; } }
 function shards(x, y, n, c1, c2, spd) { for (let k = 0; k < n; k++) particle(x + rnd(-2, 2), y - rnd(1, 6), rnd(-spd, spd), rnd(-spd * 1.2, -10), 200, rnd(0.35, 0.7), k & 1 ? c1 : c2, k % 3 ? 1 : 2); }
 function propBreak(p, dx, dy) {
   if (p.broke) return;
+  if (p.gold) { p.broke = true; shards(p.x, p.y, 14, C.YL, C.OR, 55); sfx('hit'); funPot(p); return; }   // R23: a goblin pot
   lifeProp(p.k === 'skull' ? 'bones' : p.k);   // R22: the keeper notices, now and then
+  if (p.k === 'pot' || p.k === 'crate' || p.k === 'bones') cntAdd('prop', 1);
   if (p.k === 'pot') {
     p.broke = true; shards(p.x, p.y, 12, C.BR2, C.BR1, 50); sfx('hit');
     if (Math.random() < 0.3) { const o = orb(0, p.x, p.y - 3, Math.max(1, G.wave), 0); if (o) o.vz = 50; }
@@ -52,7 +54,7 @@ function propBreak(p, dx, dy) {
     const l = Math.sqrt(dx * dx + dy * dy) || 1;
     if (p.fire > 0) { propBurst(p); return; }
     p.hp--;
-    if (p.hp <= 0 && Math.abs(p.vx) + Math.abs(p.vy) < 20) { p.broke = true; shards(p.x, p.y, 14, C.BR2, C.BR1, 60); sfx('hit'); return; }
+    if (p.hp <= 0 && Math.abs(p.vx) + Math.abs(p.vy) < 20) { p.broke = true; shards(p.x, p.y, 14, C.BR2, C.BR1, 60); sfx('hit'); cntAdd('prop', 1); return; }
     p.vx = dx / l * 150; p.vy = dy / l * 150; sfx('swing');
   } else if (p.k === 'bones') { bonesScatter(p, dx, dy, 1.6); }
   else if (p.k === 'candle') { candleOut(p); }
@@ -171,6 +173,7 @@ function drawProps() {
     const x = Math.round(p.x + camX), y = Math.round(p.y + camY);
     if (p.k === 'puddle') { v.globalAlpha = 0.55; v.fillStyle = PAL[C.B1]; for (let yy = -3; yy <= 3; yy++) { const w = Math.round(9 * Math.sqrt(1 - (yy * yy) / 10)); v.fillRect(x - w, y + yy, w * 2, 1); } v.globalAlpha = 0.35; rectP(x - 4, y - 1, 3, 1, C.B3); v.globalAlpha = 1; continue; }
     if (p.k === 'web') { if (p.broke) { v.globalAlpha = 0.4; lineP(p.x - 5, p.y - 6, p.x - 2, p.y + 2, C.L2, true); v.globalAlpha = 1; continue; } v.globalAlpha = 0.6; for (let k = 0; k < 4; k++) lineP(p.x, p.y - 8, p.x - 7 + k * 4.6, p.y + 3, C.L1, true); lineP(p.x - 5, p.y - 2, p.x + 5, p.y - 2, C.L1, true); lineP(p.x - 3, p.y - 5, p.x + 3, p.y - 5, C.L1, true); v.globalAlpha = 1; continue; }
+    if (p.gold && !p.broke) continue;   // R23: drawn by drawFun
     if (p.broke && p.k !== 'skull') { rectP(x - 3, y, 2, 1, p.k === 'bones' ? C.L2 : C.BR1); rectP(x + 1, y - 1, 2, 1, p.k === 'bones' ? C.L1 : C.BR2); continue; }
     if (p.k === 'pot') { rectP(x - 3, y - 6, 6, 6, C.BR2); rectP(x - 2, y - 8, 4, 2, C.BR1); rectP(x - 2, y - 5, 1, 3, C.BR3); rectP(x - 3, y, 6, 1, C.K); }
     else if (p.k === 'crate') { rectP(x - 5, y - 9, 10, 9, C.BR1); rectP(x - 5, y - 9, 10, 1, C.BR3); rectP(x - 5, y - 5, 10, 1, C.BR2); lineP(p.x - 5, p.y - 9, p.x + 4, p.y - 1, C.BR2, true); rectP(x - 5, y, 10, 1, C.K); }
