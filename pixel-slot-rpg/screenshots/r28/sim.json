@@ -1,0 +1,5 @@
+{"note":"tests/sim27.js 8 0 fresh 600, R28 build vs the R27 build (1edd8ba) in the same environment, 16 runs each (2 x 8). Runs split: most die at wave 6, a few go past 11, so 8-run averages swing by 2 waves.",
+ "r28":{"wave":7.1,"batches":[6.1,8.1],"runs_b2":[6,18,6,11,6,6,6,6],"hpAtW4":[75.6,73.8],"errors":0},
+ "r27":{"wave":7.45,"batches":[6.6,8.3],"runs":[6,11,6,6,6,6,6,6,18,6,6,6,6,6,6,12],"hpAtW4":[83.6,78.3],"errors":0},
+ "diff":-0.35,
+ "r27_recorded":{"wave":11.4,"runs":[12,6,6,19,12,7,23,6],"note":"screenshots/r27/sim.json: same spread, a lucky sample of 8"}}
