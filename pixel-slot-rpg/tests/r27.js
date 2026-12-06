@@ -237,6 +237,33 @@ const FOE = (hp) => `(function () { const F = window.__ff, H = F.H; const e = F.
   });
   ok('G3 save: gear / skills / 2nd class are added fields; an older save loads with an empty bag and keeps its souls', mig.souls === 1234 && mig.inv && mig.eq === 'object' && mig.skEq === 4, JSON.stringify(mig));
   ok('G4 화면 문구 라틴 문자 0', latin.length === 0, latin.join(' | '));
+  // ================= G6) the class cards open with nothing on top (R27-5: a wave clear banner sat over the title) =================
+  const ov = {};
+  for (const tier of [1, 2]) {
+    const ctx2 = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
+    const p2 = await ctx2.newPage(); await require('./_pre')(p2, { legacy: false });
+    p2.on('pageerror', e => errs.push(e.message));
+    await p2.goto('file://' + path.resolve(__dirname, '..', 'index.html')); await p2.waitForFunction(() => window.__ff && window.__ff.META); await p2.waitForTimeout(400);
+    ov['t' + tier] = await p2.evaluate(async (tier) => {
+      const F = window.__ff, G = F.G; F.meta().tutDone = true; F.meta().explOff = true;
+      F.start(true); await new Promise(r => setTimeout(r, 200)); if (F.EXPL.cur) F.explClose();
+      if (tier === 2) { F.tune('evolveTo("reaper")'); F.tfSkip(); const w0 = G.wave; G.wave = 10; G.master2Full = false; for (let k = 0; k < 400; k++) F.master2Add('kill'); G.wave = w0; }
+      else G.clsPend = true;
+      const pend = tier === 2 ? G.cls2Pend : G.clsPend;
+      for (let i = 0; i < 600 && G.state !== 10; i++) { if (F.EXPL.cur) F.explClose(); G.waveSp = G.waveN; G.qIdx = G.qLen; for (const e of F.ENEMIES) e.on = false; F.tune('update(STEP_MS / 1000)'); }
+      await new Promise(r => setTimeout(r, 350));
+      const shown = (id) => { const e = document.getElementById(id); const cs = getComputedStyle(e), rc = e.getBoundingClientRect(); return cs.display !== 'none' && cs.visibility !== 'hidden' && +cs.opacity > 0.05 && rc.height > 0 && !!e.innerText.trim(); };
+      const o = { pend, state: G.state, tier: F.CLS.tier, on: ['ban', 'toast', 'hint'].filter(shown), held: F.tune('MSG.q.map(m => m.d.s)') };
+      document.querySelector('#cls [data-a=clspick][data-v="0"]').click();
+      const seen = []; const t0 = performance.now();
+      while (performance.now() - t0 < 4000) { const b = document.getElementById('ban'); if (b.classList.contains('on')) { const s = b.children[0].textContent; if (seen[seen.length - 1] !== s) seen.push(s); } await new Promise(r => setTimeout(r, 50)); }
+      o.after = seen; return o;
+    }, tier);
+    if (tier === 2) await p2.screenshot({ path: out + '/8_class2_no_overlap.png' });
+    await ctx2.close();
+  }
+  ok('G6 a room cleared with a class change pending (1st and 2nd): the cards open with no banner / toast / hint on top; the wave clear plays after the pick; the "숙련 가득" notice is dropped',
+    [1, 2].every(t => { const o = ov['t' + t]; return o.pend && o.state === 10 && o.tier === t && o.on.length === 0 && o.after.some(s => /웨이브 클리어/.test(s)) && !o.held.some(s => /^숙련 가득/.test(s)); }), JSON.stringify(ov));
   ok('G5 no console errors (390×844 DPR 2)', errs.length === 0, errs.slice(0, 3).join(' | '));
   await browser.close();
   const pass = results.filter(Boolean).length;

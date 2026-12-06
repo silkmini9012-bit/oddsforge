@@ -15,6 +15,7 @@ function msgReset() { MSG.q.length = 0; MSG.cur = null; MSG.hist.length = 0; MSG
 function msgBusy() { return !!MSG.cur || !!HINT.cur || (TUT.on && G.state === ST_RUN) || !!EXPL.cur || !!ASK.cur; }   // R21b: the gear pill no longer holds the channel   // R10-3: the keeper's question holds the channel too
 function msgPush(kind, prio, d) {
   const key = kind + '|' + d.s + '|' + (d.sub || '');
+  if (G.state === ST_CLASS) { if (!MSG.q.some(function (m) { return m.key === key; })) MSG.q.push({ kind: kind, prio: prio, d: d, key: key, age: 0 }); return; }   // R27-5: nothing over the class cards; it waits for the pick
   if (!msgLive()) { msgShow({ kind: kind, prio: prio, d: d, key: key }); return; }
   if (prio >= 4) { MSG.q = MSG.q.filter(function (m) { return m.key !== key; }); msgShow({ kind: kind, prio: prio, d: d, key: key }); return; }
   if (MSG.cur && MSG.cur.key === key) return;
@@ -25,6 +26,16 @@ function msgPush(kind, prio, d) {
     MSG.q.splice(wi, 1); MSG.dropped++;
   }
 }
+// R27-5: the class cards open: the banner / toast on screen (a wave clear) leaves at once and comes back after the pick
+function msgHoldForCards() {
+  const c = MSG.cur;
+  if (c && (c.kind === 'ban' || c.kind === 'toast')) {
+    const left = c.kind === 'ban' ? G.banner.t < G.banner.dur : G.toast.t < (G.toast.dur || MSG_TOAST);
+    if (left && !MSG.q.some(function (m) { return m.key === c.key; })) MSG.q.unshift({ kind: c.kind, prio: c.prio, d: c.d, key: c.key, age: 0 });
+  }
+  MSG.q = MSG.q.filter(function (m) { return m.d.s.indexOf('숙련 가득') !== 0; });   // the "clear the room to change" notice is answered by the cards
+  MSG.cur = null; MSG.gap = 0; G.banner.t = 99; G.toast.t = 99; COMP.bub.t = 0;
+}
 function msgShow(m) {
   const d = m.d;
   if (m.kind === 'ban') { bannerNow(d.s, d.col, d.sub, d.scol, d.dur, d.icon); m.dur = G.banner.dur; G.toast.t = 99; COMP.bub.t = 0; }
@@ -34,6 +45,7 @@ function msgShow(m) {
   if (msgLive()) { MSG.cur = m; MSG.shown++; if (m.prio < 3) MSG.hist.push(G.time); }
 }
 function msgUpdate(rdt) {
+  if (G.state === ST_CLASS) return;   // R27-5: the queue (and its ages) wait behind the class cards
   for (let i = MSG.hist.length - 1; i >= 0; i--) if (G.time - MSG.hist[i] > 10) MSG.hist.splice(i, 1);
   for (let i = MSG.q.length - 1; i >= 0; i--) {
     const m = MSG.q[i]; m.age += rdt;

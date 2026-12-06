@@ -52,6 +52,7 @@ function cls2Open() {
   if (!H.evolved || H.sub || CLS.on || !CLS2[H.cls]) return false;
   CLS.tier = 2; CLS.opts = CLS2[H.cls].map(function (c) { return c.id; });
   CLS.rec = H.hp / H.mhp < 0.5 ? (H.cls === 'warden' ? 1 : H.cls === 'reaper' ? 0 : 0) : 0;
+  msgHoldForCards();   // R27-5: the wave clear waits behind the cards
   CLS.on = true; CLS.t = 0; G.state = ST_CLASS;
   input.stickId = -1; input.kx = input.ky = 0;
   sfx('card');

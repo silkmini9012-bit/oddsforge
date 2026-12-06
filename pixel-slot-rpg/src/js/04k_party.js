@@ -254,6 +254,7 @@ function clsOpen() {
   CLS.opts = clsOffer();
   // recommendation: low HP or an elite-heavy run -> the defence pick; otherwise the attack pick
   CLS.rec = H.hp / H.mhp < 0.6 ? 1 : 0;
+  msgHoldForCards();   // R27-5: the wave clear waits behind the cards
   CLS.on = true; CLS.t = 0; G.state = ST_CLASS;
   input.stickId = -1; input.kx = input.ky = 0;
   sfx('card');

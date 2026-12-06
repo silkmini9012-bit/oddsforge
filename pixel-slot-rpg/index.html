@@ -5137,6 +5137,7 @@ function msgReset() { MSG.q.length = 0; MSG.cur = null; MSG.hist.length = 0; MSG
 function msgBusy() { return !!MSG.cur || !!HINT.cur || (TUT.on && G.state === ST_RUN) || !!EXPL.cur || !!ASK.cur; }   // R21b: the gear pill no longer holds the channel   // R10-3: the keeper's question holds the channel too
 function msgPush(kind, prio, d) {
   const key = kind + '|' + d.s + '|' + (d.sub || '');
+  if (G.state === ST_CLASS) { if (!MSG.q.some(function (m) { return m.key === key; })) MSG.q.push({ kind: kind, prio: prio, d: d, key: key, age: 0 }); return; }   // R27-5: nothing over the class cards; it waits for the pick
   if (!msgLive()) { msgShow({ kind: kind, prio: prio, d: d, key: key }); return; }
   if (prio >= 4) { MSG.q = MSG.q.filter(function (m) { return m.key !== key; }); msgShow({ kind: kind, prio: prio, d: d, key: key }); return; }
   if (MSG.cur && MSG.cur.key === key) return;
@@ -5147,6 +5148,16 @@ function msgPush(kind, prio, d) {
     MSG.q.splice(wi, 1); MSG.dropped++;
   }
 }
+// R27-5: the class cards open: the banner / toast on screen (a wave clear) leaves at once and comes back after the pick
+function msgHoldForCards() {
+  const c = MSG.cur;
+  if (c && (c.kind === 'ban' || c.kind === 'toast')) {
+    const left = c.kind === 'ban' ? G.banner.t < G.banner.dur : G.toast.t < (G.toast.dur || MSG_TOAST);
+    if (left && !MSG.q.some(function (m) { return m.key === c.key; })) MSG.q.unshift({ kind: c.kind, prio: c.prio, d: c.d, key: c.key, age: 0 });
+  }
+  MSG.q = MSG.q.filter(function (m) { return m.d.s.indexOf('숙련 가득') !== 0; });   // the "clear the room to change" notice is answered by the cards
+  MSG.cur = null; MSG.gap = 0; G.banner.t = 99; G.toast.t = 99; COMP.bub.t = 0;
+}
 function msgShow(m) {
   const d = m.d;
   if (m.kind === 'ban') { bannerNow(d.s, d.col, d.sub, d.scol, d.dur, d.icon); m.dur = G.banner.dur; G.toast.t = 99; COMP.bub.t = 0; }
@@ -5156,6 +5167,7 @@ function msgShow(m) {
   if (msgLive()) { MSG.cur = m; MSG.shown++; if (m.prio < 3) MSG.hist.push(G.time); }
 }
 function msgUpdate(rdt) {
+  if (G.state === ST_CLASS) return;   // R27-5: the queue (and its ages) wait behind the class cards
   for (let i = MSG.hist.length - 1; i >= 0; i--) if (G.time - MSG.hist[i] > 10) MSG.hist.splice(i, 1);
   for (let i = MSG.q.length - 1; i >= 0; i--) {
     const m = MSG.q[i]; m.age += rdt;
@@ -5517,6 +5529,7 @@ function clsOpen() {
   CLS.opts = clsOffer();
   // recommendation: low HP or an elite-heavy run -> the defence pick; otherwise the attack pick
   CLS.rec = H.hp / H.mhp < 0.6 ? 1 : 0;
+  msgHoldForCards();   // R27-5: the wave clear waits behind the cards
   CLS.on = true; CLS.t = 0; G.state = ST_CLASS;
   input.stickId = -1; input.kx = input.ky = 0;
   sfx('card');
@@ -8878,6 +8891,7 @@ function cls2Open() {
   if (!H.evolved || H.sub || CLS.on || !CLS2[H.cls]) return false;
   CLS.tier = 2; CLS.opts = CLS2[H.cls].map(function (c) { return c.id; });
   CLS.rec = H.hp / H.mhp < 0.5 ? (H.cls === 'warden' ? 1 : H.cls === 'reaper' ? 0 : 0) : 0;
+  msgHoldForCards();   // R27-5: the wave clear waits behind the cards
   CLS.on = true; CLS.t = 0; G.state = ST_CLASS;
   input.stickId = -1; input.kx = input.ky = 0;
   sfx('card');
@@ -9753,7 +9767,7 @@ function syncHud() {
   }
 }
 function syncFx() {
-  const b = G.banner, bon = b.t < b.dur && !!b.s && G.state !== ST_FORGE && G.state !== ST_TITLE;
+  const b = G.banner, bon = b.t < b.dur && !!b.s && G.state !== ST_FORGE && G.state !== ST_TITLE && G.state !== ST_CLASS;   // R27-5: never over the class cards
   const ban = $('ban');
   if (bon) {
     const key = b.s + '|' + b.sub + '|' + b.id;
@@ -9764,11 +9778,11 @@ function syncFx() {
   let fkB = 0; for (const r of FKU.rects) fkB = Math.max(fkB, r.b);
   if (bon && fkB > 0 && ban.offsetParent) { const top = Math.round(fkB - ban.offsetParent.getBoundingClientRect().top + 6) + 'px'; if (ban.style.top !== top) ban.style.top = top; }
   else if (ban.style.top) ban.style.top = '';
-  const t = G.toast, ton = t.t < (t.dur || MSG_TOAST) && !!t.s, te = $('toast');
+  const t = G.toast, ton = t.t < (t.dur || MSG_TOAST) && !!t.s && G.state !== ST_CLASS, te = $('toast');
   if (ton) { const key = t.s + '|' + t.id; if (UI.toastKey !== key) { UI.toastKey = key; te.textContent = t.s; te.className = 'c-' + (t.col || 'w'); te._on = false; void te.offsetWidth; } }
   if (te._on !== ton) { te._on = ton; te.classList.toggle('on', ton); }
   // one-line hint (3 s), above everything but never during the tutorial
-  const hon = !!HINT.cur && G.state !== ST_FORGE && G.state !== ST_TITLE && !G.paused;
+  const hon = !!HINT.cur && G.state !== ST_FORGE && G.state !== ST_TITLE && G.state !== ST_CLASS && !G.paused;   // R27-5: not over the class cards
   if (hon && UI.hintId !== HINT.id) { UI.hintId = HINT.id; $('hint').children[0].innerHTML = '<b>안내</b>' + HINT.cur; }
   show('hint', hon);
   // hint + toast together: push the toast 56px below the hint's top (and always clear of its bottom edge)

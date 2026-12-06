@@ -428,7 +428,7 @@ function syncHud() {
   }
 }
 function syncFx() {
-  const b = G.banner, bon = b.t < b.dur && !!b.s && G.state !== ST_FORGE && G.state !== ST_TITLE;
+  const b = G.banner, bon = b.t < b.dur && !!b.s && G.state !== ST_FORGE && G.state !== ST_TITLE && G.state !== ST_CLASS;   // R27-5: never over the class cards
   const ban = $('ban');
   if (bon) {
     const key = b.s + '|' + b.sub + '|' + b.id;
@@ -439,11 +439,11 @@ function syncFx() {
   let fkB = 0; for (const r of FKU.rects) fkB = Math.max(fkB, r.b);
   if (bon && fkB > 0 && ban.offsetParent) { const top = Math.round(fkB - ban.offsetParent.getBoundingClientRect().top + 6) + 'px'; if (ban.style.top !== top) ban.style.top = top; }
   else if (ban.style.top) ban.style.top = '';
-  const t = G.toast, ton = t.t < (t.dur || MSG_TOAST) && !!t.s, te = $('toast');
+  const t = G.toast, ton = t.t < (t.dur || MSG_TOAST) && !!t.s && G.state !== ST_CLASS, te = $('toast');
   if (ton) { const key = t.s + '|' + t.id; if (UI.toastKey !== key) { UI.toastKey = key; te.textContent = t.s; te.className = 'c-' + (t.col || 'w'); te._on = false; void te.offsetWidth; } }
   if (te._on !== ton) { te._on = ton; te.classList.toggle('on', ton); }
   // one-line hint (3 s), above everything but never during the tutorial
-  const hon = !!HINT.cur && G.state !== ST_FORGE && G.state !== ST_TITLE && !G.paused;
+  const hon = !!HINT.cur && G.state !== ST_FORGE && G.state !== ST_TITLE && G.state !== ST_CLASS && !G.paused;   // R27-5: not over the class cards
   if (hon && UI.hintId !== HINT.id) { UI.hintId = HINT.id; $('hint').children[0].innerHTML = '<b>안내</b>' + HINT.cur; }
   show('hint', hon);
   // hint + toast together: push the toast 56px below the hint's top (and always clear of its bottom edge)
