@@ -61,7 +61,7 @@ const step = (n) => `(function () { const F = window.__ff; for (let i = 0; i < $
     const r = await T(`(function(){ compSay('icpt', null, 'calm', 2); const L = SAY.log[SAY.log.length - 1]; const i = LN.icpt.indexOf(L.s);
       return { k: L.k, i, bit: MS.heard.icpt, n: MS.heardN, fresh: SAY.fresh, newT: LORE.newT }; })()`);
     await page.waitForTimeout(120);
-    const fr = await page.evaluate(() => document.getElementById('cbub').className + '|' + getComputedStyle(document.querySelector('#cbub .nw')).display);
+    const fr = await page.evaluate(() => document.getElementById('cbub').className + '|' + getComputedStyle(document.getElementById('cbub'), '::before').content);
     await page.screenshot({ path: out + '/1_new_line.png' });
     await grab(page, 'newline');
     const r2 = await T(`(function(){ const b = MS.heard.icpt; ${QUIET}; LNB.icpt = { q: [LN.icpt.indexOf(SAY.log[SAY.log.length - 1].s)], last: -1 }; compSay('icpt', null, 'calm', 2); return { n: MS.heardN, same: MS.heard.icpt === b, fresh: SAY.fresh }; })()`);
@@ -69,7 +69,7 @@ const step = (n) => `(function () { const F = window.__ff; for (let i = 0; i < $
     await page.waitForTimeout(120);
     const gone = await page.evaluate(() => document.getElementById('cbub').className);
     ok('L1 a shown line is kept (its bit, the count 1), ✦ on the bubble 1.2 s; the same line again: count stays, no ✦',
-      r.i >= 0 && r.bit === (1 << r.i) && r.n === 1 && r.fresh && /fresh/.test(fr) && /block/.test(fr) && r2.n === 1 && r2.same && !r2.fresh && !/fresh/.test(gone), JSON.stringify([r, fr, r2, gone]));
+      r.i >= 0 && r.bit === (1 << r.i) && r.n === 1 && r.fresh && /fresh/.test(fr) && /✦/.test(fr) && r2.n === 1 && r2.same && !r2.fresh && !/fresh/.test(gone), JSON.stringify([r, fr, r2, gone]));
   }
   // ---- L2 a line that was not shown (the channel refused it) is not kept; an enemy bark is
   {

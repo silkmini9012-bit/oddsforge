@@ -89,7 +89,7 @@ function sayKey(key, v, mood) {
   if (!sitReady(key)) return m.fb ? lifeSay(m.fb, v || null, mood, m.prio) : false;
   const t = { L: key }; if (v) for (const k in v) t[k] = v[k];
   let ok;
-  if (m.cls === 'F') ok = lifeSay(key, t, mood, m.prio);
+  if (m.cls === 'F' || m.cls === 'L') ok = lifeSay(key, t, mood, m.prio || 1);   // an older bank keeps its own (flavour) rules
   else { ok = compSay(key, t, mood, m.prio); if (ok) lifeLog(key); }
   if (ok) { SIT_RUN.cd[key] = G.time; SIT_RUN.n[key] = (SIT_RUN.n[key] | 0) + 1; }
   return ok;

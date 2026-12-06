@@ -366,7 +366,7 @@ body.focus #c{filter:saturate(.25) brightness(.65);transition:filter .12s}
 #cbub{position:absolute;left:0;top:0;display:none;align-items:center;gap:4px;padding:3px 8px 3px 4px;border-radius:10px;background:#f2e8d5;color:#16131c;font-size:12px;font-weight:900;white-space:nowrap;box-shadow:0 2px 0 #000;pointer-events:none;will-change:transform;max-width:calc(100vw - 16px);overflow:hidden;text-overflow:ellipsis}
 #cbub:after{content:'';position:absolute;left:50%;bottom:-5px;margin-left:-5px;border:5px solid transparent;border-bottom:0;border-top-color:#f2e8d5}
 #cbub .spr{flex:none}
-#cbub .nw{position:absolute;right:2px;top:-1px;font-size:9px;line-height:1;color:#c8901a;display:none}#cbub.fresh .nw{display:block}#cbub.fresh{padding-right:12px}
+#cbub.fresh::before{content:'✦';position:absolute;right:2px;top:0;font-size:9px;line-height:1;color:#c8901a}#cbub.fresh{padding-right:12px}
 #pinl{position:absolute;inset:0;pointer-events:none}
 #arw{position:absolute;inset:0;pointer-events:none;z-index:3}
 #arw .aw{position:absolute;left:0;top:0;display:none;flex-direction:column;align-items:center;gap:1px}
@@ -552,7 +552,7 @@ body.focus #c{filter:saturate(.25) brightness(.65);transition:filter .12s}
     <div id="rlbl"><div></div><div></div></div>
     <div id="fkc"><div class="fc" data-i="0"><b></b><p></p><p></p></div><div class="fc" data-i="1"><b></b><p></p><p></p></div></div>
     <div id="arw"><div class="aw"><i></i><span></span></div><div class="aw"><i></i><span></span></div><div class="aw"><i></i><span></span></div><div class="aw"><i></i><span></span></div></div>
-    <div id="mind"><i></i><span></span></div><div id="cint"></div><div id="cbub"><span class="mo"></span><span class="tx"></span><b class="nw">✦</b></div>
+    <div id="mind"><i></i><span></span></div><div id="cint"></div><div id="cbub"><span class="mo"></span><span class="tx"></span></div>
     <div id="tfb"></div>
     <div id="mm"><canvas width="152" height="152"></canvas></div>
     <div id="op"><div class="s"></div><div class="bs"></div></div>
@@ -6753,7 +6753,7 @@ function sayKey(key, v, mood) {
   if (!sitReady(key)) return m.fb ? lifeSay(m.fb, v || null, mood, m.prio) : false;
   const t = { L: key }; if (v) for (const k in v) t[k] = v[k];
   let ok;
-  if (m.cls === 'F') ok = lifeSay(key, t, mood, m.prio);
+  if (m.cls === 'F' || m.cls === 'L') ok = lifeSay(key, t, mood, m.prio || 1);   // an older bank keeps its own (flavour) rules
   else { ok = compSay(key, t, mood, m.prio); if (ok) lifeLog(key); }
   if (ok) { SIT_RUN.cd[key] = G.time; SIT_RUN.n[key] = (SIT_RUN.n[key] | 0) + 1; }
   return ok;
@@ -7158,7 +7158,7 @@ function lifeDown() {
 function lifeFloor() {
   // R24: a new deepest floor this run (past the best at the start): a toast now, the keeper's line with the floor line
   LIFE.floorRec = false;
-  if (!G.recFDone && G.depth > (G.recF0 | 0)) { G.recFDone = true; LIFE.floorRec = true; toast('신기록 · 심연 ' + G.depth + '층', 'y', 'icon_star', 2); }
+  if (!G.recFDone && G.depth > (G.recF0 | 0)) { G.recFDone = true; LIFE.floorRec = true; }   // the toast comes with the line (after the floor's banner)
   LIFE.floorT = 1.6; LIFE.gifts = 0; LIFE.bossHalf = false; LIFE.bossHp = 1; }
 function lifeNem(rec) { LIFE.nemT = 1.4; LIFE.nemNm = rec.nm; LIFE.briefT = 0; }
 function lifeNemDown() { if (COMP.on) lifeSay('nemdown', null, 'joy', 3); }
@@ -7191,6 +7191,7 @@ function lifeUpdate(dt) {
   if (LIFE.floorT > 0) {
     LIFE.floorT -= dt;
     if (LIFE.floorT <= 0) {   // R24: the record first, then what this depth brings (depthIdx 2/3/4), descend as the fallback
+      if (LIFE.floorRec) toast('신기록 · 심연 ' + G.depth + '층', 'y', 'icon_star', 2);
       const di = depthIdx(G.depth), k = LIFE.floorRec ? 'rec_floor' : di === 2 ? 'descend_fast' : di === 3 ? 'boom' : di >= 4 ? 'abyss' : '';
       if (!k || !sayKey(k, { f: G.depth }, 'worry')) lifeSay('descend', { f: G.depth }, 'worry', 3);
     }
@@ -7214,7 +7215,7 @@ function lifeUpdate(dt) {
   if (LIFE.foeQ.length) {
     const q = LIFE.foeQ[0]; q.t -= dt;
     if (q.t <= 0) LIFE.foeQ.shift();
-    else if (sayFree() && (SIT[q.k] ? sayKey(q.k, null, 'wow') : lifeSay(q.k, null, 'worry', 1))) LIFE.foeQ.shift();
+    else if (sayFree() && (SIT[q.k] && SIT[q.k].cls !== 'L' ? sayKey(q.k, null, 'wow') : lifeSay(q.k, null, 'worry', 1))) LIFE.foeQ.shift();
   }
   // the tyrant at half: R24 — updateBoss says boss_ph2 at that moment (boss_half stays only as the bank it was)
   // a full gauge: once in a while, only when it was not full a moment ago

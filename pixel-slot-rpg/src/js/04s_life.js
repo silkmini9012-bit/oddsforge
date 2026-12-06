@@ -89,7 +89,7 @@ function lifeDown() {
 function lifeFloor() {
   // R24: a new deepest floor this run (past the best at the start): a toast now, the keeper's line with the floor line
   LIFE.floorRec = false;
-  if (!G.recFDone && G.depth > (G.recF0 | 0)) { G.recFDone = true; LIFE.floorRec = true; toast('신기록 · 심연 ' + G.depth + '층', 'y', 'icon_star', 2); }
+  if (!G.recFDone && G.depth > (G.recF0 | 0)) { G.recFDone = true; LIFE.floorRec = true; }   // the toast comes with the line (after the floor's banner)
   LIFE.floorT = 1.6; LIFE.gifts = 0; LIFE.bossHalf = false; LIFE.bossHp = 1; }
 function lifeNem(rec) { LIFE.nemT = 1.4; LIFE.nemNm = rec.nm; LIFE.briefT = 0; }
 function lifeNemDown() { if (COMP.on) lifeSay('nemdown', null, 'joy', 3); }
@@ -122,6 +122,7 @@ function lifeUpdate(dt) {
   if (LIFE.floorT > 0) {
     LIFE.floorT -= dt;
     if (LIFE.floorT <= 0) {   // R24: the record first, then what this depth brings (depthIdx 2/3/4), descend as the fallback
+      if (LIFE.floorRec) toast('신기록 · 심연 ' + G.depth + '층', 'y', 'icon_star', 2);
       const di = depthIdx(G.depth), k = LIFE.floorRec ? 'rec_floor' : di === 2 ? 'descend_fast' : di === 3 ? 'boom' : di >= 4 ? 'abyss' : '';
       if (!k || !sayKey(k, { f: G.depth }, 'worry')) lifeSay('descend', { f: G.depth }, 'worry', 3);
     }
@@ -145,7 +146,7 @@ function lifeUpdate(dt) {
   if (LIFE.foeQ.length) {
     const q = LIFE.foeQ[0]; q.t -= dt;
     if (q.t <= 0) LIFE.foeQ.shift();
-    else if (sayFree() && (SIT[q.k] ? sayKey(q.k, null, 'wow') : lifeSay(q.k, null, 'worry', 1))) LIFE.foeQ.shift();
+    else if (sayFree() && (SIT[q.k] && SIT[q.k].cls !== 'L' ? sayKey(q.k, null, 'wow') : lifeSay(q.k, null, 'worry', 1))) LIFE.foeQ.shift();
   }
   // the tyrant at half: R24 — updateBoss says boss_ph2 at that moment (boss_half stays only as the bank it was)
   // a full gauge: once in a while, only when it was not full a moment ago
