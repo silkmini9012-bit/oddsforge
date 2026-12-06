@@ -88,6 +88,7 @@ function skLevelUp(id) {
   if ((S.xp | 0) < c.xp) { toast('같은 스킬서 ' + (c.xp - (S.xp | 0)) + '권 더 필요', 'r'); sfx('miss'); return false; }
   if (MS.souls < c.soul) { toast('영혼 ' + (c.soul - MS.souls) + ' 부족', 'r'); sfx('miss'); return false; }
   S.xp -= c.xp; MS.souls -= c.soul; S.lv++;
+  campSay('sk_up', { n: S.lv }, 'hero');   // R28
   saveMeta(); gearCalc(); uiDirty(); sfx('rare'); toast(SKILLS[id].n + ' ' + S.lv + '단계', 'y', 'icon_star');
   return true;
 }
@@ -97,6 +98,7 @@ function skEquip(id, slot) {
   if (slot < 0 || !skSlotOpen(slot)) { toast('빈 스킬 칸이 없습니다', 'd'); return false; }
   for (let i = 0; i < SK_SLOT_N; i++) if (MS.skEq[i] === id) MS.skEq[i] = '';
   MS.skEq[slot] = id; saveMeta(); gearCalc(); uiDirty(); sfx('buy');
+  campSay('sk_slot', { n: slot + 1 }, 'hero');   // R28
   return true;
 }
 function skUnequip(slot) { skMeta(); if (!MS.skEq[slot]) return false; MS.skEq[slot] = ''; saveMeta(); gearCalc(); uiDirty(); sfx('tick'); return true; }
@@ -117,7 +119,7 @@ function skReset() {
   SKR.cd = {}; SKR.rage = 0; SKR.rageT = 0; SKR.chain = 0; SKR.chainT = 0; SKR.swiftT = 0; SKR.phoenix = false; SKR.regenT = 5; SKR.n = {};
   gearCalc();
 }
-function skCount(id) { SKR.n[id] = (SKR.n[id] | 0) + 1; }
+function skCount(id) { SKR.n[id] = (SKR.n[id] | 0) + 1; if (SKR.n[id] === 1) voxSkill(id); }   // R28: a skill's first time this run
 function skReady(id, cd) { const t = SKR.cd[id] || 0; if (G.time < t) return false; SKR.cd[id] = G.time + cd; return true; }
 function skBase() { return H.def.dmg * swordMult(); }
 function skBolt(e, dmg) {
@@ -188,6 +190,7 @@ function skPhoenix() {
   SKR.phoenix = true; H.hp = Math.max(1, Math.round(H.mhp * (10 + 5 * l) / 100)); H.iT = 1.5;
   banner('불사조', 'o', '체력 ' + (10 + 5 * l) + '%로 일어섰다', 'w', 1.4, 'icon_heart', 3); sfx('rare');
   ring(H.x, H.y - 6, 4, 40, 0.5, C.OR, 0); skCount('phoenix');
+  sayKey('sk_phoenix', { p: 10 + 5 * l }, 'wow');   // R28 (the fate intervention keeps 'revive')
   return true;
 }
 function skDash() {

@@ -35,6 +35,7 @@ function tabHero() {
   let h = '<div class="htb">';
   HTABS.forEach(function (n, i) { h += '<button class="' + (HUI.tab === i ? 'on' : '') + '" data-a="htab" data-v="' + i + '">' + n + '</button>'; });
   h += '</div>';
+  h += kbubHtml('hero');   // R28
   if (R27.legacy) h += '<div class="panel ef">이 판은 이전 규칙으로 진행 중입니다</div>';
   h += [heroEquip, heroBag, heroSkills, heroClass][HUI.tab]();
   return h;

@@ -54,6 +54,8 @@ function tabGo() {
   const t = bladeT(), best = MS.stats.bestWave | 0;
   let h = '<div class="stage"><div class="hero">' + sp('hero_wanderer_idle', stageScale()) + '</div><div class="floor"></div>' +
     (MS.title ? '<div class="ttl">«' + MS.title + '»</div>' : '') + '<div class="cls">떠돌이</div><div class="badge">운명검 ' + t + '단계 <span class="pw">· 전투력 ' + fmt(metaPower()) + '</span></div></div>';
+  if (!KB.goDone) campEnter();   // R28: the keeper's line for this visit (once per entry)
+  h += kbubHtml('go');
   h += '<div class="recs"><div class="rec panel"><div class="cap">최고 깊이</div><b class="num">' + MS.stats.deepest + '층</b></div>' +
     '<div class="rec panel"><div class="cap">최고 기록</div><b class="num">' + (best ? best + '웨이브' : '없음') + '</b></div>' +
     '<div class="rec panel"><div class="cap">출정</div><b class="num">' + MS.stats.runs + '회</b></div></div>';
@@ -61,10 +63,19 @@ function tabGo() {
     const o = G.offline, hr = Math.floor(o.mins / 60), mn = o.mins % 60;
     h += '<div class="claim panel"><div class="ic">' + ICO.ore(4) + '</div><div class="t"><b>광석 ' + o.ore + ' 제련 완료</b>' + (hr ? hr + '시간' + (mn ? ' ' + mn + '분' : '') : mn + '분') + ' 동안 화로가 일했습니다</div><button class="btn gold" data-a="claim">받기</button></div>';
   }
+  h += recCard();   // R28: per class (view only)
   h += questCard();   // R23
   h += nextCard();
   h += '<div class="goWrap"><button class="btn gold go" data-a="go">출정하기</button><div class="cap">끝없는 심연 · 12웨이브마다 폭군 · 매번 다른 길</div></div>';
   return h;
+}
+// R28: the class record board (view only): best wave · floor · kills for each first class played
+function recCard() {
+  const R = MS.recs || {}, ks = Object.keys(CLASSES).filter(function (k) { return R[k] && (R[k].wave | 0) > 0; });
+  if (!ks.length) return '';
+  let h = '<div class="rcard panel"><div class="cap">직업별 기록</div>';
+  for (const k of ks) h += '<div class="rrow"><b>' + CLASSES[k].title + '</b><span class="num">' + R[k].wave + '웨이브 · ' + R[k].floor + '층 · 처치 ' + fmt(R[k].kills) + '</span></div>';
+  return h + '</div>';
 }
 // R7: the next thing to unlock, always visible on the sortie tab
 function nextCard() {
@@ -268,7 +279,7 @@ function renderUnlock(u) {
 }
 function renderDecide() {
   const D = G.dec || { bank: 0, keep: 0 };
-  $('decide').innerHTML = '<div class="dbox"><div class="h1 c-y" style="font-size:28px">폭군 격파!</div><div class="cap" style="color:var(--tx)">지금 가진 영혼 ' + fmt(G.souls) + ' · 남은 체력 ' + Math.ceil(H.hp) + '/' + H.mhp + '</div>' +
+  $('decide').innerHTML = '<div class="dbox"><div class="h1 c-y" style="font-size:28px">폭군 격파!</div><div class="cap" style="color:var(--tx)">지금 가진 영혼 ' + fmt(G.souls) + ' · 남은 체력 ' + Math.ceil(H.hp) + '/' + H.mhp + '</div>' + kbubHtml('dec') +
     '<button class="btn gold big" data-a="extract">귀환하기<small>영혼 ' + fmt(D.bank) + ' 확보하고 주조장으로</small></button>' +
     '<button class="btn line big" data-a="descend">심연 ' + (G.depth + 1) + '층으로 돌파<small>영혼 2배 · 쓰러지면 ' + fmt(D.keep) + '만 남음</small></button></div>';
 }
@@ -309,6 +320,7 @@ function renderResult() {
   const S = G.summary || { kept: 0, newRec: false, adv: null };
   const win = G.victory;
   let h = '<div class="res panel"><div class="tt ' + (win ? 'c-y' : 'c-r') + '">' + (win ? '귀환' : '쓰러졌다') + '</div>';
+  h += kbubHtml('res');   // R28: one line under the title
   h += exitBlock();   // R25: the exit (today's count, the run's title, a calm line, two equal buttons) comes first
   h += '<div class="ln"><span>도달</span><b class="num">' + waveNo() + ' 웨이브 · 심연 ' + (G.depth || 1) + '층</b></div>';
   h += '<div class="ln"><span>남긴 영혼</span><b class="num c-p">+' + fmt(S.kept) + (S.ore ? ' · 광석 +' + S.ore : '') + '</b></div>';
@@ -600,7 +612,7 @@ function uiAction(a, v, el) {
   if (heroAction(a, v)) return;   // R27: the 영웅 tab
   if (a === 'title') { if (G.state === ST_TITLE) titleTap(); return; }
   if (a === 'unlclose') { seenUnlocks(); return; }
-  if (a === 'tab') { seenUnlocks(); UI.lore = false; UI.tab = +v; if (UI.newTab === +v) UI.newTab = -1; UI.sheet = -1; UI.cx = -1; sfx('tick'); uiDirty(); return; }
+  if (a === 'tab') { if (+v === 0 && UI.tab !== 0) KB.goDone = false; seenUnlocks(); UI.lore = false; UI.tab = +v; if (UI.newTab === +v) UI.newTab = -1; UI.sheet = -1; UI.cx = -1; sfx('tick'); uiDirty(); return; }
   if (a === 'go') { if (G.state === ST_FORGE) startRunFromForge(); return; }
   if (a === 'claim') { claimOffline(); return; }
   if (a === 'qclaim') { questClaim(+v); return; }                       // R23 임무

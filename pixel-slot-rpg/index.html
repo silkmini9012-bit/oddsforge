@@ -55,6 +55,14 @@ background:radial-gradient(ellipse 55% 38% at 50% 64%,rgba(122,92,255,.22),trans
 .recs{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
 .rec{padding:10px 8px;text-align:center}
 .rec b{display:block;font-size:20px;font-weight:900;color:#fff;margin-top:2px}
+/* R28: the keeper's bubble (one line, not clickable) and the class record board */
+.kbub{display:flex;align-items:center;gap:9px;margin:2px 0 4px;padding:7px 11px;border-radius:12px;background:rgba(122,92,255,.13);border:1px solid rgba(122,92,255,.45);font-size:14px;line-height:1.3;color:#f2e8d5;pointer-events:none;text-align:left;user-select:none}
+.kbub .kf{flex:none;width:24px;height:24px;border-radius:12px 12px 5px 5px;image-rendering:pixelated;background:radial-gradient(circle at 63% 57%,#ffd166 0 2px,transparent 2.6px),radial-gradient(ellipse 7px 6px at 50% 62%,#0b0a0f 0 98%,transparent 100%),linear-gradient(#7a5cff,#4a33b8)}
+.kbub span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rcard{padding:9px 12px}
+.rcard .rrow{display:flex;justify-content:space-between;gap:8px;font-size:13px;padding:3px 0;border-top:1px solid rgba(255,255,255,.06)}
+.rcard .rrow b{color:#fff}
+.rcard .rrow span{color:#d8cfe0}
 .claim{display:flex;align-items:center;gap:12px;padding:12px 14px}
 .claim .t{flex:1;font-size:12.5px;font-weight:600;line-height:1.35}
 .claim .t b{display:block;font-size:15px;font-weight:800;color:var(--au)}
@@ -2659,6 +2667,7 @@ function defaultMeta() {
     heard: {}, heardN: 0, lore: {},   // R24 동료 어록 (checked by loreMeta() once the banks are in)
     inv: [], eq: {}, stone: 0, uid: 1, gearSeen: {}, skills: {}, skEq: ['', '', '', ''], cls2: {},   // R27 gear / skills / 2nd class
     lastCurse: '',   // R26: the last run's curse (the next run never repeats it)
+    recs: {}, recStreak: 0,   // R28: best per first class { wave, floor, kills }, extracts in a row
     today: null,   // R25 { d: dayIndex, n: runs finished today, lose: falls since the last return }
   };
 }
@@ -2718,6 +2727,10 @@ function migrateMeta(raw) {
   m.dailyDone = typeof raw.dailyDone === 'string' ? raw.dailyDone : '';
   m.nem = raw.nem && typeof raw.nem === 'object' ? raw.nem : null;   // R18: checked by NM() on first use
   if (raw.v < 3) { if ((m.stats.runs | 0) >= 2) m.unl.chest = 1; if ((m.stats.bestWave | 0) >= 6) m.unl.daily = 1; for (const k in m.unl) m.unl[k] = 2; } // already earned: no first-time cut-in
+  // R28: new fields only
+  m.recs = raw.recs && typeof raw.recs === 'object' && !Array.isArray(raw.recs) ? raw.recs : {};
+  for (const k in m.recs) { const R = m.recs[k]; if (!CLASSES[k] || !R || typeof R !== 'object') { delete m.recs[k]; continue; } m.recs[k] = { wave: Math.max(0, R.wave | 0), floor: Math.max(0, R.floor | 0), kills: Math.max(0, R.kills | 0) }; }
+  m.recStreak = Math.max(0, raw.recStreak | 0);
   m.v = META_V;
   return m;
 }
@@ -2911,7 +2924,15 @@ function bankRun(extracted) {
   if (!G.progLines.length) { const nu = nextUnlock(); if (nu) { const i = UNLOCKS.indexOf(nu); G.progLines.push({ i: i, b: Math.min(nu.cur(), nu.need), a: Math.min(nu.cur(), nu.need) }); } }
   G.summary = { earned: G.souls, kept: kept, lost: G.souls - kept, ore: ore, newRec: newRec, adv: extracted ? null : deathAdvice(), daily: dailyBonus };
   exitNote(extracted, newRec);   // R25: 오늘 n번째 판 + the run's title
+  recNote(extracted, reach);   // R28: the class board, extracts in a row
+  resVoice(extracted);   // R28: the keeper's line under the result title
   saveMeta();
+}
+function recNote(extracted, reach) {
+  if (!MS.recs || typeof MS.recs !== 'object') MS.recs = {};
+  const c = H.cls in CLASSES ? H.cls : 'wanderer', R = MS.recs[c] || (MS.recs[c] = { wave: 0, floor: 0, kills: 0 });
+  R.wave = Math.max(R.wave | 0, reach); R.floor = Math.max(R.floor | 0, G.depth || 1); R.kills = Math.max(R.kills | 0, G.kills | 0);
+  MS.recStreak = extracted ? (MS.recStreak | 0) + 1 : 0;
 }
 
 /* ---------------- R7 unlock tree (10 nodes; 1 and 2 are playable in this build) ---------------- */
@@ -2979,6 +3000,7 @@ function openDecide() {
   const bank = Math.round(G.souls * (1 + 0.1 * G.depth));
   const keep = Math.round(G.souls * 0.35);
   G.dec = { bank: bank, keep: keep };
+  decideVoice();   // R28
   musicSet(true, false);
   hint('decide');
 }
@@ -3145,6 +3167,7 @@ function enterForge() {
   revFlush();   // R25
   curseClear();   // R26
   G.state = ST_FORGE; G.paused = false; TUT.on = false; tfReset(); COMP.on = false;
+  KB.goDone = false;   // R28: the 출정 tab picks its line again
   clearPool(ENEMIES); clearPool(PROJ); clearPool(PARTS); clearPool(NUMS); clearPool(ORBS); clearPool(FX); clearPool(RINGS);
   musicSet(false, false);
   uiDirty();
@@ -6890,10 +6913,10 @@ function lnGroup(k) {
   return 'fight';
 }
 // Korean particles follow the filled word: 검성이 / 수호자가, 무르크를 / 그락을 (whichever form the line was written with)
-const LN_JOSA = [['이다', '다'], ['이야', '야'], ['이구나', '구나'], ['이네', '네'], ['이냐', '냐'], ['이지', '지'], ['으로', '로'], ['이', '가'], ['을', '를'], ['은', '는'], ['과', '와']];
+const LN_JOSA = [['이니까', '니까'], ['이래', '래'], ['이다', '다'], ['이야', '야'], ['이구나', '구나'], ['이네', '네'], ['이냐', '냐'], ['이지', '지'], ['으로', '로'], ['이', '가'], ['을', '를'], ['은', '는'], ['과', '와']];
 function lnBatchim(w) { const c = w.charCodeAt(w.length - 1) - 0xac00; if (c < 0 || c > 11171) return -1; return c % 28; }
 function lnFill(s, v) {
-  return s.replace(/\{([a-z])\}(이다|이야|이구나|이네|이냐|이지|으로|이|가|을|를|은|는|과|와|다|야|구나|네|냐|지|로)?/g, function (m, k, j) {
+  return s.replace(/\{([a-z])\}(이니까|이래|이다|이야|이구나|이네|이냐|이지|으로|이|가|을|를|은|는|과|와|니까|래|다|야|구나|네|냐|지|로)?/g, function (m, k, j) {
     const w = v && v[k] !== undefined ? String(v[k]) : '';
     if (!j || !w || /\d$/.test(w)) return w + (j || '');
     const b = lnBatchim(w); if (b < 0) return w + j;
@@ -7252,6 +7275,134 @@ sitAdd('down_elite', { c: 'state', cls: 'N', prio: 3, cd: 0, fb: 'down' },
   '정예한테 당했어…|정예가 너무 셌어|그 정예, 다음엔 먼저 치자|정예 한 방이었어|정예 앞에서 쓰러지다니|정예, 다음엔 안 봐줘|정예를 거의 잡았는데|정예 공격, 내가 못 끊었어|정예한테 졌어, 복수하자|정예 내려치기였어, 아파|미안, 정예를 못 붙잡았어|정예… 다음엔 꼭|정예 힘에 밀렸어|정예한테 쓰러졌어, 괜찮아?|다음엔 정예부터 정리하자|정예 얼굴, 기억해 뒀어|큰 놈한테 당했네|정예 녀석, 두고 봐|정예에게 졌지만 잘했어|정예 패턴, 다음엔 피하자');
 
 /* ================================================================
+   R28 lines: the gear of R27 (drops, skill books, sets, skills, the second class change).
+   Data (sitAdd) + the few hooks that time them (voxLater / voxUpdate).
+   These are the PERMANENT gear of R27 (MS.inv); the in-run gear cards of R16 (G.gear, bank 'gear', lifeGear) are a
+   different thing and keep their own bank: no line here speaks about G.gear and lifeGear never draws from these.
+   {m} here is only ever a slot / set / skill / class2 name (all ≤ 7 characters, the lint measures them).
+   ================================================================ */
+const GV = { c: 'gear', since: 28 };
+function gvMeta(o) { const m = { c: GV.c, since: GV.since }; for (const k in o) m[k] = o[k]; return m; }
+
+// ---- 1) a drop of 희귀 and up, right after its toast ({m} = slot). Never "wear it now": the bag gets it at the run's end.
+sitAdd('gdrop_2', gvMeta({ tok: ['{m}'], cls: 'N', prio: 2, cd: 8 }),
+  '희귀 {m}이야! 눈부셔|와, 희귀한 {m}이다|{m}이 빛나, 희귀 등급이야|희귀 {m}, 이건 귀한 거야|이런 {m}은 드물어!|희귀 {m}이 굴러왔어|{m} 하나에 심장이 뛰네|희귀 {m}, 잘 챙겨 둘게|반짝반짝, 희귀 {m}이야|희귀 {m}! 운이 따른다|오, 이 {m} 무늬 좀 봐|희귀 {m}이야, 잊지 마|{m}에서 빛이 새어 나와|희귀 {m} 득템, 좋았어|이 {m}, 돌아가면 꼭 봐|귀한 {m}이 나왔어!|희귀 {m}, 보물 같아|{m}이 은은하게 빛나네|희귀 {m}이 손에 들어왔어|이 {m}은 진짜 물건이야');
+sitAdd('gdrop_3', gvMeta({ tok: ['{m}'], cls: 'N', prio: 2, cd: 8 }),
+  '영웅 {m}이야! 대박|우와, 영웅 등급 {m}!|영웅 {m}이 떨어졌어!|이 {m}, 영웅의 물건이야|영웅 {m}! 손이 떨려|{m}에서 힘이 느껴져|영웅 {m}, 세트일지도 몰라|영웅 {m}을 줍다니 믿기지 않아|이런 {m}은 처음 봐|영웅 {m}, 꼭 지켜 낼게|와, {m}이 불타는 것 같아|영웅 {m} 득템! 최고야|영웅 {m}, 오늘 운수 대통|{m} 하나로 분위기가 달라|영웅 {m}! 소리 지를 뻔했어|영웅 {m}이야, 잘했어|이 {m}, 전설이 될지도|영웅 {m}, 기다렸던 거야|{m}이 웅웅 울리고 있어|영웅 {m}, 돌아가면 자랑하자');
+sitAdd('gdrop_4', gvMeta({ tok: ['{m}'], cls: 'N', prio: 2, cd: 8 }),
+  '전설 {m}이야! 세상에|전설 등급 {m}이 나왔어!|이 {m}, 전설로만 들었어|전설 {m}! 숨이 멎을 뻔|손이 떨려, 전설 {m}이야|전설 {m}, 노래로 남을 거야|{m}에서 금빛이 흘러!|전설 {m}을 주웠다고?|와아, 전설 {m}이다!|전설 {m}, 이건 가보야|오늘을 기억해, 전설 {m}|전설 {m}, 꼭 품고 돌아가자|전설의 {m}이 우릴 골랐어|이 {m}, 빛이 너무 세다|전설 {m}! 등불이 흔들려|전설 {m}, 꿈은 아니지?|드디어 전설 {m}이야|전설 {m}, 축제를 열어야 해|{m} 하나에 심연이 밝아졌어|전설 {m}, 잃어버리면 안 돼');
+sitAdd('gdrop_5', gvMeta({ tok: ['{m}'], cls: 'N', prio: 2, cd: 8 }),
+  '신화 {m}이야… 말도 안 돼|신화 등급 {m}! 진짜야?|이 {m}, 신들의 물건이야|신화 {m}을 손에 넣었어!|눈을 의심했어, 신화 {m}|신화 {m}, 기적이 일어났어|세상에, 신화 {m}이 왔어|신화 {m}이 심연을 가른다|{m}이 노래하고 있어!|신화 {m}, 소름이 돋아|신화 {m}! 무릎이 풀렸어|이 {m}은 전설도 넘어섰어|신화 {m}, 평생 자랑할 거야|신화의 {m}이 깨어났어|신화 {m}, 숨 쉬는 것 같아|꿈인가 봐, 신화 {m}이야|신화 {m}! 등불이 노래해|신화 {m}, 품에 꼭 안고 가자|이 {m} 앞에선 말이 안 나와|신화 {m}, 우리 운명이 바뀐다');
+// ---- a skill book, right after its toast ({m} = skill). News, not flavour: see docs/R28_VOICE.md (deviations)
+sitAdd('gbook', gvMeta({ tok: ['{m}'], cls: 'N', prio: 2, cd: 8 }),
+  '스킬서야, {m}!|{m} 스킬서를 주웠어|{m}, 배워 두면 좋겠다|책이다! {m}이 적혀 있어|{m} 스킬서, 잘 챙겼어|새 기술, {m}이야|{m}을 익힐 수 있겠어|낡은 책에 {m}이 있어|{m}, 돌아가서 읽어 보자|스킬서 득템, {m}이야|이 책, {m}의 비법이래|{m} 스킬서가 반짝여|{m}, 같은 책이면 더 강해져|한 권 더, {m}이야|{m}, 재밌겠다|페이지가 펄럭여, {m}이래|{m} 스킬서! 공부할 시간|{m}, 가방에 넣어 둘게|오, {m} 비급서다|{m}의 책이 떨어졌어');
+
+// ---- 2) a set of 2 / 4 worn: once, a few seconds into the run ({m} = set). index = GSETS (폭풍 · 철벽 · 혈월 · 성운)
+sitAdd('gset2_0', gvMeta({ tok: ['{m}'], cls: 'F', prio: 1, cd: 0, cap: 1 }),
+  '{m} 두 벌, 손이 빨라졌어|{m} 세트야, 칼이 가볍지?|바람이 감겨, {m} 두 개 효과야|{m} 장비가 짝을 이뤘어|공격이 빨라졌네, {m} 덕이야|{m} 두 벌, 휘두름이 날래|몸이 가벼워 보여, {m} 세트|{m}의 바람이 등을 밀어|{m} 둘이 모였어, 빨라져|칼끝에 바람, {m} 세트야|{m} 효과, 손이 춤춘다|오늘은 {m}이 함께해|{m} 세트 덕에 쉴 틈이 없겠다|{m} 두 벌, 바람처럼 베자|빨라진 칼, {m} 덕분이야|{m}이 속삭여, 더 빨리|{m} 세트, 바람 냄새가 나|{m} 두 개면 손놀림이 달라|{m} 장비 둘, 잘 맞춰 입었네|{m}의 기운이 감돌아');
+sitAdd('gset4_0', gvMeta({ tok: ['{m}'], cls: 'F', prio: 1, cd: 0, cap: 1 }),
+  '{m} 네 벌! 천둥이 따라와|{m} 풀세트야, 하늘이 울려|{m} 세트 완성, 벼락 조심해|천둥 일격이 깨어났어, {m}!|{m} 네 개, 구름이 몰려와|네 벌의 {m}, 하늘이 네 편이야|{m} 세트로 천둥을 부르자|{m} 완성, 번개가 춤춰|이 {m} 세트, 소리부터 달라|{m}이 다 모였어, 쿠르릉|{m} 네 벌, 적들 떨겠다|천둥이 너를 지켜, {m} 세트|{m} 풀세트, 하늘의 주인이야|{m} 넷이 모이니 하늘이 열려|우르릉, {m} 세트가 깨어나|{m} 완성이야, 벼락 축제다|{m} 네 벌로 구름을 몰자|번개가 손끝에, {m} 세트|{m} 세트, 구름 위를 걷는 기분|{m} 네 개, 천둥이 대답해');
+sitAdd('gset2_1', gvMeta({ tok: ['{m}'], cls: 'F', prio: 1, cd: 0, cap: 1 }),
+  '{m} 두 벌, 덜 아플 거야|{m} 세트야, 든든하다|{m} 장비 둘, 방패가 두꺼워|맞아도 버틴다, {m} 덕분이야|{m} 두 개, 벽처럼 서 있어|{m}이 짝을 맞췄어, 안심이야|{m} 효과, 피해가 줄었어|{m} 두 벌, 갑옷이 단단해|{m} 세트, 웬만해선 안 밀려|등 뒤가 든든해, {m} 둘|{m}의 무게가 믿음직해|{m} 두 벌이면 버틸 만해|{m} 세트, 겁낼 거 없어|{m} 효과, 상처가 얕아져|{m} 장비 둘, 성벽 같아|{m}이 너를 감싸고 있어|{m} 두 개, 오늘은 튼튼해|단단하다, {m} 세트야|{m} 둘이 모였네, 버텨 보자|{m}의 쇳소리가 듬직해');
+sitAdd('gset4_1', gvMeta({ tok: ['{m}'], cls: 'F', prio: 1, cd: 0, cap: 1 }),
+  '{m} 네 벌! 수호의 빛이야|{m} 풀세트, 빛이 감싸|{m} 완성, 웨이브마다 지켜 줘|네 벌의 {m}, 빛의 성벽이다|{m} 세트야, 수호의 빛 켜졌어|{m} 넷, 이제 무너지지 않아|{m} 완성이야, 빛이 둘러싸|{m} 풀세트, 성채가 걷는다|{m} 네 개, 빛의 방패 준비|수호의 빛이 깨어났어, {m}|{m} 세트, 등불보다 밝아|{m}이 다 모였어, 철옹성이야|{m} 네 벌, 누구도 못 뚫어|빛이 너를 품어, {m} 세트|{m} 완성, 걱정은 접어 둬|{m} 네 벌로 끝까지 버티자|{m} 세트가 노래해, 지켜 줄게|{m} 풀세트, 빛나는 요새야|네 벌이 모였어, {m}의 빛|{m} 넷이면 폭군도 무섭지 않아');
+sitAdd('gset2_2', gvMeta({ tok: ['{m}'], cls: 'F', prio: 1, cd: 0, cap: 1 }),
+  '{m} 두 벌, 베면 차오를 거야|{m} 세트야, 처치가 곧 회복|붉은 달이 떴어, {m} 둘|{m} 효과, 적을 베면 살아나|{m} 두 개, 피가 끓는다|{m}의 달빛이 칼에 맺혀|{m} 두 벌, 쓰러뜨릴수록 버텨|{m} 세트, 사냥의 밤이야|{m} 장비 둘, 붉게 빛나|한 마리마다 회복, {m} 덕이야|{m} 두 개면 쉬지 않고 싸워|{m}이 짝을 지었어, 으스스해|{m} 세트, 달이 너를 봐|{m} 효과, 베고 또 버티자|{m}의 붉은빛이 따뜻해|{m} 두 벌, 밤이 길어도 괜찮아|{m} 둘이 모였어, 사냥 시작|피 냄새 맡은 {m} 세트야|{m} 장비가 속삭여, 더 베어|{m} 두 벌, 달이 차오른다');
+sitAdd('gset4_2', gvMeta({ tok: ['{m}'], cls: 'F', prio: 1, cd: 0, cap: 1 }),
+  '{m} 네 벌! 광전사가 깨어나|{m} 풀세트, 눈빛이 붉어|{m} 완성, 피가 끓어오른다|광전사의 힘이야, {m} 세트|{m} 넷, 투지가 불타|{m} 세트야, 붉은 달 아래 춤춰|{m} 완성이야, 멈추지 마|{m} 네 개, 맹수가 깨어났어|달이 가득 찼어, {m} 세트|{m} 풀세트, 무섭게 강해|{m} 네 벌로 피의 축제야|{m}이 다 모였어, 으르렁|붉은 달이 웃어, {m} 완성|{m} 세트, 광기가 힘이 돼|{m} 네 벌, 칼이 목말라해|{m} 완성, 핏빛 폭풍이야|{m} 넷이 모이니 심장이 뛰어|광전사여 일어나라, {m}!|{m} 풀세트, 달빛 사냥꾼|{m} 네 벌, 오늘 밤은 길다');
+sitAdd('gset2_3', gvMeta({ tok: ['{m}'], cls: 'F', prio: 1, cd: 0, cap: 1 }),
+  '{m} 두 벌, 게이지가 빨라|{m} 세트야, 별이 돈다|{m} 효과, 슬롯이 금방 차|{m} 둘, 별빛이 모여들어|게이지가 신났어, {m} 덕이야|{m} 두 개, 운명이 서둘러|{m}의 별가루가 반짝여|{m} 두 벌, 릴이 자주 돌겠다|{m} 세트, 하늘이 가까워|{m} 장비 둘, 은하가 흐른다|{m}이 짝을 맞췄어, 반짝|{m} 효과, 충전이 쑥쑥|별이 속삭여, {m} 세트야|{m} 두 개면 스핀이 잦아져|{m} 두 벌, 밤하늘을 입었네|{m}의 빛이 게이지를 채워|{m} 둘이 모였어, 별 축제|반짝반짝 {m} 세트야|{m} 장비 둘, 운이 돌아와|{m} 두 벌, 별자리가 맞았어');
+sitAdd('gset4_3', gvMeta({ tok: ['{m}'], cls: 'F', prio: 1, cd: 0, cap: 1 }),
+  '{m} 네 벌! 운명이 커진다|{m} 풀세트, 은하가 열려|{m} 완성, 슬롯이 노래해|운명 증폭이야, {m} 세트|{m} 넷, 별이 쏟아진다|{m} 세트야, 릴이 빛나|{m} 완성이야, 행운의 밤|{m} 네 개, 하늘이 네 편|별들이 모였어, {m} 완성|{m} 풀세트, 별의 주인이야|{m} 네 벌로 운명을 굴리자|{m}이 다 모였어, 반짝반짝|{m} 세트, 운명이 크게 웃어|은하가 소용돌이쳐, {m}!|{m} 네 벌, 잭팟 냄새가 나|{m} 완성, 별똥별에 소원 빌자|{m} 넷이 모이니 우주가 돌아|{m} 풀세트, 운이 넘쳐흘러|별무리가 깨어났어, {m} 세트|{m} 네 벌, 오늘은 별이 편이야');
+
+// ---- 3) a skill working for the first time this run ({m} = skill), by what sets it off (SK_FAM). Skills that only change a
+//         number (출혈, 질풍 베기, 행운 …) never call skCount and stay silent.
+const SK_FAM = {
+  thunder: 'hit', frost: 'hit', echo: 'hit',
+  vampire: 'kill', flamekill: 'kill', soulharvest: 'kill', goldrain: 'kill',
+  dodge: 'hurt', thorns: 'hurt', timewarp: 'hurt',
+  dashshield: 'dash',
+  spinshield: 'slot', tripleheal: 'slot', triplebolt: 'slot',
+  guardian: 'wave', minion: 'wave',
+  regen: 'time', shockwave: 'time', starfall: 'time', poisonaura: 'time',
+};
+const SK_FAMS = ['hit', 'kill', 'hurt', 'dash', 'slot', 'wave', 'time'];
+sitAdd('skf_hit', gvMeta({ tok: ['{m}'], cls: 'F', prio: 2, cd: 40 }),
+  '방금 {m} 터졌어!|{m}이 나갔어, 봤어?|오, {m} 발동이다|{m}, 제대로 들어갔어|칼끝에서 {m}이 번쩍|{m}! 손맛 좋다|첫 {m}이야, 시원하다|때릴 때마다 {m} 기대돼|{m}이 적을 흔들었어|방금 그거 {m}이지?|{m} 터지는 소리 좋다|{m}, 오늘 첫 발동|적이 {m}에 놀랐어|{m}이 깨어났네|이야, {m} 멋지다|{m}, 이번 판의 시작이야|칼질에 {m}이 실렸어|{m} 한 방, 감 잡았어|{m} 나왔다, 계속 때려|우와, {m} 반짝했어');
+sitAdd('skf_kill', gvMeta({ tok: ['{m}'], cls: 'F', prio: 2, cd: 40 }),
+  '쓰러뜨리자마자 {m}!|{m} 발동, 처치 보너스야|한 마리에 {m}이 따라와|{m}이 터졌어, 처치 성공|적이 쓰러지니 {m}이야|{m}, 사냥이 즐거워지겠다|처치하면 {m}, 좋아|첫 {m}이야, 잘 베었어|{m}이 나왔어, 더 베자|쓰러뜨릴 때마다 {m}이래|{m} 반응이 왔어|오, 처치하고 {m}까지|{m}, 이번 판도 잘 붙었네|적이 남긴 건 {m}이야|{m} 발동! 계속 쓰러뜨려|처치 한 번에 {m}, 짜릿해|{m}이 웃었어, 사냥 개시|방금 처치로 {m} 터졌어|{m}, 마무리가 깔끔해|쓰러진 적 위로 {m}이 피어');
+sitAdd('skf_hurt', gvMeta({ tok: ['{m}'], cls: 'F', prio: 2, cd: 40 }),
+  '맞는 순간 {m}이 막았어|{m}! 아찔했지?|공격받으니 {m} 발동|{m} 덕에 덜 아팠어|{m}이 나섰어, 괜찮아?|휴, {m}이 받아쳤어|맞을 때 {m}, 든든하다|첫 {m}이야, 잘 버텼어|{m}이 적을 놀라게 했어|위험할 때 {m}이 왔어|{m}, 아픈 만큼 돌려줘|방금 {m} 봤어? 멋져|{m} 발동, 숨 돌려|맞았지만 {m}이 있었어|{m}이 너를 감쌌어|공격을 받자 {m}이 반짝|{m}, 조금 늦었지만 고마워|아야 하는 순간 {m}이야|{m} 반응, 감각 좋다|{m}이 지켜 줬어, 계속 가');
+sitAdd('skf_dash', gvMeta({ tok: ['{m}'], cls: 'F', prio: 2, cd: 40 }),
+  '대시하니 {m}이 붙었어|{m}! 달리면서 지켜|대시 한 번에 {m}이야|{m} 발동, 몸이 가볍지?|휙, {m}이 따라와|{m}이 대시를 감쌌어|첫 {m}이야, 시원하게 달려|달릴 때마다 {m}, 좋다|{m}, 바람처럼 지나가|대시 끝에 {m}이 반짝|{m}이 등 뒤를 맡았어|대시하고 {m}, 완벽해|{m} 나왔다, 계속 달려|휘익, {m}이 붙었어|{m}이 발끝에서 피어나|대시가 더 든든해, {m}|{m}, 빠르게 치고 빠져|대시 소리에 {m}이 깨어나|{m}이 너랑 같이 달려|방금 대시, {m} 좋았어');
+sitAdd('skf_slot', gvMeta({ tok: ['{m}'], cls: 'F', prio: 2, cd: 40 }),
+  '슬롯이 돌자 {m}이야|{m}! 릴이 선물을 줬어|스핀 한 번에 {m} 발동|릴이 멈추니 {m}이 터져|{m}, 슬롯이랑 잘 맞네|첫 {m}이야, 릴이 웃었어|돌려서 {m}, 좋았어|{m}이 릴에서 튀어나왔어|같은 무늬에 {m}이야|{m} 발동, 운이 좋다|릴 소리 뒤에 {m}이 왔어|{m}, 스핀이 더 즐거워|슬롯이 {m}을 불렀어|오, 릴에서 {m} 반짝|{m}이 운명을 거들었어|스핀하고 {m}까지, 최고|{m} 나왔다, 릴 계속 돌려|딸깍딸깍 {m}이야|릴이 멈추고 {m}이 피었어|{m}, 슬롯의 선물이야');
+sitAdd('skf_wave', gvMeta({ tok: ['{m}'], cls: 'F', prio: 2, cd: 40 }),
+  '웨이브 시작, {m}이야|{m}! 새 웨이브 준비 끝|웨이브마다 {m}, 든든해|{m}이 문 앞을 지켜|첫 {m}이야, 시작이 좋아|새 물결엔 {m}이 먼저야|{m} 발동, 덤벼 보라고 해|{m}이 오늘도 함께해|웨이브 열리자 {m} 반짝|{m}, 출발 신호야|적이 오기 전에 {m}이야|{m}이 진을 쳤어|이번 웨이브도 {m}이 있어|{m} 나왔다, 준비 완료|물결이 오면 {m}이 와|{m}, 시작부터 기세 좋다|웨이브 신호에 {m}이 대답해|{m}이 앞장섰어|새 웨이브, {m}이 맞이해|{m} 켜졌어, 가 보자');
+sitAdd('skf_time', gvMeta({ tok: ['{m}'], cls: 'F', prio: 2, cd: 40 }),
+  '때가 되니 {m}이야|{m}이 알아서 돌아가|시간이 흐르자 {m} 발동|{m}, 잊을 만하면 와|첫 {m}이야, 꾸준하네|째깍째깍 {m}이 터져|{m}이 박자를 맞췄어|기다렸지? {m}이야|{m}, 쉬지 않고 일하네|숨 고르는 사이 {m}|{m}이 저절로 나갔어|일정하게 {m}, 믿음직해|{m} 발동, 리듬 좋다|가만있어도 {m}이야|{m}이 시간 맞춰 왔어|한 박자 뒤 {m}, 멋져|{m}, 꾸준함이 무기야|시계처럼 {m}이 울려|{m}이 제 몫을 했어|{m} 나왔다, 계속 가자');
+// 불사조 (its own bank: the fate intervention keeps 'revive')
+sitAdd('sk_phoenix', gvMeta({ tok: ['{p}'], cls: 'N', prio: 3, cd: 0 }),
+  '불사조야! 체력 {p}%로 일어났어|다시 일어섰어, {p}%야|불꽃 속에서 {p}%로 돌아왔어|불사조가 살렸어, {p}%야|일어나! 체력 {p}% 남았어|재에서 다시, 체력 {p}%|휴, 불사조 덕에 {p}%야|끝난 줄 알았어, {p}%로 복귀|날개가 너를 들어 올렸어, {p}%|불사조의 불길, {p}%로 버텨|{p}%로 부활했어, 조심해|한 번 더야, 체력 {p}%|불사조가 울었어, {p}%야|쓰러졌다가 {p}%로 일어났어|아직 아니야, {p}% 남았어|깃털이 타올라, 체력 {p}%|불사조는 한 번뿐이야, {p}%|다시 불붙었어, {p}%로 가자|놀랐잖아! {p}%로 돌아왔네|불사조 발동, 체력 {p}%야');
+
+// ---- 4) the second class change
+sitAdd('cls2_ready', gvMeta({ cls: 'N', prio: 2, cd: 0, cap: 1 }),
+  '숙련이 가득 찼어!|방을 비우면 다음 전직이야|숙련 가득, 새 길이 보여|이제 두 번째 전직이야|몸에 익었구나, 숙련 가득|다음 방을 비우면 바뀔 거야|숙련 끝! 길이 갈라진다|손에 완전히 익었네|다음 전직이 손짓해|숙련이 넘쳐, 방을 비우자|한 단계 더 올라갈 때야|숙련 가득, 갈래를 골라 보자|이 방만 정리하면 돼|너 이제 진짜 고수야|숙련 다 찼어, 기대돼|칼이 너를 인정했어|새 갈래가 기다려|방을 비우면 선택이야|숙련 가득, 심장이 뛰지?|길이 세 갈래로 보여');
+const C2 = function (id, s) { sitAdd('cls2_' + id, gvMeta({ tok: ['{m}'], cls: 'N', prio: 3, cd: 0 }), s); };
+C2('swordfiend', '{m}의 길이야, 급소가 보여|{m}이 됐어! 한 칼에 끝내자|이제 {m}이야, 치명타를 노려|{m}, 칼끝이 날카로워졌어|{m}의 눈엔 빈틈만 보여|치명 일격의 {m}, 멋지다|{m}이 된 너, 무섭다|{m}이야, 터질 때마다 사라져|{m}을 골랐구나, 날카로워|귀신 같은 칼, {m}이야|{m}, 한 번 베면 끝이야|급소 사냥꾼 {m} 탄생|{m}의 칼이 번뜩여|{m}이 됐네, 적들 숨어라|{m}, 치명타가 노래한다|빈틈을 베는 {m}이야|축하해, 이제 {m}이야|{m}의 칼날은 망설임이 없어|{m}, 오늘 칼바람 분다|그림자처럼 베는 {m}이야');
+C2('swordking', '{m}이 됐어! 칼이 무거워|{m}의 일격, 땅이 울려|이제 {m}이야, 크게 베자|{m}, 한 번에 다 밀어내|느려도 괜찮아, {m}이니까|{m}의 참격은 산도 가른대|{m}을 골랐구나, 묵직해|왕의 칼, {m}이야|{m}, 휘두를 때마다 쿵|주변이 밀려나, {m}의 힘|축하해, 이제 {m}이야|{m}의 칼바람이 거세|{m}, 한 방이 묵직하다|무거운 참격의 {m} 탄생|{m}이 서면 적이 물러나|{m}, 땅을 가르는 칼이야|위엄이 넘쳐, {m}이야|{m}의 충격파가 퍼져|크게 휘둘러, {m}답게|{m}이 된 너, 늠름해');
+C2('galeblade', '{m}이 됐어! 달리며 베자|{m}, 대시가 곧 칼이야|이제 {m}이야, 멈추지 마|{m}의 발끝에서 바람이 일어|바람처럼 베는 {m}이야|{m}을 골랐구나, 빠르다|{m}, 쉬지 않고 달려|질주가 공격이야, {m}|{m}의 길엔 적이 안 남아|축하해, 이제 {m}이야|{m}, 휙 하고 지나가면 끝|{m}이 된 너, 눈으로 못 쫓아|바람의 칼, {m} 탄생|{m}, 달릴수록 강해져|발이 가벼워, {m}이야|{m}의 대시는 칼날이야|쏜살같은 {m}, 멋지다|{m}, 바람을 타고 베자|잔상만 남기는 {m}이야|{m}의 바람이 휘몰아쳐');
+C2('paladin', '{m}이 됐어! 빛이 감싸|{m}, 버티면 체력이 차올라|이제 {m}이야, 든든하다|치유의 방패, {m}이야|{m}의 빛이 상처를 덮어|{m}을 골랐구나, 따뜻해|{m}, 쓰러지지 않는 기사야|축하해, 이제 {m}이야|{m}의 맹세가 빛나|성스러운 {m} 탄생|{m}, 버티는 게 곧 힘이야|{m}이 된 너, 눈부셔|빛의 기사 {m}이야|{m}, 숨만 쉬어도 나아져|{m}의 방패는 꺼지지 않아|상처가 아물어, {m}이니까|{m}, 끝까지 서 있자|등불도 반가워해, {m}|{m}의 기도가 들려|지키는 칼, {m}이야');
+C2('bulwark', '{m}이 됐어! 움직이는 성채야|{m}, 맞을수록 적이 다쳐|이제 {m}이야, 덤벼 보라고|가시 박힌 성벽, {m}이야|{m}을 골랐구나, 단단해|{m}, 때린 쪽이 더 아파|축하해, 이제 {m}이야|{m}의 갑옷은 가시투성이|{m}이 서면 길이 막혀|걸어 다니는 요새, {m}|{m}, 버티면서 돌려줘|{m}이 된 너, 바위 같아|무너지지 않는 {m} 탄생|{m}, 적이 스스로 다치게 해|{m}의 방패가 반격해|꿈쩍도 안 해, {m}이니까|{m}, 아픔을 그대로 돌려줘|성채가 걷는다, {m}이야|{m}, 오늘은 네가 벽이야|{m}의 가시가 번뜩여');
+C2('judge', '{m}이 됐어! 시간이 멈춰|{m}, 맞는 순간 세상이 멈춰|이제 {m}이야, 심판의 시간|반격의 {m}, 무섭다|{m}을 골랐구나, 냉정해|{m}, 때린 자는 굳어 버려|축하해, 이제 {m}이야|{m}의 저울이 기울었어|{m}이 판결을 내린다|멈춘 시간 속의 {m}|{m}, 공격받으면 심판해|{m}이 된 너, 위엄 있어|정의의 {m} 탄생|{m}, 주변이 얼어붙어|{m}의 눈빛에 적이 굳어|시간을 쥔 {m}이야|{m}, 반격은 차갑게|심판이 내려진다, {m}|{m}, 맞아도 당황하지 마|{m}의 망치가 시간을 쳐');
+C2('vampire', '{m}이 됐어! 목이 마르다|{m}, 처치마다 크게 회복해|이제 {m}이야, 사냥의 밤|피의 갈증, {m}이야|{m}을 골랐구나, 으스스해|{m}, 베면 벨수록 살아나|축하해, 이제 {m}이야|{m}의 송곳니가 반짝|밤의 주인 {m} 탄생|{m}, 적이 곧 약이야|{m}이 된 너, 눈이 붉어|{m}, 쓰러뜨리면 차올라|박쥐도 반겨, {m}이야|{m}의 갈증은 끝이 없어|{m}, 사냥할수록 강해져|붉은 달의 {m}이야|{m}, 오늘 밤은 배부르겠다|상처가 금방 메워져, {m}|{m}의 그림자가 길어|{m}, 한 마리도 놓치지 마');
+C2('plague', '{m}이 됐어! 독이 퍼져|{m}, 곁에 오면 녹아내려|이제 {m}이야, 가까이 오라 해|독 장막의 {m}이야|{m}을 골랐구나, 매캐해|{m}, 주변이 초록빛이야|축하해, 이제 {m}이야|{m}의 안개가 번진다|다가오면 끝, {m}이야|{m}, 숨 막히는 장막이야|{m}이 된 너, 아무도 못 와|역병의 {m} 탄생|{m}, 서 있기만 해도 녹여|{m}의 장막은 조용해|독 냄새가 나, {m}이니까|{m}, 적이 다가와 녹아내려|{m}의 곁은 위험해, 난 빼고|초록 안개, {m}이야|{m}, 느긋하게 녹여 버려|{m}의 숨결이 독이야');
+C2('lich', '{m}이 됐어! 해골들이 일어나|{m}, 웨이브마다 병사를 불러|이제 {m}이야, 군단을 이끌어|해골 군단의 {m}이야|{m}을 골랐구나, 오싹해|{m}, 혼자가 아니야|축하해, 이제 {m}이야|{m}의 부름에 뼈가 달그락|죽은 자의 왕 {m} 탄생|{m}, 병사들이 앞장설 거야|{m}이 된 너, 위풍당당해|{m}, 해골 친구가 늘었어|망령이 고개 숙여, {m}|{m}의 군단이 행진해|{m}, 웨이브마다 든든해|뼈의 군주 {m}이야|{m}, 나보다 병사가 많네|달그락달그락, {m}의 군대|{m}, 명령만 내려|무덤이 깨어나, {m}이야');
+C2('archmage', '{m}이 됐어! 별이 떨어져|{m}, 먼 적에게 별을 내려|이제 {m}이야, 하늘을 불러|별똥별의 {m}이야|{m}을 골랐구나, 눈부셔|{m}, 멀리 있어도 안 놓쳐|축하해, 이제 {m}이야|{m}의 지팡이가 빛나|하늘을 부리는 {m} 탄생|{m}, 별이 대신 싸워 줘|{m}이 된 너, 신비로워|{m}, 밤하늘이 네 무기야|별비가 내려, {m}이야|{m}의 주문이 울려 퍼져|{m}, 멀리서 쏟아붓자|마법의 정점, {m}이야|{m}, 하늘이 너를 따라|반짝, 쾅! {m}의 별|{m}, 먼 적부터 지워|{m}의 별이 길을 밝혀');
+C2('chrono', '{m}이 됐어! 시간이 느려져|{m}, 적을 멈춰 세워|이제 {m}이야, 서두를 필요 없어|서리와 정지의 {m}이야|{m}을 골랐구나, 차분해|{m}, 적들이 굼떠졌어|축하해, 이제 {m}이야|{m}의 모래시계가 돌아|시간을 다루는 {m} 탄생|{m}, 얼어붙은 순간을 베자|{m}이 된 너, 여유롭네|{m}, 서리가 발을 묶어|째깍, {m}의 시간이야|{m}의 손끝이 차가워|{m}, 느린 적은 쉬운 적이야|시계태엽의 {m}이야|{m}, 멈춘 세상에서 춤춰|서리꽃이 피어, {m}이야|{m}, 시간은 네 편이야|{m}의 한 박자가 길어');
+C2('astro', '{m}이 됐어! 별자리가 맞아|{m}, 슬롯이 더 자주 돌아|이제 {m}이야, 운명을 읽어|운명의 별자리, {m}이야|{m}을 골랐구나, 반짝여|{m}, 릴이 더 세게 돌아|축하해, 이제 {m}이야|{m}의 별이 행운을 불러|운명을 읽는 {m} 탄생|{m}, 별이 무늬를 골라 줘|{m}이 된 너, 운이 따라|{m}, 하늘의 지도가 보여|별들이 속삭여, {m}이야|{m}의 점괘는 대길이야|{m}, 스핀이 기다려져|별을 세는 {m}이야|{m}, 운명의 바퀴를 돌려|행운의 별 아래 {m}|{m}, 오늘 별이 밝아|{m}의 손에 운명이 있어');
+sitAdd('cls2_first', gvMeta({ tok: ['{n}'], cls: 'N', prio: 2, cd: 0 }),
+  '첫 도달이야, 강화석 {n}개!|처음 가 본 길, 강화석 {n}개야|강화석 {n}개 받았어, 첫 길이야|첫 갈래 보상, 강화석 {n}개|새 길 기념, 강화석 {n}개야|처음이네! 강화석 {n}개 챙겨|첫걸음 선물, 강화석 {n}개|강화석 {n}개, 처음 온 기념이야|이 길은 처음, 강화석 {n}개|첫 도달 축하, 강화석 {n}개|강화석 {n}개가 반짝여, 처음이라|처음 연 길엔 강화석 {n}개|새 갈래 기념품, 강화석 {n}개|강화석 {n}개 들어왔어, 첫 길!|처음 걷는 길, 강화석 {n}개야|첫 방문 선물, 강화석 {n}개|강화석 {n}개야, 돌아가서 쓰자|처음이니까 강화석 {n}개|새 길 보상, 강화석 {n}개 받았어|첫 도달! 강화석 {n}개 챙겼어');
+
+/* ---------------- timing: a line that waits for its moment ----------------
+   voxLater(key, v, mood, window, delay): tried every frame (after delay) while the channel is free, dropped once the
+   window has passed. Used for the set line (6 s in), a skill's first time (8 s window, 40 s between skill lines),
+   the first-reach stone after the class2 line, and the class record. */
+const VOX = { q: [], setDone: false, skAt: -99, sk: {}, recC: false };
+function voxReset() { VOX.q.length = 0; VOX.setDone = false; VOX.skAt = -99; VOX.sk = {}; VOX.recC = false; }
+function voxLater(key, v, mood, win, delay) { VOX.q.push({ k: key, v: v || null, mood: mood || 'calm', t: win || 6, d: delay || 0 }); }
+function voxUpdate(dt) {
+  if (!gearOn()) { VOX.q.length = 0; return; }
+  // the sets worn: once, 6 s into the run (4 pieces speak for their set instead of 2)
+  if (!VOX.setDone && G.time >= 6) {
+    VOX.setDone = true;
+    if (!G.daily) gearSets().forEach(function (n, i) { if (n >= 2) voxLater((n >= 4 ? 'gset4_' : 'gset2_') + i, { m: GSETS[i].n }, 'cheer', 40); });
+  }
+  // the class record (once a run; the overall record has its own line, so this one only speaks below it)
+  const R = MS.recs && MS.recs[H.cls], w = waveNo();
+  if (!VOX.recC && R && (R.wave | 0) > 0 && w > R.wave) { VOX.recC = true; if (w <= (G.recW0 | 0)) voxLater('rec_class', { c: CLASSES[H.cls].title, n: w }, 'wow', 6); }
+  for (let i = 0; i < VOX.q.length; i++) {
+    const q = VOX.q[i];
+    if (q.d > 0) { q.d -= dt; continue; }
+    q.t -= dt;
+    if (q.t <= 0) { VOX.q.splice(i, 1); i--; continue; }
+    if (!sayFree()) continue;
+    const sk = /^skf_/.test(q.k);
+    if (sk && G.time - VOX.skAt < 40) continue;
+    if (sayKey(q.k, q.v, q.mood)) { if (sk) VOX.skAt = G.time; VOX.q.splice(i, 1); }
+    break;   // one try a frame
+  }
+}
+// skCount -> a skill's first time this run (only skills with a family; one waiting at a time)
+function voxSkill(id) {
+  if (!gearOn() || typeof COMP === 'undefined' || !COMP.on || VOX.sk[id]) return;
+  VOX.sk[id] = 1;
+  const f = SK_FAM[id]; if (!f || !SKILLS[id]) return;
+  if (G.time - VOX.skAt < 40 || VOX.q.some(function (q) { return /^skf_/.test(q.k); })) return;
+  voxLater('skf_' + f, { m: SKILLS[id].n }, 'cheer', 8);
+}
+
+/* ================================================================
    R24 lines: the depth (G) and the 동료 어록 milestone. Data only (sitAdd).
    ================================================================ */
 sitAdd('descend_fast', { c: 'depth', tok: ['{f}'], cls: 'N', prio: 3, cd: 0, fb: 'descend' },
@@ -7266,6 +7417,144 @@ sitAdd('rec_wave', { c: 'depth', tok: ['{n}'], cls: 'N', prio: 3, cd: 0, cap: 1 
   '신기록! {n}웨이브는 처음이야|{n}웨이브, 최고 기록이야|새 기록, {n}웨이브 돌파!|{n}웨이브까지 왔어, 처음이야|기록 경신! {n}웨이브|{n}웨이브, 여긴 미지야|축하해, {n}웨이브 신기록|{n}웨이브 돌파, 소름이야|우리 최고는 이제 {n}웨이브|{n}웨이브! 기록 깼어|처음 보는 {n}웨이브야|{n}웨이브 신기록, 대단해|기록이 {n}웨이브로 늘었어|{n}웨이브, 새 역사야|와, {n}웨이브까지 버텼어|{n}웨이브 첫 경험이야|{n}웨이브 기록 세웠다!|여기가 {n}웨이브, 최고야|{n}웨이브 넘었어, 계속 가|이제 {n}웨이브가 최고 기록');
 sitAdd('lore_mile', { c: 'meta', tok: ['{p}'], cls: 'N', prio: 2, cd: 0 },
   '내 말 {p}%나 들었구나!|어록 {p}%, 고마워|내 얘기 {p}%를 다 들었네|{p}%야, 귀 기울여 줘서 좋아|우리 대화 {p}% 모였어|어록 {p}% 달성, 신난다|{p}%나 기억해 주다니|{p}%, 너 내 말 잘 듣는구나|내 목소리 {p}% 모았어|어록이 {p}%까지 찼어|{p}%! 수다 떤 보람 있다|들어 준 말이 {p}%야|{p}%, 우리 꽤 친해졌지?|내 이야기 {p}%, 다 네 거야|어록 {p}%, 계속 들어 줘|{p}%라니, 나 좀 감동이야|기록장이 {p}% 찼어|{p}%까지 들어 줬구나|{p}%, 더 할 말 많아|우리 어록이 {p}%야');
+
+/* ================================================================
+   R28 lines: outside the run — the keeper's bubble (.kbub) on the 출정 tab, the result screen, the tyrant's choice and
+   the 영웅 tab; plus the class record line in a run. Only on a save that has rescued the keeper once (MS.keeper).
+   campSay(key, v, where) is the one way in: sitReady -> lnPick -> lnHeard (the line goes into the 동료 어록). No compSay:
+   there is no keeper on the field out here, the bubble is part of the page. Not clickable, one line, ≤ 24 characters.
+   ================================================================ */
+function mvMeta(o) { const m = { c: 'meta', cls: 'M', prio: 1, cd: 0, since: 28 }; for (const k in o) m[k] = o[k]; return m; }
+
+// ---- 1) the 출정 tab, on entry (priority: unlock > reward > gear > away > lose > win > quest > hello)
+sitAdd('camp_unlock', mvMeta({ tok: ['{m}'] }),
+  '{m}이 열렸어!|새 기능이야, {m}|{m}, 드디어 열렸네|오, {m}이 생겼어|{m}이 문을 열었어|기다리던 {m}이야|{m}, 한번 구경해 봐|{m}이 해금됐어, 축하해|새로 열린 {m}이 있어|{m}, 우리가 해냈어|반가운 소식, {m}이야|{m}이 너를 기다려|쌓은 만큼 열렸어, {m}|{m}, 궁금하지 않아?|짜잔, {m}이 열렸어|{m}이 새로 생겼어|노력의 결과야, {m}|{m}, 천천히 둘러봐|여기에 {m}이 생겼어|{m} 해금, 기분 좋다');
+sitAdd('camp_reward', mvMeta({ tok: ['{n}'] }),
+  '받을 보상이 {n}개 있어|임무 보상 {n}개가 기다려|보상 {n}개, 받으러 가자|챙길 게 {n}개나 있어|보상함에 {n}개 쌓였어|{n}개 보상, 잊지 마|임무 탭에 보상 {n}개야|받아 갈 보상 {n}개야|보상이 {n}개, 반짝반짝|{n}개나 모였어, 받아 가|오늘 보상 {n}개 남았어|보상 {n}개가 손짓해|수고했어, 보상 {n}개야|{n}개 보상이 너를 기다려|놓치지 마, 보상 {n}개|보상 {n}개, 챙겨 두자|받을 몫이 {n}개야|보상 {n}개, 네 거야|임무 끝낸 보상 {n}개야|{n}개 보상, 언제든 받아');
+sitAdd('camp_gear', mvMeta({ tok: ['{n}'] }),
+  '가방에 새 장비 {n}개야|지난 판 장비 {n}개, 볼래?|새로 들어온 장비 {n}개야|장비 {n}개 가져왔어|가방이 {n}개 무거워졌어|새 장비 {n}개, 영웅 탭에 있어|전리품 {n}개, 구경하자|장비 {n}개가 기다려|{n}개 새 장비, 입어 볼래?|챙겨 온 장비 {n}개야|새 장비 {n}개, 반짝여|가방 속에 {n}개 새로 왔어|장비 {n}개 넣어 뒀어|지난번 수확은 장비 {n}개|{n}개 장비, 골라 입자|새 짐이 {n}개야|장비 {n}개 들어왔어, 축하해|가방 확인해, 새 장비 {n}개|지난 길에서 {n}개 건졌어|장비 {n}개, 하나씩 보자');
+sitAdd('camp_away', mvMeta({ tok: ['{n}'] }),
+  '화로가 광석 {n}개 녹였어|쉬는 동안 광석 {n}개야|광석 {n}개 제련 끝났어|화로가 일했어, 광석 {n}개|다녀왔어? 광석 {n}개 있어|없는 사이 광석 {n}개 모였어|광석 {n}개, 화로 덕분이야|화롯불 지켰어, 광석 {n}개|광석 {n}개가 식어 가|반가워, 광석 {n}개 챙겨|기다리는 동안 광석 {n}개|광석 {n}개 쌓아 뒀어|화로가 쉬지 않았어, {n}개|돌아왔구나, 광석 {n}개야|광석 {n}개, 받아 가|화로 앞에 광석 {n}개야|쉬고 와도 돼, 광석 {n}개|광석 {n}개 녹여 놨어|오랜만이야, 광석 {n}개|따끈한 광석 {n}개야');
+sitAdd('camp_lose', mvMeta({ tok: ['{n}'] }),
+  '오늘 {n}번 쓰러졌네, 쉬어도 돼|{n}번 넘어졌어도 괜찮아|연달아 {n}번, 숨 좀 돌리자|{n}번 쓰러졌지, 고생했어|힘든 날이야, {n}번이나|{n}번 넘어진 만큼 배웠어|오늘 {n}번, 차 한잔할까|{n}번 쓰러졌어, 장비 볼래?|괜찮아, {n}번은 아무것도 아냐|{n}번째 넘어짐, 쉬어 가자|{n}번이나 일어났잖아|{n}번 졌어도 넌 멋져|오늘은 {n}번, 등불은 그대로야|{n}번 쓰러져도 내가 있어|잠깐 쉬자, {n}번 연속이야|{n}번… 심연이 심술났나 봐|쓰러진 {n}번, 다 기억해 둘게|{n}번 넘어지면 쉬어야지|오늘 {n}번, 무리하지 마|{n}번이면 충분해, 숨 돌려');
+sitAdd('camp_win', mvMeta({ tok: ['{n}'] }),
+  '{n}번 연속 귀환이야!|연속 {n}번, 흐름 좋다|{n}번째 무사 귀환, 대단해|계속 돌아오네, {n}번 연속|{n}번 연속, 감이 왔구나|귀환 {n}연속, 자랑스러워|{n}번이나 무사히 왔어|연달아 {n}번, 손이 풀렸네|{n}번 연속 귀환, 최고야|또 돌아왔어, {n}번째야|{n}번 연속, 운이 아니야|무사 귀환 {n}번, 고마워|{n}번 연속, 실력이야|연속 귀환 {n}번, 축하해|{n}번 내리 돌아왔네|{n}번째 귀환, 반가워|쉬어 가도 {n}연속은 그대로야|{n}번 연속, 노래하고 싶어|꼬박 {n}번, 다 돌아왔어|{n}연속 귀환, 등불이 밝아');
+sitAdd('camp_quest', mvMeta({ tok: ['{n}'] }),
+  '오늘 임무 {n}개 남았어|임무 {n}개가 기다려|남은 임무 {n}개야|임무 {n}개, 천천히 하자|오늘 할 일 {n}개야|임무판에 {n}개 남았어|임무 {n}개, 같이 해 보자|아직 {n}개 남았네|임무 {n}개, 서두르지 마|할 일이 {n}개, 하나씩|남은 임무가 {n}개야|오늘 몫은 {n}개 남았어|임무 {n}개, 할 수 있어|{n}개만 더 하면 돼|임무 {n}개, 메모해 뒀어|남은 건 임무 {n}개|임무 {n}개가 손짓해|오늘의 임무 {n}개야|{n}개 남았어, 쉬엄쉬엄|임무 {n}개, 무리는 말고');
+sitAdd('camp_hello', mvMeta({}),
+  '어서 와, 기다렸어|등불 켜 뒀어|오늘은 어떤 하루였어?|왔구나, 반가워|쉬었다 가도 돼|화로가 따뜻해|여기 있으면 안전해|천천히 준비하자|무슨 생각 해?|같이 있으니 좋다|등불 심지 갈았어|칼 좀 닦아 둘까?|오늘도 와 줬네|심연은 기다려 줄 거야|차 한잔 끓였어|어디 아픈 데 없지?|조용하고 좋다|네 발소리 반가워|별이 잘 보이는 밤이야|서두를 것 없어');
+
+// ---- 2) the result screen: one line under the title (bag_full > newrec > nem > loot > extract > what felled you)
+sitAdd('res_newrec', mvMeta({ tok: ['{n}'] }),
+  '신기록이야, {n}웨이브!|{n}웨이브, 최고 기록 경신|우리 최고가 {n}웨이브가 됐어|{n}웨이브까지 갔어, 대단해|새 기록, {n}웨이브야|{n}웨이브! 기록이 바뀌었어|축하해, 최고 {n}웨이브|기록 깼다, {n}웨이브|{n}웨이브, 처음 가 본 곳이야|최고 기록 {n}웨이브, 멋져|{n}웨이브 신기록, 자랑해도 돼|이번엔 {n}웨이브까지야|새 최고는 {n}웨이브|{n}웨이브, 역사가 바뀌었어|기록 경신! {n}웨이브야|{n}웨이브라니, 믿기지 않아|{n}웨이브, 새 깃발을 꽂자|최고 {n}웨이브, 고생했어|{n}웨이브 돌파, 기록이야|신기록 {n}웨이브, 등불이 춤춰');
+sitAdd('res_nem', mvMeta({ tok: ['{m}'] }),
+  '{m}, 다음엔 꼭 갚아 주자|{m}이 우릴 기억할 거야|{m}… 이름 외워 뒀어|{m}에게 당했어, 분해|{m}, 쉽지 않은 상대야|다음엔 {m}을 넘자|{m}, 두고 보자|{m}이 웃고 있겠지|{m}의 얼굴 잊지 마|{m}, 숙적 명단에 올렸어|복수할 상대, {m}이야|{m}을 쓰러뜨릴 날이 와|{m}, 천천히 준비하자|{m}이 남았어, 괜찮아|언젠간 {m}을 넘을 거야|{m}, 이번 판은 네 승리야|{m}의 약점을 찾아보자|{m}이 기다린대, 서두르진 말자|{m}, 다음 만남엔 달라|{m}이 이름을 새겼어');
+sitAdd('res_loot', mvMeta({ tok: ['{g}'] }),
+  '{g} 장비를 건졌어!|이번 판 최고는 {g}이야|{g} 등급, 가방에 넣었어|{g} 장비라니, 운이 좋았어|가방 속에 {g}이 빛나|{g} 하나 챙겨 왔어|최고 수확은 {g} 장비야|{g}이 우릴 따라왔어|{g} 장비, 영웅 탭에 있어|오늘의 보물은 {g}이야|{g} 등급을 들고 왔어|{g} 장비, 잘 가져왔다|{g}이 하나 생겼어|{g} 장비, 고생한 보람 있네|반짝이는 {g} 장비야|{g} 득템, 기분 최고|이번 판 수확, {g} 장비|{g}을 손에 넣었어|{g} 장비 하나면 충분해|가방이 {g}으로 빛나');
+sitAdd('res_extract', mvMeta({ tok: ['{n}'], vx: { n: '999.9만' } }),
+  '무사히 왔어, 영혼 {n}|영혼 {n} 챙겨서 귀환|귀환 성공, 영혼 {n}|영혼 {n}, 다 지켰어|잘 돌아왔어, 영혼 {n}|영혼 {n} 들고 무사 귀환|돌아와서 다행이야, {n}|영혼 {n}, 수고했어|귀환! 영혼 {n} 확보|등불에 영혼 {n}, 담아 왔어|안전하게 영혼 {n}|영혼 {n}, 잃지 않았어|영혼 {n}, 알차다|무사 귀환, 영혼 {n} 남겼어|잘 판단했어, 영혼 {n}|영혼 {n}, 오늘 몫이야|귀환 완료, 영혼 {n}|영혼 {n} 모아 왔어|집이다, 영혼 {n}|영혼 {n}, 잘 지켰다');
+sitAdd('res_boss', mvMeta({ tok: ['{n}'] }),
+  '폭군에게 졌어, {n}웨이브야|{n}웨이브, 폭군이 강했어|폭군 앞에서 멈췄어, {n}웨이브|{n}웨이브까지 왔어, 폭군 탓이야|폭군이 막아섰어, {n}웨이브|{n}웨이브, 폭군은 다음에 잡자|폭군 손에 쓰러졌어, {n}웨이브|{n}웨이브, 폭군 패턴 기억해|그 폭군, {n}웨이브에서 만났지|{n}웨이브, 폭군이 한 수 위였어|폭군과 싸운 {n}웨이브, 멋졌어|{n}웨이브, 폭군이 거셌어|폭군에게 {n}웨이브에서 졌어|{n}웨이브, 폭군 얼굴 잊지 마|폭군이 이겼어, {n}웨이브까지|{n}웨이브, 폭군 공격은 크게 피해|폭군 앞 {n}웨이브, 아쉬워|{n}웨이브, 폭군이 너무 셌어|폭군한테 당했어, {n}웨이브|{n}웨이브, 폭군도 지쳤을 거야');
+sitAdd('res_elite', mvMeta({ tok: ['{n}'] }),
+  '정예에게 졌어, {n}웨이브야|{n}웨이브, 정예가 매서웠어|정예가 길을 막았어, {n}웨이브|{n}웨이브, 정예는 조심하자|정예 하나가 문제였어, {n}웨이브|{n}웨이브, 정예의 힘이 셌어|정예한테 당했어, {n}웨이브|{n}웨이브까지, 정예가 막았지|정예를 만난 {n}웨이브였어|{n}웨이브, 정예는 거리를 두자|정예가 이겼어, {n}웨이브|{n}웨이브, 정예 공격이 아팠어|정예 앞에서 멈춘 {n}웨이브|{n}웨이브, 다음엔 정예부터 잡자|정예에게 쓰러졌어, {n}웨이브|{n}웨이브, 정예 움직임을 기억해|그 정예, {n}웨이브에 있었지|{n}웨이브, 정예가 한발 빨랐어|정예 손에 {n}웨이브에서 끝|{n}웨이브, 정예도 상처 입었어');
+sitAdd('res_ranged', mvMeta({ tok: ['{n}'] }),
+  '원거리 공격에 졌어, {n}웨이브|{n}웨이브, 멀리서 맞았어|멀리서 쏘는 적이 문제였어, {n}|{n}웨이브, 사수를 먼저 잡자|먼 데서 날아왔어, {n}웨이브|{n}웨이브, 탄을 피하며 가자|원거리 적에게 당했어, {n}웨이브|{n}웨이브, 쏘는 놈이 얄미웠어|멀리서 날아든 공격, {n}웨이브|{n}웨이브, 거리를 좁히자|원거리에 쓰러졌어, {n}웨이브|{n}웨이브, 날아오는 걸 조심해|쏘는 적이 이겼어, {n}웨이브|{n}웨이브, 대시로 파고들자|멀리서 맞은 {n}웨이브였어|{n}웨이브, 원거리부터 정리하자|날아온 탄에 {n}웨이브에서 끝|{n}웨이브, 숨은 사수가 있었어|원거리 적 손에 {n}웨이브|{n}웨이브, 다음엔 먼저 다가가');
+sitAdd('res_mob', mvMeta({ tok: ['{n}'] }),
+  '무리에 휩쓸렸어, {n}웨이브|{n}웨이브, 적이 너무 많았어|떼로 몰려왔어, {n}웨이브|{n}웨이브, 포위당했지|수가 너무 많았어, {n}웨이브|{n}웨이브, 무리를 흩뜨리자|적 무리에 갇혔어, {n}웨이브|{n}웨이브, 벽을 등지지 말자|우르르 몰려와서 {n}웨이브|{n}웨이브, 떼거리가 거셌어|무리에게 졌어, {n}웨이브|{n}웨이브, 빈틈으로 빠져나가자|사방이 적이었어, {n}웨이브|{n}웨이브, 스핀으로 쓸어 버리자|몰려든 적에 {n}웨이브에서 끝|{n}웨이브, 숫자에 밀렸어|떼 지어 덤볐어, {n}웨이브|{n}웨이브, 둘러싸이기 전에 대시|무리가 이겼어, {n}웨이브|{n}웨이브, 다음엔 넓게 움직이자');
+sitAdd('bag_full', mvMeta({ tok: ['{n}'] }),
+  '가방이 꽉 차서 {n}개 녹였어|자리가 없어서 {n}개 분해했어|가방 가득, 약한 {n}개 녹였어|{n}개는 강화석이 됐어|가방이 넘쳐서 {n}개 정리했어|약한 장비 {n}개 분해했어|꽉 찼어, {n}개는 강화석으로|{n}개 자동 분해, 가방 좀 보자|가방이 터질 뻔, {n}개 녹였어|자리 만들려고 {n}개 분해|{n}개는 아쉽지만 녹였어|가방 좀 비우자, {n}개 녹였어|넘친 {n}개는 강화석으로|가방이 무거워, {n}개 분해했어|약한 {n}개, 강화석으로 바꿨어|꽉 찬 가방, {n}개 녹였어|{n}개 분해했어, 잠금은 안전해|가방 한도 넘어서 {n}개 녹였어|{n}개 녹였어, 착용한 건 그대로야|자리가 부족해 {n}개 분해했어');
+
+// ---- 3) the tyrant's choice ({p} = the HP the screen shows)
+sitAdd('decide_low', mvMeta({ tok: ['{p}'] }),
+  '체력 {p}%야, 돌아가도 돼|{p}%면 귀환도 괜찮아|체력 {p}%, 무리하지 마|{p}% 남았어, 신중하게|지금 체력 {p}%야|{p}%로 더 내려가면 위험해|체력 {p}%, 네 판단을 믿어|{p}%야, 영혼 지키는 것도 실력|체력 {p}%, 천천히 골라|{p}% 남았어, 쉬어도 돼|체력 {p}%, 숨부터 고르자|{p}%면 아슬아슬해|체력이 {p}%야, 조심해|{p}%, 돌아가는 것도 용기야|남은 체력 {p}%, 어떻게 할래?|{p}%야, 어느 쪽이든 함께야|체력 {p}%, 무리는 금물|{p}%, 귀환해도 아무도 안 탓해|체력 {p}%, 심연은 기다려 줘|{p}%, 네가 정해');
+sitAdd('decide_high', mvMeta({ tok: ['{p}'] }),
+  '체력 {p}%야, 아직 여유 있어|{p}%면 더 갈 수 있겠어|체력 {p}%, 컨디션 좋다|{p}% 남았어, 네 마음대로|체력 {p}%, 든든하다|{p}%야, 어느 쪽이든 좋아|체력 {p}%, 기세가 살아 있어|{p}%, 어디로 가든 따라갈게|체력 {p}%, 숨은 고르고 가자|{p}% 남았어, 잘 버텼어|체력 {p}%, 선택은 네 몫이야|{p}%면 넉넉해|체력 {p}%야, 멀쩡하네|{p}%, 폭군을 이긴 몸이야|남은 체력 {p}%, 대단해|{p}%야, 귀환해도 충분해|체력 {p}%, 팔팔하다|{p}%, 손이 아직 뜨겁지?|체력 {p}%, 고르기 어렵네|{p}%, 어떤 길이든 함께야');
+
+// ---- 4) the 영웅 tab: enhance (ok · ok at +10 and up · fail · down), a skill up, a skill into a slot
+sitAdd('enh_ok', mvMeta({ tok: ['{n}'] }),
+  '강화 성공, {n}단계야!|{n}단계 됐어, 반짝반짝|성공! 이제 {n}단계|망치질이 통했어, {n}단계|{n}단계로 올랐어|좋아, {n}단계야|강화 {n}단계, 손맛 좋다|{n}단계, 날이 섰어|한 단계 올라 {n}단계야|성공했어, {n}단계!|불꽃이 튀었어, {n}단계|{n}단계, 더 단단해졌어|강화 성공, 이제 {n}단계|{n}단계, 운이 따랐네|쨍! {n}단계야|{n}단계 달성, 축하해|모루가 노래해, {n}단계|{n}단계, 빛이 더 나|이번엔 붙었어, {n}단계|{n}단계, 잘 키웠다');
+sitAdd('enh_big', mvMeta({ tok: ['{n}'] }),
+  '{n}단계 성공! 대장장이도 놀라|와, {n}단계라니!|{n}단계, 이건 전설급이야|손이 떨렸어, {n}단계 성공|고강화 성공, {n}단계야|{n}단계! 소리 질러도 돼|이 높이에서 성공, {n}단계|{n}단계, 모루가 갈라질 뻔|대박, {n}단계 붙었어|{n}단계, 숨 참고 봤어|심장 떨어지는 줄, {n}단계|{n}단계 달성, 역사에 남겨|위험한 강화였는데 {n}단계!|{n}단계, 불꽃이 하늘까지|해냈어, {n}단계야|{n}단계, 아무나 못 해|이건 기적이야, {n}단계|{n}단계, 눈부셔서 못 보겠어|높은 곳에서 또 성공, {n}단계|{n}단계, 오늘 운 다 썼다');
+sitAdd('enh_fail', mvMeta({}),
+  '아깝다, 단계는 그대로야|실패했지만 잃은 건 없어|망치가 미끄러졌네|괜찮아, 다음엔 붙을 거야|불꽃만 튀었어|아쉽다, 그래도 그대로야|실패, 운이 잠깐 쉬었나 봐|이번엔 안 붙었네|쇠가 고집을 부려|단계 유지, 다행이야|다시 하면 돼, 괜찮아|아, 아깝다|모루가 투덜거리네|실패해도 떨어지진 않았어|숨 한번 쉬고 다시|쇳소리가 둔했어|실패야, 재료만 날아갔네|이럴 때도 있지|안 붙었어, 그래도 멀쩡해|운이 다음을 기다리래');
+sitAdd('enh_down', mvMeta({ tok: ['{n}'] }),
+  '아이고, {n}단계로 내려갔어|하락이야, 이제 {n}단계|{n}단계로 떨어졌네, 미안|아프다, {n}단계로 하락|실패하고 {n}단계로 내려갔어|{n}단계, 다시 올리면 돼|높은 단계는 무섭네, {n}단계|한 칸 내려가 {n}단계야|{n}단계로 미끄러졌어|아쉽다, {n}단계가 됐어|하락했어, {n}단계부터 다시|{n}단계, 마음 아프다|쇠가 버텼어, {n}단계로|{n}단계야, 숨 좀 돌리자|떨어졌지만 {n}단계는 지켰어|으악, {n}단계로 하락|{n}단계, 운이 삐졌나 봐|다시 {n}단계부터야|{n}단계로 내려앉았어|괜찮아, {n}단계도 강해');
+sitAdd('sk_up', mvMeta({ tok: ['{n}'] }),
+  '스킬 {n}단계 달성!|{n}단계가 됐어, 더 강해|책을 다 읽었구나, {n}단계|스킬이 {n}단계로 올랐어|좋아, {n}단계 스킬이야|{n}단계, 기술이 몸에 붙었어|수련 성공, {n}단계야|{n}단계 축하해|스킬 {n}단계, 반짝여|익숙해졌네, {n}단계|{n}단계, 쓰는 날이 기대돼|한 단계 더, {n}단계|{n}단계로 성장했어|기술이 깊어졌어, {n}단계|스킬 {n}단계, 대단해|{n}단계, 손끝이 기억해|공부한 보람, {n}단계|{n}단계, 더 자주 빛나겠다|스킬 {n}단계, 잘했어|{n}단계까지 왔구나');
+sitAdd('sk_slot', mvMeta({ tok: ['{n}'] }),
+  '{n}번 칸에 넣었어|스킬을 {n}번 칸에 꽂았어|{n}번 칸, 잘 어울려|{n}번 자리에 들어갔어|좋아, {n}번 칸 채웠어|{n}번 칸이 반짝여|스킬 {n}번 칸 장착 완료|{n}번에 자리 잡았어|{n}번 칸, 든든하다|이 기술, {n}번 칸이야|{n}번 칸에 쏙 들어갔네|{n}번 칸 준비 끝|스킬이 {n}번 칸에 앉았어|{n}번 칸, 좋은 선택이야|{n}번에 끼웠어, 딱 맞아|{n}번 칸이 살아났어|{n}번 자리, 잘 골랐어|{n}번 칸에 새 기술이야|스킬 {n}번 칸, 완성|{n}번 칸, 이제 함께해');
+
+// ---- 5) a class record broken in a run (news, once a run; spoken by voxUpdate below the overall record)
+sitAdd('rec_class', mvMeta({ tok: ['{c}', '{n}'], cls: 'N', prio: 2, cap: 1 }),
+  '{c} 최고 기록, {n}웨이브!|{c}로 {n}웨이브, 신기록이야|{c}의 기록 경신, {n}웨이브|{n}웨이브, {c} 최고야|{c}로는 처음이야, {n}웨이브|{c} 신기록, {n}웨이브 돌파|{n}웨이브, {c} 기록 깼어|{c}의 새 최고, {n}웨이브|{c}답다, {n}웨이브 신기록|{n}웨이브! {c}로는 최고야|{c} 기록 갱신, {n}웨이브|{c}로 {n}웨이브까지 왔어|{n}웨이브, {c}의 한계를 넘었어|{c} 기록판을 고쳐야 해, {n}웨이브|{c}의 길에서 {n}웨이브, 최고|{n}웨이브, {c} 신기록이야|축하해, {c} 최고 {n}웨이브|{c}로 쓴 새 기록, {n}웨이브|{n}웨이브, {c}이 웃는다|{c}의 별이 빛나, {n}웨이브');
+
+/* ---------------- the bubble ---------------- */
+const KB = { s: '', k: '', where: '', goDone: false };
+function kbubOn() { return !!(typeof MS !== 'undefined' && MS && MS.keeper) && gearOn(); }   // not in the legacy (R26) rules
+// the one way in: cd / cap, one line drawn, recorded in the 동료 어록, shown where it was said
+function campSay(key, v, where) {
+  if (!kbubOn() || !SIT[key] || !sitReady(key)) return '';
+  const s = lnPick(key, v); if (!s) return '';
+  const L = LN_LAST; LN_LAST = null;
+  if (L && L.s === s) lnHeard(L.k, L.i);
+  KB.s = s; KB.k = key; KB.where = where || '';
+  return s;
+}
+function kbubHtml(where) {
+  if (!kbubOn() || !KB.s || KB.where !== where) return '';
+  return '<div class="kbub" data-k="' + KB.k + '"><i class="kf"></i><span>' + KB.s + '</span></div>';
+}
+// short names for the 출정 line ({m} ≤ 7 characters: '소환수 · 해골 기사' -> '해골 기사')
+const UNL_SHORT = { chest: '유물 상자' };
+function unlShort(u) { return UNL_SHORT[u.id] || u.n.split(' · ').pop(); }
+function lastGearN() { return (G.loot27Done || []).filter(function (x) { return x.t === 'gear'; }).length; }
+function rewardN() {
+  questMeta(); let n = 0;
+  for (const q of MS.q.l) if (!q.got && questInfo(q).done) n++;
+  if (!MS.q.bonus && MS.q.l.every(function (q) { return q.got; })) n++;
+  for (const A of ACH) if (achInfo(A).ready) n++;
+  return n;
+}
+// the 출정 tab: which line (the first that is true), from the same numbers the tab shows
+function campPick() {
+  const u = G.newUnl || pendingUnlock();
+  if (u && KB.unl !== u.id) return ['camp_unlock', { m: unlShort(u), id: u.id }];
+  const r = rewardN(); if (r > 0) return ['camp_reward', { n: r }];
+  const g = lastGearN(); if (g > 0 && !G.campGearSaid) return ['camp_gear', { n: g }];
+  if (G.offline && G.offline.ore > 0) return ['camp_away', { n: G.offline.ore }];
+  const T = MS.today; if (T && (T.lose | 0) >= 3) return ['camp_lose', { n: T.lose | 0 }];
+  if ((MS.recStreak | 0) >= 2) return ['camp_win', { n: MS.recStreak | 0 }];
+  questMeta(); const left = MS.q.l.filter(function (q) { return !questInfo(q).done; }).length;
+  if (left > 0) return ['camp_quest', { n: left }];
+  return ['camp_hello', null];
+}
+function campEnter() {
+  KB.goDone = true;
+  if (!kbubOn()) return '';
+  const P = campPick();
+  if (P[0] === 'camp_gear') G.campGearSaid = true;   // said once per haul
+  if (P[0] === 'camp_unlock') KB.unl = P[1].id;     // and once per unlock
+  return campSay(P[0], P[1], 'go');
+}
+// the result screen: called at the end of bankRun (the numbers are the ones renderResult prints)
+function resPick(extracted) {
+  const S = G.summary || {}, X = G.exitI;
+  if ((G.bagMelt | 0) > 0) return ['bag_full', { n: G.bagMelt | 0 }];
+  if (S.newRec) return ['res_newrec', { n: X ? X.wave : waveNo() }];
+  if (!extracted && G.nemEvt && G.nemEvt.nm) return ['res_nem', { m: G.nemEvt.nm }];
+  const best = (G.loot27Done || []).filter(function (x) { return x.t === 'gear'; }).reduce(function (a, x) { return Math.max(a, x.it.g); }, -1);
+  if (best >= 2) return ['res_loot', { g: GRADES[best].n }];
+  if (extracted) return ['res_extract', { n: fmt(S.kept) }];
+  const h = G.lastHit, k = h === 'boss' ? 'res_boss' : h === 'elite' ? 'res_elite' : h === 'ranged' ? 'res_ranged' : 'res_mob';
+  return [k, { n: X ? X.wave : waveNo() }];
+}
+function resVoice(extracted) { if (!kbubOn()) return ''; const P = resPick(extracted); return campSay(P[0], P[1], 'res'); }
+// the tyrant's choice: the HP the screen prints (Math.ceil(H.hp) / H.mhp)
+function decideVoice() {
+  if (!kbubOn()) return '';
+  const p = Math.round(Math.ceil(H.hp) / H.mhp * 100);
+  return campSay(p < 50 ? 'decide_low' : 'decide_high', { p: p }, 'dec');
+}
 
 /* ================================================================
    R22: the keeper's life. More moments it notices (each with a bank of 20+ lines in 04r_lines), small gestures over
@@ -7293,7 +7582,7 @@ function lifeReset() {
   LIFE.bossHalf = false; LIFE.hi5Cd = 0; LIFE.hi5 = 0; LIFE.gifts = 0; LIFE.giftT = 0; LIFE.gifted = 0; LIFE.barkT = 4; LIFE.nbarkT = 5; LIFE.bossHp = 1;
   LIFE.flavAt = -99; LIFE.idleStep = 0; LIFE.idleT = 0; LIFE.propCd = {}; LIFE.downSaid = false; LIFE.log.length = 0; EMO.k = ''; EMO.t = 0;
   LIFE.cleanN = 0; LIFE.riskQ = false; LIFE.lowRoom = false; LIFE.curseWas = false; LIFE.floorRec = false;
-  lnReset(); sitReset();
+  lnReset(); sitReset(); voxReset();
 }
 function lifeLog(k) { LIFE.log.push({ t: +G.time.toFixed(1), k: k }); if (LIFE.log.length > 80) LIFE.log.shift(); }
 // flavour never pushes news aside: at most one flavour line per 12 s, only when nothing else was shown for 10 s, and not while the keeper
@@ -7387,6 +7676,7 @@ function lifeUpdate(dt) {
   // a slot that dropped several at once: counted over a short window
   if (LIFE.multiT > 0) { LIFE.multiT -= dt; if (LIFE.multiT <= 0) { if (LIFE.multiN >= 4 && COMP.on) lifeSay('multi', { n: LIFE.multiN }, 'wow', 2); LIFE.multiN = 0; } }
   if (!COMP.on) return;
+  voxUpdate(dt);   // R28: lines that wait for their moment (sets, a skill's first time, class2 stones, class record)
   // the floor line, the nemesis line, the room briefing: a moment after their banners
   if (LIFE.floorT > 0) {
     LIFE.floorT -= dt;
@@ -8431,6 +8721,7 @@ function gearMeta() {
   for (const k in MS.eq) if (MS.eq[k] && !MS.inv.some(function (it) { return it.u === MS.eq[k]; })) MS.eq[k] = 0;
   skMeta(); cls2Meta();
 }
+let GEAR_MELT = 0;   // R28: items the full bag melted (the result line counts the run's end)
 function invAdd(it) {
   gearMeta();
   it.u = MS.uid++;
@@ -8438,7 +8729,7 @@ function invAdd(it) {
   if (MS.inv.length > INV_MAX) {   // full: the weakest unworn, unlocked item is melted
     let wi = -1, ws = 1e9;
     MS.inv.forEach(function (x, i) { if (x.lk || gearWorn(x.u) || x === it) return; const sc = x.g * 100 + gearScore(x); if (sc < ws) { ws = sc; wi = i; } });
-    if (wi >= 0) { MS.stone += DIS_STONE[MS.inv[wi].g]; MS.inv.splice(wi, 1); }
+    if (wi >= 0) { MS.stone += DIS_STONE[MS.inv[wi].g]; MS.inv.splice(wi, 1); GEAR_MELT++; }
   }
   return it;
 }
@@ -8480,6 +8771,9 @@ function gearEnhance(u, rnd01) {
   else if (n >= 10) { it.e = n - 1; res = 'down'; toast('강화 실패 · 단계 하락 +' + it.e, 'r'); sfx('miss'); }
   else { res = 'fail'; toast('강화 실패 · 단계 유지', 'd'); sfx('miss'); }
   MS.stats.enh = (MS.stats.enh | 0) + 1;
+  if (res === 'ok') campSay(n >= 10 ? 'enh_big' : 'enh_ok', { n: it.e }, 'hero');   // R28: the keeper's bubble on the 영웅 tab
+  else if (res === 'down') campSay('enh_down', { n: it.e }, 'hero');
+  else campSay('enh_fail', null, 'hero');
   saveMeta(); gearCalc(); uiDirty();
   return res;
 }
@@ -8541,12 +8835,13 @@ function gearDrop(src, x, y, force) {
     G.loot27.push({ t: 'gear', it: it, src: src });
     out.push(it);
     if (x !== undefined) { ring(x, y, 4, 26, 0.4, GRADES[g].pc, 0); numS(x, y - 18, GSLOTS[GSLOT_IDX[it.sl]].n, GRADES[g].c); }
-    if (g >= 2) toast('장비 · ' + GRADES[g].n + ' ' + gearBase(it).n, GRADES[g].c, 'icon_gem', 2, 1.8);
+    if (g >= 2) { toast('장비 · ' + GRADES[g].n + ' ' + gearBase(it).n, GRADES[g].c, 'icon_gem', 2, 1.8); sayKey('gdrop_' + Math.min(5, g), { m: GSLOTS[GSLOT_IDX[it.sl]].n }, 'wow'); }   // R28
   }
   if (Math.random() < (BOOK_DROP[src] || 0)) {
     const id = SK_IDS[rndi(0, SK_IDS.length - 1)];
     G.loot27.push({ t: 'book', id: id, src: src });
     toast('스킬서 · ' + SKILLS[id].n, 'c', 'icon_star', 2, 1.8);
+    sayKey('gbook', { m: SKILLS[id].n }, 'cheer');   // R28
   }
   return out;
 }
@@ -8558,11 +8853,12 @@ function gearRunEnd() {
   let n = (w >= 4 ? 1 : 0) + (w >= 8 ? 1 : 0);
   for (let k = 0; k < n; k++) { const it = gearMake(rollGearGrade(Math.floor(w / 12))); G.loot27.push({ t: 'gear', it: it, src: 'end' }); }
   if (w >= 6 && Math.random() < 0.25) G.loot27.push({ t: 'book', id: SK_IDS[rndi(0, SK_IDS.length - 1)] });
+  const m0 = GEAR_MELT; G.campGearSaid = false;
   for (const L of G.loot27) {
     if (L.t === 'gear') { invAdd(L.it); got.push(L); }
     else if (L.t === 'book') { skBook(L.id); got.push(L); }
   }
-  G.loot27Done = got;
+  G.loot27Done = got; G.bagMelt = GEAR_MELT - m0;
   G.loot27 = [];
   return got;
 }
@@ -8691,6 +8987,7 @@ function skLevelUp(id) {
   if ((S.xp | 0) < c.xp) { toast('같은 스킬서 ' + (c.xp - (S.xp | 0)) + '권 더 필요', 'r'); sfx('miss'); return false; }
   if (MS.souls < c.soul) { toast('영혼 ' + (c.soul - MS.souls) + ' 부족', 'r'); sfx('miss'); return false; }
   S.xp -= c.xp; MS.souls -= c.soul; S.lv++;
+  campSay('sk_up', { n: S.lv }, 'hero');   // R28
   saveMeta(); gearCalc(); uiDirty(); sfx('rare'); toast(SKILLS[id].n + ' ' + S.lv + '단계', 'y', 'icon_star');
   return true;
 }
@@ -8700,6 +8997,7 @@ function skEquip(id, slot) {
   if (slot < 0 || !skSlotOpen(slot)) { toast('빈 스킬 칸이 없습니다', 'd'); return false; }
   for (let i = 0; i < SK_SLOT_N; i++) if (MS.skEq[i] === id) MS.skEq[i] = '';
   MS.skEq[slot] = id; saveMeta(); gearCalc(); uiDirty(); sfx('buy');
+  campSay('sk_slot', { n: slot + 1 }, 'hero');   // R28
   return true;
 }
 function skUnequip(slot) { skMeta(); if (!MS.skEq[slot]) return false; MS.skEq[slot] = ''; saveMeta(); gearCalc(); uiDirty(); sfx('tick'); return true; }
@@ -8720,7 +9018,7 @@ function skReset() {
   SKR.cd = {}; SKR.rage = 0; SKR.rageT = 0; SKR.chain = 0; SKR.chainT = 0; SKR.swiftT = 0; SKR.phoenix = false; SKR.regenT = 5; SKR.n = {};
   gearCalc();
 }
-function skCount(id) { SKR.n[id] = (SKR.n[id] | 0) + 1; }
+function skCount(id) { SKR.n[id] = (SKR.n[id] | 0) + 1; if (SKR.n[id] === 1) voxSkill(id); }   // R28: a skill's first time this run
 function skReady(id, cd) { const t = SKR.cd[id] || 0; if (G.time < t) return false; SKR.cd[id] = G.time + cd; return true; }
 function skBase() { return H.def.dmg * swordMult(); }
 function skBolt(e, dmg) {
@@ -8791,6 +9089,7 @@ function skPhoenix() {
   SKR.phoenix = true; H.hp = Math.max(1, Math.round(H.mhp * (10 + 5 * l) / 100)); H.iT = 1.5;
   banner('불사조', 'o', '체력 ' + (10 + 5 * l) + '%로 일어섰다', 'w', 1.4, 'icon_heart', 3); sfx('rare');
   ring(H.x, H.y - 6, 4, 40, 0.5, C.OR, 0); skCount('phoenix');
+  sayKey('sk_phoenix', { p: 10 + 5 * l }, 'wow');   // R28 (the fate intervention keeps 'revive')
   return true;
 }
 function skDash() {
@@ -8870,6 +9169,7 @@ const CLS2_BY = {};
 for (const k in CLS2) CLS2[k].forEach(function (c) { c.base = k; CLS2_BY[c.id] = c; });
 const CLS2_IDS = Object.keys(CLS2_BY);   // 12
 let MASTER2_NEED = 220, MASTER2_MINW = 10;
+const CLS2_FIRST_STONE = 20;   // stones for reaching a branch the first time
 function cls2Meta() { if (!MS.cls2 || typeof MS.cls2 !== 'object') MS.cls2 = {}; }
 function cls2Reset() { H.sub = ''; G.master2 = 0; G.cls2Pend = false; G.master2Full = false; }
 function cls2Def() { return H.sub ? CLS2_BY[H.sub] : null; }
@@ -8883,6 +9183,7 @@ function master2Add(k) {
   G.master2 = Math.min(MASTER2_NEED, (G.master2 || 0) + MASTER_PTS[k]);
   if (!G.cls2Pend && !G.master2Full && G.master2 >= MASTER2_NEED && (waveNo() >= MASTER2_MINW || (G.depth || 1) >= 2)) {
     G.cls2Pend = true; G.master2Full = true; toast('숙련 가득 · 방을 비우면 2차 전직', 'y', 'icon_star', 2, 2.4);
+    sayKey('cls2_ready', null, 'cheer');   // R28
   }
 }
 function master2Pct() { return Math.floor((G.master2 || 0) / MASTER2_NEED * 100); }
@@ -8902,13 +9203,15 @@ function cls2Pick(id, auto) {
   CLS.on = false; CLS.tier = 1; CLS.picked = id; G.state = ST_RUN;
   H.sub = id; G.stats.cls2Pick = id; G.stats.cls2Auto = !!auto;
   cls2Meta(); const first = !MS.cls2[id]; MS.cls2[id] = (MS.cls2[id] | 0) + 1;
-  if (first) MS.stone = (MS.stone | 0) + 20;
+  if (first) MS.stone = (MS.stone | 0) + CLS2_FIRST_STONE;
   codexAdd('cls2_' + id, D.n);
   const ratio = H.hp / H.mhp; gearCalc(); H.mhp = heroMaxHpBase(H.cls); H.hp = Math.max(1, Math.round(H.mhp * Math.max(ratio, 0.6)));
-  banner('2차 전직 · ' + D.n, 'y', D.tag + ' · ' + SKILLS[D.sk].n + ' 4단계' + (first ? ' · 첫 도달 강화석 +20' : ''), 'w', 1.8, 'icon_star', 3);
+  banner('2차 전직 · ' + D.n, 'y', D.tag + ' · ' + SKILLS[D.sk].n + ' 4단계' + (first ? ' · 첫 도달 강화석 +' + CLS2_FIRST_STONE : ''), 'w', 1.8, 'icon_star', 3);
   sfx('evolve'); flash(C.YL, 0.2);
   ring(H.x, H.y - 7, 4, 60, 0.5, C.YL, 0);
   H.iT = Math.max(H.iT, 1);
+  sayKey('cls2_' + id, { m: D.n }, 'wow');   // R28: the branch, then (first time) the stones a moment later
+  if (first) voxLater('cls2_first', { n: CLS2_FIRST_STONE }, 'joy', 8, 3);
   saveMeta();
   return true;
 }
@@ -9393,6 +9696,8 @@ function tabGo() {
   const t = bladeT(), best = MS.stats.bestWave | 0;
   let h = '<div class="stage"><div class="hero">' + sp('hero_wanderer_idle', stageScale()) + '</div><div class="floor"></div>' +
     (MS.title ? '<div class="ttl">«' + MS.title + '»</div>' : '') + '<div class="cls">떠돌이</div><div class="badge">운명검 ' + t + '단계 <span class="pw">· 전투력 ' + fmt(metaPower()) + '</span></div></div>';
+  if (!KB.goDone) campEnter();   // R28: the keeper's line for this visit (once per entry)
+  h += kbubHtml('go');
   h += '<div class="recs"><div class="rec panel"><div class="cap">최고 깊이</div><b class="num">' + MS.stats.deepest + '층</b></div>' +
     '<div class="rec panel"><div class="cap">최고 기록</div><b class="num">' + (best ? best + '웨이브' : '없음') + '</b></div>' +
     '<div class="rec panel"><div class="cap">출정</div><b class="num">' + MS.stats.runs + '회</b></div></div>';
@@ -9400,10 +9705,19 @@ function tabGo() {
     const o = G.offline, hr = Math.floor(o.mins / 60), mn = o.mins % 60;
     h += '<div class="claim panel"><div class="ic">' + ICO.ore(4) + '</div><div class="t"><b>광석 ' + o.ore + ' 제련 완료</b>' + (hr ? hr + '시간' + (mn ? ' ' + mn + '분' : '') : mn + '분') + ' 동안 화로가 일했습니다</div><button class="btn gold" data-a="claim">받기</button></div>';
   }
+  h += recCard();   // R28: per class (view only)
   h += questCard();   // R23
   h += nextCard();
   h += '<div class="goWrap"><button class="btn gold go" data-a="go">출정하기</button><div class="cap">끝없는 심연 · 12웨이브마다 폭군 · 매번 다른 길</div></div>';
   return h;
+}
+// R28: the class record board (view only): best wave · floor · kills for each first class played
+function recCard() {
+  const R = MS.recs || {}, ks = Object.keys(CLASSES).filter(function (k) { return R[k] && (R[k].wave | 0) > 0; });
+  if (!ks.length) return '';
+  let h = '<div class="rcard panel"><div class="cap">직업별 기록</div>';
+  for (const k of ks) h += '<div class="rrow"><b>' + CLASSES[k].title + '</b><span class="num">' + R[k].wave + '웨이브 · ' + R[k].floor + '층 · 처치 ' + fmt(R[k].kills) + '</span></div>';
+  return h + '</div>';
 }
 // R7: the next thing to unlock, always visible on the sortie tab
 function nextCard() {
@@ -9607,7 +9921,7 @@ function renderUnlock(u) {
 }
 function renderDecide() {
   const D = G.dec || { bank: 0, keep: 0 };
-  $('decide').innerHTML = '<div class="dbox"><div class="h1 c-y" style="font-size:28px">폭군 격파!</div><div class="cap" style="color:var(--tx)">지금 가진 영혼 ' + fmt(G.souls) + ' · 남은 체력 ' + Math.ceil(H.hp) + '/' + H.mhp + '</div>' +
+  $('decide').innerHTML = '<div class="dbox"><div class="h1 c-y" style="font-size:28px">폭군 격파!</div><div class="cap" style="color:var(--tx)">지금 가진 영혼 ' + fmt(G.souls) + ' · 남은 체력 ' + Math.ceil(H.hp) + '/' + H.mhp + '</div>' + kbubHtml('dec') +
     '<button class="btn gold big" data-a="extract">귀환하기<small>영혼 ' + fmt(D.bank) + ' 확보하고 주조장으로</small></button>' +
     '<button class="btn line big" data-a="descend">심연 ' + (G.depth + 1) + '층으로 돌파<small>영혼 2배 · 쓰러지면 ' + fmt(D.keep) + '만 남음</small></button></div>';
 }
@@ -9648,6 +9962,7 @@ function renderResult() {
   const S = G.summary || { kept: 0, newRec: false, adv: null };
   const win = G.victory;
   let h = '<div class="res panel"><div class="tt ' + (win ? 'c-y' : 'c-r') + '">' + (win ? '귀환' : '쓰러졌다') + '</div>';
+  h += kbubHtml('res');   // R28: one line under the title
   h += exitBlock();   // R25: the exit (today's count, the run's title, a calm line, two equal buttons) comes first
   h += '<div class="ln"><span>도달</span><b class="num">' + waveNo() + ' 웨이브 · 심연 ' + (G.depth || 1) + '층</b></div>';
   h += '<div class="ln"><span>남긴 영혼</span><b class="num c-p">+' + fmt(S.kept) + (S.ore ? ' · 광석 +' + S.ore : '') + '</b></div>';
@@ -9939,7 +10254,7 @@ function uiAction(a, v, el) {
   if (heroAction(a, v)) return;   // R27: the 영웅 tab
   if (a === 'title') { if (G.state === ST_TITLE) titleTap(); return; }
   if (a === 'unlclose') { seenUnlocks(); return; }
-  if (a === 'tab') { seenUnlocks(); UI.lore = false; UI.tab = +v; if (UI.newTab === +v) UI.newTab = -1; UI.sheet = -1; UI.cx = -1; sfx('tick'); uiDirty(); return; }
+  if (a === 'tab') { if (+v === 0 && UI.tab !== 0) KB.goDone = false; seenUnlocks(); UI.lore = false; UI.tab = +v; if (UI.newTab === +v) UI.newTab = -1; UI.sheet = -1; UI.cx = -1; sfx('tick'); uiDirty(); return; }
   if (a === 'go') { if (G.state === ST_FORGE) startRunFromForge(); return; }
   if (a === 'claim') { claimOffline(); return; }
   if (a === 'qclaim') { questClaim(+v); return; }                       // R23 임무
@@ -10729,6 +11044,7 @@ function tabHero() {
   let h = '<div class="htb">';
   HTABS.forEach(function (n, i) { h += '<button class="' + (HUI.tab === i ? 'on' : '') + '" data-a="htab" data-v="' + i + '">' + n + '</button>'; });
   h += '</div>';
+  h += kbubHtml('hero');   // R28
   if (R27.legacy) h += '<div class="panel ef">이 판은 이전 규칙으로 진행 중입니다</div>';
   h += [heroEquip, heroBag, heroSkills, heroClass][HUI.tab]();
   return h;

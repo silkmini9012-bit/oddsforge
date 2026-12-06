@@ -24,7 +24,7 @@ function lifeReset() {
   LIFE.bossHalf = false; LIFE.hi5Cd = 0; LIFE.hi5 = 0; LIFE.gifts = 0; LIFE.giftT = 0; LIFE.gifted = 0; LIFE.barkT = 4; LIFE.nbarkT = 5; LIFE.bossHp = 1;
   LIFE.flavAt = -99; LIFE.idleStep = 0; LIFE.idleT = 0; LIFE.propCd = {}; LIFE.downSaid = false; LIFE.log.length = 0; EMO.k = ''; EMO.t = 0;
   LIFE.cleanN = 0; LIFE.riskQ = false; LIFE.lowRoom = false; LIFE.curseWas = false; LIFE.floorRec = false;
-  lnReset(); sitReset();
+  lnReset(); sitReset(); voxReset();
 }
 function lifeLog(k) { LIFE.log.push({ t: +G.time.toFixed(1), k: k }); if (LIFE.log.length > 80) LIFE.log.shift(); }
 // flavour never pushes news aside: at most one flavour line per 12 s, only when nothing else was shown for 10 s, and not while the keeper
@@ -118,6 +118,7 @@ function lifeUpdate(dt) {
   // a slot that dropped several at once: counted over a short window
   if (LIFE.multiT > 0) { LIFE.multiT -= dt; if (LIFE.multiT <= 0) { if (LIFE.multiN >= 4 && COMP.on) lifeSay('multi', { n: LIFE.multiN }, 'wow', 2); LIFE.multiN = 0; } }
   if (!COMP.on) return;
+  voxUpdate(dt);   // R28: lines that wait for their moment (sets, a skill's first time, class2 stones, class record)
   // the floor line, the nemesis line, the room briefing: a moment after their banners
   if (LIFE.floorT > 0) {
     LIFE.floorT -= dt;

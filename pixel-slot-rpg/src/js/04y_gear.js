@@ -114,6 +114,7 @@ function gearMeta() {
   for (const k in MS.eq) if (MS.eq[k] && !MS.inv.some(function (it) { return it.u === MS.eq[k]; })) MS.eq[k] = 0;
   skMeta(); cls2Meta();
 }
+let GEAR_MELT = 0;   // R28: items the full bag melted (the result line counts the run's end)
 function invAdd(it) {
   gearMeta();
   it.u = MS.uid++;
@@ -121,7 +122,7 @@ function invAdd(it) {
   if (MS.inv.length > INV_MAX) {   // full: the weakest unworn, unlocked item is melted
     let wi = -1, ws = 1e9;
     MS.inv.forEach(function (x, i) { if (x.lk || gearWorn(x.u) || x === it) return; const sc = x.g * 100 + gearScore(x); if (sc < ws) { ws = sc; wi = i; } });
-    if (wi >= 0) { MS.stone += DIS_STONE[MS.inv[wi].g]; MS.inv.splice(wi, 1); }
+    if (wi >= 0) { MS.stone += DIS_STONE[MS.inv[wi].g]; MS.inv.splice(wi, 1); GEAR_MELT++; }
   }
   return it;
 }
@@ -163,6 +164,9 @@ function gearEnhance(u, rnd01) {
   else if (n >= 10) { it.e = n - 1; res = 'down'; toast('강화 실패 · 단계 하락 +' + it.e, 'r'); sfx('miss'); }
   else { res = 'fail'; toast('강화 실패 · 단계 유지', 'd'); sfx('miss'); }
   MS.stats.enh = (MS.stats.enh | 0) + 1;
+  if (res === 'ok') campSay(n >= 10 ? 'enh_big' : 'enh_ok', { n: it.e }, 'hero');   // R28: the keeper's bubble on the 영웅 tab
+  else if (res === 'down') campSay('enh_down', { n: it.e }, 'hero');
+  else campSay('enh_fail', null, 'hero');
   saveMeta(); gearCalc(); uiDirty();
   return res;
 }
@@ -224,12 +228,13 @@ function gearDrop(src, x, y, force) {
     G.loot27.push({ t: 'gear', it: it, src: src });
     out.push(it);
     if (x !== undefined) { ring(x, y, 4, 26, 0.4, GRADES[g].pc, 0); numS(x, y - 18, GSLOTS[GSLOT_IDX[it.sl]].n, GRADES[g].c); }
-    if (g >= 2) toast('장비 · ' + GRADES[g].n + ' ' + gearBase(it).n, GRADES[g].c, 'icon_gem', 2, 1.8);
+    if (g >= 2) { toast('장비 · ' + GRADES[g].n + ' ' + gearBase(it).n, GRADES[g].c, 'icon_gem', 2, 1.8); sayKey('gdrop_' + Math.min(5, g), { m: GSLOTS[GSLOT_IDX[it.sl]].n }, 'wow'); }   // R28
   }
   if (Math.random() < (BOOK_DROP[src] || 0)) {
     const id = SK_IDS[rndi(0, SK_IDS.length - 1)];
     G.loot27.push({ t: 'book', id: id, src: src });
     toast('스킬서 · ' + SKILLS[id].n, 'c', 'icon_star', 2, 1.8);
+    sayKey('gbook', { m: SKILLS[id].n }, 'cheer');   // R28
   }
   return out;
 }
@@ -241,11 +246,12 @@ function gearRunEnd() {
   let n = (w >= 4 ? 1 : 0) + (w >= 8 ? 1 : 0);
   for (let k = 0; k < n; k++) { const it = gearMake(rollGearGrade(Math.floor(w / 12))); G.loot27.push({ t: 'gear', it: it, src: 'end' }); }
   if (w >= 6 && Math.random() < 0.25) G.loot27.push({ t: 'book', id: SK_IDS[rndi(0, SK_IDS.length - 1)] });
+  const m0 = GEAR_MELT; G.campGearSaid = false;
   for (const L of G.loot27) {
     if (L.t === 'gear') { invAdd(L.it); got.push(L); }
     else if (L.t === 'book') { skBook(L.id); got.push(L); }
   }
-  G.loot27Done = got;
+  G.loot27Done = got; G.bagMelt = GEAR_MELT - m0;
   G.loot27 = [];
   return got;
 }

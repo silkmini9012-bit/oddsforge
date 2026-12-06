@@ -102,6 +102,7 @@ function defaultMeta() {
     heard: {}, heardN: 0, lore: {},   // R24 동료 어록 (checked by loreMeta() once the banks are in)
     inv: [], eq: {}, stone: 0, uid: 1, gearSeen: {}, skills: {}, skEq: ['', '', '', ''], cls2: {},   // R27 gear / skills / 2nd class
     lastCurse: '',   // R26: the last run's curse (the next run never repeats it)
+    recs: {}, recStreak: 0,   // R28: best per first class { wave, floor, kills }, extracts in a row
     today: null,   // R25 { d: dayIndex, n: runs finished today, lose: falls since the last return }
   };
 }
@@ -161,6 +162,10 @@ function migrateMeta(raw) {
   m.dailyDone = typeof raw.dailyDone === 'string' ? raw.dailyDone : '';
   m.nem = raw.nem && typeof raw.nem === 'object' ? raw.nem : null;   // R18: checked by NM() on first use
   if (raw.v < 3) { if ((m.stats.runs | 0) >= 2) m.unl.chest = 1; if ((m.stats.bestWave | 0) >= 6) m.unl.daily = 1; for (const k in m.unl) m.unl[k] = 2; } // already earned: no first-time cut-in
+  // R28: new fields only
+  m.recs = raw.recs && typeof raw.recs === 'object' && !Array.isArray(raw.recs) ? raw.recs : {};
+  for (const k in m.recs) { const R = m.recs[k]; if (!CLASSES[k] || !R || typeof R !== 'object') { delete m.recs[k]; continue; } m.recs[k] = { wave: Math.max(0, R.wave | 0), floor: Math.max(0, R.floor | 0), kills: Math.max(0, R.kills | 0) }; }
+  m.recStreak = Math.max(0, raw.recStreak | 0);
   m.v = META_V;
   return m;
 }
@@ -354,7 +359,15 @@ function bankRun(extracted) {
   if (!G.progLines.length) { const nu = nextUnlock(); if (nu) { const i = UNLOCKS.indexOf(nu); G.progLines.push({ i: i, b: Math.min(nu.cur(), nu.need), a: Math.min(nu.cur(), nu.need) }); } }
   G.summary = { earned: G.souls, kept: kept, lost: G.souls - kept, ore: ore, newRec: newRec, adv: extracted ? null : deathAdvice(), daily: dailyBonus };
   exitNote(extracted, newRec);   // R25: 오늘 n번째 판 + the run's title
+  recNote(extracted, reach);   // R28: the class board, extracts in a row
+  resVoice(extracted);   // R28: the keeper's line under the result title
   saveMeta();
+}
+function recNote(extracted, reach) {
+  if (!MS.recs || typeof MS.recs !== 'object') MS.recs = {};
+  const c = H.cls in CLASSES ? H.cls : 'wanderer', R = MS.recs[c] || (MS.recs[c] = { wave: 0, floor: 0, kills: 0 });
+  R.wave = Math.max(R.wave | 0, reach); R.floor = Math.max(R.floor | 0, G.depth || 1); R.kills = Math.max(R.kills | 0, G.kills | 0);
+  MS.recStreak = extracted ? (MS.recStreak | 0) + 1 : 0;
 }
 
 /* ---------------- R7 unlock tree (10 nodes; 1 and 2 are playable in this build) ---------------- */
@@ -422,6 +435,7 @@ function openDecide() {
   const bank = Math.round(G.souls * (1 + 0.1 * G.depth));
   const keep = Math.round(G.souls * 0.35);
   G.dec = { bank: bank, keep: keep };
+  decideVoice();   // R28
   musicSet(true, false);
   hint('decide');
 }
@@ -588,6 +602,7 @@ function enterForge() {
   revFlush();   // R25
   curseClear();   // R26
   G.state = ST_FORGE; G.paused = false; TUT.on = false; tfReset(); COMP.on = false;
+  KB.goDone = false;   // R28: the 출정 tab picks its line again
   clearPool(ENEMIES); clearPool(PROJ); clearPool(PARTS); clearPool(NUMS); clearPool(ORBS); clearPool(FX); clearPool(RINGS);
   musicSet(false, false);
   uiDirty();

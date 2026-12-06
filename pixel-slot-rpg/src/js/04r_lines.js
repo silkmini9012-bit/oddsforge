@@ -26,10 +26,10 @@ function lnGroup(k) {
   return 'fight';
 }
 // Korean particles follow the filled word: 검성이 / 수호자가, 무르크를 / 그락을 (whichever form the line was written with)
-const LN_JOSA = [['이다', '다'], ['이야', '야'], ['이구나', '구나'], ['이네', '네'], ['이냐', '냐'], ['이지', '지'], ['으로', '로'], ['이', '가'], ['을', '를'], ['은', '는'], ['과', '와']];
+const LN_JOSA = [['이니까', '니까'], ['이래', '래'], ['이다', '다'], ['이야', '야'], ['이구나', '구나'], ['이네', '네'], ['이냐', '냐'], ['이지', '지'], ['으로', '로'], ['이', '가'], ['을', '를'], ['은', '는'], ['과', '와']];
 function lnBatchim(w) { const c = w.charCodeAt(w.length - 1) - 0xac00; if (c < 0 || c > 11171) return -1; return c % 28; }
 function lnFill(s, v) {
-  return s.replace(/\{([a-z])\}(이다|이야|이구나|이네|이냐|이지|으로|이|가|을|를|은|는|과|와|다|야|구나|네|냐|지|로)?/g, function (m, k, j) {
+  return s.replace(/\{([a-z])\}(이니까|이래|이다|이야|이구나|이네|이냐|이지|으로|이|가|을|를|은|는|과|와|니까|래|다|야|구나|네|냐|지|로)?/g, function (m, k, j) {
     const w = v && v[k] !== undefined ? String(v[k]) : '';
     if (!j || !w || /\d$/.test(w)) return w + (j || '');
     const b = lnBatchim(w); if (b < 0) return w + j;

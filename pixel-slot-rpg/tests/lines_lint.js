@@ -2,6 +2,8 @@
 //   L1 20..31 lines · L2 fits its limit filled with the longest values · L3 every line carries its declared tokens
 //   L4 no duplicate in a bank · L5 no latin · L6 every key in the code (literal or a dynamic prefix expanded from the game's own
 //   tables) has its bank (replaces r22 B2) · L7 particles after name / class / grade tokens · L8 since ≥ 24: digits only through tokens
+// R28: campSay / voxLater are scanned too; {m} is measured with the longest of every name table it can carry (nemesis, slot,
+//   set, skill, class2, unlock short name); a bank may widen a token (vx, e.g. souls printed by fmt: '999.9만')
 // Usage: node tests/lines_lint.js
 const { chromium } = require('playwright');
 const path = require('path');
@@ -31,12 +33,12 @@ const NOT_BANK = { scout: '04k_party: the text is lnPick(scout_fork | scout_boss
 for (const f of files) {
   const s = code[f];
   if (f === '04r_lines.js') continue;   // the engine's own definitions
-  const re = /\b(compSay|lifeSay|sayKey|lnPick)\(/g; let m;
+  const re = /\b(compSay|lifeSay|sayKey|lnPick|campSay|voxLater)\(/g; let m;
   while ((m = re.exec(s))) {
     if (/function\s+$/.test(s.slice(Math.max(0, m.index - 9), m.index))) continue;
     const a0 = firstArg(s, m.index + m[0].length), a = a0.trim();
     // the second argument: { L: 'bank' } or a text drawn elsewhere -> the first is only the line's cooldown key
-    const b = m[1] === 'lnPick' ? '' : firstArg(s, m.index + m[0].length + a0.length + 1).trim();
+    const b = m[1] === 'lnPick' || m[1] === 'campSay' || m[1] === 'voxLater' ? '' : firstArg(s, m.index + m[0].length + a0.length + 1).trim();
     if (/\bL\s*:/.test(b) || /^[A-Za-z_.]+$/.test(b) && !/^(null|undefined|v|t)$/.test(b)) continue;
     // in a ternary only the results are keys (not the literal in the condition)
     const L = (a.indexOf('?') >= 0 ? a.slice(a.indexOf('?')) : a).match(/'([a-z0-9_]+)'/g) || [];
@@ -68,7 +70,9 @@ const all = (re, s) => { const r = []; let m; while ((m = re.exec(s))) r.push(m[
     const kinds = {}, zones = {}, props = {};
     for (let i = 0; i < 40; i++) { worldReset(); for (const r of RT.rooms) { if (r.kind === 'zone') zones[r.zone] = 1; else kinds[r.kind] = 1; } for (const p of RPROPS) props[p.k === 'skull' ? 'bones' : p.k] = 1; }
     return { ev: Object.keys(BRAIN_LINES), plan: Object.keys(PLANS), sec: SECRETS.map(s => s.id), fun: FUN_KEYS.slice(), kinds: Object.keys(kinds), zones: Object.keys(zones), props: Object.keys(props),
-      foe: ETYPES_ALL(), grades: GRADES.map(g => g.n), classes: Object.keys(CLASSES).map(k => CLASSES[k].title), nemPre: NEM_PRE.slice(), nemCore: NEM_CORE.slice(), dirs: DIRW.slice() };
+      foe: ETYPES_ALL(), grades: GRADES.map(g => g.n), classes: Object.keys(CLASSES).map(k => CLASSES[k].title), nemPre: NEM_PRE.slice(), nemCore: NEM_CORE.slice(), dirs: DIRW.slice(),
+      cls2: CLS2_IDS.slice(), skFam: SK_FAMS.slice(), sets: GSETS.map((s, i) => i), grIdx: GRADES.map((g, i) => i).filter(i => i >= 2),
+      mNames: [].concat(GSLOTS.map(s => s.n), GSETS.map(s => s.n), Object.keys(SKILLS).map(k => SKILLS[k].n), CLS2_IDS.map(k => CLS2_BY[k].n), UNLOCKS.map(unlShort)) };
     function ETYPES_ALL() { return ET.filter(d => !d.elite && !d.boss).map(d => d.id); }
   })()`);
   const EXP = {
@@ -84,7 +88,10 @@ const all = (re, s) => { const r = []; let m; while ((m = re.exec(s))) r.push(m[
     foe_: tab.foe,
     scout: [],
     // prefixes the plan reserves for later rounds: listed so a new call site is caught the day it appears
-    core_: [], aura_: [], myth_: [], combo_: [], relic_: [], syn_: [], quest_: [], daily_: [], hidden_: [], nemt_: [], classup_: [], triple_: [], descend_: [], camp_: [], res_: [], summon_: [],
+    // R28
+    gdrop_: tab.grIdx, gset2_: tab.sets, gset4_: tab.sets, skf_: tab.skFam, cls2_: tab.cls2,
+    camp_: ['unlock', 'reward', 'gear', 'away', 'lose', 'win', 'quest', 'hello'], res_: ['newrec', 'nem', 'loot', 'extract', 'boss', 'elite', 'ranged', 'mob'], decide_: ['low', 'high'],
+    core_: [], aura_: [], myth_: [], combo_: [], relic_: [], syn_: [], quest_: [], daily_: [], hidden_: [], nemt_: [], classup_: [], triple_: [], descend_: [], summon_: [],
   };
   const LN = await T('LN');
   const SIT = await T('SIT');
@@ -97,10 +104,11 @@ const all = (re, s) => { const r = []; let m; while ((m = re.exec(s))) r.push(m[
 
   // ---- L2 the limit with the longest values (24, barks 12)
   const longest = (A) => A.reduce((a, b) => (b.length > a.length ? b : a), '');
-  const V = { p: '100', n: '9999', f: '12', s: '99', g: longest(tab.grades), c: longest(tab.classes), m: longest(tab.nemPre) + ' ' + longest(tab.nemCore), d: longest(tab.dirs) };
-  const fill = await page.evaluate(({ LN, V }) => { const f = window.__ff.tune('lnFill'); const o = {}; for (const k in LN) o[k] = LN[k].map(s => f(s, V)); return o; }, { LN, V });
+  const nemM = longest(tab.nemPre) + ' ' + longest(tab.nemCore), othM = longest(tab.mNames);
+  const V = { p: '100', n: '9999', f: '12', s: '99', g: longest(tab.grades), c: longest(tab.classes), m: othM.length > nemM.length ? othM : nemM, d: longest(tab.dirs) };
+  const fill = await page.evaluate(({ LN, V, SIT }) => { const f = window.__ff.tune('lnFill'); const o = {}; for (const k in LN) { const W = Object.assign({}, V, (SIT[k] && SIT[k].vx) || {}); o[k] = LN[k].map(s => f(s, W)); } return o; }, { LN, V, SIT });
   const l2 = []; for (const k of keys) fill[k].forEach((s, i) => { if (s.length > SIT[k].lim) l2.push(k + ':' + s + '(' + s.length + '/' + SIT[k].lim + ')'); });
-  ok('L2 every line fits its limit filled with the longest values ' + JSON.stringify(V), !l2.length, JSON.stringify(l2.slice(0, 8)) + (l2.length > 8 ? ' +' + (l2.length - 8) : ''));
+  ok('L2 every line fits its limit filled with the longest values ' + JSON.stringify(V) + ' (longest other {m}: ' + othM + ')', !l2.length, JSON.stringify(l2.slice(0, 8)) + (l2.length > 8 ? ' +' + (l2.length - 8) : ''));
 
   // ---- L3 declared tokens in every line
   const l3 = []; for (const k of keys) for (const t of SIT[k].tok || []) LN[k].forEach(s => { if (s.indexOf(t) < 0) l3.push(k + ':' + s); });
@@ -127,7 +135,7 @@ const all = (re, s) => { const r = []; let m; while ((m = re.exec(s))) r.push(m[
     const F = window.__ff, f = F.tune('lnFill'), bat = F.tune('lnBatchim'), J = F.tune('LN_JOSA'), bad = []; let n = 0;
     const S = { c: ['수호자', '검성'], m: ['서리 무르크', '잿불 그락'], g: ['전설', '신화'] };
     for (const k in LN) for (const s of LN[k]) {
-      const re = /\{([cmg])\}(이다|이야|이구나|이네|이냐|이지|으로|이|가|을|를|은|는|과|와|다|야|구나|네|냐|지|로)/g; let m;
+      const re = /\{([cmg])\}(이니까|이래|이다|이야|이구나|이네|이냐|이지|으로|이|가|을|를|은|는|과|와|니까|래|다|야|구나|네|냐|지|로)/g; let m;
       while ((m = re.exec(s))) {
         for (const w of S[m[1]]) {
           n++;

@@ -31,6 +31,7 @@ const CLS2_BY = {};
 for (const k in CLS2) CLS2[k].forEach(function (c) { c.base = k; CLS2_BY[c.id] = c; });
 const CLS2_IDS = Object.keys(CLS2_BY);   // 12
 let MASTER2_NEED = 220, MASTER2_MINW = 10;
+const CLS2_FIRST_STONE = 20;   // stones for reaching a branch the first time
 function cls2Meta() { if (!MS.cls2 || typeof MS.cls2 !== 'object') MS.cls2 = {}; }
 function cls2Reset() { H.sub = ''; G.master2 = 0; G.cls2Pend = false; G.master2Full = false; }
 function cls2Def() { return H.sub ? CLS2_BY[H.sub] : null; }
@@ -44,6 +45,7 @@ function master2Add(k) {
   G.master2 = Math.min(MASTER2_NEED, (G.master2 || 0) + MASTER_PTS[k]);
   if (!G.cls2Pend && !G.master2Full && G.master2 >= MASTER2_NEED && (waveNo() >= MASTER2_MINW || (G.depth || 1) >= 2)) {
     G.cls2Pend = true; G.master2Full = true; toast('숙련 가득 · 방을 비우면 2차 전직', 'y', 'icon_star', 2, 2.4);
+    sayKey('cls2_ready', null, 'cheer');   // R28
   }
 }
 function master2Pct() { return Math.floor((G.master2 || 0) / MASTER2_NEED * 100); }
@@ -63,13 +65,15 @@ function cls2Pick(id, auto) {
   CLS.on = false; CLS.tier = 1; CLS.picked = id; G.state = ST_RUN;
   H.sub = id; G.stats.cls2Pick = id; G.stats.cls2Auto = !!auto;
   cls2Meta(); const first = !MS.cls2[id]; MS.cls2[id] = (MS.cls2[id] | 0) + 1;
-  if (first) MS.stone = (MS.stone | 0) + 20;
+  if (first) MS.stone = (MS.stone | 0) + CLS2_FIRST_STONE;
   codexAdd('cls2_' + id, D.n);
   const ratio = H.hp / H.mhp; gearCalc(); H.mhp = heroMaxHpBase(H.cls); H.hp = Math.max(1, Math.round(H.mhp * Math.max(ratio, 0.6)));
-  banner('2차 전직 · ' + D.n, 'y', D.tag + ' · ' + SKILLS[D.sk].n + ' 4단계' + (first ? ' · 첫 도달 강화석 +20' : ''), 'w', 1.8, 'icon_star', 3);
+  banner('2차 전직 · ' + D.n, 'y', D.tag + ' · ' + SKILLS[D.sk].n + ' 4단계' + (first ? ' · 첫 도달 강화석 +' + CLS2_FIRST_STONE : ''), 'w', 1.8, 'icon_star', 3);
   sfx('evolve'); flash(C.YL, 0.2);
   ring(H.x, H.y - 7, 4, 60, 0.5, C.YL, 0);
   H.iT = Math.max(H.iT, 1);
+  sayKey('cls2_' + id, { m: D.n }, 'wow');   // R28: the branch, then (first time) the stones a moment later
+  if (first) voxLater('cls2_first', { n: CLS2_FIRST_STONE }, 'joy', 8, 3);
   saveMeta();
   return true;
 }

@@ -55,6 +55,14 @@ background:radial-gradient(ellipse 55% 38% at 50% 64%,rgba(122,92,255,.22),trans
 .recs{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
 .rec{padding:10px 8px;text-align:center}
 .rec b{display:block;font-size:20px;font-weight:900;color:#fff;margin-top:2px}
+/* R28: the keeper's bubble (one line, not clickable) and the class record board */
+.kbub{display:flex;align-items:center;gap:9px;margin:2px 0 4px;padding:7px 11px;border-radius:12px;background:rgba(122,92,255,.13);border:1px solid rgba(122,92,255,.45);font-size:14px;line-height:1.3;color:#f2e8d5;pointer-events:none;text-align:left;user-select:none}
+.kbub .kf{flex:none;width:24px;height:24px;border-radius:12px 12px 5px 5px;image-rendering:pixelated;background:radial-gradient(circle at 63% 57%,#ffd166 0 2px,transparent 2.6px),radial-gradient(ellipse 7px 6px at 50% 62%,#0b0a0f 0 98%,transparent 100%),linear-gradient(#7a5cff,#4a33b8)}
+.kbub span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rcard{padding:9px 12px}
+.rcard .rrow{display:flex;justify-content:space-between;gap:8px;font-size:13px;padding:3px 0;border-top:1px solid rgba(255,255,255,.06)}
+.rcard .rrow b{color:#fff}
+.rcard .rrow span{color:#d8cfe0}
 .claim{display:flex;align-items:center;gap:12px;padding:12px 14px}
 .claim .t{flex:1;font-size:12.5px;font-weight:600;line-height:1.35}
 .claim .t b{display:block;font-size:15px;font-weight:800;color:var(--au)}
