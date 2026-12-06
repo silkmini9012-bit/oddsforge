@@ -36,14 +36,14 @@ function scrShow(r) {
 }
 function scrDown(x) {
   if (!SCR.up || SCR.revealed || SCR.ph === 'auto' || SCR.ph === 'settled') return false;
-  SCR.down = true; SCR.downT = performance.now(); SCR.downX = +x || 0; SCR.d = 0; SCR.moved = 0; SCR.idle = 0;
+  SCR.down = true; SCR.downT = performance.now(); SCR.downX = +x || 0; SCR.d = 0; SCR.moved = 0;   // the 5 s clock only stops for a finger that really pushes the cover
   if (SCR.ph === 'spring') { SCR.ph = 'follow'; }
   return true;
 }
 function scrMove(x) {
   if (!SCR.down || SCR.ph !== 'follow') return false;
   const dx = (+x || 0) - SCR.downX;
-  SCR.moved = Math.max(SCR.moved, Math.abs(dx)); SCR.d = Math.max(0, dx); SCR.dmax = Math.max(SCR.dmax, SCR.d); SCR.idle = 0;
+  SCR.moved = Math.max(SCR.moved, Math.abs(dx)); SCR.d = Math.max(0, dx); SCR.dmax = Math.max(SCR.dmax, SCR.d); if (SCR.d > 0) SCR.idle = 0;
   if (SCR.d >= SCR_D3) { SCR.p = SCR_GO; scrGo('drag'); sfx('detent'); return true; }
   SCR.held = SCR.d >= SCR_D2;
   SCR.p = scrMap(SCR.d);
@@ -69,7 +69,7 @@ function scrTick(rdt) {
     if (SCR.closeT <= 0) { scrHide(); const nx = SCR.q.shift(); if (nx) scrShow(nx); return; }
     scrPaint(); return;
   }
-  if (!SCR.down) SCR.idle += rdt;
+  if (!(SCR.down && SCR.d > 0)) SCR.idle += rdt;   // swipes that do not push the cover (other directions, dash flicks) never hold the card up past 5 s
   if (SCR.ph === 'follow' && SCR.idle >= SCR_IDLE_OPEN) scrGo('auto');
   if (SCR.ph === 'spring') {
     SCR.anim += rdt;
