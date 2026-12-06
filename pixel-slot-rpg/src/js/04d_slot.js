@@ -22,6 +22,7 @@ const ST_EVENT = 9;
 const SYM_LBL = ['검', '방패', '해골', '별', '금화', '공백'];
 // damage source for the current hit: 0 basic attack, 1 slot (and everything the slot summons), 2 other (auras, cores, mythic)
 let DSRC = 2;
+let DASHHIT = false;   // R26: damage dealt by the dash (its cut, its bump, its closing slash)
 
 // per-run reel probabilities (start from the forge reels, pieces reshape them)
 const RUNP = [new Float32Array(6), new Float32Array(6), new Float32Array(6)];
@@ -88,10 +89,11 @@ function basicMult() {
 function gaugeAdd(n) {
   if (G.state !== ST_RUN && G.state !== ST_EVOLVE) return;
   const mm = maxMom();
-  if (SLOT.mom >= mm) { SLOT.gauge = 100; return; }
-  SLOT.gauge += n * GAUGE_K * (G.daily && G.daily.id === 2 ? 1.3 : 1);
+  const gk = n * GAUGE_K * (G.daily && G.daily.id === 2 ? 1.3 : 1) * (G.curse ? curseGaugeMul() : 1);   // R26: 과한 손 charges faster
+  if (SLOT.mom >= mm) { if (G.curse) curseOverflow(gk); SLOT.gauge = 100; return; }
+  SLOT.gauge += gk;
   while (SLOT.gauge >= 100 && SLOT.mom < mm) { SLOT.gauge -= 100; SLOT.mom++; G.spinPop = 0.5; sfx('tick'); if (!autoSpinOn() && !TUT.on) explain('spin'); }
-  if (SLOT.mom >= mm) SLOT.gauge = 100;
+  if (SLOT.mom >= mm) { if (G.curse && SLOT.gauge > 100) curseOverflow(SLOT.gauge - 100); SLOT.gauge = 100; }
 }
 function markBoom() {
   const gap = G.ct - G.lastBoom;
@@ -111,7 +113,7 @@ function trySpin(free) {
     SLOT.mom--;
     if (full) SLOT.gauge = 0;
   }
-  G.stats.spins++; G.spinAt = G.time; cntAdd('spin', 1);   // R11: the keeper's lantern burns on turned fate
+  G.stats.spins++; G.spinAt = G.time; cntAdd('spin', 1); if (G.curse) curseSpin();   // R26   // R11: the keeper's lantern burns on turned fate
   if (G.lastSpinT >= 0) G.stats.spinGap += G.ct - G.lastSpinT;
   G.lastSpinT = G.ct;
   if (!free && autoSpinOn() && (G.stats.gSpins | 0) >= 5) hint('auto');
@@ -369,7 +371,7 @@ function tripleEffect(a, p) {
     ring(H.x, H.y - 6, 4, 140, 0.6, C.V2, 0);
   }
 }
-function goldGain(n) { G.gold += n; G.score += n; }
+function goldGain(n) { n = curseGold(n); G.gold += n; G.score += n; }
 function checkBank() {
   // R8: no prompt in combat; the bank picks the triple itself (low HP -> skull heal, else the class symbol / sword)
   if (SLOT.bank >= 5 && SLOT.forceSym < 0) { G.pick = { t: 0 }; sfx('fate'); fatePick(autoFateSym(), true); }
@@ -573,7 +575,8 @@ function lootGet(g, x, y, chest) {
   // R10-3: a hero+ spoil is also a weapon or armour piece; when it is worn its big 전 → 후 card replaces the small loot card
   const gc = g >= 3 ? gearGet(g, x, y) : null;
   if (g >= 3) markBoom();
-  revealFx(g, chest ? 'chest' : 'loot', { onReveal: function () {
+  const card = gc ? { ico: ico, n: gc.name, e: gc.rows.map(function (r) { return r[0] + ' ' + r[1] + ' → ' + r[2]; }).join(' · ') } : { ico: ico, n: n, e: e };   // R26: what the scratch card shows once open
+  revealFx(g, chest ? 'chest' : 'loot', { card: card, onReveal: function () {
     if (gc && gc.show) gc.show(); else lootCard(g, n, e, ico, chest);
     if (g >= 4) aiEmit('legendary', { grade: g });
     if (g >= 3) {
@@ -667,7 +670,7 @@ function eventChoose(i, auto) {
     E.roul = rndi(0, 7); E.rt = 99;   // R25: the wheel turns until its reveal (revealFx): long only for a good chest
     const g = Math.max(ROUL[E.roul], rollGrade(0)), id = E.id;
     E.rt0 = performance.now(); E.rtd = revT(g).total / 1000;
-    revealFx(g, 'event', { onReveal: function () {
+    revealFx(g, 'event', { card: { ico: 'icon_gold', n: GRADES[g].n + ' 상자', e: '' }, onReveal: function () {
       if (G.ev !== E || E.id !== id) return;
       E.rt = 0;
       dropLoot(H.x + rnd(-10, 10), H.y - 6, g, 'chest');

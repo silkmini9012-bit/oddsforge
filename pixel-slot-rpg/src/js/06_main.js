@@ -241,6 +241,9 @@ window.__ff = {
   BF: BF, BUFF_DEFS: BUFF_DEFS, BUFF_BY: BUFF_BY, buffList: buffList, buffChips: buffChips, bodyOn: bodyOn, buffNumTint: buffNumTint, fountainUse: fountainUse,
   ASK: ASK, askOpen: askOpen, askAnswer: askAnswer, askHold: askHold, askHealSave: askHealSave, PARTY: PARTY, compTaunt: compTaunt, partyScout: partyScout, gearGet: gearGet, gearEquip: gearEquip, lootGet: lootGet, CLS: CLS, clsOpen: clsOpen, clsPick: clsPick, evolveTo: evolveTo, heroDmgMult: heroDmgMult, spawnEnemy: spawnEnemy, hurtHero: hurtHero, ST_CLASS: ST_CLASS,
   revealFx: revealFx, revFlush: revFlush, REVEAL_T: REVEAL_T, REV: REV, DUCK: DUCK, duckStart: duckStart, duckRelease: duckRelease, duckReset: duckReset, duckLevel: duckLevel, setMute: setMute, Snd: Snd, sndInit: sndInit, exitTitle: exitTitle, todayRec: todayRec,   // R25
+  curseForce: function (id) { CURSE_FORCE = id || null; if (G.state === ST_RUN) { if (id === 'none') G.curse = null; else if (CURSE_DEF[id]) { G.curse = null; const f = CURSE_FORCE; TUT.on = false; curseStart(); CURSE_FORCE = f; } } return G.curse; },   // R26
+  curse: function () { return G.curse; }, CURSE_DEF: CURSE_DEF, SCR: SCR,
+  scr: { on: function (x) { return scrDown(x || 100); }, drag: function (px) { return scrMove((SCR.downX || 0) + px); }, release: function () { return scrUp(); }, state: scrState },
   tune: function (code) { return eval(code); },   // balance runs (tests/r10c_sim.js) adjust numbers in place
   god: function (on) { H.mhp = on ? 1e6 : H.def.hp; H.hp = H.mhp; },
 };

@@ -40,9 +40,12 @@ const EXPLS = {
   path:    { ico: 'icon_star',  t: '길이 열렸다', a: '방의 적을 모두 쓰러뜨리면 문이 열립니다. 서두를 필요는 없습니다.', b: '초록 화살표를 따라 다음 방에 들어가면 다음 웨이브가 시작됩니다.' },
   fork:    { ico: 'icon_star',  t: '갈림길', a: '문 위 벽에 그 방의 보상과 위험이 적혀 있습니다. 가고 싶은 문으로 걸어 들어가면 됩니다.', b: '한쪽 문을 지나면 다른 쪽은 닫힙니다.' },
   strike:  { ico: 'icon_atk',   t: '대쉬 강타', a: '대쉬 자체가 강타입니다. 지나가는 적을 베고, 끝에서 앞을 한 번 더 벱니다.', b: '적을 향해 대쉬하세요. 연달아 대쉬하면 강타가 없습니다.' },
+  curse_fearless: { ico: 'icon_mom', t: '저주 · 겁 없는 발', a: '이번 판 동안 대시에 무적 시간이 없습니다. 대시는 그대로 적을 베지만, 대시 중에 맞으면 그대로 맞습니다.', b: '판마다 저주가 하나 붙습니다. 판이 끝나면 사라집니다.' },   // R26: the rule only
+  curse_greed:    { ico: 'icon_mom', t: '저주 · 탐욕의 저주', a: '금화를 얻을 때마다 최대 체력의 0.4%를 잃습니다. 체력 30% 아래로는 떨어지지 않습니다. 금화는 50% 더 얻습니다.', b: '판마다 저주가 하나 붙습니다. 판이 끝나면 사라집니다.' },
+  curse_overhand: { ico: 'icon_mom', t: '저주 · 과한 손', a: '이번 판에는 스핀을 1개까지만 모을 수 있습니다. 게이지는 60% 빨리 찹니다.', b: '판마다 저주가 하나 붙습니다. 판이 끝나면 사라집니다.' },
   comp:    { ico: 'icon_star',  t: '등불지기 (동료)', a: '함께 싸우는 동료입니다. 정예를 도발해 끌고 가고, 다음 방을 미리 정찰합니다.', b: '위험할 때는 질문을 던집니다. 버튼으로 답하면 그대로 전투에 반영됩니다.' },
 };
-const EXPL_ORDER = ['wave', 'path', 'fork', 'spin', 'reels', 'pair', 'triple', 'sword', 'shield', 'skull', 'star', 'coin', 'blank', 'symlv', 'combo', 'perfect', 'joint', 'fever', 'loot', 'core', 'gamble', 'goldv', 'voidv', 'goblin', 'elite', 'nemesis', 'boss', 'strike', 'comp', 'altar', 'stele', 'chest', 'smith', 'torch', 'fountain'];
+const EXPL_ORDER = ['wave', 'path', 'fork', 'spin', 'reels', 'pair', 'triple', 'sword', 'shield', 'skull', 'star', 'coin', 'blank', 'symlv', 'combo', 'perfect', 'joint', 'fever', 'loot', 'core', 'gamble', 'goldv', 'voidv', 'goblin', 'elite', 'nemesis', 'boss', 'strike', 'comp', 'altar', 'stele', 'chest', 'smith', 'torch', 'fountain', 'curse_fearless', 'curse_greed', 'curse_overhand'];
 const EXPL = { cur: null, q: [], t: 0, n: 0 };
 const EXPL_AUTO = 9;          // a card closes by itself after 9 s (real time)
 function explSeen(id) { return !!(MS.expl && MS.expl[id]); }

@@ -61,7 +61,7 @@ const SLOT = {
   stopped: new Uint8Array(3), lastCell: new Int16Array(3), resolveT: 0, glow: 0, lastLabel: '',
   gauge: 0, mult: 1, bank: 0, forceSym: -1, forced: 0, near: false, pend: []
 };
-function maxMom() { return 3 + H.cores[CO_MOM]; }
+function maxMom() { return curseMaxMom(3 + H.cores[CO_MOM]); }   // R26: 과한 손 holds one
 
 /* ---------------- meta lookups (resolved after sheet load) ---------------- */
 const HM = {}; // HM[cls] = {idle,run,runD,runU,attack,hurt,death}
@@ -124,12 +124,12 @@ function orb(k, x, y, val, ab) {
 }
 // R10: banner / toast go through the one message channel (04i_msg.js); prio 1 flavor, 2 normal, 3 key, 4 answer to a tap
 function banner(s, col, sub, scol, dur, icon, prio) { msgPush('ban', prio || 2, { s: s, col: col, sub: sub, scol: scol, dur: dur, icon: icon }); }
-function toast(s, col, icon, prio) { msgPush('toast', prio || 1, { s: s, col: col, icon: icon }); }
+function toast(s, col, icon, prio, dur) { msgPush('toast', prio || 1, { s: s, col: col, icon: icon, dur: dur }); }
 function bannerNow(s, col, sub, scol, dur, icon) {
   const b = G.banner; b.s = s; b.col = col || 'y'; b.sub = sub || ''; b.scol = scol || 'w'; b.t = 0;
   b.dur = clamp(dur || 1.1, 1.0, 2.2); b.icon = icon || 'icon_star'; b.id = (b.id | 0) + 1;
 }
-function toastNow(s, col, icon) { G.toast.s = s; G.toast.col = col || 'p'; G.toast.t = 0; G.toast.icon = icon || 'icon_gem'; G.toast.id = (G.toast.id | 0) + 1; }
+function toastNow(s, col, icon, dur) { G.toast.dur = dur || MSG_TOAST; G.toast.s = s; G.toast.col = col || 'p'; G.toast.t = 0; G.toast.icon = icon || 'icon_gem'; G.toast.id = (G.toast.id | 0) + 1; }
 function shake(a) { G.trauma = Math.min(1, G.trauma + a); }
 function flash(col, a) { G.flash = Math.max(G.flash, a || 0.25); G.flashCol = col; }
 
@@ -193,6 +193,7 @@ function resetRun() {
   musicSet(true, false);
   powerBump();
   tutStart();
+  curseStart();   // R26: one curse per run (none in the tutorial)
   aiReset(); tfReset(); tfQueueMeta(); G.hitN = 0;
   keeperStart();                                  // R11: alone at first; the cage / the reunion
   buffReset();                                    // R12: the effect chips start empty
@@ -270,6 +271,7 @@ function spawnEnemy(t, x, y, vr) {
 function damageEnemy(e, dmg, crit, kx, ky, melee) {
   if (!e.on || e.st === E_DIE || e.st === E_SPAWN) return false;
   dmg = fin(dmg, 0) * troDmg(DSRC);                   // R18: equipped trophies
+  if (G.curse) { if (DASHHIT) dmg *= curseDashMul(); dmg *= curseAtkMul(); }   // R26: curses (no curse = untouched)
   if (e.nem) dmg *= nemTake(e, DSRC);                 // R18: a nemesis resists the build that killed you
   if (e.def.boss && dmg > 0) {   // R10-3: the tyrant takes at most BOSS_CAP of its HP per second at full rate (the rest at BOSS_OVER) — no 6 s kills
     if (!(G.time - (e.capT || 0) < 1)) { e.capT = G.time; e.capD = 0; }
@@ -304,6 +306,7 @@ function damageEnemy(e, dmg, crit, kx, ky, melee) {
 }
 
 function killEnemy(e) {
+  if (DASHHIT && G.curse) curseDashKill();   // R26: 겁 없는 발 counts dash kills
   e.st = E_DIE; e.at = 0; e.hp = 0;
   const d = e.def, hy = e.y - d.h * 0.5;
   const ns = d.boss ? 30 : d.elite ? 10 : rndi(4, 6);
@@ -343,6 +346,7 @@ function healHero(a, show) {
 
 function hurtHero(dmg, src, fx_, fy_) {
   if (H.st === H_DEAD || G.state !== ST_RUN || tutHold() || G.bonusT > 0) return;
+  if (scrSlow()) return;   // R26: no hit lands while a scratch card is up
   if (H.iT > 0 || (H.dashT > 0 && H.dashInv !== false) || H.guardT > 0) { if (H.guardT <= 0) perfCheck(src, fx_ !== undefined); return; }   // R20: blocked by a fresh dash = 간발
   dmg = fin(dmg, 0) * troTaken();
   const orig = dmg;
@@ -397,8 +401,9 @@ function nearestEnemy(x, y, maxD, exclude) {
 // R21: a foe touched by a lone dash takes the strike at once (orange, big number, hitstop)
 function dashCut(e, crit) {
   const B = BLADE[bladeT()], sk = B.sk;
-  H.strikeNow = true; DSRC = 0;
+  H.strikeNow = true; DSRC = 0; DASHHIT = true;
   damageEnemy(e, H.def.dmg * swordMult() * sk * (crit ? 2 : 1) * rnd(0.9, 1.1), crit, H.dx * 140, H.dy * 140, true);
+  DASHHIT = false;
   dashBurn(e);
   H.strikeNow = false; DSRC = 2;
   gaugeAdd(GAUGE_HIT * 4);
@@ -416,7 +421,7 @@ function dashLunge() {
   if (t) { const a = Math.atan2((t.y - t.def.h * 0.4) - (H.y - 7), t.x - H.x); let da = a - H.atkAng; while (da > Math.PI) da -= 6.2832; while (da < -Math.PI) da += 6.2832; if (Math.abs(da) < 1.22) H.atkAng = a; }
   H.face = Math.cos(H.atkAng) >= 0 ? 1 : -1;
   H.st = H_ATK; H.at = 0; H.struck = true; H.dir = 0; H.atkCd = H.def.cd;
-  H.strikeSw = true; heroStrike(true);
+  H.strikeSw = true; DASHHIT = true; heroStrike(true); DASHHIT = false;
 }
 function heroStrike(lunge) {
   const d = H.def, T = bladeT(), B = BLADE[T], sk = H.strikeSw ? B.sk : 1, mult = swordMult() * sk;
@@ -509,7 +514,7 @@ function tryDash(sx, sy) {
   // R21: the dash IS the strike. A lone dash cuts every foe it passes through and ends in a lunge slash ahead
   // (strike damage, wider + farther). No waiting window, no "first swing after". A chained dash only bumps (no strike).
   H.lunge = !chain; H.lungeHit = 0;
-  H.dashT = 0.18; H.dashCd = 0; H.dashInv = !chain; if (!chain) H.iT = Math.max(H.iT, DASH_IF); G.dashId++;   // a chained dash moves but gives no cover
+  H.dashT = 0.18; H.dashCd = 0; H.dashInv = !chain && curseDashCover(); if (!chain) H.iT = Math.max(H.iT, curseDashIF(chain)); G.dashId++;   // R26: 겁 없는 발 = no cover   // a chained dash moves but gives no cover
   if (Math.abs(H.dx) > 0.2) H.face = H.dx > 0 ? 1 : -1;
   sfx('dash');
   fx(H.def.fx, H.x + H.dx * 4, H.y - 7 + H.dy * 4, Math.atan2(H.dy, H.dx), 0.8, false, true);
@@ -563,7 +568,7 @@ function updateHero(dt) {
         e.dashHit = G.dashId;
         const crit = Math.random() < critChance();
         if (H.lunge) { dashCut(e, crit); continue; }   // R21: a lone dash cuts through = strike
-        DSRC = 0; damageEnemy(e, H.def.dmg * swordMult() * (bm ? 1.6 : 0.8) * (crit ? 2 : 1), crit, H.dx * 20, H.dy * 20, true); DSRC = 2;
+        DSRC = 0; DASHHIT = true; damageEnemy(e, H.def.dmg * swordMult() * (bm ? 1.6 : 0.8) * (crit ? 2 : 1), crit, H.dx * 20, H.dy * 20, true); DSRC = 2; DASHHIT = false;
       }
     }
     if (H.dashT <= 0 && H.lunge) { H.lunge = false; dashLunge(); }   // R21: the dash ends in a slash ahead
@@ -992,7 +997,7 @@ function collectOrb(o) {
   // absorb combo: each pickup within 0.5 s of the last climbs a semitone (12 steps = one octave)
   G.combo = G.comboT > 0 ? G.combo + 1 : 1; G.comboT = 0.5;
   if (o.k === 0) {
-    const g = o.val;
+    const g = curseGold(o.val);   // R26: 탐욕의 저주
     G.gold += g; G.score += g + 5 * H.cores[CO_MIDAS] * g; sfxCombo(G.combo); cntAdd('gold', g); if (o.fun) funCoin(o);
   } else if (o.k === 1) { healHero(o.val, true); sfx('buff'); }
   else if (o.k === 2) { explain('core'); const c = randomCore(); if (c >= 0) { addCore(c); codexAdd('core_' + c, CORES[c].name); banner('코어 획득 · ' + CORES[c].name, 'c', CORES[c].l.join(' '), 'w', 1.5); } else { G.gold += 30; } sfx('card'); }
@@ -1212,6 +1217,7 @@ function endRun(victory) {
   nemOnDeath();                                   // R18: the killer becomes (or grows as) a nemesis
   G.skill = skillRecord();                         // R20: the run's skill record against the bests
   bankRun(false);
+  curseClear();   // R26: the run is over (its facts are in G.exitI)
   G.state = ST_GAMEOVER; G.goT = 0; G.victory = victory;
   G.banner.t = 99;   // R25: the exit screen comes at once; the fall banner must not sit on top of it
   musicSet(true, false);
@@ -1226,10 +1232,12 @@ function update(dt) {
   G.time += dt;
   const rdt = dt;
   revTick(rdt);   // R25: reveals run on real time
+  scrTick(rdt);   // R26: the scratch card (real time)
   msgUpdate(rdt);
   hintUpdate(rdt);
   tfUpdate(rdt);
   if (tfSlow()) dt *= 0.3;
+  if (scrSlow()) dt *= SCR_SLOW;   // R26: the world waits at x0.15 while a card is up
   updateSlotTitleFx(dt);
   metaStateGuard();
   if (G.slowT > 0) { G.slowT -= dt; dt *= 0.3; }

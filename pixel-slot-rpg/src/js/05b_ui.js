@@ -397,6 +397,7 @@ function syncHud() {
   const low = H.hp < H.mhp * 0.25;
   if (h.low !== low) { h.low = low; $('hpb').classList.toggle('low', low); }
   setTxt($('wv'), 'wv', waveNo() + ' 웨이브' + (G.depth > 1 ? ' · 심연 ' + G.depth + '층' : '') + (G.travel ? ' · 다음 방으로' : G.breakT > 0 ? ' · 숨 고르기' : TUT.on ? '' : ' · 남은 적 ' + (G.waveLeft | 0)));
+  setTxt($('crs'), 'crs', curseLine());   // R26: the run's curse, one quiet line under the wave
   if (h.souls !== (G.souls | 0)) { h.souls = G.souls | 0; $('hsl').innerHTML = ICO.soul() + fmt(h.souls); }
   // R11: the ore you can spend right now (bank + this run), always on the battle HUD; pops when it changes
   const ore = oreHave();
@@ -438,7 +439,7 @@ function syncFx() {
   let fkB = 0; for (const r of FKU.rects) fkB = Math.max(fkB, r.b);
   if (bon && fkB > 0 && ban.offsetParent) { const top = Math.round(fkB - ban.offsetParent.getBoundingClientRect().top + 6) + 'px'; if (ban.style.top !== top) ban.style.top = top; }
   else if (ban.style.top) ban.style.top = '';
-  const t = G.toast, ton = t.t < MSG_TOAST && !!t.s, te = $('toast');
+  const t = G.toast, ton = t.t < (t.dur || MSG_TOAST) && !!t.s, te = $('toast');
   if (ton) { const key = t.s + '|' + t.id; if (UI.toastKey !== key) { UI.toastKey = key; te.textContent = t.s; te.className = 'c-' + (t.col || 'w'); te._on = false; void te.offsetWidth; } }
   if (te._on !== ton) { te._on = ton; te.classList.toggle('on', ton); }
   // one-line hint (3 s), above everything but never during the tutorial

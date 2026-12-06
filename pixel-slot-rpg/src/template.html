@@ -163,6 +163,19 @@ background:radial-gradient(ellipse 55% 38% at 50% 64%,rgba(122,92,255,.22),trans
 .hpbar i{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(#ff6b6b,var(--bl));transition:width .12s}
 .hpbar u{position:absolute;left:0;top:0;height:3px;background:#8ee6ff;text-decoration:none}
 .hpbar b{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;color:#fff;text-shadow:0 1px 0 #000,0 0 3px #000}
+.crs{margin-top:2px;max-width:38vw;font-size:11px;font-weight:800;color:#c9b8ff;text-shadow:0 1px 0 #000,0 0 4px #000;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.crs:empty{display:none}
+#scr{z-index:34;pointer-events:none;align-items:center;justify-content:center}
+#scr .sc{position:relative;width:240px;height:140px;box-sizing:border-box;border:3px solid #fff;border-radius:12px;overflow:hidden;background:#17131f;pointer-events:auto;touch-action:none;margin-top:-90px;box-shadow:0 6px 0 rgba(0,0,0,.45)}
+#scr .sil{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;opacity:.08;filter:brightness(0) invert(1)}
+#scr .edg{position:absolute;left:0;top:0;bottom:0;width:2px;overflow:hidden;display:flex;align-items:center;justify-content:flex-start}
+#scr .edg .spr{flex:none;margin-left:-46px}
+#scr .res{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-weight:900;text-shadow:0 1px 0 #000}
+#scr .res .rn{font-size:20px}#scr .res .re{font-size:13px;color:#e8e0f4;padding:0 10px}
+#scr .sc.rv .sil{opacity:.3;filter:none}
+#scr .cov{position:absolute;inset:0;background:repeating-linear-gradient(135deg,#3a3148 0 8px,#332a40 8px 16px);transition:opacity .15s}
+#scr .cov .det{position:absolute;left:0;top:14px;bottom:14px;width:2px;background:rgba(255,255,255,.18)}
+#scr .hnt{position:absolute;left:0;right:0;bottom:8px;font-size:13px;font-weight:800;color:#efe8ff;opacity:0;text-shadow:0 1px 0 #000}
+#scr .hnt b{display:inline-block;transition:transform .1s}#scr .hnt.pl b{transform:translateX(6px)}
 .wv{margin-top:5px;font-size:13px;font-weight:800;color:var(--au);text-shadow:0 1px 0 #000,0 0 4px #000}
 .hpbar.low{border-color:var(--bl);animation:pulse .8s infinite}
 #hud .tr{position:absolute;right:12px;top:calc(10px + var(--sat));display:flex;flex-direction:column;align-items:flex-end;gap:4px;text-shadow:0 1px 0 #000,0 0 4px #000}
@@ -548,7 +561,7 @@ body.focus #c{filter:saturate(.25) brightness(.65);transition:filter .12s}
     <div id="dim"></div>
     <div id="fdim"></div>
     <button id="pauseb" data-a="pause"><i></i><i></i></button>
-    <div class="hp"><div class="hpbar" id="hpb"><i id="hpf"></i><u id="hps"></u><b id="hpt" class="num"></b></div><div class="wv num" id="wv"></div></div>
+    <div class="hp"><div class="hpbar" id="hpb"><i id="hpf"></i><u id="hps"></u><b id="hpt" class="num"></b></div><div class="wv num" id="wv"></div><div class="crs" id="crs"></div></div>
     <div id="bfc"></div>
     <div class="tr"><div class="cur2"><div class="sl num" id="hsl"></div><div class="or num" id="hor"></div></div><div class="pw num" id="hpw"></div></div>
     <div class="boss" id="boss"><div class="t"><span>심연의 폭군</span><em id="enr"></em></div><div class="bar"><i id="bossf"></i></div></div>
@@ -589,6 +602,7 @@ body.focus #c{filter:saturate(.25) brightness(.65);transition:filter .12s}
   <div id="unl" class="ly ov" data-a="unlclose"></div>
   <div id="decide" class="ly ov"></div>
   <div id="result" class="ly ov"></div>
+  <div id="scr" class="ly"><div class="sc"><div class="sil"></div><div class="edg"></div><div class="res"></div><div class="cov"><i class="det"></i></div><div class="hnt">밀어서 여세요 <b>›››</b></div></div></div>
   <div id="fx" class="ly on"><div class="fly"></div><div class="fly"></div><div class="fly"></div><div class="fly"></div><div class="fly"></div><div class="fly"></div><div id="ban"><div class="b1"></div><div class="b2"></div></div><div id="toast"></div><div id="hint"><div></div></div><div id="cutin"><div class="pt"></div><div><b>등불지기</b><span></span></div></div></div>
   <div id="tfl" class="ly" data-a="tfskip"><div class="tt"></div><div class="tc"></div><div class="ts">화면을 누르면 건너뜁니다</div></div>
 </div>

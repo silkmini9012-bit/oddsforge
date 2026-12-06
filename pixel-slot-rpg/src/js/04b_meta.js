@@ -100,6 +100,7 @@ function defaultMeta() {
     nem: null,   // R18 숙적 (filled and checked by NM())
     cnt: {}, ach: {}, achSeen: {}, title: '', q: null,   // R23 임무 (checked by questMeta())
     heard: {}, heardN: 0, lore: {},   // R24 동료 어록 (checked by loreMeta() once the banks are in)
+    lastCurse: '',   // R26: the last run's curse (the next run never repeats it)
     today: null,   // R25 { d: dayIndex, n: runs finished today, lose: falls since the last return }
   };
 }
@@ -389,7 +390,7 @@ function chestPull() {
   // R25: the souls are banked now; the grade shows at its reveal (revealFx), '여는 중…' until then
   const cr = { g: g, t: 0, s: GRADES[g].n + ' 상자 · 영혼 +' + CHEST_SOULS[g] + extra, wait: true };
   UI.chestRes = cr;
-  revealFx(g, 'fchest', { onReveal: function () { cr.wait = false; uiDirty(); uiFlash('chest'); } });
+  revealFx(g, 'fchest', { card: { ico: 'icon_gem', n: GRADES[g].n + ' 상자', e: '영혼 +' + CHEST_SOULS[g] + extra }, onReveal: function () { cr.wait = false; uiDirty(); uiFlash('chest'); } });
   return g;
 }
 // daily challenge (node 2): one rule per day, seeded run, first clear of the day doubles the souls
@@ -425,6 +426,7 @@ function doExtract() {
   if (G.state !== ST_DECIDE) return false;
   bankRun(true);
   revCancel();   // R25
+  curseClear();   // R26
   G.extracted = true;
   G.state = ST_GAMEOVER; G.goT = 0; G.victory = true;
   G.banner.t = 99;   // R25
@@ -580,6 +582,7 @@ function reelUp(k) {
 function enterForge() {
   restoreRandom();
   revFlush();   // R25
+  curseClear();   // R26
   G.state = ST_FORGE; G.paused = false; TUT.on = false; tfReset(); COMP.on = false;
   clearPool(ENEMIES); clearPool(PROJ); clearPool(PARTS); clearPool(NUMS); clearPool(ORBS); clearPool(FX); clearPool(RINGS);
   musicSet(false, false);

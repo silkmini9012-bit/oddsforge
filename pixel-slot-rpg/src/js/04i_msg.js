@@ -28,7 +28,7 @@ function msgPush(kind, prio, d) {
 function msgShow(m) {
   const d = m.d;
   if (m.kind === 'ban') { bannerNow(d.s, d.col, d.sub, d.scol, d.dur, d.icon); m.dur = G.banner.dur; G.toast.t = 99; COMP.bub.t = 0; }
-  else if (m.kind === 'toast') { toastNow(d.s, d.col, d.icon); m.dur = MSG_TOAST; G.banner.t = 99; COMP.bub.t = 0; }
+  else if (m.kind === 'toast') { toastNow(d.s, d.col, d.icon, d.dur); m.dur = G.toast.dur; G.banner.t = 99; COMP.bub.t = 0; }
   else { COMP.bub.s = d.s; COMP.bub.mood = d.mood; COMP.bub.t = MSG_TOAST; COMP.bub.id++; m.dur = MSG_TOAST; G.banner.t = 99; G.toast.t = 99; }
   m.t = 0;
   if (msgLive()) { MSG.cur = m; MSG.shown++; if (m.prio < 3) MSG.hist.push(G.time); }
@@ -44,7 +44,7 @@ function msgUpdate(rdt) {
     MSG.cur.t += rdt;
     // R10-2: banner / toast clocks run on game time (slower during the slot focus): the slot stays taken until the
     // text has really left the screen, so a hint can never appear on top of it
-    const k = MSG.cur.kind, gone = k === 'ban' ? G.banner.t >= G.banner.dur : k === 'toast' ? G.toast.t >= MSG_TOAST : true;
+    const k = MSG.cur.kind, gone = k === 'ban' ? G.banner.t >= G.banner.dur : k === 'toast' ? G.toast.t >= (G.toast.dur || MSG_TOAST) : true;
     if (MSG.cur.t >= MSG.cur.dur && gone) { MSG.cur = null; MSG.gap = MSG_GAP; }
     // R22: chatter yields: a flavour bubble (prio 1) that has been read for a moment gives the slot to real news
     else if (MSG.cur.kind === 'bub' && MSG.cur.prio <= 1 && MSG.cur.t > 0.9 && MSG.q.some(function (m) { return m.prio >= 2; })) { COMP.bub.t = Math.min(COMP.bub.t, 0.15); MSG.cur = null; MSG.gap = MSG_GAP; }

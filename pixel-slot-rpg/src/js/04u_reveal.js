@@ -22,7 +22,8 @@ function revealFx(grade, kind, opts) {
   const g = clamp(grade | 0, 0, 5), T = REVEAL_T[g], o = opts || {};
   const now = performance.now();
   const r = { id: ++REV.id, gen: REV.gen, g: g, kind: kind || '', left: T.total / 1000, duckAt: T.duck ? (T.total - T.duck) / 1000 : -1, ducked: false, o: o, t0: now, d0: 0 };
-  const rec = { t: Math.round(now), kind: r.kind, grade: g, duckMs: T.duck, totalMs: T.total, id: r.id, act: null };
+  r.scr = scrWanted(r.kind, g) && !o.noScratch;   // R26: 희귀+ spoils / chests / the wheel open by the player's hand
+  const rec = { t: Math.round(now), kind: r.kind, grade: g, duckMs: T.duck, totalMs: T.total, resultMs: 0, presenter: r.scr ? 'scratch' : 'timer', id: r.id, act: null };
   r.rec = rec;
   window.__rv.push(rec); if (window.__rv.length > 400) window.__rv.shift();
   REV.q.push(r);
@@ -37,17 +38,28 @@ function revFire(r, quiet) {
     if (s) { if (Array.isArray(s)) for (const n of s) sfx(n); else sfx(s); }
   }
   if (o.onReveal) { try { o.onReveal(); } catch (e) { if (typeof console !== 'undefined') console.error(e); } }
+  r.done = true;
+  if (r.cardAt) { r.rec.resultMs = Math.round(now - r.cardAt); r.rec.act.quiet = !!quiet; return; }   // R26: totalMs stays trigger -> card
   if (r.ducked) duckRelease();
   r.rec.act = { total: Math.round(now - r.t0), duck: r.ducked ? Math.round(now - r.d0) : 0, quiet: !!quiet };
+}
+// R26: the silence ends with the card rising (the result waits for the player's hand)
+function revCard(r) {
+  const now = performance.now();
+  r.awaiting = true; r.cardAt = now;
+  r.rec.act = { total: Math.round(now - r.t0), duck: r.ducked ? Math.round(now - r.d0) : 0, quiet: false };
+  if (r.ducked) { r.ducked = false; duckRelease(); }
+  scrEnqueue(r);
 }
 function revTick(rdt) {
   if (!REV.q.length) return;
   for (let i = 0; i < REV.q.length; i++) {
     const r = REV.q[i];
     if (r.gen !== REV.gen) { r.done = true; continue; }
+    if (r.awaiting) continue;
     r.left -= rdt;
     if (!r.ducked && r.duckAt >= 0 && REVEAL_T[r.g].total / 1000 - r.left >= r.duckAt - 1e-6) revDuck(r);
-    if (r.left <= 1e-6) { r.done = true; revFire(r, false); }
+    if (r.left <= 1e-6) { if (r.scr) revCard(r); else { r.done = true; revFire(r, false); } }
   }
   REV.q = REV.q.filter(function (r) { return !r.done; });
   if (!REV.q.some(function (r) { return r.ducked; }) && DUCK.on) duckRelease();
@@ -56,10 +68,11 @@ function revTick(rdt) {
 function revFlush() {
   const q = REV.q; REV.q = [];
   for (const r of q) if (r.gen === REV.gen) revFire(r, true);
+  scrCloseAll();   // R26: a card up is opened quietly and closed
   duckReset();
 }
 // a run ends or a new one starts: pending reveals belong to a world that is gone
-function revCancel() { REV.q = []; REV.gen++; duckReset(); }
+function revCancel() { REV.q = []; REV.gen++; scrCloseAll(); duckReset(); }
 // a skipped cut: its reveal happens now, with its sound (the silence, if any, ends with it)
 function revNow(prefix) {
   const keep = [], now = [];

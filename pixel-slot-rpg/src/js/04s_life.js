@@ -185,7 +185,7 @@ function lifeGift() {
   const r = Math.random(), d = Math.max(1, G.depth | 0);
   let key, n;
   if (H.hp < H.mhp * 0.6 && r < 0.5) { key = 'gift_heal'; n = Math.round(H.mhp * 0.12); healHero(n, true); }
-  else if (r < 0.75) { key = 'gift_gold'; n = rndi(6, 14) * d; G.gold += n; num(H.x, H.y - 26, n, 'y', 1); }
+  else if (r < 0.75) { key = 'gift_gold'; n = curseGold(rndi(6, 14) * d); G.gold += n; num(H.x, H.y - 26, n, 'y', 1); }
   else { key = 'gift_ore'; n = rndi(1, 3); G.oreRun = (G.oreRun | 0) + n; numS(H.x, H.y - 26, '광석 +' + n, 'y'); }
   LIFE.gifts++; LIFE.gifted++;
   for (let k = 0; k < 8; k++) particle(COMP.x, COMP.y - 10, (H.x - COMP.x) * 2 + rnd(-10, 10), (H.y - COMP.y) * 2 - 30 + rnd(-10, 10), 40, 0.5, C.YL, 1);
