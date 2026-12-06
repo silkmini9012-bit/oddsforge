@@ -44,9 +44,9 @@ const step = (n) => `(function () { const F = window.__ff; for (let i = 0; i < $
     const v = ${JSON.stringify(v || null)}; const inBank = LN['${k}'].some(a => aiText(lnFill(a, v), 24) === e.s); return { n: L.length, s: e.s, inBank }; })()`);
   const mark = () => T('SAY.log.length');
 
-  // ---- S1 the registry: 28 new situations (since 24), 20+ lines each, news in LIFE_CORE, the old keys as the fallback
+  // ---- S1 the registry (R28: counted as since === 24, later rounds add their own): 28 new situations (since 24), 20+ lines each, news in LIFE_CORE, the old keys as the fallback
   {
-    const r = await T(`(function(){ const K = Object.keys(SIT).filter(k => SIT[k].since >= 24); const short = K.filter(k => LN[k].length < 20 || LN[k].length > 31);
+    const r = await T(`(function(){ const K = Object.keys(SIT).filter(k => SIT[k].since === 24); const short = K.filter(k => LN[k].length < 20 || LN[k].length > 31);
       const coreMiss = K.filter(k => SIT[k].cls === 'N' && !LIFE_CORE[k]); const flavIn = K.filter(k => SIT[k].cls === 'F' && LIFE_CORE[k]);
       const fb = ['boss_deep', 'bosskill_close', 'clear_close', 'clear_clean', 'descend_fast', 'boom', 'abyss', 'down_boss', 'down_elite'].map(k => SIT[k].fb);
       return { n: K.length, lines: K.reduce((a, k) => a + LN[k].length, 0), short, coreMiss, flavIn, fb, all: Object.keys(SIT).length, banks: Object.keys(LN).length }; })()`);
