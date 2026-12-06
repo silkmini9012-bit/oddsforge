@@ -117,8 +117,8 @@ const ok = (n, pass, info) => { results.push(pass); console.log((pass ? 'PASS ' 
   await page.waitForFunction(() => /전설/.test(document.getElementById('cbub').innerText) && document.getElementById('cbub').style.display === 'flex', null, { timeout: 8000 }).catch(() => { });
   await page.waitForTimeout(150);
   await shot('5_companion_legend_bubble'); await grab('bubble');
-  const bub = await page.evaluate(() => ({ txt: document.getElementById('cbub').innerText, ev: window.__ff.AI.evq.map(e => e.type).join(',') }));
-  ok('C3 legendary loot -> 3~4 word bubble with a mood icon', /전설이다/.test(bub.txt) && /legendary/.test(bub.ev) && bub.txt.split(' ').length <= 4, JSON.stringify(bub));
+  const bub = await page.evaluate(() => ({ txt: document.getElementById('cbub').innerText, ev: window.__ff.AI.evq.map(e => e.type).join(','), bank: window.__ff.tune('LN.ev_legendary') }));
+  ok('C3 R22 legendary loot -> a 3~4 word bubble (one of 20 legendary lines) with a mood icon', bub.bank.indexOf(bub.txt.trim()) >= 0 && bub.bank.every(s => s.split(' ').length <= 4) && /legendary/.test(bub.ev) && bub.txt.split(' ').length <= 4, JSON.stringify(bub));
   // 3 triples banked -> the brain fires the joint strike
   const jt = await page.evaluate(async () => {
     const F = window.__ff; F.spawnMany(10); F.COMP.tri = 3; const k0 = F.G.kills;

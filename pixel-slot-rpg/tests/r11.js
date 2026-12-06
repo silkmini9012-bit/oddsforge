@@ -313,7 +313,7 @@ const keepAlive = (p) => p.evaluate(() => { const F = window.__ff; F.H.hp = F.H.
     // a bonded save: alone at first, the reunion in the camp a few seconds in, no cage
     await fresh(p2); await quiet(p2);
     const k6 = await p2.evaluate(() => { const F = window.__ff; const r0 = { on: F.COMP.on, cage: F.OBJ.some(o => o.k === 'cage') }; let t = 0; for (let i = 0; i < 60 * 6 && !F.COMP.on; i++) { F.update(F.STEP); t += F.STEP; } return { r0, on: F.COMP.on, how: F.KEEP.how, t: +t.toFixed(1), wave: F.G.wave, room: F.RT.cur, say: F.SAY.log.map(x => x.k + ':' + x.s) }; });
-    ok('K6 a bonded save also starts alone; the keeper catches up in the camp (~3.5 s, "재회" line) and there is no cage', !k6.r0.on && !k6.r0.cage && k6.on && k6.how === 'reunion' && k6.t > 3 && k6.t < 5 && k6.room === 0 && k6.say.some(s => /또 만났네/.test(s)), JSON.stringify(k6));
+    ok('K6 a bonded save also starts alone; the keeper catches up in the camp (~3.5 s, a reunion line from its bank) and there is no cage', !k6.r0.on && !k6.r0.cage && k6.on && k6.how === 'reunion' && k6.t > 3 && k6.t < 5 && k6.room === 0 && k6.say.some(s => /^join:/.test(s)), JSON.stringify(k6));
     ok('K7 no console errors (rescue page)', p2._errs.length === 0, p2._errs.slice(0, 3).join(' | '));
     await p2.context().close();
   }

@@ -236,7 +236,7 @@ const nanCheck = () => {
       return o;
     });
     // R10: the slot is the player's own move -> manual is the default; the auto option still spins every ~7-12 s
-    ok('7e manual spin default; the auto option spins with no input every 6-12 s; manual mode waits', au.def === false && au.spins >= 3 && au.gap >= 6 && au.gap <= 12 && au.prompts === 0 && au.manualSpins === 0 && au.mom > 0, JSON.stringify(au));
+    ok('7e manual spin default; the auto option spins with no input every 6-15 s (R21b: slower gauge); manual mode waits', au.def === false && au.spins >= 3 && au.gap >= 6 && au.gap <= 15 && au.prompts === 0 && au.manualSpins === 0 && au.mom > 0, JSON.stringify(au));
     ok('7d no console errors', page._errs.length === 0, page._errs.slice(0, 3).join(' | '));
     await page.context().close();
   }

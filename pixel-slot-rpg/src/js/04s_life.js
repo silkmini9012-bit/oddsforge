@@ -13,7 +13,7 @@
 const LIFE = {
   briefT: 0, briefK: '', chatT: 0, chatK: '', floorT: 0, nemT: 0, nemNm: '', seen: {}, foeQ: [], kills: [], streakCd: 0,
   multiN: 0, multiT: 0, firstDone: false, hitCd: 0, readyCd: 0, readyWas: false, bossHalf: false, hi5Cd: 0, hi5: 0,
-  gifts: 0, giftT: 0, gifted: 0, barkT: 4, nbarkT: 5, bossHp: 1, idleStep: 0, idleT: 0, propCd: {}, downSaid: false, log: [],
+  flavAt: -99, gifts: 0, giftT: 0, gifted: 0, barkT: 4, nbarkT: 5, bossHp: 1, idleStep: 0, idleT: 0, propCd: {}, downSaid: false, log: [],
 };
 const EMO = { k: '', t: 0, life: 1 };
 const EMO_OF = { joy: 'heart', cheer: 'star', worry: 'bang', calm: 'note', wow: 'star' };
@@ -22,11 +22,28 @@ function lifeReset() {
   LIFE.briefT = 0; LIFE.chatT = 0; LIFE.floorT = 0; LIFE.nemT = 0; LIFE.seen = {}; LIFE.foeQ.length = 0; LIFE.kills.length = 0;
   LIFE.streakCd = 0; LIFE.multiN = 0; LIFE.multiT = 0; LIFE.firstDone = false; LIFE.hitCd = 0; LIFE.readyCd = 20; LIFE.readyWas = false;
   LIFE.bossHalf = false; LIFE.hi5Cd = 0; LIFE.hi5 = 0; LIFE.gifts = 0; LIFE.giftT = 0; LIFE.gifted = 0; LIFE.barkT = 4; LIFE.nbarkT = 5; LIFE.bossHp = 1;
-  LIFE.idleStep = 0; LIFE.idleT = 0; LIFE.propCd = {}; LIFE.downSaid = false; LIFE.log.length = 0; EMO.k = ''; EMO.t = 0;
+  LIFE.flavAt = -99; LIFE.idleStep = 0; LIFE.idleT = 0; LIFE.propCd = {}; LIFE.downSaid = false; LIFE.log.length = 0; EMO.k = ''; EMO.t = 0;
   lnReset();
 }
 function lifeLog(k) { LIFE.log.push({ t: +G.time.toFixed(1), k: k }); if (LIFE.log.length > 80) LIFE.log.shift(); }
-function lifeSay(key, v, mood, prio) { const ok = compSay(key, v, mood, prio); if (ok) lifeLog(key); return ok; }
+// flavour never pushes news aside: at most one flavour line per 12 s, only when nothing else was shown for 10 s, and not while the keeper
+// has something real to say (an object nearby not yet told about, an unannounced elite, low HP). The moments the player
+// caused (a high five, a gift and its amount), the tyrant at half, floors, the
+// nemesis, the briefing) are not flavour.
+const LIFE_CORE = { highfive: 1, gift_gold: 1, gift_heal: 1, gift_ore: 1, boss_half: 1, descend: 1, nem: 1, nemdown: 1, down: 1 };
+function keeperNews() {
+  if (H.hp < H.mhp * 0.35) return true;
+  for (const o of OBJ) if (!o.talked && o.k !== 'cage' && (!o.used || o.k === 'smith') && objActive(o) && nearObj(o, 200)) return true;
+  for (const e of ENEMIES) if (liveFoe(e) && e.def.elite && !e.annc) return true;
+  return false;
+}
+function lifeSay(key, v, mood, prio) {
+  const flav = !LIFE_CORE[key] && (prio || 1) < 3;
+  if (flav && (G.time - LIFE.flavAt < 12 || MSG.hist.length > 0 || keeperNews())) return false;   // only into a 10 s with nothing else shown
+  const ok = compSay(key, v, mood, flav ? 1 : prio);
+  if (ok) { lifeLog(key); if (flav) LIFE.flavAt = G.time; }
+  return ok;
+}
 
 /* ---------------- hooks from the game ---------------- */
 function lifeRoom(r) {
@@ -38,7 +55,7 @@ function lifeRoom(r) {
 function lifeClear() {
   if (!COMP.on) return;
   if (LIFE.force || Math.random() < 0.7) lifeSay('clear', null, 'joy', 2);
-  LIFE.chatT = 5 + Math.random() * 3;
+  LIFE.chatT = 13 + Math.random() * 3;   // after the 12 s flavour gap of the 'done' line
   LIFE.chatK = G.depth >= 3 ? 'chat3' : G.depth === 2 ? 'chat2' : 'chat1';
   // a small find, now and then (two a floor at most)
   if (LIFE.gifts < 2 && Math.random() < (LIFE.force ? 1 : 0.22)) LIFE.giftT = 2.5;
@@ -124,7 +141,7 @@ function lifeUpdate(dt) {
     if (LIFE.idleT <= 0) { LIFE.idleT = 2.6 + Math.random() * 2; LIFE.idleStep++; emote(['note', 'zz', 'q', 'note', 'heart', 'zz'][LIFE.idleStep % 6], 1.8); }
   } else LIFE.idleT = 1;
   // a high five: dash through the keeper when no foe is near
-  if (H.dashT > 0 && LIFE.hi5Cd <= 0 && foesNear(110) === 0) {
+  if (H.dashT > 0 && LIFE.hi5Cd <= 0 && !ENEMIES.some(liveFoe)) {   // between fights only
     const dx = H.x - COMP.x, dy = H.y - COMP.y;
     if (dx * dx + dy * dy < 11 * 11) lifeHighFive();
   }
@@ -145,11 +162,11 @@ function lifeGift() {
   let key, n;
   if (H.hp < H.mhp * 0.6 && r < 0.5) { key = 'gift_heal'; n = Math.round(H.mhp * 0.12); healHero(n, true); }
   else if (r < 0.75) { key = 'gift_gold'; n = rndi(6, 14) * d; G.gold += n; num(H.x, H.y - 26, n, 'y', 1); }
-  else { key = 'gift_ore'; n = rndi(1, 3); G.oreRun = (G.oreRun | 0) + n; }
+  else { key = 'gift_ore'; n = rndi(1, 3); G.oreRun = (G.oreRun | 0) + n; numS(H.x, H.y - 26, '광석 +' + n, 'y'); }
   LIFE.gifts++; LIFE.gifted++;
   for (let k = 0; k < 8; k++) particle(COMP.x, COMP.y - 10, (H.x - COMP.x) * 2 + rnd(-10, 10), (H.y - COMP.y) * 2 - 30 + rnd(-10, 10), 40, 0.5, C.YL, 1);
   sfx('coin');
-  if (!lifeSay(key, { n: n }, 'joy', 2)) lifeLog(key);
+  if (!lifeSay(key, { n: n }, 'joy', 1)) lifeLog(key);   // the amount is on the field anyway; the line only into a quiet moment
   emote('gift', 2);
 }
 // the tyrant and the nemesis say something now and then (12 characters, over their heads)

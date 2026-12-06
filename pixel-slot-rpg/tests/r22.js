@@ -19,6 +19,7 @@ const ARENA = `(function () {
   for (let i = 0; i < 30; i++) { if (F.EXPL.cur) F.explClose(); F.tfSkip(); F.update(F.STEP); }
   G.spinAt = 1e9; G.waveSp = 0; G.waveN = 1e9; G.qIdx = G.qLen = 0; G.spawnAcc = -1e9;
   for (const e of F.ENEMIES) e.on = false;
+  for (const o of F.tune('OBJ')) o.talked = true;   // the camp's smith is already told about (else the keeper holds flavour back for it)
   F.tune('RPROPS.length = 0; LIFE.seen = { goblin: 1, bat: 1, skeleton: 1, slime: 1, wraith: 1 }; LIFE.foeQ.length = 0; LIFE.firstDone = true; LIFE.readyCd = 999');
   F.MSG.q.length = 0; F.MSG.cur = null; F.tune('SAY.gap = 0; SAY.k = {}; SAY.tx = {}; SAY.lastK = ""; SAY.lastTx = ""; SAY.log.length = 0; MIND.planCd = 999');
   H.atkCd = 0.5; H.lastDash = -9;
@@ -185,7 +186,7 @@ const said = (k) => `window.__ff.tune('SAY.log').filter(l => l.k === '${k}').map
     F.tune('LIFE.hi5Cd = 0'); C.x = H.x + 12; C.y = H.y; H.lastDash = -9; F.tune('tryDash(1, 0)'); for (let i = 0; i < 10; i++) F.update(F.STEP);
     e.on = false; return F.tune('LIFE.hi5');
   });
-  ok('H2 with a foe near the same dash is just a dash (no high five in a fight)', h2 === 1, JSON.stringify(h2));
+  ok('H2 with a foe on the field the same dash is just a dash (no high five in a fight)', h2 === 1, JSON.stringify(h2));
 
   // ---- K1 the gift after a cleared room: real gold / HP / ore and a line with the amount
   await page.evaluate(ARENA);
@@ -209,7 +210,7 @@ const said = (k) => `window.__ff.tune('SAY.log').filter(l => l.k === '${k}').map
   // ---- C1 quiet-time chatter by depth; C2 a cleared room line
   await page.evaluate(ARENA);
   await T('LIFE.force = true; MSG.cur = null; MSG.q.length = 0; MSG.hist.length = 0'); await T('lifeClear()'); await T('LIFE.giftT = 0');
-  await page.evaluate(stepq(560));
+  await page.evaluate(stepq(1100));
   const c1 = await page.evaluate(() => ({ chat: window.__ff.tune('SAY.log').filter(l => l.k === 'chat').map(l => l.s), clear: window.__ff.tune('SAY.log').filter(l => l.k === 'clear').map(l => l.s) }));
   await T('LIFE.force = false');
   ok('C1 a cleared room: a "done" line, then a little quiet-time chatter from floor 1\'s bank', c1.clear.length === 1 && c1.chat.length === 1 && await inBank('chat1', c1.chat[0]) || (c1.chat.length === 1 && await inBank('chat1_b', c1.chat[0])), JSON.stringify(c1));

@@ -108,7 +108,7 @@ const step = (n) => `(function () { const F = window.__ff; for (let i = 0; i < $
   ok('P2 R22 the keeper says the plan out loud (one of 20 flank lines naming 오른쪽), takes the right side, intent 막는다 (tag or bubble on screen)',
     p2.intent === 'guard' && p2.said.some(s => /오른쪽/.test(s) && F_PLAN.indexOf(s.replace('오른쪽', '{d}')) >= 0) && p2.kx > 8 && (tag.tag === '막는다' || tag.bub.length > 0), JSON.stringify(report.P2));
   // ---- P3 the keeper says what it learned about you, once
-  const p3 = await page.evaluate(() => { const F = window.__ff; F.MSG.q.length = 0; F.MSG.cur = null; F.tune('SAY.gap = 0'); for (let i = 0; i < 400; i++) { F.update(F.STEP); if (i % 60 === 0) { F.MSG.q.length = 0; F.MSG.cur = null; F.tune('SAY.gap = 0'); } } return F.tune('SAY.log').map(l => l.s); });
+  const p3 = await page.evaluate(() => { const F = window.__ff; F.MSG.q.length = 0; F.MSG.cur = null; F.tune('SAY.gap = 0'); for (let i = 0; i < 400; i++) { F.update(F.STEP); if (i % 60 === 0) { F.MSG.q.length = 0; F.MSG.cur = null; F.MSG.hist.length = 0; F.tune('SAY.gap = 0'); } } return F.tune('SAY.log').map(l => l.s); });   // R22: a quiet channel includes the 10 s budget (a high five may have used it)
   report.P3 = p3.slice(-6);
   ok('P3 R22 the keeper says the learned habit (one of 20 dash-habit lines, naming 오른쪽) exactly once', p3.filter(s => F_DASH.indexOf(s.replace('오른쪽', '{d}')) >= 0).length === 1, JSON.stringify(report.P3));
 

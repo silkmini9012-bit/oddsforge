@@ -46,6 +46,8 @@ function msgUpdate(rdt) {
     // text has really left the screen, so a hint can never appear on top of it
     const k = MSG.cur.kind, gone = k === 'ban' ? G.banner.t >= G.banner.dur : k === 'toast' ? G.toast.t >= MSG_TOAST : true;
     if (MSG.cur.t >= MSG.cur.dur && gone) { MSG.cur = null; MSG.gap = MSG_GAP; }
+    // R22: chatter yields: a flavour bubble (prio 1) that has been read for a moment gives the slot to real news
+    else if (MSG.cur.kind === 'bub' && MSG.cur.prio <= 1 && MSG.cur.t > 0.9 && MSG.q.some(function (m) { return m.prio >= 2; })) { COMP.bub.t = Math.min(COMP.bub.t, 0.15); MSG.cur = null; MSG.gap = MSG_GAP; }
     return;
   }
   if (MSG.gap > 0) { MSG.gap -= rdt; return; }

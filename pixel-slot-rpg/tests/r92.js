@@ -84,8 +84,8 @@ const quiet = (page) => page.evaluate(() => { const F = window.__ff; F.tfSkip();
   await goTo(page, 'stele', 6); await page.waitForTimeout(2400);
   // R10: the keeper line waits its turn in the one message channel
   await page.waitForFunction(() => /글씨/.test(window.__ff.COMP.bub.s), null, { timeout: 7000 }).catch(() => { });
-  const sg = await page.evaluate(() => ({ souls: window.__ff.G.souls, frag: window.__ff.meta().frag, bub: window.__ff.COMP.bub.s }));
-  ok('O2 고대 비석: 2 s read -> souls + codex fragment + keeper line', sg.souls > sg0 && sg.frag >= 1 && /글씨/.test(sg.bub), JSON.stringify(sg));
+  const sg = await page.evaluate(() => ({ souls: window.__ff.G.souls, frag: window.__ff.meta().frag, bub: window.__ff.COMP.bub.s, bank: window.__ff.tune('LN.stele') }));
+  ok('O2 고대 비석: 2 s read -> souls + codex fragment + keeper line (R22: one of 20 stele lines)', sg.souls > sg0 && sg.frag >= 1 && sg.bank.indexOf(sg.bub) >= 0, JSON.stringify({ souls: sg.souls, frag: sg.frag, bub: sg.bub }));
 
   // ---- 4) sealed chest: 3 guards, opens after they die ----
   await quiet(page);

@@ -66,7 +66,7 @@ const walkOn = (page, pick) => page.evaluate((pick) => {
     const e = F.spawnEnemy(5, H.x + 50, H.y - 26, 0); e.st = 1; window.__te = e;
     F.COMP.x = H.x - 15; F.COMP.y = H.y - 3; F.PARTY.tauntCd = 0;
     for (let i = 0; i < 3; i++) F.update(F.STEP);
-    const r = { tauntT: +e.tauntT.toFixed(2), tagged: F.PARTY.tauntE === e, say: JSON.stringify([F.MSG.cur].concat(F.MSG.q).filter(Boolean).map(m => m.d)), dC0: Math.round(Math.hypot(e.x - F.COMP.x, e.y - F.COMP.y)) };
+    const r = { tauntT: +e.tauntT.toFixed(2), tagged: F.PARTY.tauntE === e, say: JSON.stringify([F.MSG.cur].concat(F.MSG.q).filter(Boolean).map(m => m.d)), said: F.tune('SAY.log').filter(l => l.k === 'taunt').map(l => l.s), bank: F.tune('LN.taunt'), dC0: Math.round(Math.hypot(e.x - F.COMP.x, e.y - F.COMP.y)) };
     for (let i = 0; i < 40; i++) F.update(F.STEP);     // the keeper reaches the elite
     F.camSnap(); return r;
   });
@@ -83,8 +83,8 @@ const walkOn = (page, pick) => page.evaluate((pick) => {
     F.input.mx = F.input.my = 0;
     return Object.assign(t0, { dCmin: Math.round(dCmin), dHmin: Math.round(dHmin), keeperNearElite: Math.round(Math.hypot(e.x - F.COMP.x, e.y - F.COMP.y)), hpLost: Math.round(hp0 - H.hp), taunts: F.PARTY.taunts, cd: Math.round(F.PARTY.tauntCd) });
   }, t0);
-  ok('A1 taunt: an elite near the hero gets 4 s of taunt, the keeper stands at it, it chases the keeper (not the hero), 16 s cooldown, the keeper says so',
-    taunt.tagged && taunt.tauntT > 3.5 && taunt.dCmin < 26 && taunt.keeperNearElite < 30 && taunt.dHmin > 20 && taunt.taunts === 1 && taunt.cd >= 12 && /끌게/.test(taunt.say || ''), JSON.stringify(taunt));
+  ok('A1 taunt: an elite near the hero gets 4 s of taunt, the keeper stands at it, it chases the keeper (not the hero), 16 s cooldown, the keeper says so (R22: one of 20 taunt lines, each naming 정예)',
+    taunt.tagged && taunt.tauntT > 3.5 && taunt.dCmin < 26 && taunt.keeperNearElite < 30 && taunt.dHmin > 20 && taunt.taunts === 1 && taunt.cd >= 12 && taunt.said.length === 1 && taunt.bank.indexOf(taunt.said[0]) >= 0 && taunt.bank.every(s => /정예/.test(s)), JSON.stringify(taunt));
 
   // A2 reel hold: the question appears with two buttons; a real tap on 고정하기 -> the next spin is a shield pair
   await fresh(page);
