@@ -1,0 +1,42 @@
+{
+ "fearless": {
+  "forced": 20,
+  "fx": 20,
+  "cnt": 8,
+  "flipped": true,
+  "nat": {
+   "fx": 7,
+   "cnt": 7,
+   "flipped": false,
+   "wave": 2,
+   "spins": 6
+  }
+ },
+ "greed": {
+  "forced": 20,
+  "hp": 920,
+  "fx": 20,
+  "cnt": 0,
+  "flipped": false,
+  "nat": {
+   "fx": 20,
+   "cnt": 0,
+   "flipped": false,
+   "wave": 2,
+   "spins": 10
+  }
+ },
+ "overhand": {
+  "forced": 20,
+  "fx": 0,
+  "cnt": 20,
+  "flipped": true,
+  "nat": {
+   "fx": 0,
+   "cnt": 7,
+   "flipped": false,
+   "wave": 2,
+   "spins": 7
+  }
+ }
+}
