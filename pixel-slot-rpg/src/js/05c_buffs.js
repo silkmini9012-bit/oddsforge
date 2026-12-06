@@ -166,7 +166,10 @@ function buffDom(rdt) {
   if (BF.hide !== hide) { BF.hide = hide; BF.dom.style.visibility = hide ? 'hidden' : ''; }
   // the tyrant's bar sits where the chips live: the chips step down under it while it is up (nothing else moves)
   const bo = $('boss'), bon = !!(bo && bo.classList.contains('on'));
-  if (BF.bon !== bon) { BF.bon = bon; BF.dom.style.top = bon ? Math.round(bo.getBoundingClientRect().bottom + 4) + 'px' : ''; }
+  if (BF.bon !== bon) {   // R28.1: the whole lower stack (curse line, chips, 심연의 눈) steps down under the bar
+    BF.bon = bon; const hx = $('hpx');
+    if (hx) { hx.style.marginTop = ''; if (bon) { const need = Math.round(bo.getBoundingClientRect().bottom + 4 - hx.getBoundingClientRect().top); if (need > 3) hx.style.marginTop = need + 'px'; } }
+  }
   // never under the minimap: if the row would reach it, fold one more chip into "+N" (checked when the set changes)
   let key = mx + '|' + window.innerWidth; for (const it of list) key += ',' + it.d.id;
   if (BF.fitKey !== key) { BF.fitKey = key; BF.fitN = 9; BF.fitChk = true; }
@@ -195,9 +198,11 @@ function buffDom(rdt) {
     } else { if (c.cls !== 'bc') { c.cls = 'bc'; c.el.className = 'bc'; } c.k = ''; }
   }
   if (BF.fitChk && list.length) {
-    const last = BF.chips[Math.min(4, list.length > cap ? cap - 1 : list.length - 1)].el, mm = $('mm');
+    // R28.1: the chips wrap, two rows at most; a third row folds one more chip into "+N"
+    const last = BF.chips[Math.min(4, list.length > cap ? cap - 1 : list.length - 1)].el, first = BF.chips[0].el, mm = $('mm');
     const lim = mm ? mm.getBoundingClientRect().left - 4 : window.innerWidth - 4, rr = last.getBoundingClientRect();
-    if (rr.width > 0) { if (rr.right > lim && cap > 2) BF.fitN = cap - 1; else BF.fitChk = false; }
+    const row3 = last.offsetTop > first.offsetTop + 2 * (first.offsetHeight + 4) - 2;
+    if (rr.width > 0) { if ((rr.right > lim || row3) && cap > 2) BF.fitN = cap - 1; else BF.fitChk = false; }
   }
   // fly-ins: rise 0.25 s at the pickup, then 0.35 s to the chip
   for (let i = BF.fly.length - 1; i >= 0; i--) {

@@ -244,8 +244,7 @@ window.__ff = {
   ASK: ASK, askOpen: askOpen, askAnswer: askAnswer, askHold: askHold, askHealSave: askHealSave, PARTY: PARTY, compTaunt: compTaunt, partyScout: partyScout, gearGet: gearGet, gearEquip: gearEquip, lootGet: lootGet, CLS: CLS, clsOpen: clsOpen, clsPick: clsPick, evolveTo: evolveTo, heroDmgMult: heroDmgMult, spawnEnemy: spawnEnemy, hurtHero: hurtHero, ST_CLASS: ST_CLASS,
   revealFx: revealFx, revFlush: revFlush, REVEAL_T: REVEAL_T, REV: REV, DUCK: DUCK, duckStart: duckStart, duckRelease: duckRelease, duckReset: duckReset, duckLevel: duckLevel, setMute: setMute, Snd: Snd, sndInit: sndInit, exitTitle: exitTitle, todayRec: todayRec,   // R25
   curseForce: function (id) { CURSE_FORCE = id || null; if (G.state === ST_RUN) { if (id === 'none') G.curse = null; else if (CURSE_DEF[id]) { G.curse = null; const f = CURSE_FORCE; TUT.on = false; curseStart(); CURSE_FORCE = f; } } return G.curse; },   // R26
-  curse: function () { return G.curse; }, CURSE_DEF: CURSE_DEF, SCR: SCR,
-  scr: { on: function (x) { return scrDown(x || 100); }, drag: function (px) { return scrMove((SCR.downX || 0) + px); }, release: function () { return scrUp(); }, state: scrState },
+  curse: function () { return G.curse; }, CURSE_DEF: CURSE_DEF,
   // R27: gear / skills / the 2nd class / the balance switch (legacy(true) = R26 numbers, no gear, no skills: older tests)
   R27: R27, legacy: function (on) { R27.legacy = on !== false; gearCalc(); if (G.state === ST_RUN || G.state === ST_CLASS) { const r = H.hp / H.mhp; H.mhp = heroMaxHpBase(H.cls); H.hp = Math.max(1, Math.round(H.mhp * r)); } return R27.legacy; },
   GEAR_CAT: GEAR_CAT, GSLOTS: GSLOTS, GSETS: GSETS, SKILLS: SKILLS, SK_IDS: SK_IDS, CLS2: CLS2, CLS2_BY: CLS2_BY, ENH_P: ENH_P, BAL27: BAL27,

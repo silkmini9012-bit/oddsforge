@@ -32,7 +32,7 @@ const step = (n) => `(function () { const F = window.__ff; for (let i = 0; i < $
 (async () => {
   const browser = await chromium.launch();
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
-  const page = await ctx.newPage(); await require('./_pre')(page, { curse: 'none', legacy: false, scr: 'off' });
+  const page = await ctx.newPage(); await require('./_pre')(page, { curse: 'none', legacy: false });
   const errs = [];
   page.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
   page.on('pageerror', e => errs.push(e.message));

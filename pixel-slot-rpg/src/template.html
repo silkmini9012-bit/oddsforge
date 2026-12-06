@@ -132,7 +132,9 @@ background:radial-gradient(ellipse 55% 38% at 50% 64%,rgba(122,92,255,.22),trans
 .logrp{padding:8px 12px;border-radius:12px;background:var(--pn);border:1.5px solid var(--ln);display:flex;flex-direction:column;gap:6px;cursor:pointer}.logrp.on{border-color:var(--au)}.logrp .row{display:flex;justify-content:space-between;font-weight:700}.logrp .bar i{background:linear-gradient(90deg,#f0b94a,#ffd166)}
 .lolines{font-size:12px;line-height:1.5;padding:0 6px;color:var(--tx)}.lolines .lomiss{color:var(--dm)}.lomile{text-align:center}
 /* ---------- battle HUD ---------- */
-#hud .hp{position:absolute;left:54px;top:calc(10px + var(--sat))}
+#hud .hp{position:absolute;left:54px;top:calc(10px + var(--sat));display:flex;flex-direction:column;align-items:flex-start;max-width:calc(100vw - 146px)}
+/* R28.1: one vertical flow under the HP bar: wave -> curse line -> chips (2 rows at most) -> 심연의 눈 */
+.hpx{display:flex;flex-direction:column;align-items:flex-start;gap:3px;margin-top:3px;max-width:100%}
 /* R8: pause (top-left), tutorial line + skip, one-line situational hints */
 #pauseb{pointer-events:auto;position:absolute;left:8px;top:calc(6px + var(--sat));width:38px;height:38px;border-radius:12px;border:1.5px solid var(--ln);background:rgba(11,10,15,.78);display:flex;align-items:center;justify-content:center;gap:5px;box-shadow:0 2px 0 #000}
 #pauseb i{width:4px;height:14px;border-radius:2px;background:#e9e3f2}
@@ -171,19 +173,7 @@ background:radial-gradient(ellipse 55% 38% at 50% 64%,rgba(122,92,255,.22),trans
 .hpbar i{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(#ff6b6b,var(--bl));transition:width .12s}
 .hpbar u{position:absolute;left:0;top:0;height:3px;background:#8ee6ff;text-decoration:none}
 .hpbar b{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;color:#fff;text-shadow:0 1px 0 #000,0 0 3px #000}
-.crs{margin-top:2px;max-width:38vw;font-size:11px;font-weight:800;color:#c9b8ff;text-shadow:0 1px 0 #000,0 0 4px #000;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.crs:empty{display:none}
-#scr{z-index:34;pointer-events:none;align-items:center;justify-content:center}
-#scr .sc{position:relative;width:240px;height:140px;box-sizing:border-box;border:3px solid #fff;border-radius:12px;overflow:hidden;background:#17131f;pointer-events:auto;touch-action:none;margin-top:-90px;box-shadow:0 6px 0 rgba(0,0,0,.45)}
-#scr .sil{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;opacity:.08;filter:brightness(0) invert(1)}
-#scr .edg{position:absolute;left:0;top:0;bottom:0;width:2px;overflow:hidden;display:flex;align-items:center;justify-content:flex-start}
-#scr .edg .spr{flex:none;margin-left:-46px}
-#scr .res{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-weight:900;text-shadow:0 1px 0 #000}
-#scr .res .rn{font-size:20px}#scr .res .re{font-size:13px;color:#e8e0f4;padding:0 10px}
-#scr .sc.rv .sil{opacity:.3;filter:none}
-#scr .cov{position:absolute;inset:0;background:repeating-linear-gradient(135deg,#3a3148 0 8px,#332a40 8px 16px);transition:opacity .15s}
-#scr .cov .det{position:absolute;left:0;top:14px;bottom:14px;width:2px;background:rgba(255,255,255,.18)}
-#scr .hnt{position:absolute;left:0;right:0;bottom:8px;font-size:13px;font-weight:800;color:#efe8ff;opacity:0;text-shadow:0 1px 0 #000}
-#scr .hnt b{display:inline-block;transition:transform .1s}#scr .hnt.pl b{transform:translateX(6px)}
+.crs{max-width:100%;font-size:11px;line-height:14px;font-weight:800;color:#c9b8ff;text-shadow:0 1px 0 #000,0 0 4px #000;white-space:normal;word-break:keep-all;overflow-wrap:anywhere}.crs:empty{display:none}
 .wv{margin-top:5px;font-size:13px;font-weight:800;color:var(--au);text-shadow:0 1px 0 #000,0 0 4px #000}
 .hpbar.low{border-color:var(--bl);animation:pulse .8s infinite}
 #hud .tr{position:absolute;right:12px;top:calc(10px + var(--sat));display:flex;flex-direction:column;align-items:flex-end;gap:4px;text-shadow:0 1px 0 #000,0 0 4px #000}
@@ -484,7 +474,7 @@ body.focus #c{filter:saturate(.25) brightness(.65);transition:filter .12s}
 #hud.wide #tut,#hud.wide #hint{right:92px}
 
 /* R12: effect chips (under the HP bar and the wave line), pickup popups / fly-ins, slot x2 */
-#bfc{position:absolute;left:54px;top:calc(56px + var(--sat));display:flex;gap:4px;pointer-events:none;z-index:2}
+#bfc{position:static;display:flex;flex-wrap:wrap;gap:4px;max-width:100%;pointer-events:none}
 .bc{display:none;position:relative;align-items:center;gap:2px;height:19px;padding:0 5px 1px 3px;border-radius:6px;background:rgba(11,10,15,.84);border:1.5px solid var(--bc,#8a7f99);font-size:10px;font-weight:900;color:#f2e8d5;white-space:nowrap;box-sizing:border-box;line-height:1}
 .bc.on{display:flex}
 .bc b{color:var(--bc,#f2e8d5)}
@@ -492,6 +482,7 @@ body.focus #c{filter:saturate(.25) brightness(.65);transition:filter .12s}
 .bc s{position:absolute;left:3px;right:3px;bottom:1px;height:1.5px;background:rgba(255,255,255,.14);border-radius:1px;overflow:hidden;text-decoration:none}
 .bc s u{display:block;height:100%;width:0;background:var(--bc,#fff);text-decoration:none}
 .bc.wv s,.bc.nt s,.bc.more s{display:none}
+.bc.wv{margin-top:0}   /* R28.1: the wave line's .wv margin must not push a wave chip off its row */
 .bc.de{border-color:#ff4d5e;box-shadow:0 0 6px rgba(255,77,94,.6)}
 .bc.idle{opacity:.45}
 .bc.wait{opacity:.3}
@@ -523,10 +514,10 @@ body.focus #c{filter:saturate(.25) brightness(.65);transition:filter .12s}
 .bfl .br.p b{color:#ffd166}
 .bfl .none{font-size:11px;color:#8a7f99}
 .zrow{display:flex;gap:6px;align-items:center;justify-content:center;margin:4px 0}.zrow span{font-size:12px;color:#c9c1d6;margin-right:2px}.zrow .btn{flex:1;padding:6px 0;font-size:13px;min-width:0}.zrow .btn.on{background:#e8b04a;color:#1b1424;border-color:#e8b04a}
-#mind{position:absolute;left:50%;top:calc(env(safe-area-inset-top,0px) + 60px);transform:translateX(-50%);display:none;align-items:center;gap:5px;padding:2px 9px 2px 6px;border-radius:9px;background:rgba(40,6,14,.82);border:1px solid #ff4d6d;color:#ffd0d8;font-size:11px;font-weight:900;white-space:nowrap;pointer-events:none;z-index:6}
+#mind{position:static;display:none;max-width:100%;box-sizing:border-box;transform-origin:0 50%;align-items:center;gap:5px;padding:2px 9px 2px 6px;border-radius:9px;background:rgba(40,6,14,.82);border:1px solid #ff4d6d;color:#ffd0d8;font-size:11px;font-weight:900;white-space:nowrap;pointer-events:none;z-index:6}
 #mind i{width:12px;height:7px;border-radius:50%;background:radial-gradient(circle,#ff4d6d 0 30%,#1a0207 31% 45%,#ffb3c0 46%);flex:none}
 #mind.on{display:flex;animation:mindin .35s ease-out}
-@keyframes mindin{0%{transform:translateX(-50%) scale(1.4);opacity:0}100%{transform:translateX(-50%) scale(1);opacity:1}}
+@keyframes mindin{0%{transform:scale(1.25);opacity:0}100%{transform:scale(1);opacity:1}}
 #cint{position:absolute;left:0;top:0;display:none;padding:0 4px;border-radius:5px;background:rgba(20,16,28,.78);border:1px solid #ffd166;color:#ffd166;font-size:10px;font-weight:900;white-space:nowrap;pointer-events:none;will-change:transform}
 #app.tfon #mind,#app.tfon #cint{visibility:hidden}
 
@@ -600,8 +591,7 @@ img.gi{image-rendering:pixelated;display:block}
     <div id="dim"></div>
     <div id="fdim"></div>
     <button id="pauseb" data-a="pause"><i></i><i></i></button>
-    <div class="hp"><div class="hpbar" id="hpb"><i id="hpf"></i><u id="hps"></u><b id="hpt" class="num"></b></div><div class="wv num" id="wv"></div><div class="crs" id="crs"></div></div>
-    <div id="bfc"></div>
+    <div class="hp"><div class="hpbar" id="hpb"><i id="hpf"></i><u id="hps"></u><b id="hpt" class="num"></b></div><div class="wv num" id="wv"></div><div class="hpx" id="hpx"><div class="crs" id="crs"></div><div id="bfc"></div><div id="mind"><i></i><span></span></div></div></div>
     <div class="tr"><div class="cur2"><div class="sl num" id="hsl"></div><div class="or num" id="hor"></div></div><div class="pw num" id="hpw"></div></div>
     <div class="boss" id="boss"><div class="t"><span>심연의 폭군</span><em id="enr"></em></div><div class="bar"><i id="bossf"></i></div></div>
     <div id="gl"></div>
@@ -609,7 +599,7 @@ img.gi{image-rendering:pixelated;display:block}
     <div id="rlbl"><div></div><div></div></div>
     <div id="fkc"><div class="fc" data-i="0"><b></b><p></p><p></p></div><div class="fc" data-i="1"><b></b><p></p><p></p></div></div>
     <div id="arw"><div class="aw"><i></i><span></span></div><div class="aw"><i></i><span></span></div><div class="aw"><i></i><span></span></div><div class="aw"><i></i><span></span></div></div>
-    <div id="mind"><i></i><span></span></div><div id="cint"></div><div id="cbub"><span class="mo"></span><span class="tx"></span></div>
+    <div id="cint"></div><div id="cbub"><span class="mo"></span><span class="tx"></span></div>
     <div id="tfb"></div>
     <div id="mm"><canvas width="152" height="152"></canvas></div>
     <div id="op"><div class="s"></div><div class="bs"></div></div>
@@ -641,7 +631,6 @@ img.gi{image-rendering:pixelated;display:block}
   <div id="unl" class="ly ov" data-a="unlclose"></div>
   <div id="decide" class="ly ov"></div>
   <div id="result" class="ly ov"></div>
-  <div id="scr" class="ly"><div class="sc"><div class="sil"></div><div class="edg"></div><div class="res"></div><div class="cov"><i class="det"></i></div><div class="hnt">밀어서 여세요 <b>›››</b></div></div></div>
   <div id="fx" class="ly on"><div class="fly"></div><div class="fly"></div><div class="fly"></div><div class="fly"></div><div class="fly"></div><div class="fly"></div><div id="ban"><div class="b1"></div><div class="b2"></div></div><div id="toast"></div><div id="hint"><div></div></div><div id="cutin"><div class="pt"></div><div><b>등불지기</b><span></span></div></div></div>
   <div id="tfl" class="ly" data-a="tfskip"><div class="tt"></div><div class="tc"></div><div class="ts">화면을 누르면 건너뜁니다</div></div>
 </div>

@@ -392,7 +392,7 @@ function chestOpen(o) {
   const g = wroll() < 0.3 ? (Math.random() < 0.2 ? 4 : 3) : 2; o.grade = g;
   dropLoot(o.x, o.y + 6, g, 'chest');
   // R25: the chest's grade is told through revealFx (the longer the wait, the better the chest)
-  revealFx(g, 'wchest', { card: { ico: 'icon_gold', n: GRADES[g].n + ' 상자', e: '' }, onReveal: function () {
+  revealFx(g, 'wchest', { onReveal: function () {
     banner('보물상자 개방', 'y', GRADES[g].n + ' 상자' + (g >= 3 ? ' · 30%를 뚫었습니다!' : ' · 영웅 이상은 30%'), 'w', 1.6, 'icon_gold', 3);
     burst(o.x, o.y - 6, 18, [C.YL, C.BR3, C.CR], 70, 0.6);
     lifeSay('chestopen', null, 'joy', 2);   // R22

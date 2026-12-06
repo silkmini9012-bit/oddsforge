@@ -166,7 +166,7 @@ function resetRun() {
   G.banner.t = 99; G.toast.t = 99; msgReset(); explReset(); G.focusT = 0; G.sres = null; G.breakT = 0; G.stats = newStats(); G.dmg.fill(0); G.spinAt = 0;
   G.waveT = 0; G.spawnAcc = 0; G.ct = 0; G.lastBoom = 0; G.lastTriT = 0; G.lastSpinT = -1; G.lastGSpin = -1; G.feverT = 0; G.feverAcc = 0; G.stormT = 0; G.stormN = 0; G.chainT = 0; G.healKillT = 0;
   G.altarT = 0; G.riskT = 0; G.zoomT = 0; G.lootSlowT = 0; G.slowT = 0; G.pick = null; G.piece = null; G.pieceQ = 0; G.pieceNext.length = 0; G.ev = null; partyReset(); gearReset(); clsReset(); cls2Reset(); G.clsPend = false; G.master = 0; G.masterFull = false;
-  G.evOrder = shuffleEvents(); G.evIdx = 0; G.combo = 0; G.comboT = 0; G.gobPending = 0; G.raidT = 0; G.raidWarn = 0; G.lootShow = null; G.cards = []; G.triBig = null; G.multPop = 0; G.nearT = 0; G.reelHi = null;
+  G.evOrder = shuffleEvents(); G.evIdx = 0; G.combo = 0; G.comboT = 0; G.gobPending = 0; G.raidT = 0; G.raidWarn = 0; G.lootShow = null; G.cards = []; LOOTM.ts = []; LOOTM.n = 0; LOOTM.last = -9; G.triBig = null; G.multPop = 0; G.nearT = 0; G.reelHi = null;
   clearPool(MINIONS);
   H.x = 97; H.y = 200; H.cls = 'wanderer'; H.def = CLASSES.wanderer; H.mhp = H.def.hp; H.hp = H.mhp; H.shield = 0;
   H.face = 1; H.dir = 0; H.st = H_IDLE; H.at = 0; H.atkCd = 0.4; H.iT = 0; H.flash = 0; H.dashT = 0; H.dashCd = 0; H.lastDash = -9; H.strikeT = 0; H.strikeSw = false; H.lunge = false; H.lungeHit = 0; H.strikeNow = false;
@@ -352,7 +352,6 @@ function healHero(a, show) {
 
 function hurtHero(dmg, src, fx_, fy_) {
   if (H.st === H_DEAD || G.state !== ST_RUN || tutHold() || G.bonusT > 0) return;
-  if (scrSlow()) return;   // R26: no hit lands while a scratch card is up
   if (H.iT > 0 || (H.dashT > 0 && H.dashInv !== false) || H.guardT > 0) { if (H.guardT <= 0) perfCheck(src, fx_ !== undefined); return; }   // R20: blocked by a fresh dash = 간발
   if (gearOn() && skDodge()) { H.iT = 0.3; return; }   // R27: 그림자 걸음
   dmg = fin(dmg, 0) * troTaken() * gTaken();   // R27: armour / skills
@@ -1242,12 +1241,10 @@ function update(dt) {
   G.time += dt;
   const rdt = dt;
   revTick(rdt);   // R25: reveals run on real time
-  scrTick(rdt);   // R26: the scratch card (real time)
   msgUpdate(rdt);
   hintUpdate(rdt);
   tfUpdate(rdt);
   if (tfSlow()) dt *= 0.3;
-  if (scrSlow()) dt *= SCR_SLOW;   // R26: the world waits at x0.15 while a card is up
   updateSlotTitleFx(dt);
   metaStateGuard();
   if (G.slowT > 0) { G.slowT -= dt; dt *= 0.3; }

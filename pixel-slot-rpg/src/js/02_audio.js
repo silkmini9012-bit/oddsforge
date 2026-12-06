@@ -119,7 +119,6 @@ const SFX = {
   tri3() { triArp(64, 'triangle'); const t = Snd.ctx.currentTime; for (let i = 0; i < 6; i++) tone('sine', mtof(88 + (i % 3) * 4), 0, t + 0.3 + i * 0.07, 0.3, 0.08); },
   tri4() { triArp(62, 'square'); const t = Snd.ctx.currentTime; for (let i = 0; i < 8; i++) { tone('square', 988 + i * 60, 0, t + 0.3 + i * 0.05, 0.05, 0.07); tone('square', 1319 + i * 60, 0, t + 0.33 + i * 0.05, 0.07, 0.06); } },
   tri5() { triArp(52, 'triangle'); const t = Snd.ctx.currentTime; tone('sine', 400, 60, t + 0.3, 0.8, 0.2); },
-  detent() { const t = Snd.ctx.currentTime; tone('square', 140, 110, t, 0.05, 0.14); },   // R26: the scratch card's detent (0.05 s)
   land() { const t = Snd.ctx.currentTime; tone('triangle', 784, 523, t, 0.07, 0.1); },   // R25: the short landing for 일반 / 고급 reveals (0.07 s)
   ding() { const t = Snd.ctx.currentTime; tone('triangle', 1568, 0, t, 0.25, 0.12); },
   rare() { const t = Snd.ctx.currentTime; tone('triangle', 1175, 0, t, 0.2, 0.13); tone('triangle', 1568, 0, t + 0.09, 0.3, 0.13); },

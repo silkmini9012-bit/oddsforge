@@ -406,7 +406,7 @@ function chestPull() {
   // R25: the souls are banked now; the grade shows at its reveal (revealFx), '여는 중…' until then
   const cr = { g: g, t: 0, s: GRADES[g].n + ' 상자 · 영혼 +' + CHEST_SOULS[g] + extra, wait: true };
   UI.chestRes = cr;
-  revealFx(g, 'fchest', { card: { ico: 'icon_gem', n: GRADES[g].n + ' 상자', e: '영혼 +' + CHEST_SOULS[g] + extra }, onReveal: function () { cr.wait = false; uiDirty(); uiFlash('chest'); } });
+  revealFx(g, 'fchest', { onReveal: function () { cr.wait = false; uiDirty(); uiFlash('chest'); } });
   return g;
 }
 // daily challenge (node 2): one rule per day, seeded run, first clear of the day doubles the souls

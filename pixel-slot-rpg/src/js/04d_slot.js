@@ -565,7 +565,16 @@ function lootReward(g) {
   return LR.n;
 }
 // pickup card above the slot bar: 1.2 s, at most 2 side by side (a third pushes the oldest out)
+// R28.1: from the third 일반~희귀 card inside 1 s, one toast '전리품 ×n' stands in for the cards (rewards are already paid)
+const LOOTM = { ts: [], n: 0, last: -9 };
 function lootCard(g, n, e, ico, chest) {
+  if (g <= 2) {
+    const now = G.time;
+    LOOTM.ts = LOOTM.ts.filter(function (t) { return now - t < 1; });
+    if (now - LOOTM.last >= 1) LOOTM.n = 0;
+    LOOTM.ts.push(now);
+    if (LOOTM.ts.length >= 3) { LOOTM.n++; LOOTM.last = now; toastNow('전리품 ×' + LOOTM.n, 'p', 'icon_gem', 1.2); G.stats.lootMerged = (G.stats.lootMerged | 0) + 1; return; }
+  }
   if (G.cards.length >= 2) G.cards.shift();
   G.cardId = (G.cardId | 0) + 1;
   G.cards.push({ g: g, n: n, e: e, ico: ico, chest: !!chest, t: 0, id: G.cardId });
@@ -576,8 +585,7 @@ function lootGet(g, x, y, chest) {
   // R10-3: a hero+ spoil is also a weapon or armour piece; when it is worn its big 전 → 후 card replaces the small loot card
   const gc = g >= 3 ? gearGet(g, x, y) : null;
   if (g >= 3) markBoom();
-  const card = gc ? { ico: ico, n: gc.name, e: gc.rows.map(function (r) { return r[0] + ' ' + r[1] + ' → ' + r[2]; }).join(' · ') } : { ico: ico, n: n, e: e };   // R26: what the scratch card shows once open
-  revealFx(g, chest ? 'chest' : 'loot', { card: card, onReveal: function () {
+  revealFx(g, chest ? 'chest' : 'loot', { onReveal: function () {
     if (gc && gc.show) gc.show(); else lootCard(g, n, e, ico, chest);
     if (g >= 4) aiEmit('legendary', { grade: g });
     if (g >= 3) {
@@ -671,7 +679,7 @@ function eventChoose(i, auto) {
     E.roul = rndi(0, 7); E.rt = 99;   // R25: the wheel turns until its reveal (revealFx): long only for a good chest
     const g = Math.max(ROUL[E.roul], rollGrade(0)), id = E.id;
     E.rt0 = performance.now(); E.rtd = revT(g).total / 1000;
-    revealFx(g, 'event', { card: { ico: 'icon_gold', n: GRADES[g].n + ' 상자', e: '' }, onReveal: function () {
+    revealFx(g, 'event', { onReveal: function () {
       if (G.ev !== E || E.id !== id) return;
       E.rt = 0;
       dropLoot(H.x + rnd(-10, 10), H.y - 6, g, 'chest');

@@ -23,7 +23,7 @@ const runs = +process.argv[2] || 4, legacy = process.argv[3] === '1', preset = p
         if (G.piece) F.placePiece(-1, false);
         if (G.pick) F.fatePick(H.hp < H.mhp * 0.4 ? 2 : 0, false);
         if (G.state === 9 && G.ev && !G.ev.done && G.ev.rt <= 0 && G.ev.t > 0.6) F.eventChoose(G.ev.id === 'fork' ? (H.hp < H.mhp * 0.5 ? 1 : 0) : G.ev.id === 'altar' ? 2 : (G.ev.spins ? 9 : 0), false);
-        if (F.EXPL.cur) F.explClose(); F.tfSkip(); if (F.scr.state().up) { F.scr.on(); F.scr.release(); }
+        if (F.EXPL.cur) F.explClose(); F.tfSkip();
         if (G.state === 7 && G.dec) { F.doDescend ? F.doDescend() : 0; }
         if (G.state !== 1) return;
         // the r10 player: walk to the nearest foe, step away when one is on top, follow the open path between rooms

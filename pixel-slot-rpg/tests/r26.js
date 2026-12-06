@@ -1,4 +1,4 @@
-// R26: three run curses (rule / hidden use / flip), the scratch card for 희귀+ reveals, the torch curse's thud.
+// R26: three run curses (rule / hidden use / flip), the torch curse's thud. (R28.1: the scratch card checks were removed with the card.)
 // 390x844 DPR 2. Screenshots -> screenshots/r26. Usage: node tests/r26.js
 const { chromium } = require('playwright');
 const path = require('path');
@@ -31,7 +31,7 @@ const FOE = (hp) => `(function () { const F = window.__ff, H = F.H; const e = F.
 (async () => {
   const browser = await chromium.launch();
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
-  const page = await ctx.newPage(); await require('./_pre')(page, { curse: null, scr: null });   // R27: R26 balance (curses are set by the test itself)
+  const page = await ctx.newPage(); await require('./_pre')(page, { curse: null });   // R27: R26 balance (curses are set by the test itself)
   const errs = [];
   page.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
   page.on('pageerror', e => errs.push(e.message));
@@ -207,7 +207,6 @@ const FOE = (hp) => `(function () { const F = window.__ff, H = F.H; const e = F.
       while (performance.now() - t0 < 60000) {
         await new Promise(r => setTimeout(r, 300));
         if (F.EXPL.cur) F.explClose(); F.tfSkip(); if (F.G.state === 10) F.tune('clsPick(CLS.rec, true)');
-        if (F.scr.state().up) { F.scr.on(); F.scr.release(); }
         const e = F.ENEMIES.find(x => x.on && x.st !== 4 && x.st !== 0); if (e && Math.random() < 0.5) F.tryDash(e.x - H.x, e.y - H.y);
         if (F.G.state !== 1 && F.G.state !== 9 && F.G.state !== 10) break;
       }
@@ -220,148 +219,38 @@ const FOE = (hp) => `(function () { const F = window.__ff, H = F.H; const e = F.
   ok('B9 forced 20 each: every trigger counted, the flip reached where its condition is met (겁 없는 발 8 kills, 과한 손 20 spins; 탐욕 from full HP: stops at 30%)',
     measC.fearless.fx === 20 && measC.fearless.flipped && measC.overhand.flipped && measC.greed.fx >= 1 && measC.greed.hp >= 300, JSON.stringify(measC));
 
-  // ================= C) scratch card =================
+  // ================= C) reveals (R28.1: the scratch card is gone; every reveal is the R25 timer) =================
+  // C1..C9 tested the scratch card (look, drag physics, tap/auto, ×0.15 world, pointer, 40-card measure); removed with the card.
   await page.evaluate(RUN('none'));
-  const card = (g) => page.evaluate(async (g) => { const F = window.__ff; F.lootGet(g, F.H.x, F.H.y - 6, false); const T = window.__ff.REVEAL_T[g].total; const t0 = performance.now(); while (!F.scr.state().up && performance.now() - t0 < T + 600) await new Promise(r => requestAnimationFrame(r)); return F.scr.state(); }, g);
-  let st = await card(3);
-  await page.waitForTimeout(150);
-  await page.screenshot({ path: out + '/3_scratch_card.png' }); await grab(page, 'card');
-  const look = await page.evaluate(() => {
-    const c = document.querySelector('#scr .sc'), r = c.getBoundingClientRect(), s = getComputedStyle(c);
-    return { w: r.width, h: r.height, bw: s.borderTopWidth, bc: s.borderTopColor, txt: c.querySelector('.res').innerText + c.querySelector('.cov').innerText, sil: getComputedStyle(c.querySelector('.sil')).opacity, edge: c.querySelector('.edg').getBoundingClientRect().width };
-  });
-  ok('C1 the card: 240×140, 3 px border in the grade colour, nothing written on it (silhouette 8%, a 2 px edge of the icon)', st.up && look.w === 240 && look.h === 140 && look.bw === '3px' && look.txt.trim() === '' && Math.abs(+look.sil - 0.08) < 0.005 && look.edge <= 2, JSON.stringify(look));
-  const phys = await page.evaluate(async () => {
-    const F = window.__ff, o = {}; window.__snd.length = 0;
-    F.scr.on(100); F.scr.drag(100); o.v100 = F.scr.state().px;
-    F.scr.drag(150); o.p150 = F.scr.state().p; F.scr.drag(190); o.p190 = F.scr.state().p;
-    F.scr.drag(197); o.p197 = F.scr.state().p; o.held = F.scr.state().held; F.scr.drag(203); o.p203 = F.scr.state().p; o.det0 = window.__snd.filter(x => x.n === 'detent').length;
-    return o;
-  });
-  await page.screenshot({ path: out + '/4_scratch_detent.png' });
-  const after = await page.evaluate(async () => {
-    const F = window.__ff, o = {};
-    F.scr.drag(205); o.ph = F.scr.state().ph; o.det = window.__snd.filter(x => x.n === 'detent').length; F.scr.release();
-    let mx = 0, revAt = -1; const t0 = performance.now(), ps = [];
-    while (performance.now() - t0 < 400) { await new Promise(r => requestAnimationFrame(r)); const s = F.scr.state(); ps.push(s.p); mx = Math.max(mx, s.p); if (revAt < 0 && s.revealed) revAt = s.p; }
-    o.max = mx; o.end = F.scr.state().p; o.revAt = revAt; o.rv = window.__rv.slice(-1)[0]; o.last = window.__scr.slice(-1)[0];
-    return o;
-  });
-  ok('C2 physics: 100 px drag → 55±5 px visible; 0.55 → 0.68 slower; held at 0.68 for 8 px (detent ~200 px), one detent click on passing; past 0.70 it finishes alone: peak 1.03±0.01, settles at 1.00, reveal at ≥ 0.97',
-    Math.abs(phys.v100 - 55) <= 5 && Math.abs(phys.p150 - 0.55) < 0.01 && phys.p190 > 0.55 && phys.p190 < 0.68 && phys.p197 === 0.68 && phys.held && phys.p203 === 0.68 && phys.det0 === 0 && after.ph === 'auto' && after.det === 1 && Math.abs(after.max - 1.03) <= 0.01 && after.end === 1 && after.revAt >= 0.97 && after.last.res === 'drag' && after.rv.presenter === 'scratch' && after.rv.resultMs > 0,
-    JSON.stringify({ phys, after: { ph: after.ph, det: after.det, max: after.max, end: after.end, revAt: after.revAt, rv: after.rv, last: after.last } }));
-  // the reveal moment
-  await page.waitForTimeout(50);
-  await page.evaluate(() => { const F = window.__ff; F.lootGet(4, F.H.x, F.H.y - 6, false); });
-  await page.waitForFunction(() => window.__ff.scr.state().up && !window.__ff.scr.state().revealed, null, { timeout: 4000 });
-  await page.evaluate(async () => { const F = window.__ff; F.scr.on(100); F.scr.drag(210); F.scr.release(); await new Promise(r => setTimeout(r, 200)); });
-  await page.screenshot({ path: out + '/5_scratch_reveal.png' }); await grab(page, 'reveal');
-  await page.waitForTimeout(800);
-  // spring back, tap, auto, hint
-  st = await card(2);
-  const sp = await page.evaluate(async () => {
-    const F = window.__ff, o = {};
-    F.scr.on(100); F.scr.drag(150); F.scr.release(); o.ph = F.scr.state().ph;
-    await new Promise(r => setTimeout(r, 260)); o.p = F.scr.state().p; o.rev = F.scr.state().revealed; o.up = F.scr.state().up;
-    F.scr.on(100); F.scr.drag(100); o.again = F.scr.state().px; F.scr.release(); await new Promise(r => setTimeout(r, 260));
-    F.scr.on(100); F.scr.release(); o.tap = F.scr.state().revealed; o.res = window.__scr.slice(-1)[0].res;
-    return o;
-  });
-  ok('C3 let go before 0.70: back to 0 in 0.18 s, nothing revealed, try again works; a tap (< 8 px, < 220 ms) opens it at once', sp.ph === 'spring' && sp.p === 0 && !sp.rev && sp.up && Math.abs(sp.again - 55) <= 5 && sp.tap && sp.res === 'tap', JSON.stringify(sp));
-  await page.waitForTimeout(800);
-  st = await card(5);
-  const au = await page.evaluate(async () => {
-    const F = window.__ff, o = { h: [] }; const t0 = performance.now(); window.__snd.length = 0;
-    while (!F.scr.state().revealed && performance.now() - t0 < 7000) { await new Promise(r => setTimeout(r, 100)); const s = F.scr.state(); o.h.push([+(s.idle).toFixed(1), s.hint ? 1 : 0]); }
-    o.ms = window.__scr.slice(-1)[0]; o.snd = window.__snd.filter(x => x.n === 'myth').length;
-    const hs = o.h.filter(x => x[1]); o.h0 = hs.length ? hs[0][0] : -1; o.h1 = hs.length ? hs[hs.length - 1][0] : -1; delete o.h;
-    return o;
-  });
-  ok('C4 no input: "밀어서 여세요" from 1.0 s to 3.0 s, at 5.0 s it opens by itself with the same grade sound', au.ms.res === 'auto' && au.ms.ms >= 4900 && au.ms.ms <= 5400 && au.snd === 1 && au.h0 >= 0.9 && au.h0 <= 1.2 && au.h1 >= 2.7 && au.h1 < 3.05, JSON.stringify(au));
-  await page.waitForTimeout(800);
-  // only 희귀+ of the listed kinds
-  const nocard = await page.evaluate(async () => {
-    const F = window.__ff, o = {};
-    F.lootGet(0, F.H.x, F.H.y, false); F.lootGet(1, F.H.x, F.H.y, false); await new Promise(r => setTimeout(r, 350)); o.common = F.scr.state().up;
-    window.__rv.length = 0;
-    F.tune('rollSpin = (function (o) { window.__rs1 = o; return function (r) { r[0] = r[1] = r[2] = 2; }; })(rollSpin)'); F.SLOT.mom = 2; F.trySpin();
-    let saw = false; const t0 = performance.now(); while (performance.now() - t0 < 2500) { await new Promise(r => requestAnimationFrame(r)); if (F.scr.state().up) saw = true; }
-    F.tune('rollSpin = window.__rs1'); o.slot = saw; F.G.triBig = null; F.G.feverT = 0;
-    F.tfStart(F.tfBlade(1, 4)); saw = false; const t1 = performance.now(); while (performance.now() - t1 < 1800) { await new Promise(r => requestAnimationFrame(r)); if (F.scr.state().up) saw = true; } F.tfSkip(); o.tf = saw;
-    o.pres = window.__rv.map(x => x.kind + ':' + x.presenter);
-    return o;
-  });
-  ok('C5 no card for 일반·고급, the slot (even a triple) or a cut', !nocard.common && !nocard.slot && !nocard.tf && nocard.pres.every(p => /timer$/.test(p)), JSON.stringify(nocard));
-  // world x0.15 + no hit while the card is up, x1 after
-  st = await card(2);
-  const ts = await page.evaluate(async () => {
-    const F = window.__ff, H = F.H, G = F.G, o = {};
-    const c0 = G.ct, r0 = performance.now(); await new Promise(r => setTimeout(r, 500)); o.k1 = (G.ct - c0) / ((performance.now() - r0) / 1000); o.ts1 = F.scr.state().ts;
-    F.god(false); H.mhp = 1000; H.hp = 1000; H.iT = 0; H.shield = 0; H.guardT = 0; F.tune('hurtHero(50, null)'); o.hit = 1000 - H.hp; F.god(true);
-    F.scr.on(); F.scr.release(); o.ts2 = F.scr.state().ts;
-    await new Promise(r => setTimeout(r, 900));
-    const c1 = G.ct, r1 = performance.now(); await new Promise(r => setTimeout(r, 500)); o.k2 = (G.ct - c1) / ((performance.now() - r1) / 1000);
-    return o;
-  });
-  ok('C6 while the card is up the world runs at ×0.15 and the hero takes no hit; ×1.0 again the moment it opens', Math.abs(ts.k1 - 0.15) < 0.04 && ts.ts1 === 0.15 && ts.hit === 0 && ts.ts2 === 1 && Math.abs(ts.k2 - 1) < 0.12, JSON.stringify(ts));
-  // pause / death while up: quiet reveal, the card closes, x1
+  const card = (g) => page.evaluate(async (g) => {
+    const F = window.__ff; const n0 = window.__rv.length; const c0 = F.G.ct, r0 = performance.now();
+    F.lootGet(g, F.H.x, F.H.y - 6, false);
+    const rec = window.__rv[n0]; const T = F.REVEAL_T[g].total;
+    while (!(rec && rec.act) && performance.now() - r0 < T + 800) await new Promise(r => requestAnimationFrame(r));
+    return { rec: rec, k: (F.G.ct - c0) / ((performance.now() - r0) / 1000), dom: !!document.getElementById('scr') };
+  }, g);
+  const tim = {};
+  for (let g = 2; g <= 5; g++) { await page.evaluate(RUN('none')); await page.evaluate(() => window.__ff.god(true)); tim[g] = await card(g); }
+  ok('C1 희귀~신화 spoils: timer presenter, result at REVEAL_T ±50 ms, the world keeps its speed (no ×0.15), no card element',
+    [2, 3, 4, 5].every(g => tim[g].rec.presenter === 'timer' && Math.abs(tim[g].rec.act.total - tim[g].rec.totalMs) <= 50 && tim[g].k > 0.85 && !tim[g].dom),
+    JSON.stringify(Object.fromEntries(Object.entries(tim).map(([g, v]) => [g, { p: v.rec.presenter, total: v.rec.act.total, T: v.rec.totalMs, k: +v.k.toFixed(2), dom: v.dom }]))));
+  // pause / floor / death with a rare reveal pending: it happens now, quietly; the BGM is back up
   const prot = {};
-  for (const [k, code] of [['pause', 'F.pauseOpen(); F.G.paused = false;'], ['floor', "F.tune('nextFloor()');"], ['death', "F.god(false); F.H.iT = 0; F.H.shield = 0; F.tune('G.fateUsed = true; COMP.rescued = true'); F.H.hp = 1; F.tune('SCR.up = SCR.up; hurtHero(99999, null)');"]]) {
+  for (const [k, code] of [['pause', 'F.pauseOpen(); F.G.paused = false;'], ['floor', "F.tune('nextFloor()');"], ['death', "F.god(false); F.H.iT = 0; F.H.shield = 0; F.tune('G.fateUsed = true; COMP.rescued = true'); F.H.hp = 1; F.tune('hurtHero(99999, null)');"]]) {
     await page.evaluate(RUN('none'));
-    await card(3);
     prot[k] = await page.evaluate(async (code) => {
-      const F = window.__ff; const n0 = F.G.cards.length + (F.G.gearCard ? 1 : 0);
-      if (/hurtHero/.test(code)) F.tune('SCR.up = false'); // a hit cannot land while the card is up: close it the way death does (revFlush) first
+      const F = window.__ff; const n0 = F.G.cards.length + (F.G.gearCard ? 1 : 0), m0 = window.__rv.length;
+      F.lootGet(3, F.H.x, F.H.y - 6, false);
+      await new Promise(r => setTimeout(r, 800));   // inside the 영웅 silence (750..1100 ms)
+      const duck = F.duckLevel();
       if (/hurtHero/.test(code)) F.tune('revFlush()');
       eval(code);
       await new Promise(r => setTimeout(r, 50));
-      const s = F.scr.state(); return { up: s.up, ts: s.ts, shown: F.G.cards.length + (F.G.gearCard ? 1 : 0) > n0, q: F.REV.q.length, lvl: F.duckLevel() };
+      const rec = window.__rv[m0];
+      return { duck: duck, shown: F.G.cards.length + (F.G.gearCard ? 1 : 0) > n0 || !!(rec && rec.act), quiet: !!(rec && rec.act && rec.act.quiet), q: F.REV.q.length, lvl: F.duckLevel() };
     }, code);
   }
-  ok('C7 pause / floor change / the run ending while a card is up: it opens quietly, closes, time back to ×1', Object.values(prot).every(p => !p.up && p.ts === 1 && p.q === 0 && p.lvl === 0.2) && prot.pause.shown && prot.floor.shown, JSON.stringify(prot));
-  // C8 real pointer input goes through the same functions (and does not dash)
-  await page.evaluate(RUN('none'));
-  await card(2);
-  const box = await page.evaluate(() => { const r = document.querySelector('#scr .sc').getBoundingClientRect(); return { x: r.left + 20, y: r.top + 70 }; });
-  const dash0 = await page.evaluate(() => window.__ff.G.dashN | 0);
-  await page.mouse.move(box.x, box.y); await page.mouse.down();
-  for (let i = 1; i <= 10; i++) await page.mouse.move(box.x + i * 10, box.y);
-  const ptr = await page.evaluate(() => window.__ff.scr.state());
-  for (let i = 11; i <= 22; i++) await page.mouse.move(box.x + i * 10, box.y);
-  await page.mouse.up(); await page.waitForTimeout(400);
-  const ptr2 = await page.evaluate(() => ({ s: window.__ff.scr.state(), last: window.__scr.slice(-1)[0], dash: window.__ff.G.dashN | 0 }));
-  ok('C8 real pointer drags use the same path (100 px → 55 px, 220 px → opened) and never start a dash', Math.abs(ptr.px - 55) <= 5 && ptr2.last.res === 'drag' && ptr2.dash === dash0, JSON.stringify({ ptr: ptr.px, last: ptr2.last, dash: [dash0, ptr2.dash] }));
-  await page.waitForTimeout(600);
-
-  // C9 measurement: 10 per grade (희귀..신화): 4 drag, 3 tap, 3 auto
-  const measS = [];
-  for (let g = 2; g <= 5; g++) {
-    for (let i = 0; i < 10; i++) {
-      const how = i < 4 ? 'drag' : i < 7 ? 'tap' : 'auto';
-      await card(g);
-      const r = await page.evaluate(async (how) => {
-        const F = window.__ff;
-        await new Promise(r => setTimeout(r, how === 'auto' ? 0 : 300 + Math.random() * 400));
-        if (how === 'drag') { F.scr.on(100); for (let d = 10; d <= 210; d += 10) { F.scr.drag(d); await new Promise(r => requestAnimationFrame(r)); } F.scr.release(); }
-        if (how === 'tap') { F.scr.on(100); F.scr.release(); }
-        const t0 = performance.now(); while (!F.scr.state().revealed && performance.now() - t0 < 6500) await new Promise(r => setTimeout(r, 30));
-        await new Promise(r => setTimeout(r, 750));
-        return window.__scr.slice(-1)[0];
-      }, how);
-      measS.push({ g, ...r });
-    }
-  }
-  const sc = await page.evaluate(() => window.__ff.G.stats.scr);
-  const tableS = [];
-  for (let g = 2; g <= 5; g++) {
-    const m = measS.filter(x => x.g === g);
-    tableS.push({ g: ['', '', '희귀', '영웅', '전설', '신화'][g], n: m.length, drag: m.filter(x => x.res === 'drag').length, tap: m.filter(x => x.res === 'tap').length, auto: m.filter(x => x.res === 'auto').length, ms: stat(m.map(x => x.ms)), dragMs: stat(m.filter(x => x.res === 'drag').map(x => x.ms)) });
-  }
-  console.log('SCRATCH MEASURE (ms = card up -> reveal)');
-  for (const t of tableS) console.log('  ' + t.g + ' n=' + t.n + ' drag/tap/auto ' + t.drag + '/' + t.tap + '/' + t.auto + '  ms avg ' + t.ms.avg + ' min ' + t.ms.min + ' max ' + t.ms.max + '  (drag avg ' + t.dragMs.avg + ')');
-  console.log('  G.stats.scr ' + JSON.stringify(sc));
-  fs.writeFileSync(path.join(out, 'scratch_measure.json'), JSON.stringify({ tableS, stats: sc }, null, 1));
-  ok('C9 measured 40 cards (10 per grade, drag/tap/auto 4/3/3): every one opened the way it was asked; G.stats.scr counts them', tableS.every(t => t.n === 10 && t.drag === 4 && t.tap === 3 && t.auto === 3) && sc && sc.drag >= 16 && sc.tap >= 12 && sc.auto >= 12 && sc.maxMs >= 4900, JSON.stringify({ tableS, sc }));
+  ok('C7 pause / floor change / the run ending during a rare reveal: it happens at once, quietly, BGM back to 0.2', Object.values(prot).every(p => p.q === 0 && p.lvl === 0.2 && p.quiet && p.shown) && prot.pause.duck < 0.2, JSON.stringify(prot));
 
   // the HUD line on its own (screenshot 2)
   await page.evaluate(RUN('overhand'));

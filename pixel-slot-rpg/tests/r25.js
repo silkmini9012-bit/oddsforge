@@ -40,7 +40,7 @@ const stat = (a) => a.length ? { avg: Math.round(a.reduce((x, y) => x + y, 0) / 
   await page.goto('file://' + path.resolve(__dirname, '..', 'index.html'));
   await page.waitForFunction(() => window.__ff && window.__ff.META);
   await page.waitForTimeout(300);
-  await page.evaluate(() => { localStorage.clear(); window.__ff.reloadMeta(); window.__ff.SCR.off = true; });   // R26: this file checks the timer presenter (R25 contract); the scratch card for 희귀+ spoils is tests/r26.js
+  await page.evaluate(() => { localStorage.clear(); window.__ff.reloadMeta(); });   // R28.1: the scratch card is gone; every reveal is the timer presenter (R25 contract)
   // every sound is logged with its time (the reveal sound must come after the silence)
   await page.evaluate(() => { const F = window.__ff; for (const k of ['revealFx', 'revFlush', 'REVEAL_T', 'REV', 'DUCK', 'duckStart', 'duckRelease', 'duckReset', 'duckLevel', 'setMute', 'Snd', 'exitTitle', 'todayRec']) window[k] = F[k]; window.__snd = []; try { F.sndInit(); } catch (e) { } });
 
@@ -61,6 +61,7 @@ const stat = (a) => a.length ? { avg: Math.round(a.reduce((x, y) => x + y, 0) / 
     for (let i = 0; i < 10; i++) {
       const r = await page.evaluate(async (g) => {
         const F = window.__ff, H = F.H; window.__rv.length = 0; window.__snd.length = 0;
+        const mg0 = F.G.stats.lootMerged | 0;   // R28.1: from the 3rd 일반~희귀 card inside 1 s the card is the '전리품 ×n' toast
         if (g >= 3) F.G.gear = { w: -1, a: -1, n: 0 };
         F.lootGet(g, H.x, H.y - 6, false);
         const t0 = performance.now();
@@ -71,7 +72,7 @@ const stat = (a) => a.length ? { avg: Math.round(a.reduce((x, y) => x + y, 0) / 
         const rec = window.__rv.find(x => x.kind === 'loot');
         const dl = window.DUCK.log.slice(-2);
         const snd = window.__snd.filter(x => ['land', 'rare', 'hero', 'legend', 'myth'].includes(x.n));
-        const res = { rec, early, shown: F.G.cards.length > 0 || !!F.G.gearCard, lvl: window.duckLevel(), dl, snd: snd.map(s => ({ n: s.n, dt: Math.round(s.t - t0) })) };
+        const res = { rec, early, shown: F.G.cards.length > 0 || !!F.G.gearCard || ((F.G.stats.lootMerged | 0) > mg0 && /^전리품 ×\d+$/.test(F.G.toast.s)), lvl: window.duckLevel(), dl, snd: snd.map(s => ({ n: s.n, dt: Math.round(s.t - t0) })) };
         F.G.cards.length = 0; F.G.gearCard = null; F.G.gearBeam = null;
         return res;
       }, g);
@@ -89,7 +90,7 @@ const stat = (a) => a.length ? { avg: Math.round(a.reduce((x, y) => x + y, 0) / 
   const inBand = table.every((t, g) => t.n === 10 && t.total.max <= SPEC[g].hi && (g < 2 || t.total.min >= SPEC[g].lo) && (g < 2 ? t.duck.max === 0 : Math.abs(t.duck.avg - SPEC[g].duck) <= 40));
   ok('T2 measured: 10 per grade, every total inside its band, silence only for 희귀+ and as long as the table says (±40 ms)', inBand, JSON.stringify(table.map(t => [t.g, t.total.min, t.total.max, t.duck.avg])));
   const honest = meas.every(x => x.g < 2 || !x.early) && meas.every(x => x.shown);
-  ok('T3 a 희귀+ result is not on screen before its reveal; every reveal shows its card', honest, JSON.stringify(meas.filter(x => (x.g >= 2 && x.early) || !x.shown).slice(0, 2)));
+  ok('T3 a 희귀+ result is not on screen before its reveal; every reveal shows its card (R28.1: or the merged \'전리품 ×n\' toast)', honest, JSON.stringify(meas.filter(x => (x.g >= 2 && x.early) || !x.shown).slice(0, 2)));
   const order = meas.filter(x => x.g >= 2).every(x => {
     const s = x.snd.filter(q => q.n === ['', '', 'rare', 'hero', 'legend', 'myth'][x.g]);
     return s.length === 1 && s[0].dt >= SPEC[x.g].lo - 40 && x.dl.length === 2 && x.dl[0].ev === 'start' && x.dl[1].ev === 'release' && x.lvl === 0.2;
