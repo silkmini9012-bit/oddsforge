@@ -100,6 +100,7 @@ function defaultMeta() {
     nem: null,   // R18 숙적 (filled and checked by NM())
     cnt: {}, ach: {}, achSeen: {}, title: '', q: null,   // R23 임무 (checked by questMeta())
     heard: {}, heardN: 0, lore: {},   // R24 동료 어록 (checked by loreMeta() once the banks are in)
+    today: null,   // R25 { d: dayIndex, n: runs finished today, lose: falls since the last return }
   };
 }
 const V1_RELIC_COST = { whet: [20, 45, 90, 180, 360], heart: [20, 45, 90, 180, 360], coil: [40, 120], sieve: [30, 90, 270], socket: [60] };
@@ -348,6 +349,7 @@ function bankRun(extracted) {
   }
   if (!G.progLines.length) { const nu = nextUnlock(); if (nu) { const i = UNLOCKS.indexOf(nu); G.progLines.push({ i: i, b: Math.min(nu.cur(), nu.need), a: Math.min(nu.cur(), nu.need) }); } }
   G.summary = { earned: G.souls, kept: kept, lost: G.souls - kept, ore: ore, newRec: newRec, adv: extracted ? null : deathAdvice(), daily: dailyBonus };
+  exitNote(extracted, newRec);   // R25: 오늘 n번째 판 + the run's title
   saveMeta();
 }
 
@@ -384,9 +386,10 @@ function chestPull() {
   let extra = '';
   if (g >= 3) { const R = RELICS.find(function (r) { return MS.relics[r.id] < r.max; }); if (R) { MS.relics[R.id]++; extra = ' · ' + R.name + ' +1'; } }
   saveMeta(); uiDirty();
-  UI.chestRes = { g: g, t: 0, s: GRADES[g].n + ' 상자 · 영혼 +' + CHEST_SOULS[g] + extra };
-  sfx(g >= 4 ? 'legend' : g >= 3 ? 'hero' : g >= 2 ? 'rare' : 'ding');
-  uiFlash('chest');
+  // R25: the souls are banked now; the grade shows at its reveal (revealFx), '여는 중…' until then
+  const cr = { g: g, t: 0, s: GRADES[g].n + ' 상자 · 영혼 +' + CHEST_SOULS[g] + extra, wait: true };
+  UI.chestRes = cr;
+  revealFx(g, 'fchest', { onReveal: function () { cr.wait = false; uiDirty(); uiFlash('chest'); } });
   return g;
 }
 // daily challenge (node 2): one rule per day, seeded run, first clear of the day doubles the souls
@@ -421,8 +424,10 @@ function openDecide() {
 function doExtract() {
   if (G.state !== ST_DECIDE) return false;
   bankRun(true);
+  revCancel();   // R25
   G.extracted = true;
   G.state = ST_GAMEOVER; G.goT = 0; G.victory = true;
+  G.banner.t = 99;   // R25
   const cur = { wave: G.wave, kills: G.kills, gold: G.gold, score: G.score, cls: H.cls, win: true };
   if (!G.best || cur.score > G.best.score) { G.best = cur; G.newBest = true; lsSet('fatefoundry.best', cur); }
   sfx('jackpot');
@@ -431,6 +436,7 @@ function doExtract() {
 // R17 endless: the tyrant falls -> straight down to a new floor (a new map), the waves keep counting. The run ends only when the hero falls.
 function nextFloor() {
   if (G.state !== ST_RUN) return false;
+  revFlush();   // R25
   G.depth++;
   MS.stats.deepest = Math.max(MS.stats.deepest, G.depth); MS.stats.clears++;
   if (H.cls === 'reaper') unlockHidden('voidr');
@@ -573,6 +579,7 @@ function reelUp(k) {
 
 function enterForge() {
   restoreRandom();
+  revFlush();   // R25
   G.state = ST_FORGE; G.paused = false; TUT.on = false; tfReset(); COMP.on = false;
   clearPool(ENEMIES); clearPool(PROJ); clearPool(PARTS); clearPool(NUMS); clearPool(ORBS); clearPool(FX); clearPool(RINGS);
   musicSet(false, false);

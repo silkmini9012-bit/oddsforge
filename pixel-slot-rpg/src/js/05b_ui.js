@@ -104,7 +104,7 @@ function tabUp() {
   if (unlocked('chest')) {
     const cr = UI.chestRes;
     h += '<div class="chest panel' + fl('chest') + '"><div class="ic">' + sp('icon_gem', 4) + '</div><div class="tx"><div class="nm">유물 상자</div><div class="ef">' +
-      (cr ? '<span style="color:' + GRADES[cr.g].css + '">' + cr.s + '</span>' : '영혼과 유물 강화 · 전설 확정까지 ' + (50 - (MS.chestPity | 0)) + '회') + '</div></div>' +
+      (cr ? (cr.wait ? '<span>상자를 여는 중…</span>' : '<span style="color:' + GRADES[cr.g].css + '">' + cr.s + '</span>') : '영혼과 유물 강화 · 전설 확정까지 ' + (50 - (MS.chestPity | 0)) + '회') + '</div></div>' +
       '<span class="cost num ' + (MS.ore >= CHEST_COST ? '' : 'no') + '" data-a="chest">' + ICO.ore() + CHEST_COST + '</span></div>';
   }
   h += '<div class="two"><button class="btn gold" data-a="best">한 번에 강화</button><button class="btn line" data-a="all">전부 강화</button></div>';
@@ -255,7 +255,7 @@ function syncEvent() {
   const ce = $('evcap'); if (ce) setTxt(ce, 'evcap', cap);
   if (E.id === 'roul') {
     let idx = -1;
-    if (E.rt > 0) { const p = 1 - E.rt / 1.2, q = 1 - (1 - p) * (1 - p) * (1 - p); idx = Math.floor(q * (24 + E.roul)) % 8; }
+    if (E.rt > 0) { const p = Math.min(0.999, (performance.now() - (E.rt0 || 0)) / 1000 / (E.rtd || 1.2)), q = 1 - (1 - p) * (1 - p) * (1 - p); idx = Math.floor(q * (24 + E.roul)) % 8; }
     else if (E.roul >= 0) idx = E.roul;
     if (UI.hud.wh !== idx) { UI.hud.wh = idx; const w = $('wheel'); if (w) for (let i = 0; i < 8; i++) w.children[i].classList.toggle('on', i === idx); if (idx >= 0 && E.rt > 0) sfx('tick'); }
   }
@@ -309,6 +309,7 @@ function renderResult() {
   const S = G.summary || { kept: 0, newRec: false, adv: null };
   const win = G.victory;
   let h = '<div class="res panel"><div class="tt ' + (win ? 'c-y' : 'c-r') + '">' + (win ? '귀환' : '쓰러졌다') + '</div>';
+  h += exitBlock();   // R25: the exit (today's count, the run's title, a calm line, two equal buttons) comes first
   h += '<div class="ln"><span>도달</span><b class="num">' + waveNo() + ' 웨이브 · 심연 ' + (G.depth || 1) + '층</b></div>';
   h += '<div class="ln"><span>남긴 영혼</span><b class="num c-p">+' + fmt(S.kept) + (S.ore ? ' · 광석 +' + S.ore : '') + '</b></div>';
   h += '<div class="ln"><span>기록</span><b class="num ' + (S.newRec ? 'c-g' : '') + '">' + (S.newRec ? '최고 기록 갱신!' : '최고 ' + (MS.stats.bestWave | 0) + '웨이브') + '</b></div>';
@@ -318,7 +319,7 @@ function renderResult() {
   h += progBlock();
   if (S.adv) h += '<div class="miss"><div class="cap">부족했던 것</div>' + S.adv.text.replace(' — ', ' — <br>') + '</div>';
   else h += '<div class="miss" style="background:rgba(111,242,176,.08);border-color:rgba(111,242,176,.4)"><div class="cap" style="color:var(--mi)">다음 목표</div>강화 탭에서 운명검을 올리고 더 깊이 내려가 보세요.</div>';
-  h += '<div class="btns"><button class="btn gold" data-a="toforge">주조장으로</button><button class="btn line" data-a="again">다시 출정</button></div></div>';
+  h += '</div>';
   $('result').innerHTML = h;
   // progress bars grow from the old value to the new one
   setTimeout(function () { const bs = document.querySelectorAll('#result .prg .bar i'); for (const b of bs) b.style.width = b.dataset.a + '%'; }, 60);
@@ -512,7 +513,7 @@ function syncPanel() {
     if (k === hiK) c = 'hi';
     else if (tri) c = 'tri';
     else if (pairS >= 0 && r[k] === pairS) c = 'hit';
-    else if (k === 2 && SLOT.spinning && SLOT.near && SLOT.stopped[1] && !SLOT.stopped[2] && G.feverT <= 0) c = 'near';
+    else if (k === 2 && SLOT.spinning && SLOT.grade >= 2 && SLOT.stopped[1] && !SLOT.stopped[2] && G.feverT <= 0) c = 'near';   // R25: the glow only for a real triple
     reelClass(k, c);
   }
   // triple / jackpot: the bar grows for 1.4 s with the name above the reels, then returns
@@ -644,8 +645,8 @@ function uiAction(a, v, el) {
   if (a === 'unlok') { const u = pendingUnlock(); seenUnlocks(); if (u) { if (G.state === ST_GAMEOVER) enterForge(); if (u.go !== undefined) { UI.tab = u.go; UI.newTab = -1; } uiDirty(); sfx('buy'); } return; }
   if (a === 'extract') { doExtract(); return; }
   if (a === 'descend') { doDescend(); return; }
-  if (a === 'toforge') { if (G.state === ST_GAMEOVER && G.goT > 0.5) enterForge(); return; }
-  if (a === 'again') { if (G.state === ST_GAMEOVER && G.goT > 0.5) resetRun(); return; }
+  if (a === 'toforge') { if (G.state === ST_GAMEOVER && G.goT >= 0.25) enterForge(); return; }   // R25: input from 0.25 s (0.45 s after the fall), no confirm
+  if (a === 'again') { if (G.state === ST_GAMEOVER && G.goT >= 0.25) resetRun(); return; }
 }
 $('app').addEventListener('click', function (e) {
   const el = e.target.closest('[data-a]');

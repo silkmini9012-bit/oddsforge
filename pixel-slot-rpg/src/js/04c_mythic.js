@@ -32,7 +32,7 @@ function fuse(i) {
   const m = MYTHICS[i];
   G.mythic = i; G.mythT = 0; G.fuseT = 1.6;
   tfStart(tfMythic(m));   // R9 transformation cut (its badge names the fusion)
-  G.flashFull = true; flash(C.CR, 0.5); shake(0.7); sfx('evolve');
+  G.flashFull = true; flash(C.CR, 0.5); shake(0.7);   // R25: the sound belongs to the cut's reveal (revealFx 'tf_mythic')
   ring(H.x, H.y - 6, 4, 90, 0.6, m.col, 0); ring(H.x, H.y - 6, 4, 60, 0.45, C.CR, 0);
   for (let k = 0; k < 36; k++) { const a = k / 36 * 6.283; particle(H.x, H.y - 8, Math.cos(a) * 110, Math.sin(a) * 110, 0, 0.7, k & 1 ? m.col : C.CR, 2); }
   if (!MS.mythic) MS.mythic = {};

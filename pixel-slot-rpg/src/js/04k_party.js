@@ -149,7 +149,7 @@ const GEAR_AN = ['', '', '', '영웅의 갑옷', '전설의 갑옷', '신화의 
 function gearDmg() { return G.gear ? GEAR_W[Math.max(0, G.gear.w)] : 1; }
 function gearHp() { return G.gear ? GEAR_A[Math.max(0, G.gear.a)] : 0; }
 function gearTaken() { return G.gear ? GEAR_T[Math.max(0, G.gear.a)] : 1; }
-function gearReset() { G.gear = { w: -1, a: -1, n: 0 }; G.gearCard = null; }
+function gearReset() { G.gear = { w: -1, a: -1, n: 0 }; G.gearHold = {}; G.gearCard = null; }
 function atkShown() { return Math.round(H.def.dmg * heroDmgMult() * 10); }
 // a hero+ spoil: weapon or armour (the weaker slot first). Better than what is worn -> equip + the 전 → 후 card.
 function gearGet(g, x, y) {
@@ -161,6 +161,7 @@ function gearGet(g, x, y) {
 }
 function gearEquip(slot, g, x, y) {
   let rows;
+  const prevG = G.gear[slot];
   if (slot === 'w') {
     const a0 = atkShown(); G.gear.w = g; const a1 = atkShown();
     rows = [['공격력', a0, a1], ['검의 빛', G.gear.w > 3 ? '강함' : '보통', GRADES[g].n]];
@@ -172,17 +173,24 @@ function gearEquip(slot, g, x, y) {
     rows = [['최대 체력', h0, Math.round(H.mhp)], ['받는 피해 감소', t0 + '%', Math.round((1 - gearTaken()) * 100) + '%']];
   }
   G.gear.n++;
-  lifeGear(g);   // R22
   const name = slot === 'w' ? GEAR_WN[g] : GEAR_AN[g];
-  G.gearCard = { g: g, slot: slot, name: name, rows: rows, t: 0, id: (G.gearCard ? G.gearCard.id : 0) + 1 };
-  G.gearBeam = { x: H.x, y: H.y, t: 0, g: g };
-  G.lootSlowT = Math.max(G.lootSlowT || 0, 0.45);
-  sfx(g >= 5 ? 'myth' : g >= 4 ? 'legend' : 'hero'); shake(0.35);   // R21b: no screen flash (it covered the whole field)
-  ring(H.x, H.y - 8, 4, 50, 0.55, GRADES[g].pc, 0);
-  for (let k = 0; k < 16; k++) particle(H.x + rnd(-6, 6), H.y - rnd(0, 20), rnd(-30, 30), rnd(-110, -40), 0, 0.8, k & 1 ? GRADES[g].pc : C.CR, 1);
-  powerBump();
   aiLogPush('gear:' + slot + g);
-  return G.gearCard;
+  // R25: the stats are worn now; the card, the light, the look on the hero and the companion's word wait for the reveal (lootGet → revealFx)
+  const c = { g: g, slot: slot, name: name, rows: rows, t: 0, id: 0 };
+  if (!G.gearHold) G.gearHold = {};
+  if (G.gearHold[slot] === undefined) G.gearHold[slot] = prevG;
+  c.show = function () {
+    if (G.gearHold) delete G.gearHold[slot];
+    c.id = (G.gearCard ? G.gearCard.id : 0) + 1; c.t = 0; G.gearCard = c;
+    G.gearBeam = { x: H.x, y: H.y, t: 0, g: g };
+    G.lootSlowT = Math.max(G.lootSlowT || 0, 0.45);
+    shake(0.35);   // R21b: no screen flash (it covered the whole field); the grade sound is revealFx's
+    ring(H.x, H.y - 8, 4, 50, 0.55, GRADES[g].pc, 0);
+    for (let k = 0; k < 16; k++) particle(H.x + rnd(-6, 6), H.y - rnd(0, 20), rnd(-30, 30), rnd(-110, -40), 0, 0.8, k & 1 ? GRADES[g].pc : C.CR, 1);
+    lifeGear(g);   // R22
+    powerBump();
+  };
+  return c;
 }
 function gearTick(rdt) {
   if (G.gearCard) { G.gearCard.t += rdt; if (G.gearCard.t > 2.6) G.gearCard = null; }
@@ -191,25 +199,26 @@ function gearTick(rdt) {
 // the look: cape + pauldrons (armour) behind/over the body, a glowing blade (weapon) in front
 function drawGear(front) {
   if (!G.gear || H.st === H_DEAD) return;
+  const HD = G.gearHold || {}, GV = { w: HD.w !== undefined ? HD.w : G.gear.w, a: HD.a !== undefined ? HD.a : G.gear.a };   // R25: a new piece shows on the hero at its reveal
   const x = Math.round(H.x + camX), y = Math.round(H.y + camY), f = H.face, t = G.time;
   if (!front) {
     if (G.gearBeam) {   // pillar of light on the hero for the pickup moment
       const b = G.gearBeam, a = 1 - b.t / 0.9, w = 6 + Math.round(b.t * 10);
       v.globalAlpha = a * 0.7; rectP(x - (w >> 1), 0, w, y, GRADES[b.g].pc); v.globalAlpha = a; rectP(x - 1, 0, 2, y, C.CR); v.globalAlpha = 1;
     }
-    if (G.gear.a >= 3) {
-      const c = GRADES[G.gear.a].pc, sw = Math.round(Math.sin(t * 6) * 1);
+    if (GV.a >= 3) {
+      const c = GRADES[GV.a].pc, sw = Math.round(Math.sin(t * 6) * 1);
       rectP(x - f * 3 - (f > 0 ? 3 : 0), y - 14, 4, 11 + sw, c); rectP(x - f * 3 - (f > 0 ? 3 : 0), y - 4 + sw, 4, 1, C.K);
-      if (G.gear.a >= 4) { v.globalAlpha = 0.25 + 0.1 * Math.sin(t * 5); ringP(H.x, H.y, 9, c, 1, t * 40, true); v.globalAlpha = 1; }
+      if (GV.a >= 4) { v.globalAlpha = 0.25 + 0.1 * Math.sin(t * 5); ringP(H.x, H.y, 9, c, 1, t * 40, true); v.globalAlpha = 1; }
     }
     return;
   }
-  if (G.gear.a >= 3) { const c = GRADES[G.gear.a].pc; rectP(x - 5, y - 14, 3, 2, c); rectP(x + 2, y - 14, 3, 2, c); rectP(x - 5, y - 15, 3, 1, C.CR); rectP(x + 2, y - 15, 3, 1, C.CR); }
-  if (G.gear.w >= 3) {
-    const c = GRADES[G.gear.w].pc, bx = x + f * 6, by = y - 8, fl = ((t * 10) | 0) & 1;
+  if (GV.a >= 3) { const c = GRADES[GV.a].pc; rectP(x - 5, y - 14, 3, 2, c); rectP(x + 2, y - 14, 3, 2, c); rectP(x - 5, y - 15, 3, 1, C.CR); rectP(x + 2, y - 15, 3, 1, C.CR); }
+  if (GV.w >= 3) {
+    const c = GRADES[GV.w].pc, bx = x + f * 6, by = y - 8, fl = ((t * 10) | 0) & 1;
     for (let i = 0; i < 9; i++) rectP(bx + f * Math.round(i * 0.5), by - i, 1, 1, i > 6 && fl ? C.CR : c);
     rectP(bx - 1, by + 1, 3, 1, C.BR2);
-    if (G.gear.w >= 4 && Math.random() < 0.3) particle(H.x + f * 8, H.y - 12 - rnd(0, 6), rnd(-8, 8), -20, 0, 0.35, c, 1);
+    if (GV.w >= 4 && Math.random() < 0.3) particle(H.x + f * 8, H.y - 12 - rnd(0, 6), rnd(-8, 8), -20, 0, 0.35, c, 1);
   }
 }
 

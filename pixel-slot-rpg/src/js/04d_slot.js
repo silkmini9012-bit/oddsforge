@@ -124,6 +124,9 @@ function trySpin(free) {
   SLOT.forceSym = -1; G.fateAlign = 0;
   const fast = G.feverT > 0;
   SLOT.near = r[0] === r[1];
+  // R25: the result's grade decides how long reel 3 keeps you waiting (revealFx table): triple 희귀, pair / combo 고급, else 일반
+  SLOT.grade = r[0] === r[1] && r[1] === r[2] ? 2 : (r[0] === r[1] || r[0] === r[2] || r[1] === r[2] || comboOf(r) >= 0) ? 1 : 0;
+  SLOT.go3 = false;
   for (let k = 0; k < 3; k++) {
     SLOT.from[k] = SLOT.pos[k];
     const target = Math.floor(SLOT.pos[k]) + (fast ? 6 : 12) + k * (fast ? 2 : 4) + (k === 2 && SLOT.near && !fast ? 6 : 0);
@@ -131,13 +134,21 @@ function trySpin(free) {
     SLOT.strips[k][target % 16] = r[k];
     SLOT.stopped[k] = 0;
     SLOT.lastCell[k] = Math.floor(SLOT.pos[k]);
-    SLOT.dur[k] = fast ? 0.18 + k * 0.08 : 0.42 + k * 0.15 + (k === 2 && SLOT.near ? 0.6 : 0);
+    SLOT.dur[k] = fast ? 0.18 + k * 0.08 : 0.42 + k * 0.15;
   }
+  SLOT.dur[2] = SLOT.dur[1] + revT(SLOT.grade).total / 1000;   // nominal: reel 3 really lands when its reveal fires
   SLOT.spinning = true; SLOT.t = 0; G.sres = null;
   // R10 focus: a spin the player started slows the battle and dims it until the result lands
-  if (!free && G.feverT <= 0) G.focusT = Math.max(SLOT.dur[0], SLOT.dur[1], SLOT.dur[2]) + 0.35;
+  if (!free && G.feverT <= 0) G.focusT = SLOT.dur[2] + 0.35;
   sfx('spin');
   return true;
+}
+// R25: reel 3 lands and the spin resolves in the very frame of its reveal (sound + picture together)
+function slotLand() {
+  if (!SLOT.spinning || SLOT.stopped[2]) return;
+  SLOT.stopped[2] = 1; SLOT.pos[2] = SLOT.to[2] % 16; SLOT.go3 = true; shake(0.05);
+  SLOT.spinning = false;
+  if (G.state === ST_RUN) resolveSlot();
 }
 function easeInOut(x) { return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; }
 function updateSlot(dt) {
@@ -148,16 +159,27 @@ function updateSlot(dt) {
     let all = true;
     for (let k = 0; k < 3; k++) {
       if (SLOT.stopped[k]) continue;
+      if (k === 2) {
+        // R25: reel 3 spins on at an even speed and lands only when revealFx says so (slotLand) — never before
+        SLOT.pos[2] = SLOT.from[2] + (SLOT.to[2] - SLOT.from[2]) * SLOT.t / SLOT.dur[2];
+        const c3 = Math.floor(SLOT.pos[2]);
+        if (c3 !== SLOT.lastCell[2]) { SLOT.lastCell[2] = c3; if (!DUCK.on) sfx('tick'); }
+        all = false; continue;
+      }
       const u = Math.min(1, SLOT.t / SLOT.dur[k]);
       SLOT.pos[k] = SLOT.from[k] + (SLOT.to[k] - SLOT.from[k]) * easeInOut(u);
       const cell = Math.floor(SLOT.pos[k]);
       if (cell !== SLOT.lastCell[k]) { SLOT.lastCell[k] = cell; sfx('tick'); }
       if (u >= 1) {
         SLOT.stopped[k] = 1; SLOT.pos[k] = SLOT.to[k] % 16; sfx('stop'); shake(0.05);
-        if (k === 1 && SLOT.near && G.feverT <= 0) { sfx('heart'); G.nearT = 0.6; }
+        if (k === 1) {
+          // the trigger: from here the third reel's wait is the grade's own (the heartbeat only for a real triple)
+          if (SLOT.grade >= 2 && G.feverT <= 0) { sfx('heart'); G.nearT = 0.6; }
+          const g = SLOT.grade, a = SLOT.res[0];
+          revealFx(g, g >= 2 ? 'slot3' : g === 1 ? 'slot2' : 'slot', { snd: g >= 2 ? ['thud', 'tri' + a] : 'stop', onReveal: slotLand });
+        }
       } else all = false;
     }
-    if (all) { SLOT.spinning = false; SLOT.resolveT = 0.06; }
   }
   // R8 auto spin: a full gauge spins by itself (manual mode keeps the button)
   if (autoSpinOn() && G.state === ST_RUN && G.feverT <= 0 && SLOT.mom > 0 && !SLOT.spinning && SLOT.resolveT <= 0 && H.st !== H_DEAD && !G.triBig) trySpin();
@@ -246,7 +268,7 @@ function applySpin(r, p) {
     if (pair === S_STAR) fo = 1.5;              // star pair powers up the other reel this spin
     queueReel(pair, 'p', p, oddK === 0 ? 1 : 0);
     queueReel(odd, 's', p * fo, oddK);
-    sfx('buff'); shake(0.12);
+    shake(0.12);   // R25: the pair's sound is its 0.07 s landing (revealFx 'slot2')
   } else {
     for (let k = 0; k < 3; k++) queueReel(r[k], 's', p, k);
     comboSpin(r);   // R20: three different symbols = a named combo on top
@@ -320,7 +342,7 @@ function tripleEffect(a, p) {
   buffFrom('slot');   // R12: a chip this triple starts flies in from the reels
   // full-screen event: white flash 0.08 s, slow motion 0.3x 0.5 s, 6px shake, zoom 1.06, thud + arpeggio
   flash(C.CR, 0.35); G.flashFull = true; G.slowT = Math.max(G.slowT, 0.7); shake(1); G.zoomT = 0.5;
-  sfx('thud'); sfx('tri' + a);
+  // R25: thud + arpeggio are the reveal sound of revealFx('slot3') (played in this same frame)
   // the name is shown big across the reels (05b_ui #trib); the arena stays clear for the effect itself
   G.triBig = { sym: a, t: 0, id: (G.triBig ? G.triBig.id : 0) + 1 };
   if (a === S_SWORD) { G.stormT = 2.4; G.stormAcc = 0; G.stormDmg = 2 * U * SM; G.stormN = 60; }
@@ -546,18 +568,21 @@ function lootCard(g, n, e, ico, chest) {
   G.cards.push({ g: g, n: n, e: e, ico: ico, chest: !!chest, t: 0, id: G.cardId });
 }
 function lootGet(g, x, y, chest) {
-  lootReward(g);
+  lootReward(g);   // the reward itself is applied now; R25: what you see and hear of it comes at its reveal
+  const n = LR.n, e = LR.e, ico = LR.ico;
   // R10-3: a hero+ spoil is also a weapon or armour piece; when it is worn its big 전 → 후 card replaces the small loot card
-  if (!(g >= 3 && gearGet(g, x, y))) lootCard(g, LR.n, LR.e, LR.ico, chest);
-  if (g >= 4) aiEmit('legendary', { grade: g });
-  if (g >= 3) {
-    markBoom();
-    sfx(g >= 5 ? 'myth' : g >= 4 ? 'legend' : 'hero');
-    if (g >= 4) shake(0.45);
-    if (g >= 5) { G.slowT = Math.max(G.slowT, 0.5); ring(x, y, 6, 70, 0.6, C.R3, 0); }   // R21b: no full-screen flash
-    ring(x, y, 4, 40, 0.5, GRADES[g].pc, 0);
-  } else sfx(g >= 2 ? 'rare' : 'ding');
-  if (g >= 1) burst(x, y - 4, 6 + g * 3, [GRADES[g].pc, C.CR], 50, 0.4);
+  const gc = g >= 3 ? gearGet(g, x, y) : null;
+  if (g >= 3) markBoom();
+  revealFx(g, chest ? 'chest' : 'loot', { onReveal: function () {
+    if (gc && gc.show) gc.show(); else lootCard(g, n, e, ico, chest);
+    if (g >= 4) aiEmit('legendary', { grade: g });
+    if (g >= 3) {
+      if (g >= 4) shake(0.45);
+      if (g >= 5) { G.slowT = Math.max(G.slowT, 0.5); ring(x, y, 6, 70, 0.6, C.R3, 0); }   // R21b: no full-screen flash
+      ring(x, y, 4, 40, 0.5, GRADES[g].pc, 0);
+    }
+    if (g >= 1) burst(x, y - 4, 6 + g * 3, [GRADES[g].pc, C.CR], 50, 0.4);
+  } });
 }
 // enemy drop table (sums to 1): gold 62 / none 30 / heal 2 / spoils 3 / fever 1.5 / stone 1 / chest 0.4 / relic 0.1
 function rollDrop(e) {
@@ -639,7 +664,16 @@ function eventChoose(i, auto) {
     if (E.rt > 0) return false;
     if (E.spins >= 1) { if (G.gold < 30) { toast('금화 30 필요', 'r', undefined, 4); return false; } G.gold -= 30; }
     E.spins++;
-    E.roul = rndi(0, 7); E.rt = 1.2;
+    E.roul = rndi(0, 7); E.rt = 99;   // R25: the wheel turns until its reveal (revealFx): long only for a good chest
+    const g = Math.max(ROUL[E.roul], rollGrade(0)), id = E.id;
+    E.rt0 = performance.now(); E.rtd = revT(g).total / 1000;
+    revealFx(g, 'event', { onReveal: function () {
+      if (G.ev !== E || E.id !== id) return;
+      E.rt = 0;
+      dropLoot(H.x + rnd(-10, 10), H.y - 6, g, 'chest');
+      E.res = GRADES[g].n + ' 상자 획득!';
+      if (E.spins >= 2 || G.gold < 30) { E.done = true; E.closeT = 1.2; }
+    } });
     countChoice();
   }
   return true;
@@ -651,16 +685,7 @@ function closeEvent() {
 function updateEvent(dt) {
   const E = G.ev; if (!E) { G.state = ST_RUN; return; }
   E.t += dt; E.idle += dt;
-  if (E.rt > 0) {
-    E.rt -= dt;
-    if (E.rt <= 0) {
-      const g = Math.max(ROUL[E.roul], rollGrade(0));
-      dropLoot(H.x + rnd(-10, 10), H.y - 6, g, 'chest');
-      E.res = GRADES[g].n + ' 상자 획득!'; sfx(g >= 3 ? 'hero' : 'rare');
-      if (E.spins >= 2 || G.gold < 30) { E.done = true; E.closeT = 1.2; }
-    }
-    return;
-  }
+  if (E.rt > 0) return;   // R25: the wheel's reveal (revealFx 'event') ends the turn
   if (E.done) { E.closeT -= dt; if (E.closeT <= 0) closeEvent(); return; }
   // 5 s auto bar; a touch pauses it, 10 s of no input resumes the auto choice; 15 s hard cap
   if ((!E.touched && E.idle >= 5) || (E.touched && E.idle >= 10) || E.t >= 15) eventAuto();

@@ -210,10 +210,10 @@ const walkOn = (page, pick) => page.evaluate((pick) => {
   const g1 = await page.evaluate(() => {
     const F = window.__ff, H = F.H;
     const atk0 = Math.round(H.def.dmg * F.heroDmgMult() * 10), hp0 = Math.round(H.mhp), pw0 = F.power();
-    F.lootGet(4, H.x, H.y - 6, false);         // a 전설 spoil -> weapon first
+    F.lootGet(4, H.x, H.y - 6, false); F.revFlush();   // R25: the card comes at its reveal         // a 전설 spoil -> weapon first
     const c1 = JSON.parse(JSON.stringify(F.G.gearCard));
     const atk1 = Math.round(H.def.dmg * F.heroDmgMult() * 10);
-    F.lootGet(3, H.x, H.y - 6, false);         // a 영웅 spoil -> armour (the weaker slot)
+    F.lootGet(3, H.x, H.y - 6, false); F.revFlush();   // R25: the card comes at its reveal         // a 영웅 spoil -> armour (the weaker slot)
     const c2 = JSON.parse(JSON.stringify(F.G.gearCard));
     return { atk0, atk1, hp0, hp1: Math.round(H.mhp), pw0, pw1: F.power(), gear: F.G.gear, c1, c2 };
   });
@@ -231,7 +231,7 @@ const walkOn = (page, pick) => page.evaluate((pick) => {
   ok('B3 the hero really looks different with gear on (glowing blade, cape and pauldrons in the grade colour): the hero pixels change', diff > 200, 'changed bytes ' + diff);
   const fxg = await page.evaluate(() => {
     const F = window.__ff, H = F.H; let s = 0, b = 0, sl = 0; const o = window.__ffSfx;
-    F.lootGet(5, H.x, H.y, false);
+    F.lootGet(5, H.x, H.y, false); F.revFlush();   // R25: the card comes at its reveal
     return { beam: !!F.G.gearBeam, slow: F.G.lootSlowT > 0, myth: F.G.gear.w === 5 || F.G.gear.a === 5, card: F.G.gearCard && F.G.gearCard.g === 5 };
   });
   ok('B4 the pickup moment: a pillar of light on the hero, a short slow-motion, the grade sound, the card in the grade colour', fxg.beam && fxg.slow && fxg.myth && fxg.card, JSON.stringify(fxg));

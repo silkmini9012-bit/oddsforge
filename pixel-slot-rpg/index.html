@@ -342,6 +342,11 @@ body.focus #c{filter:saturate(.25) brightness(.65);transition:filter .12s}
 .miss .cap{color:#ff9a9a;margin-bottom:2px}
 .res .btns{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .res .btn{height:56px}
+.res .exit{display:flex;flex-direction:column;gap:8px}
+.res .exl{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.12);border-radius:10px;padding:8px 10px}
+.res .exl .cap{font-size:12px;color:#b9b0c9}.res .ext{font-size:17px;font-weight:900;color:#fff;margin-top:2px}.res .exs{font-size:13px;color:#d8d0e6;margin-top:2px}
+.res .exc2{font-size:13px;color:#c9c1d6;text-align:center}
+.res .exb2 .btn.exb{height:52px;min-height:44px;width:100%;padding:0;font-size:16px;font-weight:900;border:2px solid #b8a6ff;border-radius:var(--r);background:rgba(122,92,255,.16);color:#f1ecff;box-shadow:none}
 .ov .h1{text-shadow:0 2px 0 #000,0 0 10px #000}
 @media (max-height:700px){.stage{height:30vh;min-height:0;padding-bottom:10px}.stage .floor{margin-bottom:6px}.rec{padding:7px 6px}.rec b{font-size:18px}}
 
@@ -980,6 +985,7 @@ const SFX = {
   tri3() { triArp(64, 'triangle'); const t = Snd.ctx.currentTime; for (let i = 0; i < 6; i++) tone('sine', mtof(88 + (i % 3) * 4), 0, t + 0.3 + i * 0.07, 0.3, 0.08); },
   tri4() { triArp(62, 'square'); const t = Snd.ctx.currentTime; for (let i = 0; i < 8; i++) { tone('square', 988 + i * 60, 0, t + 0.3 + i * 0.05, 0.05, 0.07); tone('square', 1319 + i * 60, 0, t + 0.33 + i * 0.05, 0.07, 0.06); } },
   tri5() { triArp(52, 'triangle'); const t = Snd.ctx.currentTime; tone('sine', 400, 60, t + 0.3, 0.8, 0.2); },
+  land() { const t = Snd.ctx.currentTime; tone('triangle', 784, 523, t, 0.07, 0.1); },   // R25: the short landing for 일반 / 고급 reveals (0.07 s)
   ding() { const t = Snd.ctx.currentTime; tone('triangle', 1568, 0, t, 0.25, 0.12); },
   rare() { const t = Snd.ctx.currentTime; tone('triangle', 1175, 0, t, 0.2, 0.13); tone('triangle', 1568, 0, t + 0.09, 0.3, 0.13); },
   hero() { const t = Snd.ctx.currentTime; tone('sine', 110, 55, t, 0.3, 0.3); const n = [76, 79, 84]; for (let i = 0; i < 3; i++) tone('square', mtof(n[i]), 0, t + i * 0.08, 0.25, 0.12); },
@@ -1001,7 +1007,44 @@ function sfxCombo(n) {
     if (n === 13) { for (let i = 0; i < 4; i++) tone('triangle', 1976 * Math.pow(2, i / 12 * 4), 0, t + 0.04 + i * 0.04, 0.12, 0.06); }
   } catch (e) { /* ignore */ }
 }
-function sfx(name) { if (sndOk() && !Snd.muted) { try { SFX[name](); } catch (e) { /* ignore */ } } }
+/* ---- R25: BGM duck — the half second of silence before a 희귀+ reveal ----
+   duckStart(holdMs): BGM down to 10% of its base in 0.06 s (never 0), held for holdMs.
+   duckRelease(): called in the same frame as the reveal sound; back to the base 0.2 in 0.15 s.
+   Nested calls keep the longest hold. Safe muted / before the audio starts (only the logical state moves).
+   duckGuard() (every frame) and duckReset() (pause, floor, death, hidden tab, run end) make sure it never stays low. */
+const DUCK_BASE = 0.2, DUCK_LOW = 0.1, DUCK_IN = 0.06, DUCK_OUT = 0.15;
+const DUCK = { on: false, until: 0, t0: 0, n: 0, log: [] };
+function duckNow() { return performance.now(); }
+function duckGain(v, sec) {
+  const g = Snd.music; if (!g || !Snd.ctx) return;
+  try {
+    const t = Snd.ctx.currentTime;
+    g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(g.gain.value, t);
+    if (sec > 0) g.gain.linearRampToValueAtTime(v, t + sec); else g.gain.setValueAtTime(v, t);
+  } catch (e) { /* ignore */ }
+}
+function duckStart(holdMs) {
+  const now = duckNow(), end = now + Math.max(0, +holdMs || 0);
+  if (DUCK.on) { if (end > DUCK.until) DUCK.until = end; return; }
+  DUCK.on = true; DUCK.until = end; DUCK.t0 = now; DUCK.n++;
+  DUCK.log.push({ t: now, ev: 'start', hold: holdMs | 0 }); if (DUCK.log.length > 60) DUCK.log.shift();
+  duckGain(DUCK_BASE * DUCK_LOW, DUCK_IN);
+}
+function duckRelease() {
+  if (!DUCK.on) return;
+  DUCK.on = false;
+  DUCK.log.push({ t: duckNow(), ev: 'release', held: Math.round(duckNow() - DUCK.t0) }); if (DUCK.log.length > 60) DUCK.log.shift();
+  duckGain(DUCK_BASE, DUCK_OUT);
+}
+function duckReset() {
+  if (DUCK.on) { DUCK.on = false; DUCK.log.push({ t: duckNow(), ev: 'reset' }); }
+  duckGain(DUCK_BASE, 0);
+}
+// a hold that nobody released (the reveal was dropped) lets go 0.25 s after its hold
+function duckGuard() { if (DUCK.on && duckNow() > DUCK.until + 250) duckRelease(); }
+function duckLevel() { return DUCK.on ? DUCK_BASE * DUCK_LOW : DUCK_BASE; }
+function sfx(name) { if (window.__snd) window.__snd.push({ n: name, t: performance.now() });   // R25 test log (off unless a test sets it)
+  if (sndOk() && !Snd.muted) { try { SFX[name](); } catch (e) { /* ignore */ } } }
 
 /* ---- BGM: 16-step patterns, A minor, A/B sections; boss theme at 1.5x tempo ---- */
 const _ = -1;
@@ -1020,6 +1063,7 @@ const MUS = {
   bkick: [1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 1],
 };
 function musicTick() {
+  duckGuard();
   if (!sndOk() || !Snd.playing) return;
   const c = Snd.ctx;
   const bpm = Snd.boss ? 168 : 112;
@@ -1318,6 +1362,7 @@ function setClass(cls) {
 
 /* ---------------- run lifecycle ---------------- */
 function resetRun() {
+  revFlush();   // R25
   clearPool(ENEMIES); clearPool(PROJ); clearPool(PARTS); clearPool(NUMS); clearPool(ORBS);
   clearPool(FX); clearPool(RINGS); clearPool(BOLTS); clearPool(HAZ); clearPool(GHOSTS);
   G.time = 0; G.wave = 1; G.kills = 0; G.gold = 0; G.score = 0; G.hitstop = 0; G.trauma = 0; G.flash = 0;
@@ -1534,6 +1579,7 @@ function hurtHero(dmg, src, fx_, fy_) {
   if (H.hp <= 0 && tryFateIntervention()) return;
   if (H.hp <= 0) {
     H.hp = 0; H.st = H_DEAD; H.at = 0; G.deadT = 0;
+    revFlush();   // R25: no reveal (and no ducked BGM) outlives the hero
     banner('쓰러졌다', 'r', waveNo() + ' 웨이브', 'w', 2, undefined, 4);
     lifeDown();
     shake(0.8);
@@ -2366,10 +2412,12 @@ function nextWave() {
 function endRun(victory) {
   if (G.state === ST_GAMEOVER || G.state === ST_DECIDE) return;
   if (victory) { nextFloor(); return; }
+  revCancel();   // R25
   nemOnDeath();                                   // R18: the killer becomes (or grows as) a nemesis
   G.skill = skillRecord();                         // R20: the run's skill record against the bests
   bankRun(false);
   G.state = ST_GAMEOVER; G.goT = 0; G.victory = victory;
+  G.banner.t = 99;   // R25: the exit screen comes at once; the fall banner must not sit on top of it
   musicSet(true, false);
   const b = G.best;
   if (G.state === ST_GAMEOVER && G.goT > 0) return;
@@ -2381,6 +2429,7 @@ function endRun(victory) {
 function update(dt) {
   G.time += dt;
   const rdt = dt;
+  revTick(rdt);   // R25: reveals run on real time
   msgUpdate(rdt);
   hintUpdate(rdt);
   tfUpdate(rdt);
@@ -2401,7 +2450,7 @@ function update(dt) {
   if (G.state === ST_TITLE || G.state === ST_FORGE || G.state === ST_CODEX) { updateMisc(dt); return; }
   camUpdate(rdt);
   if (G.state === ST_DECIDE) { G.decT += dt; updateMisc(dt); updateOrbs(dt); return; }
-  if (G.state === ST_GAMEOVER) { G.goT += dt; updateMisc(dt); updateOrbs(dt); return; }
+  if (G.state === ST_GAMEOVER) { G.goT += rdt; updateMisc(dt); updateOrbs(dt); return; }
   if (G.state === ST_EVOLVE) { updateEvolve(dt); updateMisc(dt); return; }
   if (G.state === ST_EVENT) { updateEvent(dt); updateMisc(dt); updateOrbs(dt); return; }
   if (G.state === ST_CLASS) { clsUpdate(rdt); return; }
@@ -2434,7 +2483,7 @@ function update(dt) {
   metaUpdateRun(dt);
   updateMythic(dt);
   if (G.triT > 0) G.triT -= dt;
-  if (H.st === H_DEAD) { G.deadT += dt; if (G.deadT > 1.8) endRun(false); }
+  if (H.st === H_DEAD) { G.deadT += rdt; if (G.deadT > 0.2) endRun(false); }   // R25: the exit screen within 0.35 s (real time)
   if (G.victoryT > 0) { G.victoryT -= dt; if (G.victoryT <= 0) nextFloor(); }   // R17 endless: no stop, straight to the next floor
   buffUpdate(rdt);                          // R12: after everything this frame switched on or off, so a chip never lags a frame
 }
@@ -2542,6 +2591,7 @@ function defaultMeta() {
     nem: null,   // R18 숙적 (filled and checked by NM())
     cnt: {}, ach: {}, achSeen: {}, title: '', q: null,   // R23 임무 (checked by questMeta())
     heard: {}, heardN: 0, lore: {},   // R24 동료 어록 (checked by loreMeta() once the banks are in)
+    today: null,   // R25 { d: dayIndex, n: runs finished today, lose: falls since the last return }
   };
 }
 const V1_RELIC_COST = { whet: [20, 45, 90, 180, 360], heart: [20, 45, 90, 180, 360], coil: [40, 120], sieve: [30, 90, 270], socket: [60] };
@@ -2790,6 +2840,7 @@ function bankRun(extracted) {
   }
   if (!G.progLines.length) { const nu = nextUnlock(); if (nu) { const i = UNLOCKS.indexOf(nu); G.progLines.push({ i: i, b: Math.min(nu.cur(), nu.need), a: Math.min(nu.cur(), nu.need) }); } }
   G.summary = { earned: G.souls, kept: kept, lost: G.souls - kept, ore: ore, newRec: newRec, adv: extracted ? null : deathAdvice(), daily: dailyBonus };
+  exitNote(extracted, newRec);   // R25: 오늘 n번째 판 + the run's title
   saveMeta();
 }
 
@@ -2826,9 +2877,10 @@ function chestPull() {
   let extra = '';
   if (g >= 3) { const R = RELICS.find(function (r) { return MS.relics[r.id] < r.max; }); if (R) { MS.relics[R.id]++; extra = ' · ' + R.name + ' +1'; } }
   saveMeta(); uiDirty();
-  UI.chestRes = { g: g, t: 0, s: GRADES[g].n + ' 상자 · 영혼 +' + CHEST_SOULS[g] + extra };
-  sfx(g >= 4 ? 'legend' : g >= 3 ? 'hero' : g >= 2 ? 'rare' : 'ding');
-  uiFlash('chest');
+  // R25: the souls are banked now; the grade shows at its reveal (revealFx), '여는 중…' until then
+  const cr = { g: g, t: 0, s: GRADES[g].n + ' 상자 · 영혼 +' + CHEST_SOULS[g] + extra, wait: true };
+  UI.chestRes = cr;
+  revealFx(g, 'fchest', { onReveal: function () { cr.wait = false; uiDirty(); uiFlash('chest'); } });
   return g;
 }
 // daily challenge (node 2): one rule per day, seeded run, first clear of the day doubles the souls
@@ -2863,8 +2915,10 @@ function openDecide() {
 function doExtract() {
   if (G.state !== ST_DECIDE) return false;
   bankRun(true);
+  revCancel();   // R25
   G.extracted = true;
   G.state = ST_GAMEOVER; G.goT = 0; G.victory = true;
+  G.banner.t = 99;   // R25
   const cur = { wave: G.wave, kills: G.kills, gold: G.gold, score: G.score, cls: H.cls, win: true };
   if (!G.best || cur.score > G.best.score) { G.best = cur; G.newBest = true; lsSet('fatefoundry.best', cur); }
   sfx('jackpot');
@@ -2873,6 +2927,7 @@ function doExtract() {
 // R17 endless: the tyrant falls -> straight down to a new floor (a new map), the waves keep counting. The run ends only when the hero falls.
 function nextFloor() {
   if (G.state !== ST_RUN) return false;
+  revFlush();   // R25
   G.depth++;
   MS.stats.deepest = Math.max(MS.stats.deepest, G.depth); MS.stats.clears++;
   if (H.cls === 'reaper') unlockHidden('voidr');
@@ -3015,6 +3070,7 @@ function reelUp(k) {
 
 function enterForge() {
   restoreRandom();
+  revFlush();   // R25
   G.state = ST_FORGE; G.paused = false; TUT.on = false; tfReset(); COMP.on = false;
   clearPool(ENEMIES); clearPool(PROJ); clearPool(PARTS); clearPool(NUMS); clearPool(ORBS); clearPool(FX); clearPool(RINGS);
   musicSet(false, false);
@@ -3063,7 +3119,7 @@ function fuse(i) {
   const m = MYTHICS[i];
   G.mythic = i; G.mythT = 0; G.fuseT = 1.6;
   tfStart(tfMythic(m));   // R9 transformation cut (its badge names the fusion)
-  G.flashFull = true; flash(C.CR, 0.5); shake(0.7); sfx('evolve');
+  G.flashFull = true; flash(C.CR, 0.5); shake(0.7);   // R25: the sound belongs to the cut's reveal (revealFx 'tf_mythic')
   ring(H.x, H.y - 6, 4, 90, 0.6, m.col, 0); ring(H.x, H.y - 6, 4, 60, 0.45, C.CR, 0);
   for (let k = 0; k < 36; k++) { const a = k / 36 * 6.283; particle(H.x, H.y - 8, Math.cos(a) * 110, Math.sin(a) * 110, 0, 0.7, k & 1 ? m.col : C.CR, 2); }
   if (!MS.mythic) MS.mythic = {};
@@ -3254,6 +3310,9 @@ function trySpin(free) {
   SLOT.forceSym = -1; G.fateAlign = 0;
   const fast = G.feverT > 0;
   SLOT.near = r[0] === r[1];
+  // R25: the result's grade decides how long reel 3 keeps you waiting (revealFx table): triple 희귀, pair / combo 고급, else 일반
+  SLOT.grade = r[0] === r[1] && r[1] === r[2] ? 2 : (r[0] === r[1] || r[0] === r[2] || r[1] === r[2] || comboOf(r) >= 0) ? 1 : 0;
+  SLOT.go3 = false;
   for (let k = 0; k < 3; k++) {
     SLOT.from[k] = SLOT.pos[k];
     const target = Math.floor(SLOT.pos[k]) + (fast ? 6 : 12) + k * (fast ? 2 : 4) + (k === 2 && SLOT.near && !fast ? 6 : 0);
@@ -3261,13 +3320,21 @@ function trySpin(free) {
     SLOT.strips[k][target % 16] = r[k];
     SLOT.stopped[k] = 0;
     SLOT.lastCell[k] = Math.floor(SLOT.pos[k]);
-    SLOT.dur[k] = fast ? 0.18 + k * 0.08 : 0.42 + k * 0.15 + (k === 2 && SLOT.near ? 0.6 : 0);
+    SLOT.dur[k] = fast ? 0.18 + k * 0.08 : 0.42 + k * 0.15;
   }
+  SLOT.dur[2] = SLOT.dur[1] + revT(SLOT.grade).total / 1000;   // nominal: reel 3 really lands when its reveal fires
   SLOT.spinning = true; SLOT.t = 0; G.sres = null;
   // R10 focus: a spin the player started slows the battle and dims it until the result lands
-  if (!free && G.feverT <= 0) G.focusT = Math.max(SLOT.dur[0], SLOT.dur[1], SLOT.dur[2]) + 0.35;
+  if (!free && G.feverT <= 0) G.focusT = SLOT.dur[2] + 0.35;
   sfx('spin');
   return true;
+}
+// R25: reel 3 lands and the spin resolves in the very frame of its reveal (sound + picture together)
+function slotLand() {
+  if (!SLOT.spinning || SLOT.stopped[2]) return;
+  SLOT.stopped[2] = 1; SLOT.pos[2] = SLOT.to[2] % 16; SLOT.go3 = true; shake(0.05);
+  SLOT.spinning = false;
+  if (G.state === ST_RUN) resolveSlot();
 }
 function easeInOut(x) { return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; }
 function updateSlot(dt) {
@@ -3278,16 +3345,27 @@ function updateSlot(dt) {
     let all = true;
     for (let k = 0; k < 3; k++) {
       if (SLOT.stopped[k]) continue;
+      if (k === 2) {
+        // R25: reel 3 spins on at an even speed and lands only when revealFx says so (slotLand) — never before
+        SLOT.pos[2] = SLOT.from[2] + (SLOT.to[2] - SLOT.from[2]) * SLOT.t / SLOT.dur[2];
+        const c3 = Math.floor(SLOT.pos[2]);
+        if (c3 !== SLOT.lastCell[2]) { SLOT.lastCell[2] = c3; if (!DUCK.on) sfx('tick'); }
+        all = false; continue;
+      }
       const u = Math.min(1, SLOT.t / SLOT.dur[k]);
       SLOT.pos[k] = SLOT.from[k] + (SLOT.to[k] - SLOT.from[k]) * easeInOut(u);
       const cell = Math.floor(SLOT.pos[k]);
       if (cell !== SLOT.lastCell[k]) { SLOT.lastCell[k] = cell; sfx('tick'); }
       if (u >= 1) {
         SLOT.stopped[k] = 1; SLOT.pos[k] = SLOT.to[k] % 16; sfx('stop'); shake(0.05);
-        if (k === 1 && SLOT.near && G.feverT <= 0) { sfx('heart'); G.nearT = 0.6; }
+        if (k === 1) {
+          // the trigger: from here the third reel's wait is the grade's own (the heartbeat only for a real triple)
+          if (SLOT.grade >= 2 && G.feverT <= 0) { sfx('heart'); G.nearT = 0.6; }
+          const g = SLOT.grade, a = SLOT.res[0];
+          revealFx(g, g >= 2 ? 'slot3' : g === 1 ? 'slot2' : 'slot', { snd: g >= 2 ? ['thud', 'tri' + a] : 'stop', onReveal: slotLand });
+        }
       } else all = false;
     }
-    if (all) { SLOT.spinning = false; SLOT.resolveT = 0.06; }
   }
   // R8 auto spin: a full gauge spins by itself (manual mode keeps the button)
   if (autoSpinOn() && G.state === ST_RUN && G.feverT <= 0 && SLOT.mom > 0 && !SLOT.spinning && SLOT.resolveT <= 0 && H.st !== H_DEAD && !G.triBig) trySpin();
@@ -3376,7 +3454,7 @@ function applySpin(r, p) {
     if (pair === S_STAR) fo = 1.5;              // star pair powers up the other reel this spin
     queueReel(pair, 'p', p, oddK === 0 ? 1 : 0);
     queueReel(odd, 's', p * fo, oddK);
-    sfx('buff'); shake(0.12);
+    shake(0.12);   // R25: the pair's sound is its 0.07 s landing (revealFx 'slot2')
   } else {
     for (let k = 0; k < 3; k++) queueReel(r[k], 's', p, k);
     comboSpin(r);   // R20: three different symbols = a named combo on top
@@ -3450,7 +3528,7 @@ function tripleEffect(a, p) {
   buffFrom('slot');   // R12: a chip this triple starts flies in from the reels
   // full-screen event: white flash 0.08 s, slow motion 0.3x 0.5 s, 6px shake, zoom 1.06, thud + arpeggio
   flash(C.CR, 0.35); G.flashFull = true; G.slowT = Math.max(G.slowT, 0.7); shake(1); G.zoomT = 0.5;
-  sfx('thud'); sfx('tri' + a);
+  // R25: thud + arpeggio are the reveal sound of revealFx('slot3') (played in this same frame)
   // the name is shown big across the reels (05b_ui #trib); the arena stays clear for the effect itself
   G.triBig = { sym: a, t: 0, id: (G.triBig ? G.triBig.id : 0) + 1 };
   if (a === S_SWORD) { G.stormT = 2.4; G.stormAcc = 0; G.stormDmg = 2 * U * SM; G.stormN = 60; }
@@ -3676,18 +3754,21 @@ function lootCard(g, n, e, ico, chest) {
   G.cards.push({ g: g, n: n, e: e, ico: ico, chest: !!chest, t: 0, id: G.cardId });
 }
 function lootGet(g, x, y, chest) {
-  lootReward(g);
+  lootReward(g);   // the reward itself is applied now; R25: what you see and hear of it comes at its reveal
+  const n = LR.n, e = LR.e, ico = LR.ico;
   // R10-3: a hero+ spoil is also a weapon or armour piece; when it is worn its big 전 → 후 card replaces the small loot card
-  if (!(g >= 3 && gearGet(g, x, y))) lootCard(g, LR.n, LR.e, LR.ico, chest);
-  if (g >= 4) aiEmit('legendary', { grade: g });
-  if (g >= 3) {
-    markBoom();
-    sfx(g >= 5 ? 'myth' : g >= 4 ? 'legend' : 'hero');
-    if (g >= 4) shake(0.45);
-    if (g >= 5) { G.slowT = Math.max(G.slowT, 0.5); ring(x, y, 6, 70, 0.6, C.R3, 0); }   // R21b: no full-screen flash
-    ring(x, y, 4, 40, 0.5, GRADES[g].pc, 0);
-  } else sfx(g >= 2 ? 'rare' : 'ding');
-  if (g >= 1) burst(x, y - 4, 6 + g * 3, [GRADES[g].pc, C.CR], 50, 0.4);
+  const gc = g >= 3 ? gearGet(g, x, y) : null;
+  if (g >= 3) markBoom();
+  revealFx(g, chest ? 'chest' : 'loot', { onReveal: function () {
+    if (gc && gc.show) gc.show(); else lootCard(g, n, e, ico, chest);
+    if (g >= 4) aiEmit('legendary', { grade: g });
+    if (g >= 3) {
+      if (g >= 4) shake(0.45);
+      if (g >= 5) { G.slowT = Math.max(G.slowT, 0.5); ring(x, y, 6, 70, 0.6, C.R3, 0); }   // R21b: no full-screen flash
+      ring(x, y, 4, 40, 0.5, GRADES[g].pc, 0);
+    }
+    if (g >= 1) burst(x, y - 4, 6 + g * 3, [GRADES[g].pc, C.CR], 50, 0.4);
+  } });
 }
 // enemy drop table (sums to 1): gold 62 / none 30 / heal 2 / spoils 3 / fever 1.5 / stone 1 / chest 0.4 / relic 0.1
 function rollDrop(e) {
@@ -3769,7 +3850,16 @@ function eventChoose(i, auto) {
     if (E.rt > 0) return false;
     if (E.spins >= 1) { if (G.gold < 30) { toast('금화 30 필요', 'r', undefined, 4); return false; } G.gold -= 30; }
     E.spins++;
-    E.roul = rndi(0, 7); E.rt = 1.2;
+    E.roul = rndi(0, 7); E.rt = 99;   // R25: the wheel turns until its reveal (revealFx): long only for a good chest
+    const g = Math.max(ROUL[E.roul], rollGrade(0)), id = E.id;
+    E.rt0 = performance.now(); E.rtd = revT(g).total / 1000;
+    revealFx(g, 'event', { onReveal: function () {
+      if (G.ev !== E || E.id !== id) return;
+      E.rt = 0;
+      dropLoot(H.x + rnd(-10, 10), H.y - 6, g, 'chest');
+      E.res = GRADES[g].n + ' 상자 획득!';
+      if (E.spins >= 2 || G.gold < 30) { E.done = true; E.closeT = 1.2; }
+    } });
     countChoice();
   }
   return true;
@@ -3781,16 +3871,7 @@ function closeEvent() {
 function updateEvent(dt) {
   const E = G.ev; if (!E) { G.state = ST_RUN; return; }
   E.t += dt; E.idle += dt;
-  if (E.rt > 0) {
-    E.rt -= dt;
-    if (E.rt <= 0) {
-      const g = Math.max(ROUL[E.roul], rollGrade(0));
-      dropLoot(H.x + rnd(-10, 10), H.y - 6, g, 'chest');
-      E.res = GRADES[g].n + ' 상자 획득!'; sfx(g >= 3 ? 'hero' : 'rare');
-      if (E.spins >= 2 || G.gold < 30) { E.done = true; E.closeT = 1.2; }
-    }
-    return;
-  }
+  if (E.rt > 0) return;   // R25: the wheel's reveal (revealFx 'event') ends the turn
   if (E.done) { E.closeT -= dt; if (E.closeT <= 0) closeEvent(); return; }
   // 5 s auto bar; a touch pauses it, 10 s of no input resumes the auto choice; 15 s hard cap
   if ((!E.touched && E.idle >= 5) || (E.touched && E.idle >= 10) || E.t >= 15) eventAuto();
@@ -3888,6 +3969,7 @@ function hintReset() { HINT.q.length = 0; HINT.cur = null; }
 function pauseOpen() {
   if (G.state !== ST_RUN && G.state !== ST_EVENT) return false;
   G.paused = true; UI.pauseView = 0;
+  revFlush();   // R25
   input.stickId = -1; input.kx = input.ky = 0;
   sfx('tick'); return true;
 }
@@ -3908,16 +3990,27 @@ function pauseToForge() {
    tap anywhere = skip. Afterwards a HUD badge for 3 s ("검기 +40% · 대상 2명").
    Blade / awakening are earned outside battle: they queue and play right after the next sortie starts.
    ================================================================ */
-const TF_DUR = 1.8;
-const TF = { on: false, t: 0, d: null, q: [], id: 0, n: 0, badge: '', badgeT: 0, bid: 0, shards: [], log: [] };
+const TF_DUR = 1.8;   // canonical length; R25: real time is warped so the reveal (canonical 1.0) lands at the grade's REVEAL_T total
+const TF = { on: false, t: 0, rt: 0, R: 1, P: 0.75, d: null, q: [], id: 0, n: 0, badge: '', badgeT: 0, bid: 0, shards: [], log: [] };
 for (let i = 0; i < 12; i++) TF.shards.push({ x: 0, y: 0, vx: 0, vy: 0, w: 2, c: 0 });
 
 function tfStart(d) {
   if (TF.on) { TF.q.push(d); return; }
-  TF.on = true; TF.t = 0; TF.d = d; TF.id++; TF.n++;
+  TF.on = true; TF.t = 0; TF.rt = 0; TF.d = d; TF.id++; TF.n++;
   TF.log.push(d.kind);
-  flash(C.K, 0.1); sfx('evolve');
+  // R25: one reveal per cut. Grade: blade = its new tier (2..5), mythic fusion 5, reel awakening 4, class change 3
+  const g = tfGrade(d), rv = revealFx(g, 'tf_' + d.kind, { onReveal: function () { flash(C.CR, 0.25); } });
+  TF.g = g; TF.R = rv.totalMs / 1000; TF.P = (rv.totalMs - rv.duckMs) / 1000;
+  flash(C.K, 0.1); if (TF.P >= 1.1) sfx('evolve');   // the 1.1 s build-up only where it ends before the silence
   if (typeof aiEmit === 'function') aiEmit('transform', { kind: d.kind, title: d.title });
+}
+function tfGrade(d) { return d.kind === 'blade' ? clamp(d.t1 | 0, 2, 5) : d.kind === 'mythic' ? 5 : d.kind === 'wake' ? 4 : 3; }
+// real seconds -> canonical cut time: [0, P] -> [0, 0.75] (circle, lightning, shatter), [P, R] -> [0.75, 1.0] (silence), then 1:1
+function tfWarp(rt) {
+  const P = TF.P, R = TF.R;
+  if (rt < P) return rt / P * 0.75;
+  if (rt < R) return 0.75 + (rt - P) / Math.max(0.001, R - P) * 0.25;
+  return 1.0 + (rt - R);
 }
 function tfCenter(out) {
   out[0] = BVIEW.on ? BVIEW.bx + BVIEW.bw / 2 : VW / 2;
@@ -3931,7 +4024,7 @@ function tfUpdate(rdt) {
     if (TF.q.length && G.state === ST_RUN && !TUT.on && G.ct > 0.6 && H.st !== H_DEAD) tfStart(TF.q.shift());
     return;
   }
-  const t0 = TF.t; TF.t += rdt;
+  const t0 = TF.t; TF.rt += rdt; TF.t = tfWarp(TF.rt);
   tfCenter(_tfc);
   if (t0 < 0.25 && TF.t >= 0.25) { shake(0.25); sfx('nova'); }
   if (t0 < 0.7 && TF.t >= 0.7) {                     // shatter
@@ -3941,12 +4034,13 @@ function tfUpdate(rdt) {
       s.x = _tfc[0] + rnd(-6, 6); s.y = _tfc[1] - 4 + rnd(-14, 10); s.vx = Math.cos(a) * sp; s.vy = Math.sin(a) * sp - 40; s.w = 2 + (i % 3); s.c = i & 1 ? C.CR : TF.d.col;
     }
   }
-  if (t0 < 1.0 && TF.t >= 1.0) { sfx(TF.d.kind === 'mythic' ? 'myth' : 'legend'); flash(C.CR, 0.25); }
+  // canonical 1.0 = the reveal: its sound and flash come from revealFx in this same frame
   if (TF.t > 0.7) for (let i = 0; i < 12; i++) { const s = TF.shards[i]; s.x += s.vx * rdt; s.y += s.vy * rdt; s.vy += 160 * rdt; s.vx *= 0.97; }
   if (TF.t >= TF_DUR) tfEnd();
 }
 function tfEnd() {
   const d = TF.d; if (!d) return;
+  revNow('tf_');   // R25: a skipped cut reveals at once
   TF.on = false; TF.d = null;
   TF.badge = d.badge; TF.badgeT = 3; TF.bid++;
   if (d.done) d.done();
@@ -4730,9 +4824,12 @@ function chestOpen(o) {
   o.st = 2; o.used = true;
   const g = wroll() < 0.3 ? (Math.random() < 0.2 ? 4 : 3) : 2; o.grade = g;
   dropLoot(o.x, o.y + 6, g, 'chest');
-  banner('보물상자 개방', 'y', GRADES[g].n + ' 상자' + (g >= 3 ? ' · 30%를 뚫었습니다!' : ' · 영웅 이상은 30%'), 'w', 1.6, 'icon_gold', 3); sfx(g >= 3 ? 'legend' : 'jackpot');
-  burst(o.x, o.y - 6, 18, [C.YL, C.BR3, C.CR], 70, 0.6);
-  lifeSay('chestopen', null, 'joy', 2);   // R22
+  // R25: the chest's grade is told through revealFx (the longer the wait, the better the chest)
+  revealFx(g, 'wchest', { onReveal: function () {
+    banner('보물상자 개방', 'y', GRADES[g].n + ' 상자' + (g >= 3 ? ' · 30%를 뚫었습니다!' : ' · 영웅 이상은 30%'), 'w', 1.6, 'icon_gold', 3);
+    burst(o.x, o.y - 6, 18, [C.YL, C.BR3, C.CR], 70, 0.6);
+    lifeSay('chestopen', null, 'joy', 2);   // R22
+  } });
 }
 function smithBuy(o, i) {
   if (!o || o.used || G.state !== ST_RUN) return false;
@@ -5235,7 +5332,7 @@ const GEAR_AN = ['', '', '', '영웅의 갑옷', '전설의 갑옷', '신화의 
 function gearDmg() { return G.gear ? GEAR_W[Math.max(0, G.gear.w)] : 1; }
 function gearHp() { return G.gear ? GEAR_A[Math.max(0, G.gear.a)] : 0; }
 function gearTaken() { return G.gear ? GEAR_T[Math.max(0, G.gear.a)] : 1; }
-function gearReset() { G.gear = { w: -1, a: -1, n: 0 }; G.gearCard = null; }
+function gearReset() { G.gear = { w: -1, a: -1, n: 0 }; G.gearHold = {}; G.gearCard = null; }
 function atkShown() { return Math.round(H.def.dmg * heroDmgMult() * 10); }
 // a hero+ spoil: weapon or armour (the weaker slot first). Better than what is worn -> equip + the 전 → 후 card.
 function gearGet(g, x, y) {
@@ -5247,6 +5344,7 @@ function gearGet(g, x, y) {
 }
 function gearEquip(slot, g, x, y) {
   let rows;
+  const prevG = G.gear[slot];
   if (slot === 'w') {
     const a0 = atkShown(); G.gear.w = g; const a1 = atkShown();
     rows = [['공격력', a0, a1], ['검의 빛', G.gear.w > 3 ? '강함' : '보통', GRADES[g].n]];
@@ -5258,17 +5356,24 @@ function gearEquip(slot, g, x, y) {
     rows = [['최대 체력', h0, Math.round(H.mhp)], ['받는 피해 감소', t0 + '%', Math.round((1 - gearTaken()) * 100) + '%']];
   }
   G.gear.n++;
-  lifeGear(g);   // R22
   const name = slot === 'w' ? GEAR_WN[g] : GEAR_AN[g];
-  G.gearCard = { g: g, slot: slot, name: name, rows: rows, t: 0, id: (G.gearCard ? G.gearCard.id : 0) + 1 };
-  G.gearBeam = { x: H.x, y: H.y, t: 0, g: g };
-  G.lootSlowT = Math.max(G.lootSlowT || 0, 0.45);
-  sfx(g >= 5 ? 'myth' : g >= 4 ? 'legend' : 'hero'); shake(0.35);   // R21b: no screen flash (it covered the whole field)
-  ring(H.x, H.y - 8, 4, 50, 0.55, GRADES[g].pc, 0);
-  for (let k = 0; k < 16; k++) particle(H.x + rnd(-6, 6), H.y - rnd(0, 20), rnd(-30, 30), rnd(-110, -40), 0, 0.8, k & 1 ? GRADES[g].pc : C.CR, 1);
-  powerBump();
   aiLogPush('gear:' + slot + g);
-  return G.gearCard;
+  // R25: the stats are worn now; the card, the light, the look on the hero and the companion's word wait for the reveal (lootGet → revealFx)
+  const c = { g: g, slot: slot, name: name, rows: rows, t: 0, id: 0 };
+  if (!G.gearHold) G.gearHold = {};
+  if (G.gearHold[slot] === undefined) G.gearHold[slot] = prevG;
+  c.show = function () {
+    if (G.gearHold) delete G.gearHold[slot];
+    c.id = (G.gearCard ? G.gearCard.id : 0) + 1; c.t = 0; G.gearCard = c;
+    G.gearBeam = { x: H.x, y: H.y, t: 0, g: g };
+    G.lootSlowT = Math.max(G.lootSlowT || 0, 0.45);
+    shake(0.35);   // R21b: no screen flash (it covered the whole field); the grade sound is revealFx's
+    ring(H.x, H.y - 8, 4, 50, 0.55, GRADES[g].pc, 0);
+    for (let k = 0; k < 16; k++) particle(H.x + rnd(-6, 6), H.y - rnd(0, 20), rnd(-30, 30), rnd(-110, -40), 0, 0.8, k & 1 ? GRADES[g].pc : C.CR, 1);
+    lifeGear(g);   // R22
+    powerBump();
+  };
+  return c;
 }
 function gearTick(rdt) {
   if (G.gearCard) { G.gearCard.t += rdt; if (G.gearCard.t > 2.6) G.gearCard = null; }
@@ -5277,25 +5382,26 @@ function gearTick(rdt) {
 // the look: cape + pauldrons (armour) behind/over the body, a glowing blade (weapon) in front
 function drawGear(front) {
   if (!G.gear || H.st === H_DEAD) return;
+  const HD = G.gearHold || {}, GV = { w: HD.w !== undefined ? HD.w : G.gear.w, a: HD.a !== undefined ? HD.a : G.gear.a };   // R25: a new piece shows on the hero at its reveal
   const x = Math.round(H.x + camX), y = Math.round(H.y + camY), f = H.face, t = G.time;
   if (!front) {
     if (G.gearBeam) {   // pillar of light on the hero for the pickup moment
       const b = G.gearBeam, a = 1 - b.t / 0.9, w = 6 + Math.round(b.t * 10);
       v.globalAlpha = a * 0.7; rectP(x - (w >> 1), 0, w, y, GRADES[b.g].pc); v.globalAlpha = a; rectP(x - 1, 0, 2, y, C.CR); v.globalAlpha = 1;
     }
-    if (G.gear.a >= 3) {
-      const c = GRADES[G.gear.a].pc, sw = Math.round(Math.sin(t * 6) * 1);
+    if (GV.a >= 3) {
+      const c = GRADES[GV.a].pc, sw = Math.round(Math.sin(t * 6) * 1);
       rectP(x - f * 3 - (f > 0 ? 3 : 0), y - 14, 4, 11 + sw, c); rectP(x - f * 3 - (f > 0 ? 3 : 0), y - 4 + sw, 4, 1, C.K);
-      if (G.gear.a >= 4) { v.globalAlpha = 0.25 + 0.1 * Math.sin(t * 5); ringP(H.x, H.y, 9, c, 1, t * 40, true); v.globalAlpha = 1; }
+      if (GV.a >= 4) { v.globalAlpha = 0.25 + 0.1 * Math.sin(t * 5); ringP(H.x, H.y, 9, c, 1, t * 40, true); v.globalAlpha = 1; }
     }
     return;
   }
-  if (G.gear.a >= 3) { const c = GRADES[G.gear.a].pc; rectP(x - 5, y - 14, 3, 2, c); rectP(x + 2, y - 14, 3, 2, c); rectP(x - 5, y - 15, 3, 1, C.CR); rectP(x + 2, y - 15, 3, 1, C.CR); }
-  if (G.gear.w >= 3) {
-    const c = GRADES[G.gear.w].pc, bx = x + f * 6, by = y - 8, fl = ((t * 10) | 0) & 1;
+  if (GV.a >= 3) { const c = GRADES[GV.a].pc; rectP(x - 5, y - 14, 3, 2, c); rectP(x + 2, y - 14, 3, 2, c); rectP(x - 5, y - 15, 3, 1, C.CR); rectP(x + 2, y - 15, 3, 1, C.CR); }
+  if (GV.w >= 3) {
+    const c = GRADES[GV.w].pc, bx = x + f * 6, by = y - 8, fl = ((t * 10) | 0) & 1;
     for (let i = 0; i < 9; i++) rectP(bx + f * Math.round(i * 0.5), by - i, 1, 1, i > 6 && fl ? C.CR : c);
     rectP(bx - 1, by + 1, 3, 1, C.BR2);
-    if (G.gear.w >= 4 && Math.random() < 0.3) particle(H.x + f * 8, H.y - 12 - rnd(0, 6), rnd(-8, 8), -20, 0, 0.35, c, 1);
+    if (GV.w >= 4 && Math.random() < 0.3) particle(H.x + f * 8, H.y - 12 - rnd(0, 6), rnd(-8, 8), -20, 0, 0.35, c, 1);
   }
 }
 
@@ -7707,6 +7813,128 @@ questMeta();
 loreMeta();   // R24: every bank is in by now
 
 /* ================================================================
+   R25: honest reveals. Every reward reveal goes through revealFx(grade, kind, opts).
+   One table (REVEAL_T): the longer a reveal takes, the rarer it really is.
+     duck  = ms of silence (BGM ducked) right before the reveal
+     total = ms from the trigger to the moment the result is on screen
+   Order per reveal: [trigger] … [duckStart] → silence → [reveal sound + onReveal + duckRelease] in one frame.
+   Timers run on real time (they ignore slow motion), ticked at the top of update().
+   ================================================================ */
+const REVEAL_T = [
+  { n: '일반', duck: 0, total: 100, max: 150, snd: 'land' },
+  { n: '고급', duck: 0, total: 200, max: 250, snd: 'land' },
+  { n: '희귀', duck: 300, total: 700, min: 600, max: 800, snd: 'rare' },
+  { n: '영웅', duck: 350, total: 1100, min: 1000, max: 1200, snd: 'hero' },
+  { n: '전설', duck: 400, total: 1500, min: 1400, max: 1600, snd: 'legend' },
+  { n: '신화', duck: 500, total: 1900, min: 1800, max: 2000, snd: 'myth' },
+];
+const REV = { q: [], gen: 0, id: 0 };
+if (typeof window !== 'undefined') window.__rv = window.__rv || [];
+function revT(g) { return REVEAL_T[clamp(g | 0, 0, 5)]; }
+// opts: { snd: name | [names] | '' (silent), onReveal: fn, quiet: bool }
+function revealFx(grade, kind, opts) {
+  const g = clamp(grade | 0, 0, 5), T = REVEAL_T[g], o = opts || {};
+  const now = performance.now();
+  const r = { id: ++REV.id, gen: REV.gen, g: g, kind: kind || '', left: T.total / 1000, duckAt: T.duck ? (T.total - T.duck) / 1000 : -1, ducked: false, o: o, t0: now, d0: 0 };
+  const rec = { t: Math.round(now), kind: r.kind, grade: g, duckMs: T.duck, totalMs: T.total, id: r.id, act: null };
+  r.rec = rec;
+  window.__rv.push(rec); if (window.__rv.length > 400) window.__rv.shift();
+  REV.q.push(r);
+  if (r.duckAt === 0) revDuck(r);
+  return { duckMs: T.duck, totalMs: T.total };
+}
+function revDuck(r) { r.ducked = true; r.d0 = performance.now(); duckStart(REVEAL_T[r.g].duck); }
+function revFire(r, quiet) {
+  const T = REVEAL_T[r.g], o = r.o, now = performance.now();
+  if (!quiet && !o.quiet) {
+    const s = o.snd === undefined ? T.snd : o.snd;
+    if (s) { if (Array.isArray(s)) for (const n of s) sfx(n); else sfx(s); }
+  }
+  if (o.onReveal) { try { o.onReveal(); } catch (e) { if (typeof console !== 'undefined') console.error(e); } }
+  if (r.ducked) duckRelease();
+  r.rec.act = { total: Math.round(now - r.t0), duck: r.ducked ? Math.round(now - r.d0) : 0, quiet: !!quiet };
+}
+function revTick(rdt) {
+  if (!REV.q.length) return;
+  for (let i = 0; i < REV.q.length; i++) {
+    const r = REV.q[i];
+    if (r.gen !== REV.gen) { r.done = true; continue; }
+    r.left -= rdt;
+    if (!r.ducked && r.duckAt >= 0 && REVEAL_T[r.g].total / 1000 - r.left >= r.duckAt - 1e-6) revDuck(r);
+    if (r.left <= 1e-6) { r.done = true; revFire(r, false); }
+  }
+  REV.q = REV.q.filter(function (r) { return !r.done; });
+  if (!REV.q.some(function (r) { return r.ducked; }) && DUCK.on) duckRelease();
+}
+// pause / hidden tab / floor change / death: every pending reveal happens now, without its sound; the BGM goes back up
+function revFlush() {
+  const q = REV.q; REV.q = [];
+  for (const r of q) if (r.gen === REV.gen) revFire(r, true);
+  duckReset();
+}
+// a run ends or a new one starts: pending reveals belong to a world that is gone
+function revCancel() { REV.q = []; REV.gen++; duckReset(); }
+// a skipped cut: its reveal happens now, with its sound (the silence, if any, ends with it)
+function revNow(prefix) {
+  const keep = [], now = [];
+  for (const r of REV.q) (r.gen === REV.gen && r.kind.indexOf(prefix) === 0 ? now : keep).push(r);
+  REV.q = keep;
+  for (const r of now) revFire(r, false);
+  if (!REV.q.some(function (r) { return r.ducked; })) duckRelease();
+}
+function revBusy(kind) { return REV.q.some(function (r) { return !kind || r.kind === kind; }); }
+
+/* ================================================================
+   R25: the exit screen — the same for a fall and a return.
+   오늘 n번째 판 · a one-line title made only of this run's facts · 심연 n층 · m웨이브 ·
+   one calm line · two equal buttons [다음 판] [여기까지] (same size, same style; only the words differ).
+   Today = dayIndex() (the daily reset the game already uses). Saved: MS.today = { d, n, lose } (new, additive).
+   ================================================================ */
+const KN_CARD = ['', '하나', '둘', '셋', '넷', '다섯', '여섯', '일곱', '여덟', '아홉', '열'];
+const KN_CNT = ['', '한', '두', '세', '네', '다섯', '여섯', '일곱', '여덟', '아홉', '열'];
+const KN_ORD = ['', '첫', '두', '세', '네', '다섯', '여섯', '일곱', '여덟', '아홉', '열'];
+const EXIT_CALM = '여기서 멈춰도 좋은 지점입니다 · 기록은 그대로 남습니다';
+function todayRec() {
+  const d = dayIndex();
+  if (!MS.today || MS.today.d !== d) MS.today = { d: d, n: 0, lose: 0 };
+  return MS.today;
+}
+// the title: the first template whose fact is true (every template is a plain fact of this run)
+function exitTitle(f) {
+  if (f.win && f.lose >= 1) return f.lose <= 9 ? KN_CNT[f.lose] + ' 번 쓰러지고 ' + KN_ORD[f.lose + 1] + ' 번째에 귀환한 판' : f.lose + '번 쓰러지고 ' + (f.lose + 1) + '번째에 귀환한 판';
+  if (f.newRec) return '최고 기록을 세운 판';
+  if (f.boss >= 1) return f.boss <= 10 ? '폭군 ' + KN_CARD[f.boss] + josaObj(KN_CARD[f.boss]) + ' 넘긴 판' : '폭군 ' + f.boss + '기를 넘긴 판';
+  if (f.mythic) return '신화 융합을 이룬 판';
+  if (f.triples >= 3) return '트리플을 ' + f.triples + '번 터뜨린 판';
+  return '심연 ' + f.depth + '층에서 ' + (f.win ? '귀환한 판' : '멈춘 판');
+}
+function josaObj(w) { const c = w.charCodeAt(w.length - 1) - 0xac00; return c >= 0 && c % 28 ? '을' : '를'; }
+// called once per finished run (bankRun): counts today's run and writes the facts down
+function exitNote(extracted, newRec) {
+  const T = todayRec();
+  T.n++;
+  const f = {
+    win: !!extracted, newRec: !!newRec, lose: extracted ? T.lose : 0,
+    boss: Math.max(0, (G.depth || 1) - 1) + (extracted ? 1 : 0),
+    mythic: G.mythic >= 0, triples: G.stats.triples | 0, depth: G.depth || 1, wave: waveNo(),
+  };
+  if (extracted) T.lose = 0; else T.lose++;
+  G.exitI = { n: T.n, title: exitTitle(f), depth: f.depth, wave: f.wave, f: f };
+  return G.exitI;
+}
+function exitBlock() {
+  const X = G.exitI;
+  let h = '<div class="exit">';
+  if (X) {
+    h += '<div class="ln"><span>오늘</span><b class="num">' + X.n + '번째 판</b></div>';
+    h += '<div class="exl"><div class="cap">마지막 판</div><div class="ext">' + X.title + '</div><div class="exs num">심연 ' + X.depth + '층 · ' + X.wave + '웨이브</div></div>';
+  }
+  h += '<div class="exc2">' + EXIT_CALM + '</div>';
+  h += '<div class="btns exb2"><button class="btn exb" data-a="again">다음 판</button><button class="btn exb" data-a="toforge">여기까지</button></div></div>';
+  return h;
+}
+
+/* ================================================================
    Rendering (canvas = battle art only; HUD, menus and every word are DOM)
    ================================================================ */
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
@@ -8230,7 +8458,7 @@ function tabUp() {
   if (unlocked('chest')) {
     const cr = UI.chestRes;
     h += '<div class="chest panel' + fl('chest') + '"><div class="ic">' + sp('icon_gem', 4) + '</div><div class="tx"><div class="nm">유물 상자</div><div class="ef">' +
-      (cr ? '<span style="color:' + GRADES[cr.g].css + '">' + cr.s + '</span>' : '영혼과 유물 강화 · 전설 확정까지 ' + (50 - (MS.chestPity | 0)) + '회') + '</div></div>' +
+      (cr ? (cr.wait ? '<span>상자를 여는 중…</span>' : '<span style="color:' + GRADES[cr.g].css + '">' + cr.s + '</span>') : '영혼과 유물 강화 · 전설 확정까지 ' + (50 - (MS.chestPity | 0)) + '회') + '</div></div>' +
       '<span class="cost num ' + (MS.ore >= CHEST_COST ? '' : 'no') + '" data-a="chest">' + ICO.ore() + CHEST_COST + '</span></div>';
   }
   h += '<div class="two"><button class="btn gold" data-a="best">한 번에 강화</button><button class="btn line" data-a="all">전부 강화</button></div>';
@@ -8381,7 +8609,7 @@ function syncEvent() {
   const ce = $('evcap'); if (ce) setTxt(ce, 'evcap', cap);
   if (E.id === 'roul') {
     let idx = -1;
-    if (E.rt > 0) { const p = 1 - E.rt / 1.2, q = 1 - (1 - p) * (1 - p) * (1 - p); idx = Math.floor(q * (24 + E.roul)) % 8; }
+    if (E.rt > 0) { const p = Math.min(0.999, (performance.now() - (E.rt0 || 0)) / 1000 / (E.rtd || 1.2)), q = 1 - (1 - p) * (1 - p) * (1 - p); idx = Math.floor(q * (24 + E.roul)) % 8; }
     else if (E.roul >= 0) idx = E.roul;
     if (UI.hud.wh !== idx) { UI.hud.wh = idx; const w = $('wheel'); if (w) for (let i = 0; i < 8; i++) w.children[i].classList.toggle('on', i === idx); if (idx >= 0 && E.rt > 0) sfx('tick'); }
   }
@@ -8435,6 +8663,7 @@ function renderResult() {
   const S = G.summary || { kept: 0, newRec: false, adv: null };
   const win = G.victory;
   let h = '<div class="res panel"><div class="tt ' + (win ? 'c-y' : 'c-r') + '">' + (win ? '귀환' : '쓰러졌다') + '</div>';
+  h += exitBlock();   // R25: the exit (today's count, the run's title, a calm line, two equal buttons) comes first
   h += '<div class="ln"><span>도달</span><b class="num">' + waveNo() + ' 웨이브 · 심연 ' + (G.depth || 1) + '층</b></div>';
   h += '<div class="ln"><span>남긴 영혼</span><b class="num c-p">+' + fmt(S.kept) + (S.ore ? ' · 광석 +' + S.ore : '') + '</b></div>';
   h += '<div class="ln"><span>기록</span><b class="num ' + (S.newRec ? 'c-g' : '') + '">' + (S.newRec ? '최고 기록 갱신!' : '최고 ' + (MS.stats.bestWave | 0) + '웨이브') + '</b></div>';
@@ -8444,7 +8673,7 @@ function renderResult() {
   h += progBlock();
   if (S.adv) h += '<div class="miss"><div class="cap">부족했던 것</div>' + S.adv.text.replace(' — ', ' — <br>') + '</div>';
   else h += '<div class="miss" style="background:rgba(111,242,176,.08);border-color:rgba(111,242,176,.4)"><div class="cap" style="color:var(--mi)">다음 목표</div>강화 탭에서 운명검을 올리고 더 깊이 내려가 보세요.</div>';
-  h += '<div class="btns"><button class="btn gold" data-a="toforge">주조장으로</button><button class="btn line" data-a="again">다시 출정</button></div></div>';
+  h += '</div>';
   $('result').innerHTML = h;
   // progress bars grow from the old value to the new one
   setTimeout(function () { const bs = document.querySelectorAll('#result .prg .bar i'); for (const b of bs) b.style.width = b.dataset.a + '%'; }, 60);
@@ -8638,7 +8867,7 @@ function syncPanel() {
     if (k === hiK) c = 'hi';
     else if (tri) c = 'tri';
     else if (pairS >= 0 && r[k] === pairS) c = 'hit';
-    else if (k === 2 && SLOT.spinning && SLOT.near && SLOT.stopped[1] && !SLOT.stopped[2] && G.feverT <= 0) c = 'near';
+    else if (k === 2 && SLOT.spinning && SLOT.grade >= 2 && SLOT.stopped[1] && !SLOT.stopped[2] && G.feverT <= 0) c = 'near';   // R25: the glow only for a real triple
     reelClass(k, c);
   }
   // triple / jackpot: the bar grows for 1.4 s with the name above the reels, then returns
@@ -8770,8 +8999,8 @@ function uiAction(a, v, el) {
   if (a === 'unlok') { const u = pendingUnlock(); seenUnlocks(); if (u) { if (G.state === ST_GAMEOVER) enterForge(); if (u.go !== undefined) { UI.tab = u.go; UI.newTab = -1; } uiDirty(); sfx('buy'); } return; }
   if (a === 'extract') { doExtract(); return; }
   if (a === 'descend') { doDescend(); return; }
-  if (a === 'toforge') { if (G.state === ST_GAMEOVER && G.goT > 0.5) enterForge(); return; }
-  if (a === 'again') { if (G.state === ST_GAMEOVER && G.goT > 0.5) resetRun(); return; }
+  if (a === 'toforge') { if (G.state === ST_GAMEOVER && G.goT >= 0.25) enterForge(); return; }   // R25: input from 0.25 s (0.45 s after the fall), no confirm
+  if (a === 'again') { if (G.state === ST_GAMEOVER && G.goT >= 0.25) resetRun(); return; }
 }
 $('app').addEventListener('click', function (e) {
   const el = e.target.closest('[data-a]');
@@ -9618,7 +9847,7 @@ function onKey(e) {
   if (G.paused) return;
   if (G.state === ST_TITLE && (e.code === 'Enter' || e.code === 'Space')) { titleTap(); return; }
   if (G.state === ST_FORGE && (e.code === 'Enter' || e.code === 'Space')) { startRunFromForge(); return; }
-  if (G.state === ST_GAMEOVER && G.goT > 1 && (e.code === 'Enter' || e.code === 'Space')) { enterForge(); return; }
+  if (G.state === ST_GAMEOVER && G.goT >= 0.25 && (e.code === 'Enter' || e.code === 'Space')) { enterForge(); return; }
   if (G.state === ST_DECIDE && e.code === 'Digit1') { doExtract(); return; }
   if (G.state === ST_DECIDE && e.code === 'Digit2') { doDescend(); return; }
   if (G.state === ST_EVENT && /^Digit[1-3]$/.test(e.code)) { eventChoose(+e.code.slice(5) - 1, false); return; }
@@ -9639,7 +9868,7 @@ window.addEventListener('orientationchange', function () { setTimeout(resize, 12
 document.addEventListener('touchmove', function (e) { if (e.cancelable && !(e.target.closest && e.target.closest('.cxGrid'))) e.preventDefault(); }, { passive: false });
 document.addEventListener('gesturestart', function (e) { e.preventDefault(); });
 document.addEventListener('contextmenu', function (e) { e.preventDefault(); });
-document.addEventListener('visibilitychange', function () { if (!document.hidden) sndResume(); });
+document.addEventListener('visibilitychange', function () { if (!document.hidden) sndResume(); else revFlush(); });   // R25: a hidden tab never keeps the BGM ducked
 window.addEventListener('blur', function () { input.keys = Object.create(null); input.stickId = -1; input.kx = input.ky = 0; SW.pts.length = 0; });
 
 let acc = 0, lastTs = 0;
@@ -9702,6 +9931,7 @@ window.__ff = {
   KEEP: KEEP, FT: FT, SAY: SAY, keeperJoin: keeperJoin, keeperFree: keeperFree, oreHave: oreHave, compSay: compSay, keeperBind: keeperBind, torchLight: torchLight, inLight: inLight,
   BF: BF, BUFF_DEFS: BUFF_DEFS, BUFF_BY: BUFF_BY, buffList: buffList, buffChips: buffChips, bodyOn: bodyOn, buffNumTint: buffNumTint, fountainUse: fountainUse,
   ASK: ASK, askOpen: askOpen, askAnswer: askAnswer, askHold: askHold, askHealSave: askHealSave, PARTY: PARTY, compTaunt: compTaunt, partyScout: partyScout, gearGet: gearGet, gearEquip: gearEquip, lootGet: lootGet, CLS: CLS, clsOpen: clsOpen, clsPick: clsPick, evolveTo: evolveTo, heroDmgMult: heroDmgMult, spawnEnemy: spawnEnemy, hurtHero: hurtHero, ST_CLASS: ST_CLASS,
+  revealFx: revealFx, revFlush: revFlush, REVEAL_T: REVEAL_T, REV: REV, DUCK: DUCK, duckStart: duckStart, duckRelease: duckRelease, duckReset: duckReset, duckLevel: duckLevel, setMute: setMute, Snd: Snd, sndInit: sndInit, exitTitle: exitTitle, todayRec: todayRec,   // R25
   tune: function (code) { return eval(code); },   // balance runs (tests/r10c_sim.js) adjust numbers in place
   god: function (on) { H.mhp = on ? 1e6 : H.def.hp; H.hp = H.mhp; },
 };

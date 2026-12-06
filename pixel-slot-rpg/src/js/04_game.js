@@ -158,6 +158,7 @@ function setClass(cls) {
 
 /* ---------------- run lifecycle ---------------- */
 function resetRun() {
+  revFlush();   // R25
   clearPool(ENEMIES); clearPool(PROJ); clearPool(PARTS); clearPool(NUMS); clearPool(ORBS);
   clearPool(FX); clearPool(RINGS); clearPool(BOLTS); clearPool(HAZ); clearPool(GHOSTS);
   G.time = 0; G.wave = 1; G.kills = 0; G.gold = 0; G.score = 0; G.hitstop = 0; G.trauma = 0; G.flash = 0;
@@ -374,6 +375,7 @@ function hurtHero(dmg, src, fx_, fy_) {
   if (H.hp <= 0 && tryFateIntervention()) return;
   if (H.hp <= 0) {
     H.hp = 0; H.st = H_DEAD; H.at = 0; G.deadT = 0;
+    revFlush();   // R25: no reveal (and no ducked BGM) outlives the hero
     banner('쓰러졌다', 'r', waveNo() + ' 웨이브', 'w', 2, undefined, 4);
     lifeDown();
     shake(0.8);
@@ -1206,10 +1208,12 @@ function nextWave() {
 function endRun(victory) {
   if (G.state === ST_GAMEOVER || G.state === ST_DECIDE) return;
   if (victory) { nextFloor(); return; }
+  revCancel();   // R25
   nemOnDeath();                                   // R18: the killer becomes (or grows as) a nemesis
   G.skill = skillRecord();                         // R20: the run's skill record against the bests
   bankRun(false);
   G.state = ST_GAMEOVER; G.goT = 0; G.victory = victory;
+  G.banner.t = 99;   // R25: the exit screen comes at once; the fall banner must not sit on top of it
   musicSet(true, false);
   const b = G.best;
   if (G.state === ST_GAMEOVER && G.goT > 0) return;
@@ -1221,6 +1225,7 @@ function endRun(victory) {
 function update(dt) {
   G.time += dt;
   const rdt = dt;
+  revTick(rdt);   // R25: reveals run on real time
   msgUpdate(rdt);
   hintUpdate(rdt);
   tfUpdate(rdt);
@@ -1241,7 +1246,7 @@ function update(dt) {
   if (G.state === ST_TITLE || G.state === ST_FORGE || G.state === ST_CODEX) { updateMisc(dt); return; }
   camUpdate(rdt);
   if (G.state === ST_DECIDE) { G.decT += dt; updateMisc(dt); updateOrbs(dt); return; }
-  if (G.state === ST_GAMEOVER) { G.goT += dt; updateMisc(dt); updateOrbs(dt); return; }
+  if (G.state === ST_GAMEOVER) { G.goT += rdt; updateMisc(dt); updateOrbs(dt); return; }
   if (G.state === ST_EVOLVE) { updateEvolve(dt); updateMisc(dt); return; }
   if (G.state === ST_EVENT) { updateEvent(dt); updateMisc(dt); updateOrbs(dt); return; }
   if (G.state === ST_CLASS) { clsUpdate(rdt); return; }
@@ -1274,7 +1279,7 @@ function update(dt) {
   metaUpdateRun(dt);
   updateMythic(dt);
   if (G.triT > 0) G.triT -= dt;
-  if (H.st === H_DEAD) { G.deadT += dt; if (G.deadT > 1.8) endRun(false); }
+  if (H.st === H_DEAD) { G.deadT += rdt; if (G.deadT > 0.2) endRun(false); }   // R25: the exit screen within 0.35 s (real time)
   if (G.victoryT > 0) { G.victoryT -= dt; if (G.victoryT <= 0) nextFloor(); }   // R17 endless: no stop, straight to the next floor
   buffUpdate(rdt);                          // R12: after everything this frame switched on or off, so a chip never lags a frame
 }

@@ -119,6 +119,7 @@ const SFX = {
   tri3() { triArp(64, 'triangle'); const t = Snd.ctx.currentTime; for (let i = 0; i < 6; i++) tone('sine', mtof(88 + (i % 3) * 4), 0, t + 0.3 + i * 0.07, 0.3, 0.08); },
   tri4() { triArp(62, 'square'); const t = Snd.ctx.currentTime; for (let i = 0; i < 8; i++) { tone('square', 988 + i * 60, 0, t + 0.3 + i * 0.05, 0.05, 0.07); tone('square', 1319 + i * 60, 0, t + 0.33 + i * 0.05, 0.07, 0.06); } },
   tri5() { triArp(52, 'triangle'); const t = Snd.ctx.currentTime; tone('sine', 400, 60, t + 0.3, 0.8, 0.2); },
+  land() { const t = Snd.ctx.currentTime; tone('triangle', 784, 523, t, 0.07, 0.1); },   // R25: the short landing for 일반 / 고급 reveals (0.07 s)
   ding() { const t = Snd.ctx.currentTime; tone('triangle', 1568, 0, t, 0.25, 0.12); },
   rare() { const t = Snd.ctx.currentTime; tone('triangle', 1175, 0, t, 0.2, 0.13); tone('triangle', 1568, 0, t + 0.09, 0.3, 0.13); },
   hero() { const t = Snd.ctx.currentTime; tone('sine', 110, 55, t, 0.3, 0.3); const n = [76, 79, 84]; for (let i = 0; i < 3; i++) tone('square', mtof(n[i]), 0, t + i * 0.08, 0.25, 0.12); },
@@ -140,7 +141,44 @@ function sfxCombo(n) {
     if (n === 13) { for (let i = 0; i < 4; i++) tone('triangle', 1976 * Math.pow(2, i / 12 * 4), 0, t + 0.04 + i * 0.04, 0.12, 0.06); }
   } catch (e) { /* ignore */ }
 }
-function sfx(name) { if (sndOk() && !Snd.muted) { try { SFX[name](); } catch (e) { /* ignore */ } } }
+/* ---- R25: BGM duck — the half second of silence before a 희귀+ reveal ----
+   duckStart(holdMs): BGM down to 10% of its base in 0.06 s (never 0), held for holdMs.
+   duckRelease(): called in the same frame as the reveal sound; back to the base 0.2 in 0.15 s.
+   Nested calls keep the longest hold. Safe muted / before the audio starts (only the logical state moves).
+   duckGuard() (every frame) and duckReset() (pause, floor, death, hidden tab, run end) make sure it never stays low. */
+const DUCK_BASE = 0.2, DUCK_LOW = 0.1, DUCK_IN = 0.06, DUCK_OUT = 0.15;
+const DUCK = { on: false, until: 0, t0: 0, n: 0, log: [] };
+function duckNow() { return performance.now(); }
+function duckGain(v, sec) {
+  const g = Snd.music; if (!g || !Snd.ctx) return;
+  try {
+    const t = Snd.ctx.currentTime;
+    g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(g.gain.value, t);
+    if (sec > 0) g.gain.linearRampToValueAtTime(v, t + sec); else g.gain.setValueAtTime(v, t);
+  } catch (e) { /* ignore */ }
+}
+function duckStart(holdMs) {
+  const now = duckNow(), end = now + Math.max(0, +holdMs || 0);
+  if (DUCK.on) { if (end > DUCK.until) DUCK.until = end; return; }
+  DUCK.on = true; DUCK.until = end; DUCK.t0 = now; DUCK.n++;
+  DUCK.log.push({ t: now, ev: 'start', hold: holdMs | 0 }); if (DUCK.log.length > 60) DUCK.log.shift();
+  duckGain(DUCK_BASE * DUCK_LOW, DUCK_IN);
+}
+function duckRelease() {
+  if (!DUCK.on) return;
+  DUCK.on = false;
+  DUCK.log.push({ t: duckNow(), ev: 'release', held: Math.round(duckNow() - DUCK.t0) }); if (DUCK.log.length > 60) DUCK.log.shift();
+  duckGain(DUCK_BASE, DUCK_OUT);
+}
+function duckReset() {
+  if (DUCK.on) { DUCK.on = false; DUCK.log.push({ t: duckNow(), ev: 'reset' }); }
+  duckGain(DUCK_BASE, 0);
+}
+// a hold that nobody released (the reveal was dropped) lets go 0.25 s after its hold
+function duckGuard() { if (DUCK.on && duckNow() > DUCK.until + 250) duckRelease(); }
+function duckLevel() { return DUCK.on ? DUCK_BASE * DUCK_LOW : DUCK_BASE; }
+function sfx(name) { if (window.__snd) window.__snd.push({ n: name, t: performance.now() });   // R25 test log (off unless a test sets it)
+  if (sndOk() && !Snd.muted) { try { SFX[name](); } catch (e) { /* ignore */ } } }
 
 /* ---- BGM: 16-step patterns, A minor, A/B sections; boss theme at 1.5x tempo ---- */
 const _ = -1;
@@ -159,6 +197,7 @@ const MUS = {
   bkick: [1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 1],
 };
 function musicTick() {
+  duckGuard();
   if (!sndOk() || !Snd.playing) return;
   const c = Snd.ctx;
   const bpm = Snd.boss ? 168 : 112;

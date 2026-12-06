@@ -90,6 +90,7 @@ function hintReset() { HINT.q.length = 0; HINT.cur = null; }
 function pauseOpen() {
   if (G.state !== ST_RUN && G.state !== ST_EVENT) return false;
   G.paused = true; UI.pauseView = 0;
+  revFlush();   // R25
   input.stickId = -1; input.kx = input.ky = 0;
   sfx('tick'); return true;
 }

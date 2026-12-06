@@ -249,7 +249,7 @@ const step = (n) => `(function () { const F = window.__ff; for (let i = 0; i < $
   // ---- G1 R21b a legendary pickup: no screen flash, a slim pill like the loot cards (< 3% of the screen), the field stays visible
   await page.evaluate(ARENA);
   await page.evaluate(() => { const F = window.__ff; F.G.flash = 0; F.dropLoot(F.H.x + 1, F.H.y - 2, 4, 'loot'); for (let i = 0; i < 30; i++) F.update(F.STEP); });
-  await page.waitForTimeout(250);
+  await page.waitForTimeout(1400);   // R25: a 전설 reveal lands 1.5 s after the pickup
   const g1 = await page.evaluate(() => { const F = window.__ff, c = document.getElementById('gearc'), r = c.getBoundingClientRect(); return { flash: F.G.flash, full: F.G.flashFull, on: c.classList.contains('on'), area: +(r.width * r.height / (innerWidth * innerHeight)).toFixed(3), txt: c.innerText.replace(/\n/g, ' ') }; });
   await page.screenshot({ path: out + '/6_legend_pill.png' }); await grab(page, 'legend');
   report.G1 = g1;

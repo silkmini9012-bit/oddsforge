@@ -156,7 +156,7 @@ function onKey(e) {
   if (G.paused) return;
   if (G.state === ST_TITLE && (e.code === 'Enter' || e.code === 'Space')) { titleTap(); return; }
   if (G.state === ST_FORGE && (e.code === 'Enter' || e.code === 'Space')) { startRunFromForge(); return; }
-  if (G.state === ST_GAMEOVER && G.goT > 1 && (e.code === 'Enter' || e.code === 'Space')) { enterForge(); return; }
+  if (G.state === ST_GAMEOVER && G.goT >= 0.25 && (e.code === 'Enter' || e.code === 'Space')) { enterForge(); return; }
   if (G.state === ST_DECIDE && e.code === 'Digit1') { doExtract(); return; }
   if (G.state === ST_DECIDE && e.code === 'Digit2') { doDescend(); return; }
   if (G.state === ST_EVENT && /^Digit[1-3]$/.test(e.code)) { eventChoose(+e.code.slice(5) - 1, false); return; }
@@ -177,7 +177,7 @@ window.addEventListener('orientationchange', function () { setTimeout(resize, 12
 document.addEventListener('touchmove', function (e) { if (e.cancelable && !(e.target.closest && e.target.closest('.cxGrid'))) e.preventDefault(); }, { passive: false });
 document.addEventListener('gesturestart', function (e) { e.preventDefault(); });
 document.addEventListener('contextmenu', function (e) { e.preventDefault(); });
-document.addEventListener('visibilitychange', function () { if (!document.hidden) sndResume(); });
+document.addEventListener('visibilitychange', function () { if (!document.hidden) sndResume(); else revFlush(); });   // R25: a hidden tab never keeps the BGM ducked
 window.addEventListener('blur', function () { input.keys = Object.create(null); input.stickId = -1; input.kx = input.ky = 0; SW.pts.length = 0; });
 
 let acc = 0, lastTs = 0;
@@ -240,6 +240,7 @@ window.__ff = {
   KEEP: KEEP, FT: FT, SAY: SAY, keeperJoin: keeperJoin, keeperFree: keeperFree, oreHave: oreHave, compSay: compSay, keeperBind: keeperBind, torchLight: torchLight, inLight: inLight,
   BF: BF, BUFF_DEFS: BUFF_DEFS, BUFF_BY: BUFF_BY, buffList: buffList, buffChips: buffChips, bodyOn: bodyOn, buffNumTint: buffNumTint, fountainUse: fountainUse,
   ASK: ASK, askOpen: askOpen, askAnswer: askAnswer, askHold: askHold, askHealSave: askHealSave, PARTY: PARTY, compTaunt: compTaunt, partyScout: partyScout, gearGet: gearGet, gearEquip: gearEquip, lootGet: lootGet, CLS: CLS, clsOpen: clsOpen, clsPick: clsPick, evolveTo: evolveTo, heroDmgMult: heroDmgMult, spawnEnemy: spawnEnemy, hurtHero: hurtHero, ST_CLASS: ST_CLASS,
+  revealFx: revealFx, revFlush: revFlush, REVEAL_T: REVEAL_T, REV: REV, DUCK: DUCK, duckStart: duckStart, duckRelease: duckRelease, duckReset: duckReset, duckLevel: duckLevel, setMute: setMute, Snd: Snd, sndInit: sndInit, exitTitle: exitTitle, todayRec: todayRec,   // R25
   tune: function (code) { return eval(code); },   // balance runs (tests/r10c_sim.js) adjust numbers in place
   god: function (on) { H.mhp = on ? 1e6 : H.def.hp; H.hp = H.mhp; },
 };

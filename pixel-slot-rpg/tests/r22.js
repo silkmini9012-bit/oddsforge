@@ -150,7 +150,7 @@ const said = (k) => `window.__ff.tune('SAY.log').filter(l => l.k === '${k}').map
 
   // ---- G1 new gear (희귀): a line naming the grade; G2 a deeper floor: a line naming the floor; G3 class change; G4 nemesis named with the right particle
   await page.evaluate(ARENA);
-  await T("gearEquip('w', 2, H.x, H.y)");
+  await T("gearEquip('w', 2, H.x, H.y).show()");   // R25: the card and the keeper's word come at the reveal (show)
   await page.evaluate(stepq(4));
   const g1 = await page.evaluate(said('gear'));
   ok('G1 new 희귀 gear: the keeper says the grade (one of 20)', g1.length === 1 && g1[0].indexOf('희귀') >= 0, JSON.stringify(g1));

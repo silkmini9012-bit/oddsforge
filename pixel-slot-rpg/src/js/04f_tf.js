@@ -8,16 +8,27 @@
    tap anywhere = skip. Afterwards a HUD badge for 3 s ("검기 +40% · 대상 2명").
    Blade / awakening are earned outside battle: they queue and play right after the next sortie starts.
    ================================================================ */
-const TF_DUR = 1.8;
-const TF = { on: false, t: 0, d: null, q: [], id: 0, n: 0, badge: '', badgeT: 0, bid: 0, shards: [], log: [] };
+const TF_DUR = 1.8;   // canonical length; R25: real time is warped so the reveal (canonical 1.0) lands at the grade's REVEAL_T total
+const TF = { on: false, t: 0, rt: 0, R: 1, P: 0.75, d: null, q: [], id: 0, n: 0, badge: '', badgeT: 0, bid: 0, shards: [], log: [] };
 for (let i = 0; i < 12; i++) TF.shards.push({ x: 0, y: 0, vx: 0, vy: 0, w: 2, c: 0 });
 
 function tfStart(d) {
   if (TF.on) { TF.q.push(d); return; }
-  TF.on = true; TF.t = 0; TF.d = d; TF.id++; TF.n++;
+  TF.on = true; TF.t = 0; TF.rt = 0; TF.d = d; TF.id++; TF.n++;
   TF.log.push(d.kind);
-  flash(C.K, 0.1); sfx('evolve');
+  // R25: one reveal per cut. Grade: blade = its new tier (2..5), mythic fusion 5, reel awakening 4, class change 3
+  const g = tfGrade(d), rv = revealFx(g, 'tf_' + d.kind, { onReveal: function () { flash(C.CR, 0.25); } });
+  TF.g = g; TF.R = rv.totalMs / 1000; TF.P = (rv.totalMs - rv.duckMs) / 1000;
+  flash(C.K, 0.1); if (TF.P >= 1.1) sfx('evolve');   // the 1.1 s build-up only where it ends before the silence
   if (typeof aiEmit === 'function') aiEmit('transform', { kind: d.kind, title: d.title });
+}
+function tfGrade(d) { return d.kind === 'blade' ? clamp(d.t1 | 0, 2, 5) : d.kind === 'mythic' ? 5 : d.kind === 'wake' ? 4 : 3; }
+// real seconds -> canonical cut time: [0, P] -> [0, 0.75] (circle, lightning, shatter), [P, R] -> [0.75, 1.0] (silence), then 1:1
+function tfWarp(rt) {
+  const P = TF.P, R = TF.R;
+  if (rt < P) return rt / P * 0.75;
+  if (rt < R) return 0.75 + (rt - P) / Math.max(0.001, R - P) * 0.25;
+  return 1.0 + (rt - R);
 }
 function tfCenter(out) {
   out[0] = BVIEW.on ? BVIEW.bx + BVIEW.bw / 2 : VW / 2;
@@ -31,7 +42,7 @@ function tfUpdate(rdt) {
     if (TF.q.length && G.state === ST_RUN && !TUT.on && G.ct > 0.6 && H.st !== H_DEAD) tfStart(TF.q.shift());
     return;
   }
-  const t0 = TF.t; TF.t += rdt;
+  const t0 = TF.t; TF.rt += rdt; TF.t = tfWarp(TF.rt);
   tfCenter(_tfc);
   if (t0 < 0.25 && TF.t >= 0.25) { shake(0.25); sfx('nova'); }
   if (t0 < 0.7 && TF.t >= 0.7) {                     // shatter
@@ -41,12 +52,13 @@ function tfUpdate(rdt) {
       s.x = _tfc[0] + rnd(-6, 6); s.y = _tfc[1] - 4 + rnd(-14, 10); s.vx = Math.cos(a) * sp; s.vy = Math.sin(a) * sp - 40; s.w = 2 + (i % 3); s.c = i & 1 ? C.CR : TF.d.col;
     }
   }
-  if (t0 < 1.0 && TF.t >= 1.0) { sfx(TF.d.kind === 'mythic' ? 'myth' : 'legend'); flash(C.CR, 0.25); }
+  // canonical 1.0 = the reveal: its sound and flash come from revealFx in this same frame
   if (TF.t > 0.7) for (let i = 0; i < 12; i++) { const s = TF.shards[i]; s.x += s.vx * rdt; s.y += s.vy * rdt; s.vy += 160 * rdt; s.vx *= 0.97; }
   if (TF.t >= TF_DUR) tfEnd();
 }
 function tfEnd() {
   const d = TF.d; if (!d) return;
+  revNow('tf_');   // R25: a skipped cut reveals at once
   TF.on = false; TF.d = null;
   TF.badge = d.badge; TF.badgeT = 3; TF.bid++;
   if (d.done) d.done();
