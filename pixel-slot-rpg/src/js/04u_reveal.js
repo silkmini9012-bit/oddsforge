@@ -24,7 +24,7 @@ function revSilent() { return DUCK.on || REV.q.some(function (r) { return r.duck
 function revealFx(grade, kind, opts) {
   const g = clamp(grade | 0, 0, 5), T = REVEAL_T[g], o = opts || {};
   const now = performance.now();
-  const r = { id: ++REV.id, gen: REV.gen, g: g, kind: kind || '', left: T.total / 1000, duckAt: T.duck ? (T.total - T.duck) / 1000 : -1, ducked: false, o: o, t0: now, d0: 0 };
+  const r = { id: ++REV.id, gen: REV.gen, g: g, kind: kind || '', left: T.total / 1000, duckAt: T.duck ? (T.total - T.duck) / 1000 : -1, ducked: false, o: o, t0: now, d0: 0, tl: now };
   r.ride = revSilent();
   if (r.ride) REV.rides++;
   const rec = { t: Math.round(now), kind: r.kind, grade: g, duckMs: T.duck, totalMs: T.total, resultMs: 0, presenter: 'timer', ride: r.ride, id: r.id, act: null };
@@ -65,11 +65,13 @@ function revFire(r, quiet) {
 function revTick(rdt) {
   if (!REV.q.length) return;
   revBatchStart();
+  const now = performance.now();
   for (let i = 0; i < REV.q.length; i++) {
     const r = REV.q[i];
     if (r.gen !== REV.gen) { r.done = true; continue; }
     if (r.done) continue;
-    r.left -= rdt;
+    // R28.1: a reveal triggered mid-frame counts only the time since its trigger (not the whole frame before it)
+    r.left -= r.tl ? Math.min(rdt, Math.max(0, (now - r.tl) / 1000)) : rdt; r.tl = 0;
     if (!r.ducked && !r.ride && r.duckAt >= 0 && REVEAL_T[r.g].total / 1000 - r.left >= r.duckAt - 1e-6) revDuck(r);
     if (r.left <= 1e-6) revFire(r, false);
   }

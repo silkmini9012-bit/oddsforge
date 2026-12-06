@@ -8215,7 +8215,7 @@ function revSilent() { return DUCK.on || REV.q.some(function (r) { return r.duck
 function revealFx(grade, kind, opts) {
   const g = clamp(grade | 0, 0, 5), T = REVEAL_T[g], o = opts || {};
   const now = performance.now();
-  const r = { id: ++REV.id, gen: REV.gen, g: g, kind: kind || '', left: T.total / 1000, duckAt: T.duck ? (T.total - T.duck) / 1000 : -1, ducked: false, o: o, t0: now, d0: 0 };
+  const r = { id: ++REV.id, gen: REV.gen, g: g, kind: kind || '', left: T.total / 1000, duckAt: T.duck ? (T.total - T.duck) / 1000 : -1, ducked: false, o: o, t0: now, d0: 0, tl: now };
   r.ride = revSilent();
   if (r.ride) REV.rides++;
   const rec = { t: Math.round(now), kind: r.kind, grade: g, duckMs: T.duck, totalMs: T.total, resultMs: 0, presenter: 'timer', ride: r.ride, id: r.id, act: null };
@@ -8256,11 +8256,13 @@ function revFire(r, quiet) {
 function revTick(rdt) {
   if (!REV.q.length) return;
   revBatchStart();
+  const now = performance.now();
   for (let i = 0; i < REV.q.length; i++) {
     const r = REV.q[i];
     if (r.gen !== REV.gen) { r.done = true; continue; }
     if (r.done) continue;
-    r.left -= rdt;
+    // R28.1: a reveal triggered mid-frame counts only the time since its trigger (not the whole frame before it)
+    r.left -= r.tl ? Math.min(rdt, Math.max(0, (now - r.tl) / 1000)) : rdt; r.tl = 0;
     if (!r.ducked && !r.ride && r.duckAt >= 0 && REVEAL_T[r.g].total / 1000 - r.left >= r.duckAt - 1e-6) revDuck(r);
     if (r.left <= 1e-6) revFire(r, false);
   }
@@ -10742,7 +10744,7 @@ function buffDom(rdt) {
     let x = f.x, y = f.y - 18 * Math.min(1, f.t / BUFF_FLY_RISE);
     if (f.t > BUFF_FLY_RISE) {
       const ch = BF.chips.find(function (c) { return c.k === f.id && c.cls.indexOf('bc on') === 0; });
-      if (ch) { const r = BF.dom.getBoundingClientRect(); f.tx = r.left + ch.el.offsetLeft + ch.ic.offsetLeft + ch.ic.offsetWidth / 2; f.ty = r.top + ch.el.offsetTop + ch.ic.offsetTop + ch.ic.offsetHeight / 2; }   // layout box: the chip's pop scale does not move the target
+      if (ch) { const r = BF.dom.getBoundingClientRect(); const ox = ch.el.offsetParent === BF.dom ? 0 : BF.dom.offsetLeft, oy = ch.el.offsetParent === BF.dom ? 0 : BF.dom.offsetTop; f.tx = r.left + ch.el.offsetLeft - ox + ch.ic.offsetLeft + ch.ic.offsetWidth / 2; f.ty = r.top + ch.el.offsetTop - oy + ch.ic.offsetTop + ch.ic.offsetHeight / 2; }   // R28.1: #bfc is static now (the chips' offsetParent is .hp)   // layout box: the chip's pop scale does not move the target
       const u = Math.min(1, (f.t - BUFF_FLY_RISE) / BUFF_FLY_GO), e = u * u * (3 - 2 * u);
       x = f.x + (f.tx - f.x) * e; y = (f.y - 18) + (f.ty - (f.y - 18)) * e;
     }

@@ -210,7 +210,7 @@ function buffDom(rdt) {
     let x = f.x, y = f.y - 18 * Math.min(1, f.t / BUFF_FLY_RISE);
     if (f.t > BUFF_FLY_RISE) {
       const ch = BF.chips.find(function (c) { return c.k === f.id && c.cls.indexOf('bc on') === 0; });
-      if (ch) { const r = BF.dom.getBoundingClientRect(); f.tx = r.left + ch.el.offsetLeft + ch.ic.offsetLeft + ch.ic.offsetWidth / 2; f.ty = r.top + ch.el.offsetTop + ch.ic.offsetTop + ch.ic.offsetHeight / 2; }   // layout box: the chip's pop scale does not move the target
+      if (ch) { const r = BF.dom.getBoundingClientRect(); const ox = ch.el.offsetParent === BF.dom ? 0 : BF.dom.offsetLeft, oy = ch.el.offsetParent === BF.dom ? 0 : BF.dom.offsetTop; f.tx = r.left + ch.el.offsetLeft - ox + ch.ic.offsetLeft + ch.ic.offsetWidth / 2; f.ty = r.top + ch.el.offsetTop - oy + ch.ic.offsetTop + ch.ic.offsetHeight / 2; }   // R28.1: #bfc is static now (the chips' offsetParent is .hp)   // layout box: the chip's pop scale does not move the target
       const u = Math.min(1, (f.t - BUFF_FLY_RISE) / BUFF_FLY_GO), e = u * u * (3 - 2 * u);
       x = f.x + (f.tx - f.x) * e; y = (f.y - 18) + (f.ty - (f.y - 18)) * e;
     }
