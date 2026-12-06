@@ -126,9 +126,11 @@ function compSay(key, text, mood, prio) {
   if (!s || s === SAY.lastTx) return false;
   if (SAY.tx[s] !== undefined && now - SAY.tx[s] < 12) return false;
   const r = aiAct({ cmd: 'say', text: s, mood: mood || 'calm', prio: prio || 1 });
-  if (!r.ok) return false;
+  if (!r.ok) { LN_LAST = null; return false; }
   SAY.k[key] = now; SAY.tx[s] = now; SAY.lastK = key; SAY.lastTx = s; SAY.gap = 3;
   SAY.log.push({ t: +now.toFixed(1), k: key, s: s }); if (SAY.log.length > 80) SAY.log.shift();
+  if (typeof lnShown === 'function') SAY.fresh = lnShown(raw);   // R24: 동료 어록 (true = heard for the first time)
+  if (SAY.fresh) LORE.newT = 1.2;
   if (typeof emote === 'function') emote(EMO_OF[mood] || '', 1.6);
   return true;
 }

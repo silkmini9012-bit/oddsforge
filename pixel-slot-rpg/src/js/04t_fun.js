@@ -274,6 +274,7 @@ const ACH = [
   { k: 'sack', at: [3, 15, 50], t: '보물 주머니 {n}번 잡기', ti: ['날쌘 손', '주머니 사냥꾼', '보따리 도둑'] },
   { k: 'jelly', at: [20, 150, 500], t: '금빛 젤리 {n}개', ti: ['말랑 손', '젤리 장수', '젤리 왕'] },
   { k: 'shroom', at: [5, 30, 100], t: '행운 버섯 {n}개', ti: ['버섯 맛보기', '버섯 미식가', '버섯 박사'] },
+  { k: 'lore', at: [100, 500, 1500, 3000], t: '동료 어록 {n}줄', ti: ['말동무', '수다 친구', '귀 밝은 자', '어록의 주인'] },   // R24
 ];
 const ACH_REW = [{ s: 100, o: 10 }, { s: 400, o: 30 }, { s: 1200, o: 80 }, { s: 3000, o: 150 }];
 const ACH_TOTAL = ACH.reduce(function (a, x) { return a + x.at.length; }, 0);
@@ -284,7 +285,7 @@ function questMeta() {
   if (typeof MS.title !== 'string') MS.title = '';
   questEnsure();
 }
-function cntOf(k) { return k === 'deep' ? (MS.stats.deepest | 0) : (MS.cnt[k] | 0); }
+function cntOf(k) { return k === 'deep' ? (MS.stats.deepest | 0) : k === 'lore' ? (MS.heardN | 0) : (MS.cnt[k] | 0); }
 // today's missions: the same three for everyone that day (seeded by the day), one of each difficulty
 function questToday(day) {
   const rnd_ = seededRandom(day * 104729 + 7), idx = [];
@@ -347,7 +348,7 @@ function achClaim(k) {
   toast('칭호 «' + I.ti + '» · 영혼 +' + I.rew.s + ' · 광석 +' + I.rew.o, 'y', 'icon_star');
   return true;
 }
-function titlesOwned() { const r = []; for (const A of ACH) { const g = MS.ach[A.k] | 0; for (let i = 0; i < g; i++) r.push(A.ti[i]); } return r; }
+function titlesOwned() { const r = []; for (const A of ACH) { const g = MS.ach[A.k] | 0; for (let i = 0; i < g; i++) r.push(A.ti[i]); } for (const M of LORE_MILE) if (MS.lore && MS.lore[M.p]) r.push(M.t); return r; }
 function titleSet(t) { if (t && titlesOwned().indexOf(t) < 0) return false; MS.title = t || ''; saveMeta(); uiDirty(); sfx('tick'); return true; }
 function questClaimable() {
   questMeta();
@@ -400,3 +401,4 @@ function questCard() {
 }
 
 questMeta();
+loreMeta();   // R24: every bank is in by now

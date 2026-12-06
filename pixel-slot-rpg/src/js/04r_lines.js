@@ -9,7 +9,22 @@
    ================================================================ */
 const LN = {};
 const LNB = {};
-function lnAdd(key, s) { LN[key] = s.split('|'); }
+let LN_LAST = null;
+const SIT = {};
+function lnAdd(key, s) {
+  LN[key] = s.split('|');
+  // R24: the older banks join the registry too (cls 'L': spoken by their own hooks, not through sayKey), so the lint and the 동료 어록 see them
+  if (typeof SIT !== 'undefined') SIT[key] = { key: key, c: lnGroup(key), tok: [], cls: 'L', prio: 0, cd: 0, cap: 0, lim: /^(tyr|tyr_hurt|nemb)$/.test(key) ? 12 : 24, fb: '', since: /^(fun_|quest_)/.test(key) ? 23 : 22 };
+}
+function lnGroup(k) {
+  if (/^(fun_|quest_)/.test(k)) return 'fun';
+  if (/^(descend|chat|brief_)/.test(k)) return 'depth';
+  if (/^(smith|gear|chestopen|o_chest|alt_|classup|tf$)/.test(k)) return 'gear';
+  if (/^(slotready|perf|bonus|multi|ev_jackpot|ev_triple3|ev_legendary|dim)/.test(k)) return 'build';
+  if (/^(hp|hpf|down|heal|buff|curse|bighit|rescue|ev_survive|ev_nohit)$/.test(k)) return 'state';
+  if (/^(join_|icpt|intr|zone|clean|torch|bind|mlight|plan_|learn_|call|bond|idle|highfive|gift_|scout_|o_|stele|sec_|fireout|prop_|taunt)/.test(k)) return 'keeper';
+  return 'fight';
+}
 // Korean particles follow the filled word: 검성이 / 수호자가, 무르크를 / 그락을 (whichever form the line was written with)
 const LN_JOSA = [['이다', '다'], ['이야', '야'], ['이구나', '구나'], ['이네', '네'], ['이냐', '냐'], ['이지', '지'], ['으로', '로'], ['이', '가'], ['을', '를'], ['은', '는'], ['과', '와']];
 function lnBatchim(w) { const c = w.charCodeAt(w.length - 1) - 0xac00; if (c < 0 || c > 11171) return -1; return c % 28; }
@@ -39,9 +54,108 @@ function lnPick(key, v) {
     LNB[k] = b = { q: q, last: last };
   }
   const i = b.q.pop(); b.last = i;
-  return lnFill(A[i], v);
+  const out = lnFill(A[i], v);
+  LN_LAST = { k: k, i: i, s: out };   // R24: which line this was (the 동료 어록 records it once shown)
+  return out;
 }
-function lnReset() { for (const k in LNB) delete LNB[k]; }
+function lnReset() { for (const k in LNB) delete LNB[k]; LN_LAST = null; }
+
+/* ================================================================
+   R24: the situation registry and the 동료 어록 (lore).
+   sitAdd(key, meta, lines) registers a bank with what it is for:
+     c   group (fight · build · state · gear · keeper · fun · depth · meta)
+     tok tokens every line carries · cls 'N' news / 'F' flavour · prio 1..3 · cd seconds between · cap per run
+     lim characters (24, barks 12) · fb the older key said when this one is resting · since the round it came in
+   sayKey(key, v, mood) is the one way in: cd and cap first, then news goes to compSay, flavour to lifeSay.
+   Every line compSay really shows (and every enemy bark) is written into MS.heard[bank] as a bit (≤31 lines a bank).
+   ================================================================ */
+const SIT_RUN = { cd: {}, n: {} };
+function sitAdd(key, meta, s) {
+  LN[key] = s.split('|');
+  const m = { c: 'fight', tok: [], cls: 'N', prio: 2, cd: 12, cap: 0, lim: 24, fb: '', since: 24 };
+  for (const k in meta) m[k] = meta[k];
+  m.key = key; SIT[key] = m;
+}
+function sitReset() { SIT_RUN.cd = {}; SIT_RUN.n = {}; }
+function sitReady(key) {
+  const m = SIT[key]; if (!m) return false;
+  if (m.cd && SIT_RUN.cd[key] !== undefined && G.time - SIT_RUN.cd[key] < m.cd) return false;
+  if (m.cap && (SIT_RUN.n[key] | 0) >= m.cap) return false;
+  return true;
+}
+function sayKey(key, v, mood) {
+  const m = SIT[key];
+  if (!m || typeof COMP === 'undefined' || !COMP.on) return false;
+  if (!sitReady(key)) return m.fb ? lifeSay(m.fb, v || null, mood, m.prio) : false;
+  const t = { L: key }; if (v) for (const k in v) t[k] = v[k];
+  let ok;
+  if (m.cls === 'F') ok = lifeSay(key, t, mood, m.prio);
+  else { ok = compSay(key, t, mood, m.prio); if (ok) lifeLog(key); }
+  if (ok) { SIT_RUN.cd[key] = G.time; SIT_RUN.n[key] = (SIT_RUN.n[key] | 0) + 1; }
+  return ok;
+}
+
+/* ---------------- 동료 어록 ---------------- */
+const LORE_MILE = [
+  { p: 5, s: 200, t: '귀 기울이는 자' }, { p: 10, s: 500, t: '이야기꾼의 벗' }, { p: 25, s: 1500, t: '등불의 기록자' },
+  { p: 50, s: 4000, t: '어록 수집가' }, { p: 75, s: 8000, t: '동료의 목소리' }, { p: 100, s: 15000, t: '모든 말을 들은 자' },
+];
+// banks no hook speaks any more (replaced by an R24 situation; kept as the fallback): not part of the 동료 어록, so 100% stays reachable
+const LORE_OFF = { boss_half: 1, descend: 1 };
+const LORE = { newT: 0, mileP: 0, mileT: 0 };
+function loreUpdate(dt) {
+  if (LORE.newT > 0) LORE.newT -= dt;
+  if (LORE.mileT > 0) { LORE.mileT -= dt; if (LORE.mileT <= 0) sayKey('lore_mile', { p: LORE.mileP }, 'joy'); }
+}
+function loreMeta() {
+  if (!MS.heard || typeof MS.heard !== 'object' || Array.isArray(MS.heard)) MS.heard = {};
+  if (!MS.lore || typeof MS.lore !== 'object' || Array.isArray(MS.lore)) MS.lore = {};
+  let n = 0;
+  for (const k in MS.heard) {
+    const A = LN[k]; let b = MS.heard[k] | 0;
+    if (!A || LORE_OFF[k]) { delete MS.heard[k]; continue; }
+    b &= A.length >= 31 ? 0x7fffffff : (1 << A.length) - 1; MS.heard[k] = b;
+    while (b) { n += b & 1; b >>>= 1; }
+  }
+  MS.heardN = n;
+}
+function loreTotal() { let n = 0; for (const k in LN) if (!LORE_OFF[k]) n += Math.min(31, LN[k].length); return n; }
+function lorePct() { const N = loreTotal(); return N ? Math.floor((MS.heardN | 0) / N * 100) : 0; }
+const LORE_GROUPS = [['fight', '전투'], ['state', '위기와 회복'], ['depth', '심연'], ['keeper', '동료의 일'], ['build', '슬롯과 빌드'], ['gear', '장비와 성장'], ['fun', '즐길거리'], ['meta', '기록']];
+function loreGroup(c) {
+  let n = 0, N = 0;
+  for (const k in LN) { if (LORE_OFF[k] || (SIT[k] ? SIT[k].c : lnGroup(k)) !== c) continue; const L = Math.min(31, LN[k].length); N += L; let b = (MS.heard[k] | 0); while (b) { n += b & 1; b >>>= 1; } }
+  return { n: n, N: N };
+}
+function loreHas(k, i) { return !!((MS.heard[k] | 0) & (1 << i)); }
+// the line shown: record it; true when it was the first time
+function lnHeard(k, i) {
+  if (!LN[k] || LORE_OFF[k] || i < 0 || i > 30) return false;
+  if (loreHas(k, i)) return false;
+  MS.heard[k] = (MS.heard[k] | 0) | (1 << i);
+  MS.heardN = (MS.heardN | 0) + 1;
+  if (typeof achCheck === 'function') achCheck('lore');
+  loreMile();
+  return true;
+}
+// a line that was really shown: recorded if it is the one lnPick just drew
+function lnShown(s) {
+  const L = LN_LAST; LN_LAST = null;
+  if (!L || L.s !== s) return false;
+  return lnHeard(L.k, L.i);
+}
+function loreMile() {
+  const pct = lorePct();
+  for (const M of LORE_MILE) {
+    if (pct < M.p || MS.lore[M.p]) continue;
+    MS.lore[M.p] = 1;
+    MS.souls += M.s;   // banked straight to the forge
+    toast('동료 어록 ' + M.p + '% · 칭호 «' + M.t + '» · 영혼 +' + fmt(M.s), 'y', 'icon_star', 2);
+    if (!MS.title) MS.title = M.t;
+    if (G.state === ST_RUN) { LORE.mileP = M.p; LORE.mileT = 1.4; }
+    saveMeta();
+  }
+}
 
 /* ---------------- joining ---------------- */
 lnAdd('join_rescue', '고마워! 이제부터 내가 길을 밝힐게|살았다… 은혜는 등불로 갚을게|드디어 나왔어! 같이 가자|자물쇠 소리가 이렇게 반가울 줄이야|구해 줘서 고마워, 앞장은 너야|이 등불, 이제 너를 위해 켤게|혼자서는 못 나왔을 거야, 고마워|좋아, 이제 둘이다!|어둠 속에서 너만 기다렸어|우리 꽤 잘 맞을 것 같아|자, 심연이 우릴 기다려|내가 뒤를 밝혀 줄게, 약속해|휴, 여기 갇혀서 얼마나 지루했다고|손 내밀어 줘서 고마워|네 칼, 내 등불. 괜찮은 조합이지?|빚졌어. 꼭 갚을게|등불이 다시 타오른다!|너 같은 사람을 기다렸어|길은 내가 비출게, 걷는 건 너야|이제 무섭지 않아, 가자|오래 갇혀 있었더니 다리가 저려|문 열어 준 사람한테는 충성이지');
@@ -58,7 +172,7 @@ lnAdd('taunt', '정예는 내가 끌게! 그동안 때려!|정예 시선은 나�
 lnAdd('rescue', '내가 지켜 줄게!|버텨! 내가 막을게!|안 돼, 여기서 쓰러지면 안 돼!|잠깐! 내가 있잖아!|숨 쉬어, 내가 감싸 줄게|아직 끝 아니야!|일어나, 내가 붙잡았어|위험해! 내 뒤로 와|안 쓰러지게 할 거야|살아 있어? 꽉 잡아!|여기서 끝낼 순 없어!|내 등불로 버텨 줘|조금만 더! 내가 받칠게|넌 내가 지킨다!|빛이여, 이 사람을 지켜!|괜찮아, 괜찮아, 내가 있어|이번 한 번은 내가 막는다!|쓰러지지 마! 같이 가야지|정신 차려, 내가 도울게|아직이야! 아직 할 수 있어');
 
 /* ---------------- objects: what each does right now ---------------- */
-lnAdd('smithx', '광석 {n}개 모자라서 대장장이는 아직 못 써|대장장이까진 광석 {n}개 더 필요해|광석 {n}개만 더 모으면 대장장이야|대장장이 보이지? 광석 {n}개 부족해|광석이 {n}개 모자라, 대장장이는 나중에|대장장이가 광석 {n}개 더 달래|아직 광석 {n}개 부족, 대장장이 패스|광석 {n}개 더 캐 오면 대장장이 쓰자|대장장이한테 가려면 광석 {n}개 더|광석 {n}개만! 그럼 대장장이 간다|대장장이는 광석 {n}개 뒤에 보자|광석 {n}개 모자라, 대장장이 아쉽다|대장장이 쓰기엔 광석 {n}개 부족|광석 {n}개 더, 대장장이가 기다려|대장장이? 광석 {n}개가 모자라|조금만 더! 광석 {n}개면 대장장이|대장장이 앞인데 광석 {n}개가 없네|광석 {n}개 부족해서 대장장이는 무리|대장장이 쓰려면 광석 {n}개 남았어|광석 {n}개만 더 줍자, 대장장이 가게');
+lnAdd('smithx', '광석 {n}개 모자라, 대장장이는 아직|대장장이까진 광석 {n}개 더 필요해|광석 {n}개만 더 모으면 대장장이야|대장장이 보이지? 광석 {n}개 부족해|광석이 {n}개 모자라, 대장장이는 나중에|대장장이가 광석 {n}개 더 달래|아직 광석 {n}개 부족, 대장장이 패스|광석 {n}개 더 캐 오면 대장장이 쓰자|대장장이한테 가려면 광석 {n}개 더|광석 {n}개만! 그럼 대장장이 간다|대장장이는 광석 {n}개 뒤에 보자|광석 {n}개 모자라, 대장장이 아쉽다|대장장이 쓰기엔 광석 {n}개 부족|광석 {n}개 더, 대장장이가 기다려|대장장이? 광석 {n}개가 모자라|조금만 더! 광석 {n}개면 대장장이|대장장이 앞인데 광석 {n}개가 없네|광석 {n}개 부족해서 대장장이는 무리|대장장이 쓰려면 광석 {n}개 남았어|광석 {n}개만 더 줍자, 대장장이 가게');
 lnAdd('smith', '광석 {n} 있으니 대장장이한테 가자|광석 {n}개! 대장장이 쓸 수 있어|대장장이 가자, 광석 {n}개 있어|광석 {n}개면 충분해, 대장장이로|대장장이가 손짓해, 광석 {n}개야|광석 {n}개 모였어, 대장장이 가자|광석 {n}개, 대장장이한테 칼 벼리자|대장장이 핀 찍었어, 광석 {n}개|광석 {n}개 들고 대장장이한테!|대장장이 쓸 때야, 광석 {n}개|광석 {n}개, 대장장이가 반기겠다|대장장이한테 광석 {n}개 보여 주자|광석 {n}개, 대장장이 가서 강해지자|대장장이 열렸어, 광석 {n}개 넉넉해|광석 {n}개면 대장장이 한 번 가능|대장장이 들렀다 가자, 광석 {n}개|광석 {n}개! 대장장이 망치 소리 듣자|대장장이 앞으로, 광석 {n}개 있어|광석 {n}개 모았네, 대장장이 가자|대장장이한테 가자, 광석 {n}개 들고');
 lnAdd('o_altar', '피의 제단이야, 성공 확률 70%|제단이야, 70% 확률로 성공해|피의 제단, 성공은 70%야|70% 확률이래, 피의 제단|붉은 제단이다, 확률 70%|피의 제단, 열에 일곱은 성공|제단 발견, 성공 확률 70%|피를 바치는 제단, 70%야|70%면 해볼 만하지? 피의 제단|피의 제단이 있어, 확률 70%|제단 냄새가 비려, 성공 70%|피의 제단, 운은 70%|저 제단, 70% 확률로 보상해|피의 제단이야, 70% 걸어 볼래?|성공 70%의 피의 제단이야|피의 제단, 10번 중 7번 성공|제단이 빛나, 확률 70%|피의 제단 핀 찍었어, 70%|70% 제단이야, 신중하게|피의 제단, 성공률 70%래');
 lnAdd('o_stele', '비석 앞에 2초 서 있으면 읽혀|비석이다, 2초만 서 있어 봐|2초 서 있으면 비석이 말해 줘|옛 비석, 2초면 읽을 수 있어|비석 발견, 앞에서 2초 기다려|비석 앞에 2초, 그럼 읽혀|글씨가 새겨진 비석, 2초면 돼|2초만 멈춰, 비석이 읽혀|고대 비석이야, 2초 서 있자|비석 앞에서 2초 쉬어 가|2초면 비석 해독 끝|저 비석, 2초 서면 읽혀|비석이다! 2초만 투자해|비석에 2초, 지식은 덤|2초 서 있으면 비석 글이 보여|비석 앞에 딱 2초|비석이 있어, 2초 들여다보자|2초짜리 비석 읽기, 어때?|비석 핀 찍었어, 2초면 돼|이끼 낀 비석, 2초만 서 봐');

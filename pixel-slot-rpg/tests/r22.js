@@ -157,9 +157,9 @@ const said = (k) => `window.__ff.tune('SAY.log').filter(l => l.k === '${k}').map
   await page.evaluate(ARENA);
   await T('nextFloor()'); await T('LIFE.seen = { goblin: 1, bat: 1, skeleton: 1, slime: 1, wraith: 1 }');
   await page.evaluate(stepq(120));
-  const g2 = await page.evaluate(said('descend'));
+  const g2 = (await page.evaluate(said('descend_fast'))).concat(await page.evaluate(said('rec_floor')));   // R24: floor 2 has its own line (a record on the first descent)
   await page.screenshot({ path: out + '/1_descend.png' }); await grab(page, 'descend');
-  ok('G2 down to floor 2: "심연 2층…" kind of line (one of 20) a moment after the banner', g2.length === 1 && g2[0].indexOf('2층') >= 0, JSON.stringify(g2));
+  ok('G2 down to floor 2: a line naming 2층 (R24: descend_fast, or rec_floor on a new record) a moment after the banner', g2.length === 1 && g2[0].indexOf('2층') >= 0, JSON.stringify(g2));
   await page.evaluate(ARENA);
   await T("setClass('warden')"); await page.evaluate(stepq(3));
   const g3 = await page.evaluate(said('classup'));
@@ -243,13 +243,13 @@ const said = (k) => `window.__ff.tune('SAY.log').filter(l => l.k === '${k}').map
     const F = window.__ff, H = F.H, G = F.G; const b = F.spawnEnemy(7, H.x + 80, H.y - 40, 0); b.st = 1; b.spd = 0; b.cd = 99; G.bossRef = b;
     const txt = new Set(); let half = [];
     for (let i = 0; i < 60 * 14; i++) { F.MSG.cur = null; F.MSG.q.length = 0; F.MSG.hist.length = 0; if (i === 300) b.hp = b.mhp * 0.45; F.update(F.STEP); for (const n of F.tune('NUMS')) if (n.on !== false && n.col === 'r' && n.t < 0.05 && n.s && typeof n.s === 'string') txt.add(n.s); }
-    half = F.tune('SAY.log').filter(l => l.k === 'boss_half').map(l => l.s);
+    half = F.tune('SAY.log').filter(l => l.k === 'boss_ph2').map(l => l.s);   // R24: the tyrant's phase 2 line is the half-HP line now
     const LN = F.tune('LN'); b.on = false; G.bossRef = null;
     return { barks: [...txt].filter(s => LN.tyr.indexOf(s) >= 0 || LN.tyr_hurt.indexOf(s) >= 0), hurt: [...txt].some(s => LN.tyr_hurt.indexOf(s) >= 0), half };
   });
   report.T1 = t1;
   ok('T1 the tyrant barks over its head now and then (from 20 taunts, and from 20 "hurt" lines when it loses a chunk)', t1.barks.length >= 2 && t1.hurt, JSON.stringify(t1));
-  ok('T2 the tyrant under half: the keeper says so (one of 20)', t1.half.length === 1, JSON.stringify(t1.half));
+  ok('T2 the tyrant under half (its phase 2): the keeper says so once (R24 boss_ph2, one of 20)', t1.half.length === 1, JSON.stringify(t1.half));
 
   // ---- D1 the hero falls: the keeper's last line
   await page.evaluate(ARENA);

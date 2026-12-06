@@ -186,9 +186,37 @@ function codexInfo() {
   if (!MS.hidden[hd.id]) return '<div class="nm">???</div><div class="ef">힌트: ' + hd.hint + '</div>';
   return '<div class="nm">' + hd.n + '</div><div class="ef">' + hd.d[0] + '<br>' + hd.d[1] + '</div>';
 }
+// R24 동료 어록: the lines the keeper (and the foes) really said, kept for good. Heard lines read as text, the rest as ??? (view only)
+function loreRow() {
+  const n = MS.heardN | 0, N = loreTotal();
+  return '<div class="lorow panel" data-a="lore"><div class="row"><div class="nm">동료 어록</div><div class="nm num">' + fmt(n) + ' / ' + fmt(N) + ' (' + lorePct() + '%)</div></div><div class="bar"><i style="width:' + (N ? n / N * 100 : 0).toFixed(1) + '%"></i></div></div>';
+}
+function tabLore() {
+  const n = MS.heardN | 0, N = loreTotal();
+  let h = '<div class="cxTop"><div class="row"><div class="nm">동료 어록</div><div class="nm num">' + fmt(n) + ' / ' + fmt(N) + ' (' + lorePct() + '%)</div></div><div class="bar"><i style="width:' + (N ? n / N * 100 : 0).toFixed(1) + '%"></i></div></div><div class="loList" id="lolist">';
+  const next = LORE_MILE.find(function (M) { return !MS.lore[M.p]; });
+  h += '<div class="cap lomile">' + (next ? '다음 이정표 ' + next.p + '% · 영혼 ' + fmt(next.s) + ' · 칭호 «' + next.t + '»' : '이정표를 모두 채웠습니다') + '</div>';
+  for (const G_ of LORE_GROUPS) {
+    const g = loreGroup(G_[0]); if (!g.N) continue;
+    const open = UI.loreG === G_[0];
+    h += '<div class="logrp' + (open ? ' on' : '') + '" data-a="loreg" data-v="' + G_[0] + '"><div class="row"><span>' + G_[1] + '</span><span class="num">' + g.n + ' / ' + g.N + '</span></div><div class="bar"><i style="width:' + (g.n / g.N * 100).toFixed(1) + '%"></i></div></div>';
+    if (!open) continue;
+    h += '<div class="lolines">';
+    for (const k in LN) {
+      if (LORE_OFF[k] || (SIT[k] ? SIT[k].c : lnGroup(k)) !== G_[0]) continue;
+      const A = LN[k]; let miss = 0;
+      for (let i = 0; i < A.length && i < 31; i++) { if (loreHas(k, i)) h += '<div>' + A[i].replace(/\{[a-z]\}/g, '○') + '</div>'; else miss++; }
+      if (miss) h += '<div class="lomiss">' + '???' + (miss > 1 ? ' ×' + miss : '') + '</div>';
+    }
+    h += '</div>';
+  }
+  h += '</div><button class="btn line" data-a="lore">도감으로</button>';
+  return h;
+}
 function tabCodex() {
+  if (UI.lore) return tabLore();
   const n = codexCount();
-  let h = '<div class="cxTop"><div class="row"><div class="nm">도감</div><div class="nm num">' + n + '/' + CODEX_TOTAL + ' (' + codexPct() + '%)</div></div><div class="bar"><i style="width:' + (n / CODEX_TOTAL * 100) + '%"></i></div></div><div class="cxGrid">';
+  let h = '<div class="cxTop"><div class="row"><div class="nm">도감</div><div class="nm num">' + n + '/' + CODEX_TOTAL + ' (' + codexPct() + '%)</div></div><div class="bar"><i style="width:' + (n / CODEX_TOTAL * 100) + '%"></i></div></div>' + loreRow() + '<div class="cxGrid">';
   for (let i = 0; i < CODEX_TOTAL; i++) h += codexTile(i);
   h += '</div><div class="cxInfo panel" id="cxi">' + codexInfo() + '</div>';
   return h;
@@ -569,13 +597,15 @@ function uiAction(a, v, el) {
   if (a === 'snd') { setMute(!Snd.muted); UI.hud.snd = null; return; }
   if (a === 'title') { if (G.state === ST_TITLE) titleTap(); return; }
   if (a === 'unlclose') { seenUnlocks(); return; }
-  if (a === 'tab') { seenUnlocks(); UI.tab = +v; if (UI.newTab === +v) UI.newTab = -1; UI.sheet = -1; UI.cx = -1; sfx('tick'); uiDirty(); return; }
+  if (a === 'tab') { seenUnlocks(); UI.lore = false; UI.tab = +v; if (UI.newTab === +v) UI.newTab = -1; UI.sheet = -1; UI.cx = -1; sfx('tick'); uiDirty(); return; }
   if (a === 'go') { if (G.state === ST_FORGE) startRunFromForge(); return; }
   if (a === 'claim') { claimOffline(); return; }
   if (a === 'qclaim') { questClaim(+v); return; }                       // R23 임무
   if (a === 'qbonus') { questBonus(); return; }
   if (a === 'aclaim') { achClaim(v); return; }
   if (a === 'ttlset') { titleSet(v || ''); return; }
+  if (a === 'lore') { UI.lore = !UI.lore; UI.loreG = ''; sfx('tick'); uiDirty(); return; }   // R24 동료 어록
+  if (a === 'loreg') { UI.loreG = UI.loreG === v ? '' : v; sfx('tick'); uiDirty(); return; }
   if (a === 'qtab') { UI.tab = 4; UI.sheet = -1; UI.cx = -1; sfx('tick'); uiDirty(); return; }
   if (a === 'tclaim') { const q = ('' + v).split(':'); if (trophyClaim(+q[0], q[1])) uiDirty(); return; }
   if (a === 'tequip') { if (trophyToggle(v)) uiDirty(); return; }
@@ -664,6 +694,7 @@ function syncR9() {
     const hw = Math.min(lw / 2 - 4, (cb.offsetWidth || 140) / 2 + 6);
     R9U.cbx = Math.round(clamp(_ws[0], hw, lw - hw)); R9U.cby = Math.round(_ws[1]);
     cb.style.transform = 'translate(' + R9U.cbx + 'px,' + R9U.cby + 'px) translate(-50%,-100%)';
+    const fr = LORE.newT > 0; if (cb._fr !== fr) { cb._fr = fr; cb.classList.toggle('fresh', fr); }   // R24: a line heard for the first time
   }
   if (cb._on !== con) { cb._on = con; cb.style.display = con ? 'flex' : 'none'; }
   // R21: 심연의 눈 (the director's plan) and the keeper's intent tag over its head (hidden while its bubble talks)

@@ -595,7 +595,7 @@ function spawnGoblin() {
   markBoom(); G.stats.events++;
   lifeSay('gob', null, 'wow', 2);   // R22
 }
-function raidWarn() { G.raidT = 3; G.raidWarn = 3; banner('정예 습격', 'r', '3초 뒤 정예 둘', 'w', 1.5, 'icon_kills', 3); sfx('boss'); markBoom(); G.stats.events++; }
+function raidWarn() { G.raidT = 3; G.raidWarn = 3; banner('정예 습격', 'r', '3초 뒤 정예 둘', 'w', 1.5, 'icon_kills', 3); sfx('boss'); markBoom(); G.stats.events++; sayKey('raid', { s: Math.ceil(G.raidT) }, 'worry'); }
 function raidSpawn() {
   for (let i = 0; i < 2; i++) { const q = TMPQ; edgePoint(q); spawnEnemy(i ? T_ELITE_B : T_ELITE_A, q.x, q.y, 0); }
   shake(0.5);
@@ -626,7 +626,7 @@ function eventChoose(i, auto) {
   if (!auto) { E.touched = true; E.idle = 0; }
   if (E.done) { closeEvent(); return true; }
   if (E.id === 'fork') {
-    if (i === 0) { G.riskT = 3; G.riskW = G.wave; dropLoot(H.x, H.y - 6, 1, 'chest'); E.res = '위험한 길 · 3웨이브 동안 적 체력 +30% · 전리품 등급 +1'; }
+    if (i === 0) { G.riskT = 3; G.riskW = G.wave; dropLoot(H.x, H.y - 6, 1, 'chest'); LIFE.riskQ = true; E.res = '위험한 길 · 3웨이브 동안 적 체력 +30% · 전리품 등급 +1'; }
     else { healHero(H.mhp * 0.3, true); E.res = '안전한 길 · 체력 30% 회복'; }
     countChoice(); E.done = true; E.closeT = auto ? 0.9 : 1.2;
   } else if (E.id === 'altar') {

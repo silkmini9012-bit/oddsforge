@@ -257,6 +257,7 @@ function spawnEnemy(t, x, y, vr) {
   if (vr) {
     flash(vr === 1 ? C.YL : C.V2, 0.3);
     if (!G.gobSpawn) explain(vr === 1 ? 'goldv' : 'voidv');   // the goblin explains itself, not as a golden variant
+    if (!G.gobSpawn && !LIFE.seen['v' + vr]) { LIFE.seen['v' + vr] = 1; LIFE.foeQ.push({ k: vr === 1 ? 'foe_gold' : 'foe_void', t: 6 }); }   // R24
     sfx('variant');
   }
   if (d.boss) { explain('boss'); G.bossRef = e; banner(G.depth > 1 ? '깊은 폭군' : '심연의 폭군', 'r', '심연 ' + G.depth + '층 · ' + waveNo() + ' 웨이브', 'w', 2, undefined, 3); sfx('boss'); shake(0.5); aiEmit('boss', { phase: 'spawn' }); }
@@ -308,6 +309,7 @@ function killEnemy(e) {
   for (let s = 0; s < ns; s++) { const a = Math.random() * 6.283, sp = rnd(30, 80); particle(e.x, hy, Math.cos(a) * sp, Math.sin(a) * sp - 40, 220, rnd(0.35, 0.6), d.deb[s % 3], 2); }
   particle(e.x, hy - 2, rnd(-4, 4), -22, -6, 0.9, e.vr === 2 ? C.PK : C.B3, 2); // soul wisp
   if (d.boss) { G.bossDie = 0.0001; aiEmit('boss', { phase: 'kill' }); }
+  else if (d.elite && !e.gob && COMP.on) sayKey('elitekill', null, 'cheer');   // R24
   cntAdd('kill', 1); if (d.elite) cntAdd('elite', 1); if (d.boss) cntAdd('boss', 1); if (e.gob) cntAdd('gob', 1);   // R23
   if (G.rr && G.rr.leech && H.st !== H_DEAD) H.hp = Math.min(H.mhp, H.hp + H.mhp * 0.01);
   metaOnKill(e); mindKill(); lifeKill(e);
@@ -758,7 +760,7 @@ function updateEnemies(dtR) {
     if (!d0boss(e) && !onScreen(e.x, e.y, 50)) { e.skip = ((e.skip | 0) + 1) % 3; if (e.skip) continue; dt *= 3; } else e.skip = 0;
     if (e.gob && e.st !== E_SPAWN) {
       e.gobT -= dt;
-      if (e.gobT <= 0) { e.on = false; burst(e.x, e.y - 6, 12, [C.YL, C.BR3], 60, 0.5); toast('황금 고블린이 도망쳤다', 'd', undefined, 2); continue; }
+      if (e.gobT <= 0) { e.on = false; burst(e.x, e.y - 6, 12, [C.YL, C.BR3], 60, 0.5); toast('황금 고블린이 도망쳤다', 'd', undefined, 2); sayKey('gobflee', null, 'calm'); continue; }
       // R7: the goblin laps the arena (so it stays catchable and on screen) and only bolts when the hero is close
       const fx_ = e.x - H.x, fy_ = e.y - H.y, fl = Math.sqrt(fx_ * fx_ + fy_ * fy_) || 1;
       const ga = G.time * 0.9 + e.id, tx = visCX() + Math.cos(ga) * (VIS.x1 - VIS.x0) * 0.36, ty = visCY() + Math.sin(ga) * (VIS.y1 - VIS.y0) * 0.34;
@@ -856,6 +858,7 @@ function updateBoss(e, dt, dx, dy, dist, sp) {
   if (e.ph === 1 && e.hp < e.mhp * 0.5) {
     e.ph = 2; e.tA = 1.2; e.m = EMB2; banner('폭군 2단계', 'r', '공격이 더 거세진다', 'o', 1.4, 'icon_kills', 3); sfx('boss'); shake(0.6); flash(C.R3, 0.35);
     summon(e, 4);
+    LIFE.bossHalf = true; sayKey('boss_ph2', null, 'worry');   // R24 (the half-HP line is this one now)
     // (R5) no free heal at phase 2: the comeback comes from LAST STAND / FATE ALIGNS / FATE HAND
   }
   // R10-3 the last stand: at 15% HP the tyrant telegraphs one blow nobody dodges — 30% of max HP and at least down to 22% (the brink) (a shield breaks
@@ -863,6 +866,7 @@ function updateBoss(e, dt, dx, dy, dist, sp) {
   if (!e.lastS && e.hp > 0 && e.hp < e.mhp * BOSS_LAST_AT) {
     e.lastS = 1; e.lastT = 1.4;
     banner('폭군의 최후 발악', 'r', '체력을 벼랑 끝까지 몰아붙인다 · 보호막이 조금 덜어 준다', 'o', 1.4, 'icon_kills', 3); sfx('boss'); shake(0.5);
+    sayKey('boss_last', null, 'cheer');   // R24
   }
   if (e.lastS === 1) {
     e.lastT -= dt;
@@ -882,7 +886,7 @@ function updateBoss(e, dt, dx, dy, dist, sp) {
   e.bt += dt;
   if (e.bt >= BOSS_ENRAGE_T) {
     const n = 1 + Math.floor((e.bt - BOSS_ENRAGE_T) / 5);
-    if (n !== e.enr) { e.enr = n; e.dmg = e.dmg0 * (1 + 0.1 * n); if (n === 1) { banner('격노', 'r', '오래 끌수록 폭군이 강해진다', 'o', 1.4, 'icon_kills', 3); sfx('boss'); flash(C.R2, 0.25); } }
+    if (n !== e.enr) { e.enr = n; e.dmg = e.dmg0 * (1 + 0.1 * n); if (n === 1) { banner('격노', 'r', '오래 끌수록 폭군이 강해진다', 'o', 1.4, 'icon_kills', 3); sfx('boss'); flash(C.R2, 0.25); sayKey('boss_enrage', null, 'worry'); } }
   }
   e.tA -= dt;
   if (e.st === E_MOVE) {

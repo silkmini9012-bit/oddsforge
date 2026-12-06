@@ -158,6 +158,7 @@ function nemFlee(e) {
   e.on = false; if (G.nemRef === e) G.nemRef = null;
   burst(e.x, e.y - 8, 16, [C.D3, C.P1, C.R2], 70, 0.5); flash(C.P1, 0.2);
   r.lv++; r.esc++; if (r.tr.length < 3) nemAddRandom(r);
+  sayKey('nem_flee', { m: r.nm }, 'worry');   // R24
   addSouls(30 * r.lv * soulMul());
   banner(r.nm + '이(가) 달아났다', 'p', '다음엔 더 강해져서 온다 · ' + r.lv + '단계', 'w', 2, undefined, 4);
   saveMeta();

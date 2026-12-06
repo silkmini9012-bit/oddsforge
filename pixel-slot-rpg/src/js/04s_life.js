@@ -23,7 +23,8 @@ function lifeReset() {
   LIFE.streakCd = 0; LIFE.multiN = 0; LIFE.multiT = 0; LIFE.firstDone = false; LIFE.hitCd = 0; LIFE.readyCd = 20; LIFE.readyWas = false;
   LIFE.bossHalf = false; LIFE.hi5Cd = 0; LIFE.hi5 = 0; LIFE.gifts = 0; LIFE.giftT = 0; LIFE.gifted = 0; LIFE.barkT = 4; LIFE.nbarkT = 5; LIFE.bossHp = 1;
   LIFE.flavAt = -99; LIFE.idleStep = 0; LIFE.idleT = 0; LIFE.propCd = {}; LIFE.downSaid = false; LIFE.log.length = 0; EMO.k = ''; EMO.t = 0;
-  lnReset();
+  LIFE.cleanN = 0; LIFE.riskQ = false; LIFE.lowRoom = false; LIFE.curseWas = false; LIFE.floorRec = false;
+  lnReset(); sitReset();
 }
 function lifeLog(k) { LIFE.log.push({ t: +G.time.toFixed(1), k: k }); if (LIFE.log.length > 80) LIFE.log.shift(); }
 // flavour never pushes news aside: at most one flavour line per 12 s, only when nothing else was shown for 10 s, and not while the keeper
@@ -31,6 +32,7 @@ function lifeLog(k) { LIFE.log.push({ t: +G.time.toFixed(1), k: k }); if (LIFE.l
 // caused (a high five, a gift and its amount), the tyrant at half, floors, the
 // nemesis, the briefing) are not flavour.
 const LIFE_CORE = { fun_rain: 1, fun_pots: 1, fun_shroom: 1, fun_star: 1, fun_sack: 1, fun_jelly: 1, fun_good: 1, fun_meh: 1, highfive: 1, gift_gold: 1, gift_heal: 1, gift_ore: 1, boss_half: 1, descend: 1, nem: 1, nemdown: 1, down: 1 };
+for (const k in SIT) if (SIT[k].cls === 'N') LIFE_CORE[k] = 1;   // R24: every news situation of the registry
 function keeperNews() {
   if (H.hp < H.mhp * 0.35) return true;
   for (const o of OBJ) if (!o.talked && o.k !== 'cage' && (!o.used || o.k === 'smith') && objActive(o) && nearObj(o, 200)) return true;
@@ -48,13 +50,18 @@ function lifeSay(key, v, mood, prio) {
 /* ---------------- hooks from the game ---------------- */
 function lifeRoom(r) {
   if (!r) return;
+  LIFE.lowRoom = false;   // R24: hp_back counts within one room
   LIFE.briefK = r.kind === 'zone' ? 'brief_' + r.zone : 'brief_' + r.kind;
   if (r.nem && G.nemRef) return;                     // the nemesis line takes the moment
   LIFE.briefT = 2.2;
 }
 function lifeClear() {
   if (!COMP.on) return;
-  if (LIFE.force || Math.random() < 0.7) lifeSay('clear', null, 'joy', 2);
+  // R24: a close call and a clean room have their own lines (clear stays the fallback)
+  const p = Math.round(H.hp / H.mhp * 100), clean = (G.cleanN | 0) > (LIFE.cleanN | 0); LIFE.cleanN = G.cleanN | 0;
+  if (H.hp > 0 && p <= 20) sayKey('clear_close', { p: p }, 'worry');
+  else if (clean && (LIFE.force || Math.random() < 0.5)) sayKey('clear_clean', null, 'joy');
+  else if (LIFE.force || Math.random() < 0.7) lifeSay('clear', null, 'joy', 2);
   LIFE.chatT = 13 + Math.random() * 3;   // after the 12 s flavour gap of the 'done' line
   LIFE.chatK = G.depth >= 3 ? 'chat3' : G.depth === 2 ? 'chat2' : 'chat1';
   // a small find, now and then (two a floor at most)
@@ -76,9 +83,14 @@ function lifeHurt(dmg) {
 function lifeDown() {
   if (!COMP.on || LIFE.downSaid) return;
   LIFE.downSaid = true;
-  compSay('down', null, 'worry', 3); lifeLog('down');
+  const k = G.lastHit === 'boss' ? 'down_boss' : G.lastHit === 'elite' ? 'down_elite' : '';   // R24: who did it
+  if (k) sayKey(k, null, 'worry'); else { compSay('down', null, 'worry', 3); lifeLog('down'); }
 }
-function lifeFloor() { LIFE.floorT = 1.6; LIFE.gifts = 0; LIFE.bossHalf = false; LIFE.bossHp = 1; }
+function lifeFloor() {
+  // R24: a new deepest floor this run (past the best at the start): a toast now, the keeper's line with the floor line
+  LIFE.floorRec = false;
+  if (!G.recFDone && G.depth > (G.recF0 | 0)) { G.recFDone = true; LIFE.floorRec = true; toast('신기록 · 심연 ' + G.depth + '층', 'y', 'icon_star', 2); }
+  LIFE.floorT = 1.6; LIFE.gifts = 0; LIFE.bossHalf = false; LIFE.bossHp = 1; }
 function lifeNem(rec) { LIFE.nemT = 1.4; LIFE.nemNm = rec.nm; LIFE.briefT = 0; }
 function lifeNemDown() { if (COMP.on) lifeSay('nemdown', null, 'joy', 3); }
 function lifeFountain(heal) { if (COMP.on) lifeSay(heal ? 'heal' : 'buff', null, heal ? 'joy' : 'cheer', 1); }
@@ -96,6 +108,7 @@ function lifeProp(k) {
 /* ---------------- per frame ---------------- */
 function lifeUpdate(dt) {
   if (EMO.t > 0) EMO.t -= dt;
+  loreUpdate(dt);
   if (G.state !== ST_RUN) return;
   if (H.st === H_DEAD) { lifeDown(); return; }
   if (LIFE.streakCd > 0) LIFE.streakCd -= dt;
@@ -106,7 +119,21 @@ function lifeUpdate(dt) {
   if (LIFE.multiT > 0) { LIFE.multiT -= dt; if (LIFE.multiT <= 0) { if (LIFE.multiN >= 4 && COMP.on) lifeSay('multi', { n: LIFE.multiN }, 'wow', 2); LIFE.multiN = 0; } }
   if (!COMP.on) return;
   // the floor line, the nemesis line, the room briefing: a moment after their banners
-  if (LIFE.floorT > 0) { LIFE.floorT -= dt; if (LIFE.floorT <= 0) lifeSay('descend', { f: G.depth }, 'worry', 3); }
+  if (LIFE.floorT > 0) {
+    LIFE.floorT -= dt;
+    if (LIFE.floorT <= 0) {   // R24: the record first, then what this depth brings (depthIdx 2/3/4), descend as the fallback
+      const di = depthIdx(G.depth), k = LIFE.floorRec ? 'rec_floor' : di === 2 ? 'descend_fast' : di === 3 ? 'boom' : di >= 4 ? 'abyss' : '';
+      if (!k || !sayKey(k, { f: G.depth }, 'worry')) lifeSay('descend', { f: G.depth }, 'worry', 3);
+    }
+  }
+  // R24: a new best wave this run (once), HP back from the brink within one room, the curse running out
+  if (!G.recWDone && (G.recW0 | 0) > 0 && waveNo() > (G.recW0 | 0)) { G.recWDone = true; toast('신기록 · ' + waveNo() + '웨이브', 'y', 'icon_star', 2); sayKey('rec_wave', { n: waveNo() }, 'wow'); }
+  if (H.hp > 0 && H.hp < H.mhp * 0.35) LIFE.lowRoom = true;
+  else if (LIFE.lowRoom && H.hp >= H.mhp * 0.7) { LIFE.lowRoom = false; sayKey('hp_back', { p: Math.round(H.hp / H.mhp * 100) }, 'joy'); }
+  if (LIFE.riskQ) { LIFE.riskQ = false; sayKey('risk', null, 'worry'); }   // chosen on the event screen: said back in the room
+  const curse = !!(G.curseW && G.wave <= G.curseW);
+  if (LIFE.curseWas && !curse) sayKey('curse_end', null, 'joy');
+  LIFE.curseWas = curse;
   if (LIFE.nemT > 0) { LIFE.nemT -= dt; if (LIFE.nemT <= 0) lifeSay('nem', { m: LIFE.nemNm }, 'worry', 3); }
   if (LIFE.briefT > 0) { LIFE.briefT -= dt; if (LIFE.briefT <= 0 && LN[LIFE.briefK]) lifeSay('brief', { L: LIFE.briefK }, 'calm', 2); }
   // first sight of each kind of foe (once a run, while it is still on the field)
@@ -118,13 +145,9 @@ function lifeUpdate(dt) {
   if (LIFE.foeQ.length) {
     const q = LIFE.foeQ[0]; q.t -= dt;
     if (q.t <= 0) LIFE.foeQ.shift();
-    else if (sayFree() && lifeSay(q.k, null, 'worry', 1)) LIFE.foeQ.shift();
+    else if (sayFree() && (SIT[q.k] ? sayKey(q.k, null, 'wow') : lifeSay(q.k, null, 'worry', 1))) LIFE.foeQ.shift();
   }
-  // the tyrant at half
-  const b = G.bossRef;
-  if (b && b.on && b.st !== E_DIE) {
-    if (!LIFE.bossHalf && b.hp < b.mhp * 0.5) { LIFE.bossHalf = true; lifeSay('boss_half', null, 'cheer', 2); }
-  }
+  // the tyrant at half: R24 — updateBoss says boss_ph2 at that moment (boss_half stays only as the bank it was)
   // a full gauge: once in a while, only when it was not full a moment ago
   const full = SLOT.mom >= maxMom();
   if (full && !LIFE.readyWas && LIFE.readyCd <= 0 && !autoSpinOn() && ENEMIES.some(liveFoe)) { if (lifeSay('slotready', null, 'cheer', 1)) LIFE.readyCd = 45; }
@@ -175,8 +198,8 @@ function lifeBarks(dt) {
   if (b && b.on && b.st !== E_DIE && b.st !== E_SPAWN) {
     LIFE.barkT -= dt;
     const fr = b.hp / b.mhp;
-    if (LIFE.bossHp - fr > 0.12 && LIFE.barkT < 4) { LIFE.bossHp = fr; LIFE.barkT = 5 + Math.random() * 2; numS(b.x, b.y - b.def.h - 12, lnPick('tyr_hurt'), 'r'); lifeLog('tyr_hurt'); }
-    else if (LIFE.barkT <= 0) { LIFE.barkT = 5 + Math.random() * 3; numS(b.x, b.y - b.def.h - 12, lnPick('tyr'), 'r'); lifeLog('tyr'); }
+    if (LIFE.bossHp - fr > 0.12 && LIFE.barkT < 4) { LIFE.bossHp = fr; LIFE.barkT = 5 + Math.random() * 2; const t = lnPick('tyr_hurt'); numS(b.x, b.y - b.def.h - 12, t, 'r'); lnShown(t); lifeLog('tyr_hurt'); }
+    else if (LIFE.barkT <= 0) { LIFE.barkT = 5 + Math.random() * 3; const t = lnPick('tyr'); numS(b.x, b.y - b.def.h - 12, t, 'r'); lnShown(t); lifeLog('tyr'); }
   }
   const e = G.nemRef;
   if (e && e.on && e.st !== E_DIE && e.st !== E_SPAWN) {
@@ -184,7 +207,7 @@ function lifeBarks(dt) {
     if (LIFE.nbarkT <= 0) {
       LIFE.nbarkT = 7 + Math.random() * 4;
       const tr = e.nem && e.nem.tr && e.nem.tr.length ? NEM_TR[e.nem.tr[(Math.random() * e.nem.tr.length) | 0]] : null;
-      numS(e.x, e.y - e.def.h - 10, tr && tr.taunt && Math.random() < 0.4 ? tr.taunt : lnPick('nemb'), 'p'); lifeLog('nemb');
+      const t = tr && tr.taunt && Math.random() < 0.4 ? tr.taunt : lnPick('nemb'); numS(e.x, e.y - e.def.h - 10, t, 'p'); lnShown(t); lifeLog('nemb');
     }
   }
 }

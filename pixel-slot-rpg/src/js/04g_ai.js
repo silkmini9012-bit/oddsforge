@@ -250,7 +250,11 @@ function brainSay(key) {
 function brainInit() {
   FateAI.on('lowhp', function () { if (BRAIN.on) FateAI.act({ cmd: 'rescue' }); });   // event-driven so a killing blow is caught
   FateAI.on('legendary', function () { brainSay('legendary'); });
-  FateAI.on('boss', function (d) { brainSay(d.phase === 'kill' ? 'bosskill' : 'bossspawn'); });
+  FateAI.on('boss', function (d) {
+    // R24: a close win and a deep tyrant have their own lines (the old ones stay as the fallback)
+    if (d.phase === 'kill') { const p = Math.round(H.hp / H.mhp * 100); if (H.hp > 0 && p <= 20 && sayKey('bosskill_close', { p: p }, 'wow')) return; brainSay('bosskill'); }
+    else { if (G.depth >= 2 && sayKey('boss_deep', { f: G.depth }, 'worry')) return; brainSay('bossspawn'); }
+  });
   FateAI.on('survive', function () { brainSay('survive'); });
   FateAI.on('jackpot', function () { brainSay('jackpot'); });
   FateAI.on('triple3', function () { brainSay('triple3'); });

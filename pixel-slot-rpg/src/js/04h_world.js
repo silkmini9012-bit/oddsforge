@@ -293,7 +293,7 @@ function worldUpdate(dt) {
   // ambush (torch result): all ambushers down -> a graded chest
   if (WD.amb && WD.amb.on) {
     let n = 0; for (const e of ENEMIES) if (e.on && e.chest === -1 && e.st !== E_DIE) n++;
-    if (n === 0) { WD.amb.on = false; dropLoot(WD.amb.x, WD.amb.y, rndi(2, 3), 'chest'); banner('매복 격퇴', 'y', '등급 상자가 나왔습니다', 'w', 1.4, 'icon_gold', 3); sfx('jackpot'); }
+    if (n === 0) { WD.amb.on = false; dropLoot(WD.amb.x, WD.amb.y, rndi(2, 3), 'chest'); banner('매복 격퇴', 'y', '등급 상자가 나왔습니다', 'w', 1.4, 'icon_gold', 3); sfx('jackpot'); sayKey('ambush_clear', null, 'joy'); }
   }
   const T = WD.torch;
   if (T.cd > 0) { T.cd -= dt; if (T.cd <= 0) toast('횃불을 다시 밝힐 수 있습니다', 'c'); }

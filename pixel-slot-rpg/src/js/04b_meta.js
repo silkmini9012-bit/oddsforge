@@ -99,6 +99,7 @@ function defaultMeta() {
     unl: {}, pityH: 0, pityL: 0, chestPity: 0, dailyDone: '',
     nem: null,   // R18 숙적 (filled and checked by NM())
     cnt: {}, ach: {}, achSeen: {}, title: '', q: null,   // R23 임무 (checked by questMeta())
+    heard: {}, heardN: 0, lore: {},   // R24 동료 어록 (checked by loreMeta() once the banks are in)
   };
 }
 const V1_RELIC_COST = { whet: [20, 45, 90, 180, 360], heart: [20, 45, 90, 180, 360], coil: [40, 120], sieve: [30, 90, 270], socket: [60] };
@@ -191,6 +192,7 @@ function metaResetRun() {
   G.depth = 1; G.souls = 0; G.oreRun = 0; G.fateUsed = false; G.fateAlign = 0; G.slowT = 0;
   G.noHitT = 0; G.lowT = 0; G.ease = false; G.pressWave = 0; G.lastHit = 'swarm'; G.coinTriples = 0; G.heartT = 0;
   G.descended = false; G.summary = null; G.extracted = false; G.dec = null; G.clearHp = -1; G.prevBest = MS.stats.bestWave | 0;
+  G.recF0 = MS.stats.deepest | 0; G.recW0 = MS.stats.bestWave | 0; G.recFDone = false; G.recWDone = false;   // R24: the records to beat this run
   G.daily = G.dailyNext || null; G.dailyNext = null; G.newUnl = null; G.progLines = null;
   H.mhp = heroMaxHpBase(H.cls); H.hp = H.mhp;
   G.lastSrc = null; nemRunStart();   // R18: the nemeses you left alone grew
@@ -248,6 +250,7 @@ function oddsTable() { return { any: tripleChance() }; }
 function metaUpdateRun(dt) {
   const T = bladeT();
   if (T >= 2 && H.st !== H_DEAD) { G.glowAcc = (G.glowAcc || 0) + dt * (T - 1) * 2; while (G.glowAcc >= 1) { G.glowAcc -= 1; particle(H.x + H.face * 5 + rnd(-2, 2), H.y - 9 + rnd(-2, 2), rnd(-6, 6), rnd(-18, -6), 0, 0.4, BLADE[T].col, 1); } }
+  if (lastStand() && (MS.relics.breath | 0) && COMP.on && sitReady('breath_on')) sayKey('breath_on', { p: Math.round((BREATH_DMG[MS.relics.breath | 0] - 1) * 100) }, 'cheer');   // R24 (once a run: cap)
   if (lastStand()) { G.heartT -= dt; if (G.heartT <= 0) { G.heartT = 0.8; sfx('heart'); } } else G.heartT = 0;
   if (G.state === ST_RUN && H.st !== H_DEAD) {
     G.noHitT += dt;
@@ -255,7 +258,7 @@ function metaUpdateRun(dt) {
       G.pressWave = G.wave + G.depth * 100; G.noHitT = 0;
       const q = TMPQ; edgePoint(q);
       const e = spawnEnemy(Math.random() < 0.5 ? T_ELITE_A : T_ELITE_B, q.x, q.y, 0);
-      if (e) banner('압박 상승', 'r', '오래 안 맞아서 정예가 합류합니다', 'w', 1.6, 'icon_kills');
+      if (e) { banner('압박 상승', 'r', '오래 안 맞아서 정예가 합류합니다', 'w', 1.6, 'icon_kills'); sayKey('press', null, 'worry'); }
     }
     if (H.hp < H.mhp * 0.15) G.lowT += dt; else G.lowT = 0;
     G.ease = G.lowT >= 20;
@@ -268,6 +271,7 @@ function tryFateIntervention() {
   H.hp = Math.max(1, Math.round(H.mhp * FATE_HP[MS.relics.fate])); H.iT = 1.6; G.slowT = 1.5;
   G.flashFull = true; flash(C.CR, 0.7); shake(0.9); sfx('fate');
   banner('운명 개입', 'y', '한 번 더', 'w', 1.6, 'icon_star');
+  sayKey('revive', { p: Math.round(H.hp / H.mhp * 100) }, 'worry');   // R24
   ring(H.x, H.y - 6, 4, 120, 0.6, C.CR, 0);
   for (let i = 0; i < ENEMIES.length; i++) {
     const e = ENEMIES[i]; if (!e.on || e.st === E_DIE) continue;
