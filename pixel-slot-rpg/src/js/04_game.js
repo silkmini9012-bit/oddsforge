@@ -195,7 +195,7 @@ function resetRun() {
   powerBump();
   tutStart();
   curseStart();   // R26: one curse per run (none in the tutorial)
-  skReset(); G.loot27 = []; G.loot27Done = null;   // R27: gear stats + skills for this run
+  skReset(); G.loot27 = []; G.loot27Done = null; G.runEq = null; G.lootMom = []; G.pills = [];   // R27: gear stats + skills for this run
   aiReset(); tfReset(); tfQueueMeta(); G.hitN = 0;
   keeperStart();                                  // R11: alone at first; the cage / the reunion
   buffReset();                                    // R12: the effect chips start empty
@@ -1259,6 +1259,7 @@ function update(dt) {
   if (G.powerUpT > 0) G.powerUpT -= dt;
   if (G.lineT > 0) G.lineT -= dt;
   if (G.state === ST_TITLE || G.state === ST_FORGE || G.state === ST_CODEX) { updateMisc(dt); return; }
+  lootTick(dt);   // R30
   camUpdate(rdt);
   if (G.state === ST_DECIDE) { G.decT += dt; updateMisc(dt); updateOrbs(dt); return; }
   if (G.state === ST_GAMEOVER) { G.goT += rdt; updateMisc(dt); updateOrbs(dt); return; }

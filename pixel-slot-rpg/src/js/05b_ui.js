@@ -44,7 +44,7 @@ function renderHub() {
   let tb = '';
   const n = tabCount(); if (UI.tab >= n) UI.tab = 0;
   const keys = tabKeys();
-  for (let i = 0; i < n; i++) { const T = TABS[keys[i]], dot = (UI.newTab === i || (keys[i] === 5 && NM().pend.length) || (keys[i] === 4 && questClaimable()) || (keys[i] === 6 && heroDotAny())) && UI.tab !== i; tb += '<button data-a="tab" data-v="' + i + '" class="' + (UI.tab === i ? 'on' : '') + '">' + SVG[T[0]] + '<span>' + T[1] + '</span>' + (dot ? '<i class="nw"></i>' : '') + '</button>'; }
+  for (let i = 0; i < n; i++) { const T = TABS[keys[i]], dot = (UI.newTab === i || (keys[i] === 5 && NM().pend.length) || (keys[i] === 4 && questClaimable()) || (keys[i] === 6 && heroDotAny())) && UI.tab !== i; tb += '<button data-a="tab" data-v="' + i + '" class="' + (UI.tab === i ? 'on' : '') + '">' + tabIco(T[0]) + '<span>' + T[1] + '</span>' + (dot ? '<i class="nw"></i>' : '') + '</button>'; }
   const tbe = $('tb'); tbe.innerHTML = tb; tbe.style.gridTemplateColumns = 'repeat(' + n + ',1fr)';
   // R29: the page keeps its scroll across re-renders of the same (sub-)tab; the 영웅 tab's sheet sits outside the scroller
   const old = $('pg').firstChild, sk = UI.tab + '|' + (keys[UI.tab] === 6 ? HUI.tab : 0), st0 = old && UI.scrK === sk ? old.scrollTop : 0;
@@ -95,7 +95,7 @@ function nextCard() {
 function tabDaily() {
   const r = dailyRule(), done = MS.dailyDone === todayKey();
   return '<div class="h1">일일 도전</div>' +
-    '<div class="panel dly"><div class="cap">오늘의 규칙</div><div class="nm" style="font-size:21px;margin-top:4px">' + r.n + '</div><div class="ef" style="margin-top:6px">' + r.d + '</div></div>' +
+    '<div class="panel dly"><div class="cap">오늘의 규칙</div><div class="nm" style="font-size:24px;margin-top:4px">' + r.n + '</div><div class="ef" style="margin-top:6px">' + r.d + '</div></div>' +
     '<div class="panel dly"><div class="ef">' + (done ? '오늘의 영혼 2배 보상을 이미 받았습니다. 연습 삼아 다시 도전할 수 있습니다.' : '오늘 처음 마치는 도전은 남긴 영혼이 2배가 됩니다.') + '</div><div class="cap" style="margin-top:6px">모두 같은 운명으로 시작합니다 · 날마다 규칙이 바뀝니다</div></div>' +
     '<div class="goWrap"><button class="btn gold go" data-a="daily">도전 시작</button></div>';
 }
@@ -298,7 +298,7 @@ function renderUnlock(u) {
 }
 function renderDecide() {
   const D = G.dec || { bank: 0, keep: 0 };
-  $('decide').innerHTML = '<div class="dbox"><div class="h1 c-y" style="font-size:28px">폭군 격파!</div><div class="cap" style="color:var(--tx)">지금 가진 영혼 ' + fmt(G.souls) + ' · 남은 체력 ' + Math.ceil(H.hp) + '/' + H.mhp + '</div>' + kbubHtml('dec') +
+  $('decide').innerHTML = '<div class="dbox"><div class="h1 c-y" style="font-size:24px">폭군 격파!</div><div class="cap" style="color:var(--tx)">지금 가진 영혼 ' + fmt(G.souls) + ' · 남은 체력 ' + Math.ceil(H.hp) + '/' + H.mhp + '</div>' + kbubHtml('dec') +
     '<button class="btn gold big" data-a="extract">귀환하기<small>영혼 ' + fmt(D.bank) + ' 확보하고 주조장으로</small></button>' +
     '<button class="btn line big" data-a="descend">심연 ' + (G.depth + 1) + '층으로 돌파<small>영혼 2배 · 쓰러지면 ' + fmt(D.keep) + '만 남음</small></button></div>';
 }
@@ -569,7 +569,7 @@ function syncPanel() {
   const mm = maxMom(), mk = SLOT.mom + '/' + mm;
   if (h.moms !== mk) { h.moms = mk; let s = ''; for (let i = 0; i < mm; i++) s += '<i class="' + (i < SLOT.mom ? 'f' : '') + '"></i>'; $('moms').innerHTML = s; }
   if (h.bank !== SLOT.bank) { h.bank = SLOT.bank; const bs = $('bank').children; for (let i = 0; i < 5; i++) bs[i].classList.toggle('f', i < SLOT.bank); }
-  const mt = SLOT.mult > 1 ? '★ 다음 슬롯 위력 ×' + SLOT.mult.toFixed(1) : '';
+  const mt = SLOT.mult > 1 ? '다음 슬롯 위력 ×' + SLOT.mult.toFixed(1) : '';
   if (h.mult !== mt) { h.mult = mt; const el = $('mult'); el.textContent = mt; el.classList.toggle('on', !!mt); if (mt) { el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); } }
   const left = Math.max(1, PITY_N - SLOT.pity);
   setTxt($('pity'), 'pity', PARTY.hold ? '릴 고정 · 다음 스핀 방패 짝 확정' : SLOT.forceSym >= 0 || G.fateAlign > 0 ? '다음 슬롯 트리플 확정!' : '트리플 ' + Math.round(runTripleChance() * 100) + '%' + (left <= 2 ? ' · ' + left + '번 뒤 보장' : !H.evolved && !G.daily ? ' · 전직 ' + masterPct() + '%' : ''));

@@ -175,7 +175,9 @@ function migrateMeta(raw) {
 function loadMeta() {
   let raw = null, txt = null;
   try { txt = localStorage.getItem(META_KEY); raw = txt ? JSON.parse(txt) : null; } catch (e) { try { if (txt) localStorage.setItem(META_KEY + '.bak', txt); } catch (e2) { /* ignore */ } raw = null; }
-  return migrateMeta(raw);
+  const m = migrateMeta(raw);
+  GEAR_OLD_SAVE = !!raw && !m.st30;   // R30: an older save gets the starter kit once (empty slots only)
+  return m;
 }
 let MS = loadMeta();
 BATTLE_ZOOM = ZOOMS[MS.zoom | 0] || 1.15;   // R21
@@ -608,6 +610,7 @@ function enterForge() {
   curseClear();   // R26
   G.state = ST_FORGE; G.paused = false; TUT.on = false; tfReset(); COMP.on = false;
   KB.goDone = false;   // R28: the 출정 tab picks its line again
+  G.runEq = null; G.lootMom = []; G.pills = []; gearStarter();   // R30
   clearPool(ENEMIES); clearPool(PROJ); clearPool(PARTS); clearPool(NUMS); clearPool(ORBS); clearPool(FX); clearPool(RINGS);
   musicSet(false, false);
   uiDirty();

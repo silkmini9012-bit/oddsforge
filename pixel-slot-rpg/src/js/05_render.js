@@ -214,6 +214,7 @@ function drawWorld() {
   }
   drawObjects();
   drawKeeperFx();
+  drawPills();   // R30: the drop's light pillar
   // actors (y-sorted)
   insertSort();
   for (let i = 0; i < sortN; i++) { const a = SORT[i]; if (a === H) drawHero(); else drawEnemy(a); }

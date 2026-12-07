@@ -8,6 +8,9 @@ png = base64.b64encode(open(os.path.join(ROOT, 'assets', 'sprites.png'), 'rb').r
 meta = json.load(open(os.path.join(ROOT, 'assets', 'sprites.json')))
 out = tpl.replace('__SPRITES_PNG__', 'data:image/png;base64,' + png)
 out = out.replace('__SPRITES_JSON__', json.dumps(meta, separators=(',', ':')))
+fd = os.path.join(ROOT, 'assets', 'fonts')
+for ph, fn in (('__FONT_R__', 'Galmuri11.woff2'), ('__FONT_B__', 'Galmuri11-Bold.woff2')):   # R30: pixel Hangul font (SIL OFL), inlined
+    out = out.replace(ph, 'data:font/woff2;base64,' + base64.b64encode(open(os.path.join(fd, fn), 'rb').read()).decode())
 out = out.replace('__GAME_JS__', '(function(){\n' + js + '\n})();')
 open(os.path.join(ROOT, 'index.html'), 'w', encoding='utf-8').write(out)
 print('index.html', len(out.encode('utf-8')), 'bytes')

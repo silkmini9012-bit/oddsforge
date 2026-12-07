@@ -39,7 +39,7 @@ const FOE = (hp) => `(function () { const F = window.__ff, H = F.H; const e = F.
     for (const c of C) { bySlot[c.sl] = (bySlot[c.sl] | 0) + 1; byG[c.g]++; }
     return { n: C.length, uniq: names.size, slots: F.GSLOTS.length, bySlot, byG, sk: F.SK_IDS.length, sets: F.GSETS.length, c2: Object.keys(F.CLS2_BY).length };
   });
-  ok('A1 336 named items (7 slots × 6 grades × 8), every name different; 40 skills; 4 sets; 12 second classes', cat.n === 336 && cat.uniq === 336 && cat.slots === 7 && Object.values(cat.bySlot).every(v => v === 48) && cat.byG.every(v => v === 56) && cat.sk === 40 && cat.sets === 4 && cat.c2 === 12, JSON.stringify(cat));
+  ok('A1 named items: R27 336 (7 slots × 6 grades × 8) grown to 576 by R30 (12 slots), every name different; 40 skills; 4 sets; 12 second classes', cat.n === 576 && cat.uniq === 576 && cat.slots === 12 && Object.values(cat.bySlot).every(v => v === 48) && cat.byG.every(v => v === 96) && cat.sk === 40 && cat.sets === 4 && cat.c2 === 12, JSON.stringify(cat));
   const roll = await page.evaluate(() => {
     const F = window.__ff, n = [0, 0, 0, 0, 0, 0], sub = [];
     for (let i = 0; i < 20000; i++) n[F.rollGearGrade(0)]++;

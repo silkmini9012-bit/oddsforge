@@ -10,7 +10,7 @@
    ================================================================ */
 SVG.hero = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 5-3.5 8.5-7 10-3.5-1.5-7-5-7-10V6z"/><path d="M9 12l2 2 4-4"/></svg>';
 TABS.push(['hero', '영웅']);   // index 6; shown before 숙적 (tabKeys)
-const HUI = { tab: 0, sel: 0, filt: -1, enhRes: '', sheet: '', skv: '', swap: '', disG: 1, fx: null };
+const HUI = { tab: 0, sel: 0, filt: -1, enhRes: '', sheet: '', skv: '', swap: '', disG: 1, fx: null, pop: null, dlt: null, info: '' };
 const HTABS = ['장비', '가방', '스킬', '전직'];
 const HSORT = [['grade', '등급'], ['score', '점수'], ['new', '새것'], ['slot', '칸']];
 const ENH_FX_MS = 600;
@@ -18,7 +18,7 @@ function hui() { if (!MS.hui || typeof MS.hui !== 'object') MS.hui = { sort: 'gr
 function gStatLine(k, v) { const S = GSTAT[k]; return S.n + ' ' + (v > 0 ? '+' : '') + (Math.round(v * 10) / 10) + S.u; }
 function gItemCell(it, act, nw) {
   const B = gearBase(it), worn = gearWorn(it.u), up = gearIsUp(it);
-  return '<button class="gcell' + (HUI.sel === it.u && HUI.sheet === 'item' ? ' sel' : '') + '" style="--gc:' + GRADES[it.g].css + '" data-a="' + (act || 'gsel') + '" data-v="' + it.u + '">' + gearIco(B.sl, it.g, 3) +
+  return '<button class="gcell' + (HUI.sel === it.u && HUI.sheet === 'item' ? ' sel' : '') + '" style="--gc:' + GRADES[it.g].css + '" data-a="' + (act || 'gsel') + '" data-v="' + it.u + '">' + gearIco(B.sl, it.g, 2) +
     ((it.e | 0) ? '<b class="ge num">+' + it.e + '</b>' : '') + (worn ? '<i class="gw">착용</i>' : nw ? '<i class="gn">새</i>' : '') + (it.lk ? '<i class="gl">잠금</i>' : '') + (up ? '<i class="gu">▲</i>' : '') + '</button>';
 }
 // what wearing it changes, line by line (green / red); the numbers are gearCalc's own difference
@@ -36,7 +36,7 @@ function gCompareHtml(it) {
 }
 function gDetail(it) {
   const B = gearBase(it), S = GSLOTS[B.s], worn = gearWorn(it.u), nw = gearIsNew(it), up = gearIsUp(it);
-  let h = '<div class="gdet" style="--gc:' + GRADES[it.g].css + '"><div class="gdh">' + gearIco(B.sl, it.g, 4) + '<div><div class="gdn" style="color:' + GRADES[it.g].css + '">' + gearName(it) + (up ? ' <i class="gtag u">▲</i>' : '') + (nw ? ' <i class="gtag n">새</i>' : '') + '</div><div class="cap">' + GRADES[it.g].n + ' ' + S.n + (B.set >= 0 ? ' · ' + GSETS[B.set].n + ' 세트' : '') + ' · 점수 ' + gearScore(it) + '</div></div></div>';
+  let h = '<div class="gdet" style="--gc:' + GRADES[it.g].css + '"><div class="gdh">' + gearIco(B.sl, it.g, 3) + '<div><div class="gdn" style="color:' + GRADES[it.g].css + '">' + gearName(it) + (up ? ' <i class="gtag u">▲</i>' : '') + (nw ? ' <i class="gtag n">새</i>' : '') + '</div><div class="cap">' + GRADES[it.g].n + ' ' + S.n + (B.set >= 0 ? ' · ' + GSETS[B.set].n + ' 세트' : '') + ' · 점수 ' + gearScore(it) + '</div></div></div>';
   h += '<div class="gst"><div class="mn">' + gStatLine(S.main, gearMain(it)) + '</div>';
   for (const sv of it.s) h += '<div>' + gStatLine(sv[0], sv[1]) + '</div>';
   if (it.k) h += '<div class="gsk">' + SKILLS[it.k].n + ' ' + gearSkLv(it) + '단계 · ' + SKILLS[it.k].d(gearSkLv(it)) + '</div>';
@@ -48,6 +48,7 @@ function gDetail(it) {
     '<button class="btn line" data-a="glock" data-v="' + it.u + '">' + (it.lk ? '잠금 해제' : '잠금') + '</button>' +
     '<button class="btn line" data-a="gdis" data-v="' + it.u + '"' + (worn || it.lk ? ' disabled' : '') + '>분해</button></div>';
   const E = enhInfo(it);
+  h += '<div class="anvil"><div class="ah">' + pix('t_up', 2) + '<div class="pg"><i style="width:' + (E.max ? 100 : E.p) + '%"></i></div><b class="num">' + (E.max ? '최고' : E.p + '%') + '</b></div>';
   if (E.max) h += '<div class="genl cap">최고 강화 단계입니다</div><button class="btn line genb" disabled>강화 · 최고 단계</button>';
   else {
     h += '<div class="genl">성공 ' + E.p + '% · ' + GSTAT[E.k].n + ' ' + E.a + '→' + E.b + GSTAT[E.k].u + (E.warn ? ' · <span class="dn">실패하면 1단계 하락</span>' : '') + '</div>';
@@ -55,6 +56,7 @@ function gDetail(it) {
     h += '<button class="btn ' + (E.poor ? 'line poor' : 'gold') + ' genb" data-a="genh" data-v="' + it.u + '"' + (E.poor ? ' disabled' : '') + '>' +
       (E.poor ? '강화 +' + (it.e | 0) + '→+' + ((it.e | 0) + 1) + ' · ' + short : '강화 +' + (it.e | 0) + '→+' + ((it.e | 0) + 1) + ' · 강화석 ' + E.cost.stone + ' · 영혼 ' + fmt(E.cost.soul)) + '</button>';
   }
+  h += '<div class="fl"></div></div>';
   h += '<div class="cap gshint">시트 바깥을 누르면 닫힙니다</div></div>';
   return h;
 }
@@ -120,25 +122,8 @@ function tabHero() {
   h += [heroEquip, heroBag, heroSkills, heroClass][HUI.tab]();
   return h;
 }
-function heroEquip() {
-  let h = '<button class="btn gold grec" data-a="grec">추천 장착 · 칸마다 점수 최고</button>';
-  h += '<div class="panel hsum"><div class="row"><div class="nm">장착 장비</div><div class="cap">장비 전투력 +' + gearPower() + '% · 강화석 <b class="num">' + fmt(MS.stone) + '</b></div></div><div class="eqg">';
-  for (const S of GSLOTS) {
-    const it = invGet(MS.eq[S.id]);
-    h += '<button class="eqs' + (it && HUI.sel === it.u && HUI.sheet === 'item' ? ' sel' : '') + '" style="--gc:' + (it ? GRADES[it.g].css : '#3a3346') + '" data-a="' + (it ? 'gsel' : 'gfilt') + '" data-v="' + (it ? it.u : GSLOT_IDX[S.id]) + '">' +
-      (it ? gearIco(S.id, it.g, 3) : '<span class="emp">' + gearIco(S.id, 0, 3) + '</span>') + '<span class="sn">' + S.n + '</span><span class="si">' + (it ? gearBase(it).n.split(' ').pop() + ((it.e | 0) ? ' +' + it.e : '') : '비어 있음') + '</span></button>';
-  }
-  h += '</div></div>';
-  const keys = Object.keys(GS).filter(function (k) { return GS[k]; });
-  h += '<div class="panel"><div class="nm">능력치 합계</div><div class="gsum">' + (keys.length ? keys.map(function (k) { return '<div>' + gStatLine(k, GS[k]) + '</div>'; }).join('') : '<div class="cap">장비가 없습니다. 정예·폭군·상자와 판 끝에서 얻습니다.</div>') + '</div></div>';
-  const sets = gearSets();
-  h += '<div class="panel"><div class="nm">세트 (영웅 이상)</div>';
-  GSETS.forEach(function (S, i) { h += '<div class="setl' + (sets[i] >= 2 ? ' on' : '') + '"><b>' + S.n + ' ' + sets[i] + '/4</b><span>2개 ' + S.d2 + ' · 4개 ' + S.d4 + '</span></div>'; });
-  h += '</div>';
-  const seen = Object.keys(MS.gearSeen || {}).length;
-  h += '<div class="panel"><div class="row"><div class="nm">장비 도감</div><div class="cap num">' + seen + ' / ' + GEAR_N + '</div></div><div class="bar"><i style="width:' + (seen / GEAR_N * 100).toFixed(1) + '%"></i></div>';
-  h += '<div class="cap" style="margin-top:6px">등급별 등장 확률 · 일반 55% · 고급 28% · 희귀 12% · 영웅 4% · 전설 0.9% · 신화 0.1% (정예·폭군·깊은 층일수록 위로)</div></div>';
-  return h;
+function heroEquip() {   // R30: paperdoll + 12 slots, the stat plate, set emblems, the codex grid
+  return heroDoll() + '<button class="btn gold grec" data-a="grec">추천 장착</button>' + heroStats() + heroSets() + heroCodex();
 }
 function heroBagList() {
   const U = hui(), nw = gearNewSet();
@@ -215,6 +200,17 @@ function heroClass() {
   return h;
 }
 // actions of the tab (called first by uiAction)
+// R30: wearing: the doll redraws, the stat rows show ▲ / ▼ for 1.2 s, a grade-coloured pillar rises on the slot + the grade's sound
+function heroWear(u) {
+  const it = invGet(u); if (!it) return false;
+  gearCalc(); const a = Object.assign({}, GS);
+  if (!gearWear(u)) return false;
+  const d = {}; for (const k in GS) { const x = Math.round((GS[k] - a[k]) * 10) / 10; if (x) d[k] = x; }
+  HUI.dlt = { t: performance.now(), d: d }; HUI.pop = { sl: it.sl, g: it.g, t: performance.now() };
+  sfx(['land', 'land', 'rare', 'hero', 'legend', 'myth'][it.g]);
+  setTimeout(function () { if (G.state === ST_FORGE && tabKeys()[UI.tab] === 6) uiDirty(); }, 1250);   // only while the 영웅 tab is up (a re-render mid-swipe elsewhere would cut the scroll)
+  return true;
+}
 function heroAction(a, v) {
   // a pending skill swap ends with any other tap
   if (HUI.swap && a !== 'skswap') { HUI.swap = ''; uiDirty(); }
@@ -222,7 +218,9 @@ function heroAction(a, v) {
   if (a === 'gsel') { const u = +v || 0; if (!u) return hSheetClose() || true; HUI.sel = u; HUI.sheet = 'item'; HUI.enhRes = ''; HUI.fx = null; sfx('tick'); uiDirty(); return true; }
   if (a === 'gfilt') { HUI.filt = +v; if (HUI.tab === 0) HUI.tab = 1; HUI.sel = 0; HUI.sheet = ''; sfx('tick'); uiDirty(); return true; }
   if (a === 'gsort') { if (HSORT.some(function (s) { return s[0] === v; })) { hui().sort = v; saveMeta(); } sfx('tick'); uiDirty(); return true; }
-  if (a === 'gwear') { gearWear(+v); return true; }
+  if (a === 'gwear') { heroWear(+v); return true; }
+  if (a === 'hcg') { HUI.cg = clamp(+v, -1, 5); sfx('tick'); uiDirty(); return true; }
+  if (a === 'hinfo') { HUI.info = HUI.info === v ? '' : v; sfx('tick'); uiDirty(); return true; }
   if (a === 'goff') { gearTakeOff(v); return true; }
   if (a === 'genh') {
     const it0 = invGet(+v), e0 = it0 ? it0.e | 0 : 0, r = gearEnhance(+v), it = invGet(+v);
@@ -257,4 +255,159 @@ function heroOutsideTap(e) {
   if (t.closest && (t.closest('#hsheet') || t.closest('[data-a=gsel]') || t.closest('[data-a=skinfo]') || t.closest('[data-a=gdisopen]'))) return false;
   hSheetClose(); sfx('tick');
   return !(t.closest && t.closest('[data-a]'));   // a plain tap only closes; a button tap closes and does its job
+}
+/* ================================================================
+   R30: the paperdoll — the same hero sprite as the village and the battle, with what is worn drawn on the body
+   (helm on the head, weapon in the hand, armour on the torso, cape behind, boots, gloves, belt, offhand shield,
+   pendant, earring, ring glints). Composited once per worn set on a 32×30 canvas, shown at 5× (pixelated).
+   ================================================================ */
+const DOLL = { key: '', url: '', base: null };
+const DOLL_W = 32, DOLL_H = 30, DOLL_OX = 4, DOLL_OY = 4;
+function dollBase() {
+  if (DOLL.base) return DOLL.base;
+  if (!sheet || !sheet.complete || !sheet.width) return null;
+  const f = META.hero_wanderer_idle.frames[0], cv = document.createElement('canvas'); cv.width = f[2]; cv.height = f[3];
+  const cx = cv.getContext('2d'); cx.drawImage(sheet, f[0], f[1], f[2], f[3], 0, 0, f[2], f[3]);
+  DOLL.base = cx.getImageData(0, 0, f[2], f[3]);
+  return DOLL.base;
+}
+function dollWorn() { const o = {}; for (const S of GSLOTS) { const it = invGet(MS.eq && MS.eq[S.id]); if (it) o[S.id] = it.g; } return o; }
+function hexRgb(h) { const n = parseInt(h.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; }
+function dollURL() {
+  const W = dollWorn(), key = JSON.stringify(W);
+  if (DOLL.key === key && DOLL.url) return DOLL.url;
+  const base = dollBase(); if (!base) { setTimeout(uiDirty, 120); return ''; }
+  const cv = document.createElement('canvas'); cv.width = DOLL_W; cv.height = DOLL_H; const cx = cv.getContext('2d');
+  const col = function (sl) { return GRADES[W[sl]].css; }, sh = function (sl) { return pixShade(col(sl), 0.55); };
+  const px = function (x, y, c) { cx.fillStyle = c; cx.fillRect(DOLL_OX + x, DOLL_OY + y, 1, 1); };
+  const rect = function (x, y, w, h, c) { cx.fillStyle = c; cx.fillRect(DOLL_OX + x, DOLL_OY + y, w, h); };
+  const K = '#120c18', GO = '#ffd166', GD = '#b07a20', HI = '#fff8e0';
+  // 1) the cape, behind
+  if ('cape' in W) for (let r = 0; r < 16; r++) { const x0 = 7 - Math.floor(r / 3), y = 6 + r; rect(x0 - 1, y, 1, 1, K); rect(x0, y, 9 - x0 + 1, 1, r > 11 ? sh('cape') : col('cape')); if (r === 15) rect(x0, y + 1, 10 - x0, 1, K); }
+  // 2) the body (the sprite), recoloured where armour / boots / gloves sit
+  const id = cx.createImageData(base.width, base.height), d = id.data, b = base.data, bw = base.width;
+  const tint = function (i, rgb, k) { d[i] = Math.round(d[i] * (1 - k) + rgb[0] * k); d[i + 1] = Math.round(d[i + 1] * (1 - k) + rgb[1] * k); d[i + 2] = Math.round(d[i + 2] * (1 - k) + rgb[2] * k); };
+  const op = function (x, y) { return x >= 0 && y >= 0 && x < bw && y < base.height && b[(y * bw + x) * 4 + 3] > 128; };
+  const edge = function (x, y) { return !op(x - 1, y) || !op(x + 1, y) || !op(x, y - 1) || !op(x, y + 1); };
+  for (let i = 0; i < d.length; i++) d[i] = b[i];
+  for (let y = 0; y < base.height; y++) for (let x = 0; x < bw; x++) {
+    const i = (y * bw + x) * 4; if (d[i + 3] < 128) continue;
+    const lum = d[i] + d[i + 1] + d[i + 2], dark = lum < 150;
+    if ('armor' in W && y >= 9 && y <= 17 && x >= 8 && x <= 15 && !dark) tint(i, hexRgb(col('armor')), 0.62);
+    if ('boots' in W && y >= 19 && !edge(x, y)) tint(i, hexRgb(col('boots')), 0.85);
+    if ('boots' in W && y >= 19 && edge(x, y) && y < 23) tint(i, hexRgb(sh('boots')), 0.5);
+    if ('glove' in W && x >= 14 && x <= 17 && y >= 11 && y <= 14 && !edge(x, y)) tint(i, hexRgb(col('glove')), 0.8);
+    if ('wpn' in W && x >= 16 && y >= 3 && y <= 15 && !dark) tint(i, hexRgb(col('wpn')), 0.7);
+  }
+  const tmp = document.createElement('canvas'); tmp.width = bw; tmp.height = base.height; tmp.getContext('2d').putImageData(id, 0, 0);
+  cx.drawImage(tmp, DOLL_OX, DOLL_OY);
+  // 3) on top: weapon tip (longer blade), helm, belt, offhand, pendant, earring, rings
+  if ('wpn' in W) { for (let k = 0; k < 4; k++) { px(19 + (k >> 1), 2 - k, K); px(18 + (k >> 1), 2 - k, col('wpn')); } px(18, 1, HI); rect(15, 12, 4, 1, GO); }
+  if ('helm' in W) {
+    rect(9, 0, 6, 1, K); px(8, 1, K); rect(9, 1, 6, 1, col('helm')); px(15, 1, K);
+    px(7, 2, K); rect(8, 2, 8, 1, col('helm')); px(9, 2, HI); px(16, 2, K);
+    px(7, 3, K); rect(8, 3, 8, 1, '#b8b0c8'); px(16, 3, K); rect(8, 4, 2, 1, sh('helm')); px(7, 4, K);
+    if (W.helm >= 4) { px(11, -1, GO); px(13, -1, GO); px(12, -2, GO); }
+  }
+  if ('belt' in W) { rect(8, 15, 8, 1, col('belt')); rect(11, 15, 2, 1, GO); rect(8, 16, 8, 1, sh('belt')); }
+  if ('off' in W) { rect(4, 10, 6, 1, K); for (let r = 1; r < 6; r++) { const w = r < 4 ? 6 : 6 - (r - 3) * 2, x0 = 4 + (6 - w) / 2; px(x0 - 1, 10 + r, K); rect(x0, 10 + r, w, 1, r === 1 ? '#b8b0c8' : col('off')); px(x0 + w, 10 + r, K); } px(6, 12, GO); px(7, 12, GO); rect(5, 16, 4, 1, K); }
+  if ('neck' in W) { px(11, 8, GO); px(13, 8, GO); px(12, 9, col('neck')); px(12, 10, sh('neck')); }
+  if ('ear' in W) { px(9, 5, GO); px(9, 6, col('ear')); }
+  if ('ring' in W) { px(17, 13, GO); px(18, 12, HI); }
+  if ('ring2' in W) { px(16, 14, '#b8b0c8'); px(15, 15, col('ring2')); }
+  DOLL.key = key; DOLL.url = cv.toDataURL();
+  return DOLL.url;
+}
+// the 12 slots around the body: [slot, left (px from the centre, or 'L' / 'R' columns), top]
+const DOLL_LAY = [
+  ['helm', 'C', 2], ['ear', 'L2', 8], ['neck', 'R2', 8],
+  ['wpn', 'L', 8], ['glove', 'L', 64], ['ring', 'L', 120], ['belt', 'L', 176],
+  ['off', 'R', 8], ['armor', 'R', 64], ['ring2', 'R', 120], ['cape', 'R', 176],
+  ['boots', 'C', 186],
+];
+const DOLL_X = { L: 'left:10px', R: 'right:10px', L2: 'left:66px', R2: 'right:66px', C: 'left:calc(50% - 24px)' };
+// where an empty slot is filled from (the watermark)
+function slotSrc(sl) { return GSLOTS[GSLOT_IDX[sl]].nw ? 'elite' : 'chest'; }
+function heroDoll() {
+  gearMeta();
+  const url = dollURL(), W = dollWorn(), pop = HUI.pop && performance.now() - HUI.pop.t < 1200 ? HUI.pop : null;
+  let h = '<div class="doll panel" data-worn="' + Object.keys(W).join(' ') + '"><div class="dfl"></div>' + (url ? '<img class="dimg" alt="" src="' + url + '">' : '');
+  for (const L of DOLL_LAY) {
+    const sl = L[0], S = GSLOTS[GSLOT_IDX[sl]], it = invGet(MS.eq[sl]), pos = DOLL_X[L[1]] + ';top:' + L[2] + 'px';
+    if (it) h += '<button class="eqs g' + it.g + (HUI.sel === it.u && HUI.sheet === 'item' ? ' sel' : '') + (pop && pop.sl === sl ? ' pop' : '') + '" aria-label="' + S.n + '" data-sl="' + sl + '" data-a="gsel" data-v="' + it.u + '"' + ((it.e | 0) ? ' data-e="+' + it.e + '"' : '') +
+      ' style="' + pos + ';--gc:' + GRADES[it.g].css + ';--gg:' + it.g + ';' + pixBg(sl, GRADES[it.g].css) + '"></button>';
+    else h += '<button class="eqs emp" aria-label="' + S.n + ' 비어 있음" data-sl="' + sl + '" data-src="' + slotSrc(sl) + '" data-a="gfilt" data-v="' + GSLOT_IDX[sl] + '" style="' + pos + ';--wm:url(' + pixURL(slotSrc(sl) === 'elite' ? 'w_elite' : 'w_chest') + ')"><i class="esil" style="' + pixBg(sl, '#ffffff') + '"></i></button>';
+  }
+  h += '</div>';
+  return h;
+}
+// the 7 stat rows: icon · name · value · ▲ delta for 1.2 s after a change
+const STAT7 = [['atk', '공격'], ['hp', '체력'], ['dr', '방어'], ['aspd', '공속'], ['spd', '이동'], ['crit', '치명'], ['slot', '슬롯']];
+function statVal(k) {
+  if (k === 'hp') return '+' + Math.round(GS.hp) + (GS.hpP ? ' +' + (Math.round(GS.hpP * 10) / 10) + '%' : '');
+  const v = Math.round(GS[k] * 10) / 10; return (k === 'dr' ? '-' : '+') + v + '%';
+}
+function heroStats() {
+  const dl = HUI.dlt && performance.now() - HUI.dlt.t < 1200 ? HUI.dlt.d : null;
+  let h = '<div class="splate panel"><div class="shd sr2"><div class="nm">능력치</div><b class="dpw num">장비 전투력 +' + gearPower() + '%</b></div>';
+  for (const S of STAT7) {
+    const k = S[0], z = k === 'hp' ? !(GS.hp || GS.hpP) : !GS[k], d = dl ? (k === 'hp' ? (dl.hp || 0) + (dl.hpP || 0) : dl[k] || 0) : 0;
+    h += '<div class="sr" data-k="' + k + '">' + statPix(k, 1) + '<span>' + S[1] + '</span><b class="num' + (z ? ' z' : '') + '">' + statVal(k) + '</b>' + (d ? '<em class="' + (d > 0 ? 'up' : 'dn') + '" data-d="' + d + '">' + (d > 0 ? '▲' : '▼') + (Math.round(Math.abs(d) * 10) / 10) + '</em>' : '') + '</div>';
+  }
+  const ex = [['critD', '치피'], ['eva', '회피']].filter(function (x) { return GS[x[0]]; });
+  for (const x of ex) { const d = dl ? dl[x[0]] || 0 : 0; h += '<div class="sr" data-k="' + x[0] + '">' + statPix(x[0], 1) + '<span>' + x[1] + '</span><b class="num">+' + (Math.round(GS[x[0]] * 10) / 10) + '%</b>' + (d ? '<em class="' + (d > 0 ? 'up' : 'dn') + '">' + (d > 0 ? '▲' : '▼') + (Math.round(Math.abs(d) * 10) / 10) + '</em>' : '') + '</div>'; }
+  return h + '</div>';
+}
+// the 4 sets as emblems: lit (gold) at 2+, grey engraving below; 2 / 4 bonuses as pips + an icon
+function heroSets() {
+  const sets = gearSets();
+  let h = '<div class="panel"><div class="shd"><div class="nm">세트 문장</div><button class="ib' + (HUI.info === 'set' ? ' on' : '') + '" data-a="hinfo" data-v="set" aria-label="세트 설명">?</button></div>';
+  if (HUI.info === 'set') h += '<div class="info">' + GSETS.map(function (S) { return S.n + ' · 2개 ' + S.d2 + ' · 4개 ' + S.d4; }).join('<br>') + '<br>영웅 이상 장비만 세트에 듭니다</div>';
+  h += '<div class="sets4">';
+  GSETS.forEach(function (S, i) {
+    const n = Math.min(4, sets[i]), k2 = Object.keys(S.b2)[0];
+    h += '<div class="setc' + (n >= 2 ? ' on' : '') + '" data-set="' + i + '" data-n="' + n + '">' + pix(SET_PIX[i][0], 2, SET_PIX[i][1]) + '<b>' + S.n + '</b><div class="pp" style="--c:' + n + '"></div>' +
+      '<small class="' + (n >= 2 ? 'lit' : '') + '">2 ' + statPix(k2, 1) + '+' + S.b2[k2] + '</small><small class="' + (n >= 4 ? 'lit' : '') + '">4 ' + SKILLS[S.b4sk[0]].n.split(' ').pop() + '</small></div>';
+  });
+  return h + '</div></div>';
+}
+// the codex: 12 slots × 6 grades in one image (seen = coloured, not yet = a black silhouette) + a metal gauge
+const CDX = { key: '', url: '' };
+function pixDraw(cx, name, tint, x0, y0, sil) {
+  const art = PIX_ART[name], w = Math.max.apply(null, art.map(function (r) { return r.length; })), ox = (16 - w) >> 1, oy = (16 - art.length) >> 1, sh = pixShade(tint, 0.55);
+  for (let y = 0; y < art.length; y++) for (let x = 0; x < art[y].length; x++) {
+    const ch = art[y][x]; if (ch === '.') continue;
+    cx.fillStyle = sil ? (ch === 'o' ? '#000' : '#1c1722') : ch === 'w' ? tint : ch === 's' ? sh : (PIX_PAL[ch] || tint);
+    cx.fillRect(x0 + ox + x, y0 + oy + y, 1, 1);
+  }
+}
+const CDX_ORDER = ['wpn', 'off', 'helm', 'armor', 'glove', 'boots', 'ring', 'ring2', 'neck', 'ear', 'cape', 'belt'];
+function codexGrid(cg) {
+  const seen = MS.gearSeen || {}, cell = [];
+  for (let g = 0; g < 6; g++) for (const sl of CDX_ORDER) { let n = 0; const s = GSLOT_IDX[sl]; for (let i = 0; i < 8; i++) if (seen[s * 48 + g * 8 + i]) n++; cell.push(n); }
+  const key = cg + '|' + cell.join(','); if (CDX.key === key) return CDX;
+  const cw = 26, ch = 22, one = cg >= 0, cols = one ? 6 : 12, rows = one ? 2 : 6, cv = document.createElement('canvas');
+  cv.width = cw * cols + (one ? 0 : 6); cv.height = ch * rows; const cx = cv.getContext('2d');
+  for (let g = 0; g < 6; g++) {
+    if (one && g !== cg) continue;
+    if (!one) { cx.fillStyle = GRADES[g].css; cx.fillRect(0, g * ch + 3, 3, ch - 6); }
+    CDX_ORDER.forEach(function (sl, j) {
+      const n = cell[g * 12 + j], x = one ? (j % 6) * cw : 6 + j * cw, y = one ? Math.floor(j / 6) * ch : g * ch;
+      cx.fillStyle = n ? '#1a1520' : '#0c0a10'; cx.fillRect(x + 1, y + 1, cw - 2, ch - 2);
+      if (n) { cx.fillStyle = GRADES[g].css; cx.globalAlpha = 0.5; cx.fillRect(x + 1, y + ch - 2, Math.round((cw - 2) * n / 8), 1); cx.globalAlpha = 1; }
+      pixDraw(cx, sl, GRADES[g].css, x + 5, y + 2, !n);
+    });
+  }
+  CDX.key = key; CDX.url = cv.toDataURL(); CDX.w = cv.width * (one ? 2 : 1); CDX.h = cv.height * (one ? 2 : 1);
+  return CDX;
+}
+function heroCodex() {
+  const seen = Object.keys(MS.gearSeen || {}).length;
+  let h = '<div class="panel"><div class="shd"><div class="nm">장비 도감</div><button class="ib' + (HUI.info === 'cdx' ? ' on' : '') + '" data-a="hinfo" data-v="cdx" aria-label="도감 설명">?</button></div>';
+  if (HUI.info === 'cdx') h += '<div class="info">칸마다 8종 · 등장 확률 일반 55% · 고급 28% · 희귀 12% · 영웅 4% · 전설 0.9% · 신화 0.1%<br>정예·폭군·깊은 층일수록 위 등급 · 보조무기·귀걸이·망토·벨트·반지 둘째는 정예·폭군·상자에서만</div>';
+  const cg = HUI.cg === undefined ? -1 : HUI.cg, C = codexGrid(cg);
+  h += '<div class="gstp">' + [-1, 0, 1, 2, 3, 4, 5].map(function (g) { return '<button class="' + (cg === g ? 'on' : '') + '" data-a="hcg" data-v="' + g + '" style="--gc:' + (g < 0 ? 'var(--fr-gold)' : GRADES[g].css) + '">' + (g < 0 ? '전체' : GRADES[g].n) + '</button>'; }).join('') + '</div>';
+  h += '<div class="cdx" data-cg="' + cg + '"><img alt="" src="' + C.url + '" style="width:' + C.w + 'px;height:' + C.h + 'px"></div>';
+  h += '<div class="cdg"><div class="bar"><i style="width:' + (seen / GEAR_N * 100).toFixed(1) + '%"></i></div><b class="num">' + seen + ' / ' + GEAR_N + '</b></div></div>';
+  return h;
 }
