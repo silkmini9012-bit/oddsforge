@@ -102,6 +102,7 @@ function campPick() {
   const r = rewardN(); if (r > 0) return ['camp_reward', { n: r }];
   const g = lastGearN(); if (g > 0 && !G.campGearSaid) return ['camp_gear', { n: g }];
   if (G.offline && G.offline.ore > 0) return ['camp_away', { n: G.offline.ore }];
+  if (ascOpen() && ascPick() > 0) return ['camp_asc', { n: ascPick() }];   // R30.1: the grade chosen for the next sortie
   const T = MS.today; if (T && (T.lose | 0) >= 3) return ['camp_lose', { n: T.lose | 0 }];
   if ((MS.recStreak | 0) >= 2) return ['camp_win', { n: MS.recStreak | 0 }];
   questMeta(); const left = MS.q.l.filter(function (q) { return !questInfo(q).done; }).length;

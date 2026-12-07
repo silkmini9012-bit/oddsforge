@@ -75,6 +75,7 @@ function tabGo() {
   h += recCard();   // R28: per class (view only)
   h += questCard();   // R23
   h += nextCard();
+  h += sortieChips();   // R30.1: 출발 층 / 심연 등급
   h += '<div class="goWrap"><button class="btn gold go" data-a="go">출정하기</button><div class="cap">끝없는 심연 · 12웨이브마다 폭군 · 매번 다른 길</div></div>';
   return h;
 }
@@ -438,7 +439,7 @@ function syncHud() {
   if (h.low !== low) { h.low = low; $('hpb').classList.toggle('low', low); }
   const ep = newRules() ? edgePips() : -1;   // R29.5: the blade charge pips (hidden on the old rules)
   if (h.edg !== ep) { h.edg = ep; const el = $('edg'); el.dataset.n = Math.max(0, ep); el.style.display = ep < 0 ? 'none' : ''; }
-  setTxt($('wv'), 'wv', waveNo() + ' 웨이브' + (G.depth > 1 ? ' · 심연 ' + G.depth + '층' : '') + (G.travel ? ' · 다음 방으로' : G.breakT > 0 ? ' · 숨 고르기' : TUT.on ? '' : ' · 남은 적 ' + (G.waveLeft | 0)));
+  setTxt($('wv'), 'wv', waveNo() + ' 웨이브' + (G.depth > 1 ? ' · 심연 ' + G.depth + '층' : '') + (G.rush ? ' · 돌파' : '') + (G.travel ? ' · 다음 방으로' : G.breakT > 0.2 ? ' · 숨 고르기' : TUT.on ? '' : ' · 남은 적 ' + (G.waveLeft | 0)));
   setTxt($('crs'), 'crs', curseLine());   // R26: the run's curse, one quiet line under the wave
   if (h.souls !== (G.souls | 0)) { h.souls = G.souls | 0; $('hsl').innerHTML = '<b class="ic">' + ICO.soul() + '</b>' + fmt(h.souls); }
   // R11: the ore you can spend right now (bank + this run), always on the battle HUD; pops when it changes
@@ -644,6 +645,8 @@ function uiAction(a, v, el) {
   if (a === 'unlclose') { seenUnlocks(); return; }
   if (a === 'tab') { if (+v === 0 && UI.tab !== 0) KB.goDone = false; seenUnlocks(); UI.lore = false; UI.tab = +v; if (UI.newTab === +v) UI.newTab = -1; UI.sheet = -1; HUI.sheet = ''; HUI.swap = ''; UI.cx = -1; sfx('tick'); uiDirty(); return; }
   if (a === 'go') { if (G.state === ST_FORGE) startRunFromForge(); return; }
+  if (a === 'sfc') { sfCycle(); return; }   // R30.1
+  if (a === 'ascc') { ascCycle(); return; }
   if (a === 'claim') { claimOffline(); return; }
   if (a === 'qclaim') { questClaim(+v); return; }                       // R23 임무
   if (a === 'qbonus') { questBonus(); return; }

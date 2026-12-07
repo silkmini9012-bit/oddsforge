@@ -307,7 +307,7 @@ function gearDrop(src, x, y, force) {
   const out = [];
   if (gearNewFirstDue(src)) force = true;   // R30: the first of the five new slots lands at waves 6..8
   if (force || Math.random() < (GEAR_DROP[src] || 0)) {
-    const shift = (src === 'boss' ? 2 : src === 'elite' ? 1 : 0) + Math.max(0, (G.depth || 1) - 1);
+    const shift = (src === 'boss' ? 2 : src === 'elite' ? 1 : 0) + Math.max(0, (G.depth || 1) - 1) + ascGearShift();   // R30.1: +1 every 10 grades
     let g = rollGearGrade(shift); if (src === 'boss') g = Math.max(1, g);
     const it = gearMake(g, gearDropSlot(src));
     G.loot27.push({ t: 'gear', it: it, src: src });

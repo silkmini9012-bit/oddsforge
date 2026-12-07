@@ -71,6 +71,11 @@ background:radial-gradient(ellipse 55% 38% at 50% 64%,rgba(122,92,255,.22),trans
 .btn.line{border:2px solid var(--vi);color:#d9d0ff;background:rgba(122,92,255,.1)}
 .btn.off{filter:grayscale(1) brightness(.7)}
 .btn:active,.uc:active,.slot:active,.rc:active{transform:translateY(2px)}
+.srt{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}   /* R30.1: 출발 층 / 심연 등급 chips (tap = next) */
+.chip2{display:flex;flex-direction:column;align-items:center;gap:2px;min-height:62px;padding:7px 6px;border:2px solid;border-color:var(--fr-1) var(--fr-2) var(--fr-2) var(--fr-1);background:linear-gradient(#262130,#18141f);color:var(--tx);box-shadow:0 2px 0 #000;font-family:inherit}
+.chip2 .cap{font-size:12px;color:var(--dm);font-weight:800}.chip2 b{font-size:18px;font-weight:900;color:var(--au)}.chip2 small{font-size:12px;font-weight:700;color:#cfc6dd;line-height:1.2;word-break:keep-all}
+.chip2.lk{opacity:.55;filter:grayscale(.6)}.chip2.asc b{color:#c9b8ff}.chip2.asc.on{border-color:#8a6bd6 #4b3780 #4b3780 #8a6bd6}
+.srtr{margin-top:6px;font-size:12px;font-weight:800;color:#c9b8ff;text-align:center;line-height:1.35;word-break:keep-all}
 .goWrap{margin-top:auto;display:flex;flex-direction:column;gap:6px;align-items:stretch;text-align:center}
 .go{height:64px;font-size:24px}
 /* tab 2 */
@@ -1666,6 +1671,7 @@ function resetRun() {
   aiReset(); tfReset(); tfQueueMeta(); G.hitN = 0;
   keeperStart();                                  // R11: alone at first; the cage / the reunion
   buffReset();                                    // R12: the effect chips start empty
+  r30RunStart();                                  // R30.1: 심연 등급 + the start floor (wave 7 of floor f, the keeper at hand)
 }
 
 function rollSym() {
@@ -1694,6 +1700,7 @@ function startWave(w) {
   G.spawnT = 0.3;
   if (G.riskT > 0 && G.wave > G.riskW) { G.riskT--; G.riskW = G.wave; }
   if (W.boss) musicSet(true, true); else musicSet(true, G.feverT > 0);
+  r30Wave(G.wave);                                // R30.1: the rush stretch (waves 1..4) and 심연 등급 5's extra elite
 }
 function randomFoe() {
   const W = WAVES[G.wave - 1];
@@ -1713,10 +1720,12 @@ function spawnEnemy(t, x, y, vr) {
   if (vr === 1) hp *= 3;
   if (G.riskT > 0 && !d.boss) hp *= 1.3;
   if (G.daily && G.daily.id === 0) hp *= 1.5;
+  if (G.asc) hp *= ascHpMul();                    // R30.1: 심연 등급 +8% a grade
   e.hp = e.mhp = Math.round(hp);
   e.dmg = (d.boss ? Math.max(d.dmg, BOSS_FR * H.mhp) : d.dmg * waveDmgM(w)) * depthDmg(G.depth);   // R10-3: the tyrant's blow is a share of the hero's max HP (an HP stack does not trivialise it)
   e.spd = d.spd * waveSpdM(w) * (vr === 2 ? 0.85 : 1) * ((G.depth || 1) >= 2 ? 1.15 : 1);
   if (G.daily && G.daily.id === 1) e.dmg *= 1.3;
+  if (G.asc) e.dmg *= ascDmgMul();                // R30.1: +5% a grade
   if (G.daily && G.daily.id === 2) e.spd *= 1.25;
   e.prac = false; e.fateA = false; e.lastS = 0; e.tauntT = 0; e.bt = 0; e.enr = 0; e.dmg0 = e.dmg; e.stunT = 0; e.gob = false; e.gobT = 0;
   e.st = E_SPAWN; e.at = 0; e.cd = rnd(0.3, 1); e.struck = false; e.flash = 0; e.face = x < H.x ? 1 : -1;
@@ -2384,8 +2393,8 @@ function updateBoss(e, dt, dx, dy, dist, sp) {
   }
   // R6 enrage: from 45 s, +10% attack every 5 s
   e.bt += dt;
-  if (e.bt >= BOSS_ENRAGE_T) {
-    const n = 1 + Math.floor((e.bt - BOSS_ENRAGE_T) / 5);
+  if (e.bt >= bossEnrageT()) {                    // R30.1: 심연 등급 10 -> from 30 s
+    const n = 1 + Math.floor((e.bt - bossEnrageT()) / 5);
     if (n !== e.enr) { e.enr = n; e.dmg = e.dmg0 * (1 + 0.1 * n); if (n === 1) { banner('격노', 'r', '오래 끌수록 폭군이 강해진다', 'o', 1.4, 'icon_kills', 3); sfx('boss'); flash(C.R2, 0.25); sayKey('boss_enrage', null, 'worry'); } }
   }
   e.tA -= dt;
@@ -2653,7 +2662,7 @@ function updateWaves(dt) {
     if (G.spawnT <= 0 && G.alive < G.maxAlive) { const q = G.queue[G.qIdx++]; spawnEnemy(q.t, q.x, q.y, q.vr); G.spawnT = 1.0; }
   }
   // the stream of small enemies (stops once this wave's count has come out; the boss wave keeps a thin stream)
-  const rate = (W.boss ? 0.9 : spawnRate(G.wave) * (G.ease ? 0.85 : 1)) * mindRate();
+  const rate = (W.boss ? 0.9 : spawnRate(G.wave) * (G.ease ? 0.85 : 1)) * mindRate() * rushRate();   // R30.1: the rush stretch x1.8
   if (W.boss || G.waveSp < G.waveN) {
     G.spawnAcc += dt * rate;
     while (G.spawnAcc >= 1) {
@@ -2692,6 +2701,7 @@ function waveEnd() {
   hint('absorb');
   sfx('wave');
   if (routeEnd(w)) { lifeClear(); cntAdd('room', 1); funRoom(); return; }     // R10-2: the room is cleared: its door opens, no countdown
+  if (G.rush && w < RUSH_LAST) { G.breakT = 0.05; return; }   // R30.1: the rush stretch: no breather, straight on
   G.breakT = WAVE_BREAK;
   banner(waveNo() + ' 웨이브 클리어', 'g', w + 1 === WAVE_COUNT ? '다음은 폭군입니다 · 숨을 고르세요' : '3초 뒤 ' + (waveNo() + 1) + ' 웨이브', 'w', 1.6, 'icon_star', 3);
 }
@@ -2997,6 +3007,7 @@ function metaResetRun() {
   G.recF0 = MS.stats.deepest | 0; G.recW0 = MS.stats.bestWave | 0; G.recFDone = false; G.recWDone = false;   // R24: the records to beat this run
   G.daily = G.dailyNext || null; G.dailyNext = null; G.newUnl = null; G.progLines = null;
   H.mhp = heroMaxHpBase(H.cls); H.hp = H.mhp;
+  G.sf = 1; G.asc = 0; G.rush = false; G.rushN = 0; G.rushEnd = null; G.rushMsg = '';   // R30.1 (set for real at the end of resetRun)
   G.lastSrc = null; nemRunStart();   // R18: the nemeses you left alone grew
 }
 function heroMaxHpBase(cls) { return Math.round(gHp(CLASSES[cls].hp * bal().hp + bal().life * (MS.life | 0))) + gearHp() + (G.funHp | 0); }   // R27: weaker start, gear
@@ -3017,6 +3028,7 @@ function metaOnKill(e) {
   if (d.boss) G.oreRun += 15 * G.depth;
   if (d.boss) {
     G.clearHp = H.hp / H.mhp;
+    ascOnBoss();                                  // R30.1: the grade record of this class
     codexAdd('boss', '심연의 폭군');
     if (G.depth >= 2) { codexAdd('boss_deep', '깊은 폭군'); unlockHidden('breaker'); }
   } else if (d.elite) codexAdd('elite_' + e.t, e.t === T_ELITE_A ? '붉은 정예' : '푸른 정예');
@@ -3119,13 +3131,16 @@ function deathAdvice() {
   return { head: head, need: need, text: head + ' — ' + need + ' 필요했습니다.', tab: tab };
 }
 function bankRun(extracted) {
-  gearRunEnd();   // R27: the run's gear and skill books go into the bag
+  const st0 = MS.stone | 0;
+  gearRunEnd();
+  ascBankStones(st0);   // R30.1: 강화석 +6% a grade   // R27: the run's gear and skill books go into the bag
   const before = UNLOCKS.map(function (u) { return u.cur(); });   // R7 unlock progress is measured from before this run counted
   let kept;
   if (extracted) kept = Math.round(G.souls * (1 + 0.1 * G.depth));
   else if (!G.descended) kept = G.souls;                               // the shallows are safe
   else kept = Math.round(G.souls * 0.35);
   kept = Math.round(kept * gSoul());   // R27: 영혼 획득
+  kept = ascBankSouls(kept);           // R30.1: +6% a grade
   const ore = G.oreRun;
   MS.souls += kept; MS.ore += ore;
   MS.stats.runs++; MS.stats.earned += kept; cntAdd('run', 1); achCheck('deep');
@@ -5224,7 +5239,8 @@ function fountainUse(o) {
   o.used = true;
   // R12: the heal is a popup only (no chip); the attack buff is a chip → popup + fly-in, 1.0 s banner
   lifeFountain(H.hp < H.mhp * 0.7);   // R22
-  if (H.hp < H.mhp * 0.7) { H.hp = Math.min(H.mhp, H.hp + H.mhp * 0.3); buffPopup(o.x, o.y, '체력 +30%', '#6ff2b0'); banner('버프 샘', 'g', '체력 30% 회복', 'w', 1.4, 'icon_heart', 4); sfx('buff'); }
+  const fh = ascRule(15) ? 0.15 : 0.3, fp = Math.round(fh * 100);   // R30.1: 심연 등급 15 halves the spring
+  if (H.hp < H.mhp * 0.7) { H.hp = Math.min(H.mhp, H.hp + H.mhp * fh); buffPopup(o.x, o.y, '체력 +' + fp + '%', '#6ff2b0'); banner('버프 샘', 'g', '체력 ' + fp + '% 회복', 'w', 1.4, 'icon_heart', 4); sfx('buff'); }
   else { AI.buf.atk = 8; buffFrom(o.x, o.y); banner('버프 샘', 'c', '8초 동안 공격 +25%', 'w', 1.0, 'icon_atk', 4); sfx('buff'); }
   ring(o.x, o.y - 2, 4, 30, 0.45, C.B3, 0);
 }
@@ -6267,7 +6283,8 @@ function nemRunStart() {
 /* ---- a new floor map: each nemesis of this floor waits in one zone room (a fork's side: you can choose) ---- */
 function nemPlace() {
   for (const r of RT.rooms) r.nem = 0;
-  const here = NM().list.filter(function (n) { return n.fl === (G.depth || 1) && !(G.nemMet && G.nemMet[n.id]); });
+  let here = NM().list.filter(function (n) { return n.fl === (G.depth || 1) && !(G.nemMet && G.nemMet[n.id]); });
+  if (!here.length && ascRule(20)) here = NM().list.filter(function (n) { return !(G.nemMet && G.nemMet[n.id]); }).sort(function (a, b) { return b.lv - a.lv; }).slice(0, 1);   // R30.1: 심연 등급 20 — a nemesis for sure
   if (!here.length) return;
   const zones = shuf(RT.rooms.filter(function (r) { return r.kind === 'zone'; }));
   const tiers = {};
@@ -7769,6 +7786,7 @@ function campPick() {
   const r = rewardN(); if (r > 0) return ['camp_reward', { n: r }];
   const g = lastGearN(); if (g > 0 && !G.campGearSaid) return ['camp_gear', { n: g }];
   if (G.offline && G.offline.ore > 0) return ['camp_away', { n: G.offline.ore }];
+  if (ascOpen() && ascPick() > 0) return ['camp_asc', { n: ascPick() }];   // R30.1: the grade chosen for the next sortie
   const T = MS.today; if (T && (T.lose | 0) >= 3) return ['camp_lose', { n: T.lose | 0 }];
   if ((MS.recStreak | 0) >= 2) return ['camp_win', { n: MS.recStreak | 0 }];
   questMeta(); const left = MS.q.l.filter(function (q) { return !questInfo(q).done; }).length;
@@ -7802,6 +7820,20 @@ function decideVoice() {
   const p = Math.round(Math.ceil(H.hp) / H.mhp * 100);
   return campSay(p < 50 ? 'decide_low' : 'decide_high', { p: p }, 'dec');
 }
+
+/* R30.1: 출발 층 / 돌파 구간 / 심연 등급 — six banks (20 lines each). Facts only through tokens: {n} grade, {f} floor, {m} rule. */
+sitAdd('asc_start', { c: 'fight', tok: ['{n}'], cls: 'N', prio: 1, cd: 0, since: 30 },
+  '심연 {n}등급, 각오했지?|{n}등급 심연이야, 조심해|오늘은 {n}등급으로 간다|{n}등급, 적이 더 단단해|{n}등급 도전, 같이 가자|심연 {n}등급 시작!|{n}등급이면 보상도 커져|각오해, {n}등급이야|{n}등급 심연, 숨 고르고|더 깊은 {n}등급이다|{n}등급, 한 대도 아까워|{n}등급 문이 열렸어|적이 독해졌어, {n}등급|{n}등급, 천천히 가자|{n}등급 길, 내가 비출게|이번 판은 {n}등급이야|{n}등급이라 손이 떨려|{n}등급, 영혼이 더 쌓여|{n}등급 심연 속으로!|{n}등급, 무리하지 마');
+sitAdd('asc_rule', { c: 'fight', tok: ['{m}'], cls: 'N', prio: 1, cd: 0, since: 30, vx: { m: '폭군 격노 30초' } },
+  '오늘 규칙은 {m}|이번 규칙, {m}|조심해, {m} 붙었어|{m}, 잊지 마|규칙 하나 더, {m}|심연이 정했어, {m}|{m} 규칙이 걸렸어|새 규칙 {m}, 각오해|{m}, 만만치 않아|이번엔 {m}|{m} 규칙, 버텨 보자|심연의 규칙, {m}|{m} 기억해 둬|규칙 추가야, {m}|{m}, 머리에 새겨|들었지? {m}|{m} 규칙 아래 싸운다|오늘 판엔 {m}|{m}, 그래도 간다|까다롭네, {m}');
+sitAdd('start_floor', { c: 'fight', tok: ['{f}'], cls: 'N', prio: 1, cd: 0, since: 30 },
+  '{f}층부터 바로 간다!|{f}층 출발, 다시 만났네|곧장 {f}층이야, 같이 가|{f}층에서 시작해 볼까|{f}층 바닥부터 밟자|{f}층이다, 몸 풀 틈 없어|바로 {f}층, 기다렸어|{f}층 출발, 영혼 더 쌓자|{f}층부터니까 조심해|깊은 데서 시작, {f}층|{f}층, 등불 켜 둘게|우리 {f}층에서 다시 시작|{f}층 문 앞이야|{f}층부터 쓸어 버리자|{f}층, 각오는 됐지?|단숨에 {f}층이야|{f}층 공기가 무겁네|{f}층부터 달려 보자|{f}층, 함께라 든든해|시작부터 {f}층이라니');
+sitAdd('rush_break', { c: 'fight', cls: 'N', prio: 2, cd: 0, since: 30 },
+  '약한 놈들은 빨리 넘기자|돌파한다, 속도 올려!|이 정도는 스쳐 지나가|몸풀기는 짧게 가자|빠르게 뚫고 지나가!|여긴 쉬어 갈 데가 아냐|돌파 구간이야, 밀어붙여|쭉쭉 나가자!|약한 적은 금방이야|숨 돌릴 틈 없이 간다|단숨에 밀고 나가자|이쯤은 한달음이지|돌파! 멈추지 마|몰려와도 금방 끝나|빨리 지나가자, 깊은 데로|초반은 시원하게 쓸자|쉬지 말고 계속!|여기선 망설일 것 없어|길 터라, 우리가 간다|가볍게 뚫어 버리자');
+sitAdd('asc_rec', { c: 'fight', tok: ['{n}'], cls: 'N', prio: 1, cd: 0, since: 30 },
+  '{n}등급 정복! 기록이야|해냈어, {n}등급 최고 기록|{n}등급 폭군을 넘었어|새 기록, {n}등급이야!|{n}등급 칭호 받았어|{n}등급까지 왔다니!|기록 갱신, {n}등급!|{n}등급 정복자, 멋져|이제 {n}등급도 우리 거야|{n}등급 돌파, 최고야|대단해, {n}등급 클리어|{n}등급 깃발 꽂았어|{n}등급, 새로 썼어|최고 등급 {n}, 축하해|{n}등급 정복, 소리 질러!|{n}등급 문도 넘었네|다음은 {n}등급 위야|{n}등급 기록 남겼어|{n}등급 폭군도 별거 없네|{n}등급 정상, 해냈다!');
+sitAdd('camp_asc', mvMeta({ tok: ['{n}'], since: 30 }),
+  '오늘도 {n}등급 가는 거야?|{n}등급 준비됐어?|{n}등급 심연이 기다려|장비 챙겨, {n}등급이야|{n}등급이면 보상이 두둑해|다음 출정은 {n}등급|{n}등급, 이번엔 넘자|{n}등급에 도전할 거지?|{n}등급 문 앞에 섰어|{n}등급, 숨 고르고 가자|등불 챙겼어, {n}등급 가자|{n}등급이라 긴장되네|{n}등급 길 다시 걷자|{n}등급, 이번엔 끝까지|마음먹었지? {n}등급|{n}등급 적들 기억나?|{n}등급, 천천히 확실히|{n}등급 칭호 따러 가자|{n}등급 심연이 부르네|{n}등급, 같이라면 돼');
 
 /* ================================================================
    R22: the keeper's life. More moments it notices (each with a bank of 20+ lines in 04r_lines), small gestures over
@@ -9091,7 +9123,7 @@ function gearDrop(src, x, y, force) {
   const out = [];
   if (gearNewFirstDue(src)) force = true;   // R30: the first of the five new slots lands at waves 6..8
   if (force || Math.random() < (GEAR_DROP[src] || 0)) {
-    const shift = (src === 'boss' ? 2 : src === 'elite' ? 1 : 0) + Math.max(0, (G.depth || 1) - 1);
+    const shift = (src === 'boss' ? 2 : src === 'elite' ? 1 : 0) + Math.max(0, (G.depth || 1) - 1) + ascGearShift();   // R30.1: +1 every 10 grades
     let g = rollGearGrade(shift); if (src === 'boss') g = Math.max(1, g);
     const it = gearMake(g, gearDropSlot(src));
     G.loot27.push({ t: 'gear', it: it, src: src });
@@ -9528,6 +9560,117 @@ function cls2Rows(id) {
   const D = CLS2_BY[id], o = [];
   for (const k in D.st) o.push([GSTAT[k].n, (D.st[k] > 0 ? '+' : '') + D.st[k] + GSTAT[k].u]);
   return o;
+}
+
+/* =========================================================================
+   R30.1 초반 압살: three structures, no new controls (taps on the sortie chips only). BAL27 / R29.5 numbers untouched.
+   1) 출발 층 — the sortie chip cycles 1 -> ... -> (deepest - 1) floor; 2+ needs a tyrant kill. A run started on floor f
+      begins at wave 7 of that floor (its depthHp / depthDmg), in the wave-7 room, the keeper already reunited.
+      Souls bank x(1 + 0.1 x floor) and gear grade +(floor - 1) come from G.depth as before.
+   2) 돌파 구간 — floor-1 start and metaPower x gearDmg (x the worn gear's attack) at least RUSH_K x the wave's baseline
+      (a fresh save's power x waveHpM(w)): waves 1..4 run as one stretch — the same enemies at RUSH_SPD x the spawn rate,
+      no breather between waves; rewards and 숙련 unchanged.
+   3) 심연 등급 0..20 (after the first tyrant): per grade enemy HP +8% / damage +5%; at 5 / 10 / 15 / 20 one rule each
+      (정예 +1 / 폭군 격노 30초 / 샘 회복 절반 / 숙적 확정); souls and 강화석 +6% per grade, gear grade +1 per 10 grades.
+      The best grade cleared (the tyrant falls) is kept per class: MS.ascBest[cls] (its title shows on the sortie tab).
+   Save: MS.startFloor, MS.asc, MS.ascBest only (fields added).
+   ========================================================================= */
+const ASC_MAX = 20, ASC_HP = 0.08, ASC_DMG = 0.05, ASC_REW = 0.06, SF_WAVE = 7, RUSH_K = 2, RUSH_SPD = 1.8, RUSH_LAST = 4;
+const ASC_RULES = [[5, '정예 하나 더'], [10, '폭군 격노 30초'], [15, '샘 회복 절반'], [20, '숙적 확정']];
+const RUSH_P0 = 100;   // metaPowerOf() of a fresh save (blade 1, nothing else): the baseline's wave-1 value
+function r30On() { return !R27.legacy && !G.daily && !TUT.on; }
+function bossKillsN() { return (MS.prog && MS.prog.bossKills) | 0; }
+// ---- 1) start floor
+function sfMax() { return Math.max(1, (MS.stats.deepest | 0) - 1); }
+function sfOpen() { return bossKillsN() >= 1 && sfMax() >= 2; }
+function sfPick() { const f = MS.startFloor | 0; return sfOpen() && f >= 2 && f <= sfMax() ? f : 1; }
+function sfCycle() {
+  if (!sfOpen()) { toast(bossKillsN() ? '3층에 닿으면 2층부터 출발할 수 있습니다' : '폭군을 쓰러뜨리면 열립니다', 'd'); sfx('miss'); return false; }
+  const f = sfPick(); MS.startFloor = f >= sfMax() ? 1 : f + 1;
+  saveMeta(); sfx('tick'); uiDirty(); return true;
+}
+// ---- 3) ascension
+function ascOpen() { return bossKillsN() >= 1; }
+function ascPick() { return ascOpen() ? clamp(MS.asc | 0, 0, ASC_MAX) : 0; }
+function ascCycle() {
+  if (!ascOpen()) { toast('첫 폭군을 쓰러뜨리면 심연 등급이 열립니다', 'd'); sfx('miss'); return false; }
+  MS.asc = (ascPick() + 1) % (ASC_MAX + 1);
+  saveMeta(); sfx('tick'); uiDirty(); return true;
+}
+function ascNow() { return G.asc | 0; }
+function ascRule(lv) { return ascNow() >= lv; }
+function ascHpMul() { return 1 + ASC_HP * ascNow(); }
+function ascDmgMul() { return 1 + ASC_DMG * ascNow(); }
+function ascRew() { return 1 + ASC_REW * ascNow(); }
+function ascGearShift() { return Math.floor(ascNow() / 10); }
+function ascBestOf(cls) { return (MS.ascBest && MS.ascBest[cls]) | 0; }
+function ascBestAll() { let b = 0; if (MS.ascBest) for (const k in MS.ascBest) b = Math.max(b, MS.ascBest[k] | 0); return b; }
+function ascTitle(n) { return n > 0 ? '심연 ' + n + '등급 정복자' : ''; }
+function ascRuleList(a) { return ASC_RULES.filter(function (r) { return a >= r[0]; }).map(function (r) { return r[1]; }); }
+function bossEnrageT() { return ascRule(10) ? 30 : BOSS_ENRAGE_T; }
+// the tyrant fell on this grade: the class record (and its title)
+function ascOnBoss() {
+  const a = ascNow(); if (!a) return;
+  if (!MS.ascBest) MS.ascBest = {};
+  if (a > ascBestOf(H.cls)) { MS.ascBest[H.cls] = a; G.ascRec = a; voxLater('asc_rec', { n: a }, 'wow', 12, 2.5); banner('심연 등급 기록', 'y', CLASSES[H.cls].title + ' · ' + ascTitle(a), 'w', 1.8, 'icon_star', 3); saveMeta(); }
+}
+// ---- 2) the rush
+function rushPow() { return metaPower() * gearDmg() * gAtk(); }
+function rushBase(w) { return RUSH_P0 * waveHpM(w); }
+function rushOk(w) { return r30On() && (G.sf | 0) <= 1 && (G.depth || 1) === 1 && w >= 1 && w <= RUSH_LAST && rushPow() >= RUSH_K * rushBase(w); }
+// startWave hook: the stretch holds while every wave of it passes the check; it ends after wave 4 (or the first wave that fails)
+function r30Wave(w) {
+  const was = !!G.rush;
+  G.rush = w <= RUSH_LAST && (w === 1 || was) && rushOk(w);
+  if (G.rush && !was) { G.rushN = (G.rushN | 0) + 1; G.rushT0 = G.time; G.rushMsg = '돌파 · 약한 적은 빨리 지나갑니다'; banner('돌파', 'y', '약한 적은 빨리 지나갑니다', 'w', 1.6, 'icon_kills', 3); voxLater('rush_break', null, 'cheer', 8, 1.2); }
+  if (was && !G.rush) G.rushEnd = { w: w, t: G.time };
+  // 심연 등급 5: one more elite in every room fight from wave 3
+  if (ascRule(5) && w >= 3 && !WAVES[w - 1].boss) { const q = G.queue[G.qLen++]; q.t = Math.random() < 0.5 ? T_ELITE_A : T_ELITE_B; edgePoint(q); q.vr = 0; }
+}
+function rushRate() { return G.rush ? RUSH_SPD : 1; }
+// ---- run start (end of resetRun): the grade and the start floor of this run
+function r30RunStart() {
+  G.sf = 1; G.asc = 0; G.ascRec = 0;              // G.rush: already decided by startWave(1) (metaResetRun cleared it)
+  if (!r30On()) { G.rush = false; return; }
+  G.asc = ascPick();
+  const f = sfPick();
+  if (G.asc >= 20 && f === 1) nemPlace();          // 숙적 확정 on the first floor too
+  if (f > 1) {
+    G.sf = f; G.depth = f; G.rush = false;
+    for (let i = VOX.q.length - 1; i >= 0; i--) if (VOX.q[i].k === 'rush_break') VOX.q.splice(i, 1);
+    clearPool(ENEMIES); clearPool(PROJ); clearPool(ORBS);
+    nemPlace();                                     // this floor's nemeses (placed for floor 1 by worldReset)
+    const zs = RT.rooms.filter(function (r) { return r.kind === 'zone' && r.tier === TIER_OF[SF_WAVE]; });
+    const z = zs[rndi(0, zs.length - 1)];
+    for (const r of RT.rooms) if (r.tier < z.tier) r.seen = r.visited = true;
+    for (const c of RT.cors) if (RT.rooms[c.to].tier <= z.tier && c.to !== z.id) c.shut = true;
+    H.x = Math.round(z.cx); H.y = Math.round(z.wy1 - 34); RT.cur = z.id;
+    G.wave = SF_WAVE - 1; enterRoom(z); camSnap();
+    // the keeper: already reunited (no cage on a deep start)
+    const cage = OBJ.find(function (o) { return o.k === 'cage'; }); if (cage) OBJ.splice(OBJ.indexOf(cage), 1);
+    if (KEEP.st !== 'joined') keeperJoin(true, 'reunion');
+    if (COMP.on) { COMP.x = H.x - 14; COMP.y = H.y + 4; }
+    banner('심연 ' + f + '층 출발', 'r', waveNo() + ' 웨이브부터 · 영혼 ×' + (1 + 0.1 * f).toFixed(1), 'w', 2, 'icon_kills');
+    voxLater('start_floor', { f: f }, 'cheer', 10, 2);
+  }
+  if (G.asc > 0) {
+    voxLater('asc_start', { n: G.asc }, 'worry', 30, f > 1 ? 5 : 2);
+    const R = ascRuleList(G.asc); if (R.length) voxLater('asc_rule', { m: R[R.length - 1] }, 'worry', 40, f > 1 ? 9 : 6);
+  }
+}
+// bank: souls x the grade (stones from this run's melted gear too)
+function ascBankSouls(kept) { return ascNow() ? Math.round(kept * ascRew()) : kept; }
+function ascBankStones(before) { const d = (MS.stone | 0) - (before | 0); if (ascNow() && d > 0) MS.stone += Math.round(d * (ascRew() - 1)); }
+// the sortie tab: two chips (tap = next value)
+function sortieChips() {
+  if (!ascOpen()) return '';                       // both chips appear with the first tyrant kill (a new save sees the tab as before)
+  const f = sfPick(), a = ascPick(), so = sfOpen(), ao = true, all = ascBestAll();
+  let h = '<div class="srt">';
+  h += '<button class="chip2' + (so ? '' : ' lk') + '" data-a="sfc"><span class="cap">출발 층</span><b class="num">' + f + '층</b><small>' + (so ? (f > 1 ? SF_WAVE + '웨이브부터 · 동료 함께' : '처음부터') : '3층에 닿으면 열림') + '</small></button>';
+  if (ao) h += '<button class="chip2 asc' + (a ? ' on' : '') + '" data-a="ascc"><span class="cap">심연 등급</span><b class="num">' + a + '등급</b><small>' + (a ? '적 체력 +' + Math.round(ASC_HP * a * 100) + '% · 보상 +' + Math.round(ASC_REW * a * 100) + '%' : '보통') + '</small></button>';
+  h += '</div>';
+  if (ao && (a >= 5 || all > 0)) h += '<div class="srtr">' + (a >= 5 ? '규칙 · ' + ascRuleList(a).join(' · ') : '') + (all > 0 ? (a >= 5 ? '<br>' : '') + '최고 · «' + ascTitle(all) + '»' : '') + '</div>';
+  return h;
 }
 
 /* ================================================================
@@ -10026,6 +10169,7 @@ function tabGo() {
   h += recCard();   // R28: per class (view only)
   h += questCard();   // R23
   h += nextCard();
+  h += sortieChips();   // R30.1: 출발 층 / 심연 등급
   h += '<div class="goWrap"><button class="btn gold go" data-a="go">출정하기</button><div class="cap">끝없는 심연 · 12웨이브마다 폭군 · 매번 다른 길</div></div>';
   return h;
 }
@@ -10389,7 +10533,7 @@ function syncHud() {
   if (h.low !== low) { h.low = low; $('hpb').classList.toggle('low', low); }
   const ep = newRules() ? edgePips() : -1;   // R29.5: the blade charge pips (hidden on the old rules)
   if (h.edg !== ep) { h.edg = ep; const el = $('edg'); el.dataset.n = Math.max(0, ep); el.style.display = ep < 0 ? 'none' : ''; }
-  setTxt($('wv'), 'wv', waveNo() + ' 웨이브' + (G.depth > 1 ? ' · 심연 ' + G.depth + '층' : '') + (G.travel ? ' · 다음 방으로' : G.breakT > 0 ? ' · 숨 고르기' : TUT.on ? '' : ' · 남은 적 ' + (G.waveLeft | 0)));
+  setTxt($('wv'), 'wv', waveNo() + ' 웨이브' + (G.depth > 1 ? ' · 심연 ' + G.depth + '층' : '') + (G.rush ? ' · 돌파' : '') + (G.travel ? ' · 다음 방으로' : G.breakT > 0.2 ? ' · 숨 고르기' : TUT.on ? '' : ' · 남은 적 ' + (G.waveLeft | 0)));
   setTxt($('crs'), 'crs', curseLine());   // R26: the run's curse, one quiet line under the wave
   if (h.souls !== (G.souls | 0)) { h.souls = G.souls | 0; $('hsl').innerHTML = '<b class="ic">' + ICO.soul() + '</b>' + fmt(h.souls); }
   // R11: the ore you can spend right now (bank + this run), always on the battle HUD; pops when it changes
@@ -10595,6 +10739,8 @@ function uiAction(a, v, el) {
   if (a === 'unlclose') { seenUnlocks(); return; }
   if (a === 'tab') { if (+v === 0 && UI.tab !== 0) KB.goDone = false; seenUnlocks(); UI.lore = false; UI.tab = +v; if (UI.newTab === +v) UI.newTab = -1; UI.sheet = -1; HUI.sheet = ''; HUI.swap = ''; UI.cx = -1; sfx('tick'); uiDirty(); return; }
   if (a === 'go') { if (G.state === ST_FORGE) startRunFromForge(); return; }
+  if (a === 'sfc') { sfCycle(); return; }   // R30.1
+  if (a === 'ascc') { ascCycle(); return; }
   if (a === 'claim') { claimOffline(); return; }
   if (a === 'qclaim') { questClaim(+v); return; }                       // R23 임무
   if (a === 'qbonus') { questBonus(); return; }

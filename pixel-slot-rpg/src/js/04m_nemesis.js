@@ -92,7 +92,8 @@ function nemRunStart() {
 /* ---- a new floor map: each nemesis of this floor waits in one zone room (a fork's side: you can choose) ---- */
 function nemPlace() {
   for (const r of RT.rooms) r.nem = 0;
-  const here = NM().list.filter(function (n) { return n.fl === (G.depth || 1) && !(G.nemMet && G.nemMet[n.id]); });
+  let here = NM().list.filter(function (n) { return n.fl === (G.depth || 1) && !(G.nemMet && G.nemMet[n.id]); });
+  if (!here.length && ascRule(20)) here = NM().list.filter(function (n) { return !(G.nemMet && G.nemMet[n.id]); }).sort(function (a, b) { return b.lv - a.lv; }).slice(0, 1);   // R30.1: 심연 등급 20 — a nemesis for sure
   if (!here.length) return;
   const zones = shuf(RT.rooms.filter(function (r) { return r.kind === 'zone'; }));
   const tiers = {};

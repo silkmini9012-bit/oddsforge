@@ -213,6 +213,7 @@ function resetRun() {
   aiReset(); tfReset(); tfQueueMeta(); G.hitN = 0;
   keeperStart();                                  // R11: alone at first; the cage / the reunion
   buffReset();                                    // R12: the effect chips start empty
+  r30RunStart();                                  // R30.1: 심연 등급 + the start floor (wave 7 of floor f, the keeper at hand)
 }
 
 function rollSym() {
@@ -241,6 +242,7 @@ function startWave(w) {
   G.spawnT = 0.3;
   if (G.riskT > 0 && G.wave > G.riskW) { G.riskT--; G.riskW = G.wave; }
   if (W.boss) musicSet(true, true); else musicSet(true, G.feverT > 0);
+  r30Wave(G.wave);                                // R30.1: the rush stretch (waves 1..4) and 심연 등급 5's extra elite
 }
 function randomFoe() {
   const W = WAVES[G.wave - 1];
@@ -260,10 +262,12 @@ function spawnEnemy(t, x, y, vr) {
   if (vr === 1) hp *= 3;
   if (G.riskT > 0 && !d.boss) hp *= 1.3;
   if (G.daily && G.daily.id === 0) hp *= 1.5;
+  if (G.asc) hp *= ascHpMul();                    // R30.1: 심연 등급 +8% a grade
   e.hp = e.mhp = Math.round(hp);
   e.dmg = (d.boss ? Math.max(d.dmg, BOSS_FR * H.mhp) : d.dmg * waveDmgM(w)) * depthDmg(G.depth);   // R10-3: the tyrant's blow is a share of the hero's max HP (an HP stack does not trivialise it)
   e.spd = d.spd * waveSpdM(w) * (vr === 2 ? 0.85 : 1) * ((G.depth || 1) >= 2 ? 1.15 : 1);
   if (G.daily && G.daily.id === 1) e.dmg *= 1.3;
+  if (G.asc) e.dmg *= ascDmgMul();                // R30.1: +5% a grade
   if (G.daily && G.daily.id === 2) e.spd *= 1.25;
   e.prac = false; e.fateA = false; e.lastS = 0; e.tauntT = 0; e.bt = 0; e.enr = 0; e.dmg0 = e.dmg; e.stunT = 0; e.gob = false; e.gobT = 0;
   e.st = E_SPAWN; e.at = 0; e.cd = rnd(0.3, 1); e.struck = false; e.flash = 0; e.face = x < H.x ? 1 : -1;
@@ -931,8 +935,8 @@ function updateBoss(e, dt, dx, dy, dist, sp) {
   }
   // R6 enrage: from 45 s, +10% attack every 5 s
   e.bt += dt;
-  if (e.bt >= BOSS_ENRAGE_T) {
-    const n = 1 + Math.floor((e.bt - BOSS_ENRAGE_T) / 5);
+  if (e.bt >= bossEnrageT()) {                    // R30.1: 심연 등급 10 -> from 30 s
+    const n = 1 + Math.floor((e.bt - bossEnrageT()) / 5);
     if (n !== e.enr) { e.enr = n; e.dmg = e.dmg0 * (1 + 0.1 * n); if (n === 1) { banner('격노', 'r', '오래 끌수록 폭군이 강해진다', 'o', 1.4, 'icon_kills', 3); sfx('boss'); flash(C.R2, 0.25); sayKey('boss_enrage', null, 'worry'); } }
   }
   e.tA -= dt;
@@ -1200,7 +1204,7 @@ function updateWaves(dt) {
     if (G.spawnT <= 0 && G.alive < G.maxAlive) { const q = G.queue[G.qIdx++]; spawnEnemy(q.t, q.x, q.y, q.vr); G.spawnT = 1.0; }
   }
   // the stream of small enemies (stops once this wave's count has come out; the boss wave keeps a thin stream)
-  const rate = (W.boss ? 0.9 : spawnRate(G.wave) * (G.ease ? 0.85 : 1)) * mindRate();
+  const rate = (W.boss ? 0.9 : spawnRate(G.wave) * (G.ease ? 0.85 : 1)) * mindRate() * rushRate();   // R30.1: the rush stretch x1.8
   if (W.boss || G.waveSp < G.waveN) {
     G.spawnAcc += dt * rate;
     while (G.spawnAcc >= 1) {
@@ -1239,6 +1243,7 @@ function waveEnd() {
   hint('absorb');
   sfx('wave');
   if (routeEnd(w)) { lifeClear(); cntAdd('room', 1); funRoom(); return; }     // R10-2: the room is cleared: its door opens, no countdown
+  if (G.rush && w < RUSH_LAST) { G.breakT = 0.05; return; }   // R30.1: the rush stretch: no breather, straight on
   G.breakT = WAVE_BREAK;
   banner(waveNo() + ' 웨이브 클리어', 'g', w + 1 === WAVE_COUNT ? '다음은 폭군입니다 · 숨을 고르세요' : '3초 뒤 ' + (waveNo() + 1) + ' 웨이브', 'w', 1.6, 'icon_star', 3);
 }

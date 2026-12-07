@@ -71,6 +71,11 @@ background:radial-gradient(ellipse 55% 38% at 50% 64%,rgba(122,92,255,.22),trans
 .btn.line{border:2px solid var(--vi);color:#d9d0ff;background:rgba(122,92,255,.1)}
 .btn.off{filter:grayscale(1) brightness(.7)}
 .btn:active,.uc:active,.slot:active,.rc:active{transform:translateY(2px)}
+.srt{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}   /* R30.1: 출발 층 / 심연 등급 chips (tap = next) */
+.chip2{display:flex;flex-direction:column;align-items:center;gap:2px;min-height:62px;padding:7px 6px;border:2px solid;border-color:var(--fr-1) var(--fr-2) var(--fr-2) var(--fr-1);background:linear-gradient(#262130,#18141f);color:var(--tx);box-shadow:0 2px 0 #000;font-family:inherit}
+.chip2 .cap{font-size:12px;color:var(--dm);font-weight:800}.chip2 b{font-size:18px;font-weight:900;color:var(--au)}.chip2 small{font-size:12px;font-weight:700;color:#cfc6dd;line-height:1.2;word-break:keep-all}
+.chip2.lk{opacity:.55;filter:grayscale(.6)}.chip2.asc b{color:#c9b8ff}.chip2.asc.on{border-color:#8a6bd6 #4b3780 #4b3780 #8a6bd6}
+.srtr{margin-top:6px;font-size:12px;font-weight:800;color:#c9b8ff;text-align:center;line-height:1.35;word-break:keep-all}
 .goWrap{margin-top:auto;display:flex;flex-direction:column;gap:6px;align-items:stretch;text-align:center}
 .go{height:64px;font-size:24px}
 /* tab 2 */

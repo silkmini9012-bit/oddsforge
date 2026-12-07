@@ -208,6 +208,7 @@ function metaResetRun() {
   G.recF0 = MS.stats.deepest | 0; G.recW0 = MS.stats.bestWave | 0; G.recFDone = false; G.recWDone = false;   // R24: the records to beat this run
   G.daily = G.dailyNext || null; G.dailyNext = null; G.newUnl = null; G.progLines = null;
   H.mhp = heroMaxHpBase(H.cls); H.hp = H.mhp;
+  G.sf = 1; G.asc = 0; G.rush = false; G.rushN = 0; G.rushEnd = null; G.rushMsg = '';   // R30.1 (set for real at the end of resetRun)
   G.lastSrc = null; nemRunStart();   // R18: the nemeses you left alone grew
 }
 function heroMaxHpBase(cls) { return Math.round(gHp(CLASSES[cls].hp * bal().hp + bal().life * (MS.life | 0))) + gearHp() + (G.funHp | 0); }   // R27: weaker start, gear
@@ -228,6 +229,7 @@ function metaOnKill(e) {
   if (d.boss) G.oreRun += 15 * G.depth;
   if (d.boss) {
     G.clearHp = H.hp / H.mhp;
+    ascOnBoss();                                  // R30.1: the grade record of this class
     codexAdd('boss', '심연의 폭군');
     if (G.depth >= 2) { codexAdd('boss_deep', '깊은 폭군'); unlockHidden('breaker'); }
   } else if (d.elite) codexAdd('elite_' + e.t, e.t === T_ELITE_A ? '붉은 정예' : '푸른 정예');
@@ -330,13 +332,16 @@ function deathAdvice() {
   return { head: head, need: need, text: head + ' — ' + need + ' 필요했습니다.', tab: tab };
 }
 function bankRun(extracted) {
-  gearRunEnd();   // R27: the run's gear and skill books go into the bag
+  const st0 = MS.stone | 0;
+  gearRunEnd();
+  ascBankStones(st0);   // R30.1: 강화석 +6% a grade   // R27: the run's gear and skill books go into the bag
   const before = UNLOCKS.map(function (u) { return u.cur(); });   // R7 unlock progress is measured from before this run counted
   let kept;
   if (extracted) kept = Math.round(G.souls * (1 + 0.1 * G.depth));
   else if (!G.descended) kept = G.souls;                               // the shallows are safe
   else kept = Math.round(G.souls * 0.35);
   kept = Math.round(kept * gSoul());   // R27: 영혼 획득
+  kept = ascBankSouls(kept);           // R30.1: +6% a grade
   const ore = G.oreRun;
   MS.souls += kept; MS.ore += ore;
   MS.stats.runs++; MS.stats.earned += kept; cntAdd('run', 1); achCheck('deep');

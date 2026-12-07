@@ -450,7 +450,8 @@ function fountainUse(o) {
   o.used = true;
   // R12: the heal is a popup only (no chip); the attack buff is a chip → popup + fly-in, 1.0 s banner
   lifeFountain(H.hp < H.mhp * 0.7);   // R22
-  if (H.hp < H.mhp * 0.7) { H.hp = Math.min(H.mhp, H.hp + H.mhp * 0.3); buffPopup(o.x, o.y, '체력 +30%', '#6ff2b0'); banner('버프 샘', 'g', '체력 30% 회복', 'w', 1.4, 'icon_heart', 4); sfx('buff'); }
+  const fh = ascRule(15) ? 0.15 : 0.3, fp = Math.round(fh * 100);   // R30.1: 심연 등급 15 halves the spring
+  if (H.hp < H.mhp * 0.7) { H.hp = Math.min(H.mhp, H.hp + H.mhp * fh); buffPopup(o.x, o.y, '체력 +' + fp + '%', '#6ff2b0'); banner('버프 샘', 'g', '체력 ' + fp + '% 회복', 'w', 1.4, 'icon_heart', 4); sfx('buff'); }
   else { AI.buf.atk = 8; buffFrom(o.x, o.y); banner('버프 샘', 'c', '8초 동안 공격 +25%', 'w', 1.0, 'icon_atk', 4); sfx('buff'); }
   ring(o.x, o.y - 2, 4, 30, 0.45, C.B3, 0);
 }
