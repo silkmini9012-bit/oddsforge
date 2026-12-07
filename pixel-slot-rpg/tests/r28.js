@@ -55,8 +55,8 @@ const step = (n) => `(function () { const F = window.__ff; for (let i = 0; i < $
       return { n: K.length, gear: gear.length, meta: meta.length, lines: K.reduce((a, k) => a + LN[k].length, 0), all: Object.keys(SIT).length, total: Object.keys(SIT).reduce((a, k) => a + LN[k].length, 0),
         coreMiss: K.filter(k => SIT[k].cls === 'N' && !LIFE_CORE[k]), flavIn: K.filter(k => SIT[k].cls === 'F' && LIFE_CORE[k]),
         short: K.filter(k => LN[k].length < 20 || LN[k].length > 31) }; })()`);
-    ok('S1 61 new situations (gear 35 + meta 26) × 20 = 1,220 lines; the ledger holds 229 banks; news are core, flavour is not',
-      r.n === 61 && r.gear === 35 && r.meta === 26 && r.lines === 1220 && r.all === 229 && !r.coreMiss.length && !r.flavIn.length && !r.short.length, JSON.stringify(r));
+    ok('S1 61 new situations (gear 35 + meta 26) × 20 = 1,220 lines; the ledger holds 229 banks (+2 in R29.5: combo3, edge_full); news are core, flavour is not',
+      r.n === 61 && r.gear === 35 && r.meta === 26 && r.lines === 1220 && r.all === 231 && !r.coreMiss.length && !r.flavIn.length && !r.short.length, JSON.stringify(r));
   }
 
   // ================= G) the gear in a run =================

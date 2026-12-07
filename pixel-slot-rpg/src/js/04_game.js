@@ -35,7 +35,7 @@ function clearPool(p) { for (let i = 0; i < p.length; i++) p[i].on = false; }
 
 /* ---------------- run state ---------------- */
 const G = {
-  state: ST_TITLE, time: 0, wave: 1, kills: 0, gold: 0, score: 0, hitstop: 0, trauma: 0, flash: 0, flashCol: C.CR,
+  state: ST_TITLE, time: 0, wave: 1, kills: 0, gold: 0, score: 0, hitstop: 0, trauma: 0, flash: 0, flashCol: C.CR, hc: 0, hcT: 0, hcGuard: 0, edge: 1.5, edgeKill: 0, hcKill: 0,
   spawnT: 0, queue: pool(64, function () { return { t: 0, x: 0, y: 0, vr: 0 }; }), qLen: 0, qIdx: 0, maxAlive: 12,
   wc: 0, wcT: 0, cards: pool(3, function () { return { kind: 0, id: 0 }; }), cardPick: -1, cardT: 0,
   evo: { t: 0, cls: '' }, banner: { s: '', sub: '', col: 'y', scol: 'w', t: 0, dur: 0, icon: 'icon_star' },
@@ -141,6 +141,20 @@ function heroDmgMult() {
 let SW_EXP = 0.75, STRIKE_WIN = 0.6;
 function swordScale() { return Math.pow(Math.max(1, unitU() / 18), SW_EXP); }
 function swordMult() { return basicMult() * swordScale(); }
+// R29.5: the 3-hit combo (G.hc 0 -> 1 -> 2, reset after HC_RESET s without a basic hit; the 3rd hit x2, +40 deg, knockback x2,
+// 30% less damage taken for 0.15 s) and the blade charge '검기' (G.edge 1.5 .. BLADE[T].sk, +(sk - 1.5)/3 per basic hit,
+// a strike uses it and drops it to 1.5). G.combo stays the gold pickup combo. Legacy (older rounds' tests) = the R29 rules.
+const HCP = [1, 1.12, 1.26];   // R29.5: hit 1 -> 3 rises in pitch (2 semitones a step)
+const HC_RESET = 1.2, HC3_MUL = 2.0, HC3_ARC = 40, HC3_KB = 2, HC3_GUARD = 0.15, HC3_TAKEN = 0.7, EDGE0 = 1.5;
+function newRules() { return !R27.legacy; }
+function edgeMax() { return BLADE[bladeT()].sk; }
+function edgePips() { const m = edgeMax(); return m > EDGE0 ? clamp(Math.round((G.edge - EDGE0) / (m - EDGE0) * 3), 0, 3) : 3; }
+// R29.5: a kill by the combo's 3rd hit / by a full-charge strike (counted for the tests, spoken as flavour)
+function swordKillVoice(dmg) {
+  if (G.hcKill) { G.stats.hc3k = (G.stats.hc3k | 0) + 1; sayKey('combo3', null, 'joy'); }
+  else if (G.edgeKill) { G.stats.edgek = (G.stats.edgek | 0) + 1; sayKey('edge_full', { n: Math.round(dmg) }, 'wow'); }
+}
+function edgeTake() { const k = G.edge; G.edge = EDGE0; return k; }
 function critChance() { return 0.05 + 0.1 * H.cores[CO_CRIT] + lightCrit() + comboCrit() + gCrit(); }
 function heroSpeed() { return H.def.spd * (1 + 0.15 * H.cores[CO_SWIFT]) * aiSpdMul() * rrSpd() * troSpd() * gSpd(); }
 
@@ -166,10 +180,10 @@ function resetRun() {
   G.banner.t = 99; G.toast.t = 99; msgReset(); explReset(); G.focusT = 0; G.sres = null; G.breakT = 0; G.stats = newStats(); G.dmg.fill(0); G.spinAt = 0;
   G.waveT = 0; G.spawnAcc = 0; G.ct = 0; G.lastBoom = 0; G.lastTriT = 0; G.lastSpinT = -1; G.lastGSpin = -1; G.feverT = 0; G.feverAcc = 0; G.stormT = 0; G.stormN = 0; G.chainT = 0; G.healKillT = 0;
   G.altarT = 0; G.riskT = 0; G.zoomT = 0; G.lootSlowT = 0; G.slowT = 0; G.pick = null; G.piece = null; G.pieceQ = 0; G.pieceNext.length = 0; G.ev = null; partyReset(); gearReset(); clsReset(); cls2Reset(); G.clsPend = false; G.master = 0; G.masterFull = false;
-  G.evOrder = shuffleEvents(); G.evIdx = 0; G.combo = 0; G.comboT = 0; G.gobPending = 0; G.raidT = 0; G.raidWarn = 0; G.lootShow = null; G.cards = []; LOOTM.ts = []; LOOTM.n = 0; LOOTM.last = -9; G.triBig = null; G.multPop = 0; G.nearT = 0; G.reelHi = null;
+  G.evOrder = shuffleEvents(); G.evIdx = 0; G.combo = 0; G.comboT = 0; G.hc = 0; G.hcT = 0; G.hcGuard = 0; G.edge = EDGE0; G.edgeKill = 0; G.gobPending = 0; G.raidT = 0; G.raidWarn = 0; G.lootShow = null; G.cards = []; LOOTM.ts = []; LOOTM.n = 0; LOOTM.last = -9; G.triBig = null; G.multPop = 0; G.nearT = 0; G.reelHi = null;
   clearPool(MINIONS);
   H.x = 97; H.y = 200; H.cls = 'wanderer'; H.def = CLASSES.wanderer; H.mhp = H.def.hp; H.hp = H.mhp; H.shield = 0;
-  H.face = 1; H.dir = 0; H.st = H_IDLE; H.at = 0; H.atkCd = 0.4; H.iT = 0; H.flash = 0; H.dashT = 0; H.dashCd = 0; H.lastDash = -9; H.strikeT = 0; H.strikeSw = false; H.lunge = false; H.lungeHit = 0; H.strikeNow = false;
+  H.face = 1; H.dir = 0; H.st = H_IDLE; H.at = 0; H.atkCd = 0.4; H.iT = 0; H.flash = 0; H.dashT = 0; H.dashCd = 0; H.lastDash = -9; H.strikeT = 0; H.strikeSw = false; H.lunge = false; H.lungeHit = 0; H.strikeNow = false; H.dsk = 0;
   H.magnetT = 0; H.absorbT = 0; H.charges = 0; H.evolved = false; H.guardT = 0;
   H.auras.length = 0; H.auraLv.fill(0); H.auraT.fill(0); H.cores.fill(0); H.counts.fill(0); H.swings = 0; H.starT = 0; H.skullT = 0;
   SLOT.spinning = false; SLOT.killC = 0; SLOT.pity = 0; SLOT.combo = 0; SLOT.resolveT = 0; SLOT.glow = 0; SLOT.lastLabel = '';
@@ -302,7 +316,7 @@ function damageEnemy(e, dmg, crit, kx, ky, melee) {
     if (crit && BUFF_BY.light.on()) { nn.col = 'y'; nn.s += '!'; }
   }
   if (melee && H.cls === 'reaper') healHero(dmg * 0.15, false);
-  if (e.hp <= 0) killEnemy(e);
+  if (e.hp <= 0) { killEnemy(e); if (DSRC === 0 && newRules()) swordKillVoice(dmg); }
   else if (e.def.boss) metaOnBossHit(e);
   else if (e.nem) nemHit(e, dmg, melee);
   if (e.hp <= 0) { /* dead */ } else if (!e.def.elite && !e.def.boss && e.st !== E_ATK) { e.st = E_HURT; e.at = 0; }
@@ -355,6 +369,7 @@ function hurtHero(dmg, src, fx_, fy_) {
   if (H.iT > 0 || (H.dashT > 0 && H.dashInv !== false) || H.guardT > 0) { if (H.guardT <= 0) perfCheck(src, fx_ !== undefined); return; }   // R20: blocked by a fresh dash = 간발
   if (gearOn() && skDodge()) { H.iT = 0.3; return; }   // R27: 그림자 걸음
   dmg = fin(dmg, 0) * troTaken() * gTaken();   // R27: armour / skills
+  if (G.hcGuard > 0 && newRules()) dmg *= HC3_TAKEN;   // R29.5: the 3rd hit's 0.15 s
   const orig = dmg;
   if (src && src.def) G.lastSrc = { t: src.t, nem: src.nem ? src.nem.id : 0 }; else if (fx_ !== undefined) G.lastSrc = { t: 4, nem: 0 };   // R18: who hit you last (a bolt = a wraith)
   dmg *= mythicDmgTaken() * wardMul() * rrTaken() * gearTaken() * tensionMul(H.hp / H.mhp, G.wave);   // R10-3: multipliers first, then the shield
@@ -408,10 +423,10 @@ function nearestEnemy(x, y, maxD, exclude) {
 
 // R21: a foe touched by a lone dash takes the strike at once (orange, big number, hitstop)
 function dashCut(e, crit) {
-  const B = BLADE[bladeT()], sk = B.sk;
-  H.strikeNow = true; DSRC = 0; DASHHIT = true;
+  const B = BLADE[bladeT()], sk = newRules() ? (H.dsk || EDGE0) : B.sk;   // R29.5: the charge taken when the dash began
+  H.strikeNow = true; DSRC = 0; DASHHIT = true; G.edgeKill = sk >= B.sk - 1e-6 ? 1 : 0;
   damageEnemy(e, H.def.dmg * swordMult() * sk * (crit ? gCritX() : 1) * rnd(0.9, 1.1), crit, H.dx * 140, H.dy * 140, true);
-  DASHHIT = false;
+  DASHHIT = false; G.edgeKill = 0;
   dashBurn(e);
   H.strikeNow = false; DSRC = 2;
   gaugeAdd(GAUGE_HIT * 4);
@@ -432,10 +447,13 @@ function dashLunge() {
   H.strikeSw = true; DASHHIT = true; heroStrike(true); DASHHIT = false;
 }
 function heroStrike(lunge) {
-  const d = H.def, T = bladeT(), B = BLADE[T], sk = H.strikeSw ? B.sk : 1, mult = swordMult() * sk;
-  H.strikeSw = false; H.strikeNow = sk > 1;
+  const d = H.def, T = bladeT(), B = BLADE[T], nr = newRules(), isS = !!H.strikeSw;
+  // R29.5: a strike swing uses the blade charge (a dash's lunge: the charge taken at the dash), a basic swing walks the combo
+  const sk = isS ? (nr ? (lunge ? (H.dsk || EDGE0) : edgeTake()) : B.sk) : 1;
+  const third = nr && !isS && G.hc === 2, hcm = third ? HC3_MUL : 1, mult = swordMult() * sk * hcm;
+  H.strikeSw = false; H.strikeNow = isS;
   DSRC = 0;
-  const cx = H.x, cy = H.y - 7, range = heroRange() + (sk > 1 ? 8 : 0), arc = heroArc() + (sk > 1 ? 60 : 0);
+  const cx = H.x, cy = H.y - 7, range = heroRange() + (sk > 1 ? 8 : 0), arc = heroArc() + (sk > 1 ? 60 : 0) + (third ? HC3_ARC : 0);
   if (sk > 1) ring(cx, H.y - 3, 6, range + 4, 0.28, C.CR, 0);
   const half = arc * Math.PI / 360;
   secReflect(cx, cy, range, half);   // R21: a swing meets a bolt
@@ -452,8 +470,9 @@ function heroStrike(lunge) {
   if (T >= 4) fx('fx_smear_y', cx, cy, H.atkAng + Math.PI, sc, true, true);
   if (T >= 3) { ring(cx, H.y - 3, 4, 20 + (T - 3) * 8, 0.25, B.col, 0); const gh = grab(GHOSTS); if (gh) { const m = heroMeta(); gh.x = H.x - Math.cos(H.atkAng) * 4; gh.y = H.y; gh.m = m; gh.fi = animFrame(m, H.at); gh.flip = H.face < 0; gh.t = 0; gh.a = 1; } }
   if (T >= 3) for (let k = 0; k < 4; k++) particle(H.x + rnd(-5, 5), H.y, rnd(-30, 30), rnd(-20, -5), 60, 0.3, C.P2, 1); // ground scuff
-  sfx('swing');
+  sfx('swing', nr && !isS ? HCP[G.hc] : 1);
   H.swings++;
+  G.edgeKill = isS && nr && sk >= B.sk - 1e-6 ? 1 : 0; G.hcKill = third ? 1 : 0;   // R29.5: who made the kill (voice)
   for (let i = 0; i < ENEMIES.length; i++) {
     const e = ENEMIES[i];
     if (!e.on || e.st === E_DIE || e.st === E_SPAWN || (lunge && e.dashHit === G.dashId)) continue;
@@ -466,7 +485,7 @@ function heroStrike(lunge) {
     const crit = Math.random() < critChance();
     const dmg = d.dmg * mult * (crit ? gCritX() : 1) * rnd(0.9, 1.1);
     gaugeAdd(GAUGE_HIT * (sk > 1 ? 4 : 1));
-    const l = dist || 1, kb = B.kb * (sk > 1 ? 4 : 1);
+    const l = dist || 1, kb = B.kb * (sk > 1 ? 4 : 1) * (third ? HC3_KB : 1);
     damageEnemy(e, dmg, crit, dx / l * kb, dy / l * kb, true);
     skHit(e, dmg);   // R27
     if (sk > 1) G.stats.strikeHits = (G.stats.strikeHits | 0) + 1;
@@ -487,8 +506,17 @@ function heroStrike(lunge) {
     areaDamage(H.x, H.y - 4, 32, d.dmg * swordMult() * 0.6, 120, false);
   }
   if (any && sk > 1) { G.hitstop = Math.max(G.hitstop, 0.1); shake(0.3); explain('strike'); flash(C.CR, 0.12); if (!(lunge && H.lungeHit)) G.stats.strikes = (G.stats.strikes | 0) + 1; }
-  H.strikeNow = false;
-  if (any) {
+  H.strikeNow = false; G.edgeKill = 0; G.hcKill = 0;
+  if (any && nr && !isS) {
+    // R29.5: a basic hit: the combo steps, the blade charges; light hitstop / shake, the 3rd hit harder + a white flash
+    G.hitstop = Math.max(G.hitstop, third ? 0.06 : 0.035);
+    shake(third ? 0.10 : 0.04);
+    if (third) { G.stats.hc3 = (G.stats.hc3 | 0) + 1; flash(C.CR, 0.14); G.hcGuard = HC3_GUARD; ring(cx, H.y - 3, 4, range + 6, 0.2, C.CR, 0); }
+    if (T >= 4) { G.lineT = 0.08; }
+    sfx(anyCrit ? 'crit' : 'hit', HCP[G.hc]);
+    G.hc = (G.hc + 1) % 3; G.hcT = HC_RESET;
+    G.edge = Math.min(B.sk, G.edge + (B.sk - EDGE0) / 3);
+  } else if (any) {
     G.hitstop = Math.max(G.hitstop, anyCrit ? B.hs + 0.09 : B.hs);
     shake((anyCrit ? 0.35 : 0.15) + 0.04 * (T - 1));
     if (T >= 4) { G.lineT = 0.08; }
@@ -523,6 +551,7 @@ function tryDash(sx, sy) {
   // R21: the dash IS the strike. A lone dash cuts every foe it passes through and ends in a lunge slash ahead
   // (strike damage, wider + farther). No waiting window, no "first swing after". A chained dash only bumps (no strike).
   H.lunge = !chain; H.lungeHit = 0;
+  if (H.lunge && newRules()) H.dsk = edgeTake();   // R29.5: a lone dash spends the blade charge (the cut and the lunge both use it)
   H.dashT = 0.18; H.dashCd = 0; H.dashInv = !chain && curseDashCover(); if (!chain) H.iT = Math.max(H.iT, curseDashIF(chain)); G.dashId++;   // R26: 겁 없는 발 = no cover   // a chained dash moves but gives no cover
   if (Math.abs(H.dx) > 0.2) H.face = H.dx > 0 ? 1 : -1;
   sfx('dash'); skDash();   // R27
@@ -535,6 +564,8 @@ function updateHero(dt) {
   perfTick(dt);   // R20
   if (H.iT > 0) H.iT -= dt;
   if (H.strikeT > 0) H.strikeT -= dt;
+  if (G.hcT > 0) { G.hcT -= dt; if (G.hcT <= 0) G.hc = 0; }   // R29.5: 1.2 s without a basic hit = back to hit 1
+  if (G.hcGuard > 0) G.hcGuard -= dt;
   if (H.flash > 0) H.flash -= dt;
   if (H.magnetT > 0) H.magnetT -= dt;
   if (H.absorbT > 0) H.absorbT -= dt;

@@ -81,10 +81,11 @@ function slotMul(sym) {
   if (sym !== undefined) m *= symPow(sym);   // R19: the symbol's level
   return m;
 }
-let BASIC_K = 2.0;   // R19: the sword carries the first rooms while the slot is still low level (was 0.8: the slot did everything)
+let BASIC_K = 2.5, BASIC_K_OLD = 2.0;   // R19: the sword carries the first rooms (was 0.8). R29.5: 2.0 -> 2.5 with the 3-hit combo (legacy keeps 2.0)
+function basicK() { return R27.legacy ? BASIC_K_OLD : BASIC_K; }
 function basicMult() {
   const T = bladeT();
-  return bal().atk * gAtk() * BASIC_K * Math.min(1.5, (1 + 0.1 * (T - 1)) * metaDmgMult() * (1 + 0.08 * H.cores[CO_ATK])) * aiDmgMul();   // R13: buff outside the 1.5 cap, once
+  return bal().atk * gAtk() * basicK() * Math.min(1.5, (1 + 0.1 * (T - 1)) * metaDmgMult() * (1 + 0.08 * H.cores[CO_ATK])) * aiDmgMul();   // R13: buff outside the 1.5 cap, once
 }
 function gaugeAdd(n) {
   if (G.state !== ST_RUN && G.state !== ST_EVOLVE) return;

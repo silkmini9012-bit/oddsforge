@@ -118,7 +118,7 @@ function tabHero() {
   HTABS.forEach(function (n, i) { h += '<button class="' + (HUI.tab === i ? 'on' : '') + '" data-a="htab" data-v="' + i + '">' + n + (dots[i] && HUI.tab !== i ? '<i class="hdot"></i>' : '') + '</button>'; });
   h += '</div>';
   if (!HUI.sheet) h += kbubHtml('hero');   // R28 (inside the sheet while one is up)
-  if (R27.legacy) h += '<div class="panel hp ef">이 판은 이전 규칙으로 진행 중입니다</div>';
+  if (R27.legacy) h += '<div class="panel hpn ef">이 판은 이전 규칙으로 진행 중입니다</div>';
   h += [heroEquip, heroBag, heroSkills, heroClass][HUI.tab]();
   return h;
 }
@@ -137,7 +137,7 @@ function heroBagList() {
 }
 function heroBag() {
   const U = hui(), nw = gearNewSet(), inv = heroBagList(), all = MS.inv || [];
-  let h = '<div class="panel hp"><div class="row"><div class="nm">가방 <span class="num">' + all.length + ' / ' + INV_MAX + '</span></div><div class="cap">강화석 <b class="num">' + fmt(MS.stone) + '</b></div></div><div class="cap">가득 차면 가장 약한 장비가 녹습니다</div>';
+  let h = '<div class="panel hpn"><div class="row"><div class="nm">가방 <span class="num">' + all.length + ' / ' + INV_MAX + '</span></div><div class="cap">강화석 <b class="num">' + fmt(MS.stone) + '</b></div></div><div class="cap">가득 차면 가장 약한 장비가 녹습니다</div>';
   h += '<div class="gsrt"><span class="cap">정렬</span>' + HSORT.map(function (s) { return '<button class="' + (U.sort === s[0] ? 'on' : '') + '" data-a="gsort" data-v="' + s[0] + '">' + s[1] + '</button>'; }).join('') + '</div><div class="gflt">';
   h += '<button class="' + (HUI.filt < 0 ? 'on' : '') + '" data-a="gfilt" data-v="-1">전체 <b class="num">' + all.length + '</b></button>';
   GSLOTS.forEach(function (S, i) { const n = all.filter(function (it) { return it.sl === S.id; }).length; h += '<button class="' + (HUI.filt === i ? 'on' : '') + '" data-a="gfilt" data-v="' + i + '">' + S.n + ' <b class="num">' + n + '</b></button>'; });
@@ -149,7 +149,7 @@ function heroBag() {
 function heroSkills() {
   skMeta(); gearCalc();
   const swap = HUI.swap && MS.skills[HUI.swap] ? HUI.swap : '';
-  let h = '<div class="panel hp"><div class="row"><div class="nm">스킬 칸</div><div class="cap">' + (swap ? '<span class="c-y">' + SKILLS[swap].n + ' · 바꿀 칸을 누르세요</span>' : '칸 숫자는 실전 단계 (배운 단계 + 장비 + 세트 + 전직, 최대 ' + SK_TOP + ')') + '</div></div><div class="skq' + (swap ? ' pick' : '') + '">';
+  let h = '<div class="panel hpn"><div class="row"><div class="nm">스킬 칸</div><div class="cap">' + (swap ? '<span class="c-y">' + SKILLS[swap].n + ' · 바꿀 칸을 누르세요</span>' : '칸 숫자는 실전 단계 (배운 단계 + 장비 + 세트 + 전직, 최대 ' + SK_TOP + ')') + '</div></div><div class="skq' + (swap ? ' pick' : '') + '">';
   for (let i = 0; i < SK_SLOT_N; i++) {
     const id = MS.skEq[i], open = skSlotOpen(i);
     if (!open) h += '<div class="sks lock"><b>잠김</b><small>' + SK_UNLOCK[i].d + '</small></div>';
@@ -159,7 +159,7 @@ function heroSkills() {
   }
   h += '</div></div>';
   const act = skSources(), ids = Object.keys(act);
-  h += '<div class="panel hp"><div class="nm">이번 판에 발동하는 스킬 <span class="num">' + ids.length + '</span></div>';
+  h += '<div class="panel hpn"><div class="nm">이번 판에 발동하는 스킬 <span class="num">' + ids.length + '</span></div>';
   if (!ids.length) h += '<div class="cap">아직 없습니다. 희귀 이상 장비, 4개 세트, 2차 전직, 스킬서가 스킬을 줍니다.</div>';
   for (const id of ids) { const lv = GSK[id] | 0; h += '<div class="skl"><b>' + SKILLS[id].n + ' ' + lv + '단계</b><span>' + SKILLS[id].d(lv) + '</span><em>' + act[id].join(' · ') + '</em></div>'; }
   h += '</div>';
@@ -168,7 +168,7 @@ function heroSkills() {
     const ia = MS.skEq.indexOf(a), ib = MS.skEq.indexOf(b);
     return (ia < 0 ? 9 : ia) - (ib < 0 ? 9 : ib) || MS.skills[b].lv - MS.skills[a].lv;
   });
-  h += '<div class="panel hp"><div class="row"><div class="nm">배운 스킬</div><div class="cap num">' + learned.length + ' / ' + SK_IDS.length + '</div></div>';
+  h += '<div class="panel hpn"><div class="row"><div class="nm">배운 스킬</div><div class="cap num">' + learned.length + ' / ' + SK_IDS.length + '</div></div>';
   if (!learned.length) h += '<div class="cap">스킬서는 정예 6% · 폭군 50% · 황금 고블린 · 상자 · 6웨이브 이후 판 끝에서 나옵니다.</div>';
   for (const id of learned) {
     const S = MS.skills[id], c = skUpCost(S.lv), eq = MS.skEq.indexOf(id) >= 0;
@@ -178,16 +178,16 @@ function heroSkills() {
       (S.lv < SK_MAX ? '<button class="btn line' + (okUp ? ' can' : '') + '" data-a="skup" data-v="' + id + '">올리기 · 스킬서 ' + (S.xp | 0) + '/' + c.xp + ' · 영혼 ' + fmt(c.soul) + '</button>' : '<span class="cap">최고 단계</span>') + '</div></div>';
   }
   h += '</div>';
-  h += '<div class="panel hp"><div class="row"><div class="nm">스킬 도감</div><div class="cap">누르면 설명과 나오는 곳</div></div><div class="skall">' + SK_IDS.map(function (id) { return '<button class="' + (MS.skills[id] ? 'on' : '') + (HUI.sheet === 'sk' && HUI.skv === id ? ' sel' : '') + '" data-a="skinfo" data-v="' + id + '">' + SKILLS[id].n + '</button>'; }).join('') + '</div></div>';
+  h += '<div class="panel hpn"><div class="row"><div class="nm">스킬 도감</div><div class="cap">누르면 설명과 나오는 곳</div></div><div class="skall">' + SK_IDS.map(function (id) { return '<button class="' + (MS.skills[id] ? 'on' : '') + (HUI.sheet === 'sk' && HUI.skv === id ? ' sel' : '') + '" data-a="skinfo" data-v="' + id + '">' + SKILLS[id].n + '</button>'; }).join('') + '</div></div>';
   return h;
 }
 function heroClass() {
   cls2Meta();
-  let h = '<div class="panel hp"><div class="nm">전직의 길 · 1 → 4 → 12</div><div class="cap">1차: 숙련 ' + MASTER_NEED + ' · ' + MASTER_MINW + '웨이브부터 · 2차: 1차 뒤 숙련 ' + MASTER2_NEED + ' · ' + MASTER2_MINW + '웨이브부터 (심연 2층부터는 언제든) · 첫 도달마다 강화석 +20</div></div>';
+  let h = '<div class="panel hpn"><div class="nm">전직의 길 · 1 → 4 → 12</div><div class="cap">1차: 숙련 ' + MASTER_NEED + ' · ' + MASTER_MINW + '웨이브부터 · 2차: 1차 뒤 숙련 ' + MASTER2_NEED + ' · ' + MASTER2_MINW + '웨이브부터 (심연 2층부터는 언제든) · 첫 도달마다 강화석 +20</div></div>';
   h += '<div class="ctree"><div class="cnode root"><b>떠돌이</b><small>모든 여정의 시작</small></div>';
   for (const base of ['blademaster', 'warden', 'reaper', 'starseer']) {
     const met = codexHas('cls_' + base);
-    h += '<div class="cbr panel hp" style="--cc:' + CLS_CSS[base] + '"><div class="cnode t1' + (met ? ' met' : '') + '"><b>' + CLASSES[base].title + '</b><small>' + CLS_INFO[base].role + ' · ' + CLASS_LINES[base].join(' · ') + '</small></div>';
+    h += '<div class="cbr panel hpn" style="--cc:' + CLS_CSS[base] + '"><div class="cnode t1' + (met ? ' met' : '') + '"><b>' + CLASSES[base].title + '</b><small>' + CLS_INFO[base].role + ' · ' + CLASS_LINES[base].join(' · ') + '</small></div>';
     if (!met) h += '<div class="cneed">' + CLASSES[base].title + '(으)로 1차 전직한 뒤 열림 · 숙련 ' + MASTER2_NEED + ' · ' + MASTER2_MINW + '웨이브부터</div>';
     h += '<div class="c3">';
     for (const D of CLS2[base]) {
@@ -361,7 +361,7 @@ function heroStats() {
 // the 4 sets as emblems: lit (gold) at 2+, grey engraving below; 2 / 4 bonuses as pips + an icon
 function heroSets() {
   const sets = gearSets();
-  let h = '<div class="panel hp"><div class="shd"><div class="nm">세트 문장</div><button class="ib' + (HUI.info === 'set' ? ' on' : '') + '" data-a="hinfo" data-v="set" aria-label="세트 설명">?</button></div>';
+  let h = '<div class="panel hpn"><div class="shd"><div class="nm">세트 문장</div><button class="ib' + (HUI.info === 'set' ? ' on' : '') + '" data-a="hinfo" data-v="set" aria-label="세트 설명">?</button></div>';
   if (HUI.info === 'set') h += '<div class="info">' + GSETS.map(function (S) { return S.n + ' · 2개 ' + S.d2 + ' · 4개 ' + S.d4; }).join('<br>') + '<br>영웅 이상 장비만 세트에 듭니다</div>';
   h += '<div class="sets4">';
   GSETS.forEach(function (S, i) {
@@ -403,7 +403,7 @@ function codexGrid(cg) {
 }
 function heroCodex() {
   const seen = Object.keys(MS.gearSeen || {}).length;
-  let h = '<div class="panel hp"><div class="shd"><div class="nm">장비 도감</div><button class="ib' + (HUI.info === 'cdx' ? ' on' : '') + '" data-a="hinfo" data-v="cdx" aria-label="도감 설명">?</button></div>';
+  let h = '<div class="panel hpn"><div class="shd"><div class="nm">장비 도감</div><button class="ib' + (HUI.info === 'cdx' ? ' on' : '') + '" data-a="hinfo" data-v="cdx" aria-label="도감 설명">?</button></div>';
   if (HUI.info === 'cdx') h += '<div class="info">칸마다 8종 · 등장 확률 일반 55% · 고급 28% · 희귀 12% · 영웅 4% · 전설 0.9% · 신화 0.1%<br>정예·폭군·깊은 층일수록 위 등급 · 보조무기·귀걸이·망토·벨트·반지 둘째는 정예·폭군·상자에서만</div>';
   const cg = HUI.cg === undefined ? -1 : HUI.cg, C = codexGrid(cg);
   h += '<div class="gstp">' + [-1, 0, 1, 2, 3, 4, 5].map(function (g) { return '<button class="' + (cg === g ? 'on' : '') + '" data-a="hcg" data-v="' + g + '" style="--gc:' + (g < 0 ? 'var(--fr-gold)' : GRADES[g].css) + '">' + (g < 0 ? '전체' : GRADES[g].n) + '</button>'; }).join('') + '</div>';

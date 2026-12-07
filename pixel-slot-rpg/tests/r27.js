@@ -172,8 +172,8 @@ const FOE = (hp) => `(function () { const F = window.__ff, H = F.H; const e = F.
     F.legacy(false);
     return o;
   });
-  ok('E1 a weaker start (max HP 100 → 75, sword ×0.7, slot ×0.74) and growth costs ×2 (운명검 180 → 360, 생명 40 → 80); legacy(true) gives back the R26 numbers',
-    bal.hpNew === 75 && bal.hpOld === 100 && Math.abs(bal.basicNew / bal.basicOld - 0.7) < 0.01 && Math.abs(bal.slotNew / bal.slotOld - 0.74) < 0.01 && bal.costNew.join() === '360,80' && bal.costOld.join() === '180,40', JSON.stringify(bal));
+  ok('E1 a weaker start (max HP 100 → 75, sword ×0.7 (R29.5: × BASIC_K 2.5/2.0), slot ×0.74) and growth costs ×2 (운명검 180 → 360, 생명 40 → 80); legacy(true) gives back the R26 numbers',
+    bal.hpNew === 75 && bal.hpOld === 100 && Math.abs(bal.basicNew / bal.basicOld - 0.7 * 2.5 / 2.0) < 0.01 && Math.abs(bal.slotNew / bal.slotOld - 0.74) < 0.01 && bal.costNew.join() === '360,80' && bal.costOld.join() === '180,40', JSON.stringify(bal));
   const simF = fs.existsSync(path.join(out, 'sim.json')) ? JSON.parse(fs.readFileSync(path.join(out, 'sim.json'))) : null;
   ok('E2 bot measure (tests/sim27.js, fresh save): the new start reaches fewer waves than R26 and has less HP left at wave 4', !!simF && simF.fresh.wave < simF.legacy.wave && simF.fresh.hpAtW4 < simF.legacy.hpAtW4, simF ? JSON.stringify(simF) : 'sim.json not written yet (run tests/sim27.js)');
 

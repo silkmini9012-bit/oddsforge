@@ -436,6 +436,8 @@ function syncHud() {
   setTxt($('hpt'), 'hpt', hp + '/' + H.mhp);
   const low = H.hp < H.mhp * 0.25;
   if (h.low !== low) { h.low = low; $('hpb').classList.toggle('low', low); }
+  const ep = newRules() ? edgePips() : -1;   // R29.5: the blade charge pips (hidden on the old rules)
+  if (h.edg !== ep) { h.edg = ep; const el = $('edg'); el.dataset.n = Math.max(0, ep); el.style.display = ep < 0 ? 'none' : ''; }
   setTxt($('wv'), 'wv', waveNo() + ' 웨이브' + (G.depth > 1 ? ' · 심연 ' + G.depth + '층' : '') + (G.travel ? ' · 다음 방으로' : G.breakT > 0 ? ' · 숨 고르기' : TUT.on ? '' : ' · 남은 적 ' + (G.waveLeft | 0)));
   setTxt($('crs'), 'crs', curseLine());   // R26: the run's curse, one quiet line under the wave
   if (h.souls !== (G.souls | 0)) { h.souls = G.souls | 0; $('hsl').innerHTML = ICO.soul() + fmt(h.souls); }

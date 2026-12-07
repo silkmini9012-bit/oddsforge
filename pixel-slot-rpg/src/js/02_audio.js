@@ -72,14 +72,14 @@ function noiseHit(t, dur, vol, ftype, f0, f1, dest) {
 }
 
 const SFX = {
-  swing() { const t = Snd.ctx.currentTime; noiseHit(t, 0.09, 0.25, 'bandpass', 1800, 5000); },
-  hit() {
-    const t = Snd.ctx.currentTime; if (t - Snd.lastHit < 0.04) return; Snd.lastHit = t;
-    tone('square', 260, 90, t, 0.08, 0.18); noiseHit(t, 0.05, 0.2, 'highpass', 3000);
+  swing(p) { p = p || 1; const t = Snd.ctx.currentTime; noiseHit(t, 0.09, 0.25, 'bandpass', 1800 * p, 5000 * p); },   // R29.5: p = pitch (combo hit 1 -> 3)
+  hit(p) {
+    p = p || 1; const t = Snd.ctx.currentTime; if (t - Snd.lastHit < 0.04) return; Snd.lastHit = t;
+    tone('square', 260 * p, 90 * p, t, 0.08, 0.18); noiseHit(t, 0.05, 0.2, 'highpass', 3000 * p);
   },
-  crit() {
-    const t = Snd.ctx.currentTime; Snd.lastHit = t;
-    tone('square', 880, 440, t, 0.1, 0.16); tone('square', 1320, 660, t + 0.03, 0.1, 0.12); noiseHit(t, 0.12, 0.3, 'highpass', 4000);
+  crit(p) {
+    p = p || 1; const t = Snd.ctx.currentTime; Snd.lastHit = t;
+    tone('square', 880 * p, 440 * p, t, 0.1, 0.16); tone('square', 1320 * p, 660 * p, t + 0.03, 0.1, 0.12); noiseHit(t, 0.12, 0.3, 'highpass', 4000);
   },
   kill() { const t = Snd.ctx.currentTime; noiseHit(t, 0.18, 0.28, 'lowpass', 3000, 200); tone('triangle', 300, 60, t, 0.15, 0.15); },
   hurt() { const t = Snd.ctx.currentTime; tone('sawtooth', 200, 55, t, 0.22, 0.2); noiseHit(t, 0.1, 0.25, 'lowpass', 1500); },
@@ -177,8 +177,8 @@ function duckReset() {
 // a hold that nobody released (the reveal was dropped) lets go 0.25 s after its hold
 function duckGuard() { if (DUCK.on && duckNow() > DUCK.until + 250) duckRelease(); }
 function duckLevel() { return DUCK.on ? DUCK_BASE * DUCK_LOW : DUCK_BASE; }
-function sfx(name) { if (window.__snd) window.__snd.push({ n: name, t: performance.now() });   // R25 test log (off unless a test sets it)
-  if (sndOk() && !Snd.muted) { try { SFX[name](); } catch (e) { /* ignore */ } } }
+function sfx(name, p) { if (window.__snd) window.__snd.push({ n: name, t: performance.now(), p: p || 1 });   // R25 test log (off unless a test sets it); R29.5: p = pitch
+  if (sndOk() && !Snd.muted) { try { SFX[name](p); } catch (e) { /* ignore */ } } }
 
 /* ---- BGM: 16-step patterns, A minor, A/B sections; boss theme at 1.5x tempo ---- */
 const _ = -1;

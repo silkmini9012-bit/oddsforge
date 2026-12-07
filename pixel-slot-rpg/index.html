@@ -761,12 +761,12 @@ box-shadow:inset 0 0 0 2px var(--gc),inset 0 0 0 4px #000,inset 3px 3px 0 3px rg
 #toast{border-radius:0;border:0;background:var(--tex),rgba(18,15,23,.96);box-shadow:0 0 0 2px #000,inset 0 0 0 2px var(--fr-2),inset 0 0 0 4px #000}
 #toast.tw{border-radius:0}
 /* ---------- R30-UI fix: panel insides (padding, rows that never split, 16px line boxes) ---------- */
-.hp{padding:10px 12px}
+.hpn{padding:10px 12px}
 .panel .row{align-items:flex-start;gap:8px;line-height:16px}
 .panel .row>.nm{flex:none;white-space:nowrap}
 .panel .row>.cap{flex:1 1 0;min-width:0;text-align:right;overflow-wrap:anywhere;word-break:keep-all}
-.hp .nm,.hp .cap{line-height:16px}
-.hp>.cap,.hp>.nm+.cap,.hp>.row+.cap{margin-top:4px}
+.hpn .nm,.hpn .cap{line-height:16px}
+.hpn>.cap,.hpn>.nm+.cap,.hpn>.row+.cap{margin-top:4px}
 .gsrt{flex-wrap:wrap}.gsrt .cap{flex:none;white-space:nowrap;margin-right:4px}.gsrt button{flex:none;white-space:nowrap}
 .gflt button{display:inline-flex;align-items:center;gap:4px;flex:none;white-space:nowrap}
 .gflt button b{flex:none}
@@ -776,6 +776,12 @@ box-shadow:inset 0 0 0 2px var(--gc),inset 0 0 0 4px #000,inset 3px 3px 0 3px rg
 @media (max-height:700px){.stage{height:30vh}}
 .cell{border:2px solid;border-color:var(--fr-3) var(--fr-2) var(--fr-2) var(--fr-3);box-shadow:inset 1px 1px 0 rgba(0,0,0,.5),inset -1px -1px 0 rgba(216,192,138,.18)}
 #mm{border:2px solid;border-color:var(--fr-1) var(--fr-2) var(--fr-2) var(--fr-1);box-shadow:0 0 0 1px var(--fr-3),inset 0 0 0 1px var(--fr-3)}
+/* ---------- R29.5: the blade charge (검기) under the HP bar: 3 pips, no text, metal groove; gold as it fills, the full row breathes ---------- */
+.edg{display:flex;gap:2px;width:154px;height:5px;margin-top:4px}
+.edg i{flex:1;background:var(--fr-3);box-shadow:inset 0 0 0 1px var(--fr-2),0 0 0 1px #000}
+.edg[data-n="1"] i:nth-child(1),.edg[data-n="2"] i:nth-child(-n+2),.edg[data-n="3"] i{background:linear-gradient(#fff3c4 0 1px,#ffd166 1px 3px,#c98a2e 3px);box-shadow:inset 0 0 0 1px #7a4a12,0 0 0 1px #000}
+.edg[data-n="3"] i{animation:edgef .5s steps(1) infinite}
+@keyframes edgef{50%{background:linear-gradient(#fff 0 1px,#fff3c4 1px 3px,#ffd166 3px)}}
 </style>
 </head>
 <body>
@@ -791,7 +797,7 @@ box-shadow:inset 0 0 0 2px var(--gc),inset 0 0 0 4px #000,inset 3px 3px 0 3px rg
     <div id="dim"></div>
     <div id="fdim"></div>
     <button id="pauseb" data-a="pause"><i></i><i></i></button>
-    <div class="hp"><div class="hpbar" id="hpb"><i id="hpf"></i><u id="hps"></u><b id="hpt" class="num"></b></div><div class="wv num" id="wv"></div><div class="hpx" id="hpx"><div class="crs" id="crs"></div><div id="bfc"></div><div id="mind"><i></i><span></span></div></div></div>
+    <div class="hp"><div class="hpbar" id="hpb"><i id="hpf"></i><u id="hps"></u><b id="hpt" class="num"></b></div><div class="edg" id="edg" data-n="0"><i></i><i></i><i></i></div><div class="wv num" id="wv"></div><div class="hpx" id="hpx"><div class="crs" id="crs"></div><div id="bfc"></div><div id="mind"><i></i><span></span></div></div></div>
     <div class="tr"><div class="cur2"><div class="sl num" id="hsl"></div><div class="or num" id="hor"></div></div><div class="pw num" id="hpw"></div></div>
     <div class="boss" id="boss"><div class="t"><span>심연의 폭군</span><em id="enr"></em></div><div class="bar"><i id="bossf"></i></div></div>
     <div id="gl"></div>
@@ -1180,14 +1186,14 @@ function noiseHit(t, dur, vol, ftype, f0, f1, dest) {
 }
 
 const SFX = {
-  swing() { const t = Snd.ctx.currentTime; noiseHit(t, 0.09, 0.25, 'bandpass', 1800, 5000); },
-  hit() {
-    const t = Snd.ctx.currentTime; if (t - Snd.lastHit < 0.04) return; Snd.lastHit = t;
-    tone('square', 260, 90, t, 0.08, 0.18); noiseHit(t, 0.05, 0.2, 'highpass', 3000);
+  swing(p) { p = p || 1; const t = Snd.ctx.currentTime; noiseHit(t, 0.09, 0.25, 'bandpass', 1800 * p, 5000 * p); },   // R29.5: p = pitch (combo hit 1 -> 3)
+  hit(p) {
+    p = p || 1; const t = Snd.ctx.currentTime; if (t - Snd.lastHit < 0.04) return; Snd.lastHit = t;
+    tone('square', 260 * p, 90 * p, t, 0.08, 0.18); noiseHit(t, 0.05, 0.2, 'highpass', 3000 * p);
   },
-  crit() {
-    const t = Snd.ctx.currentTime; Snd.lastHit = t;
-    tone('square', 880, 440, t, 0.1, 0.16); tone('square', 1320, 660, t + 0.03, 0.1, 0.12); noiseHit(t, 0.12, 0.3, 'highpass', 4000);
+  crit(p) {
+    p = p || 1; const t = Snd.ctx.currentTime; Snd.lastHit = t;
+    tone('square', 880 * p, 440 * p, t, 0.1, 0.16); tone('square', 1320 * p, 660 * p, t + 0.03, 0.1, 0.12); noiseHit(t, 0.12, 0.3, 'highpass', 4000);
   },
   kill() { const t = Snd.ctx.currentTime; noiseHit(t, 0.18, 0.28, 'lowpass', 3000, 200); tone('triangle', 300, 60, t, 0.15, 0.15); },
   hurt() { const t = Snd.ctx.currentTime; tone('sawtooth', 200, 55, t, 0.22, 0.2); noiseHit(t, 0.1, 0.25, 'lowpass', 1500); },
@@ -1285,8 +1291,8 @@ function duckReset() {
 // a hold that nobody released (the reveal was dropped) lets go 0.25 s after its hold
 function duckGuard() { if (DUCK.on && duckNow() > DUCK.until + 250) duckRelease(); }
 function duckLevel() { return DUCK.on ? DUCK_BASE * DUCK_LOW : DUCK_BASE; }
-function sfx(name) { if (window.__snd) window.__snd.push({ n: name, t: performance.now() });   // R25 test log (off unless a test sets it)
-  if (sndOk() && !Snd.muted) { try { SFX[name](); } catch (e) { /* ignore */ } } }
+function sfx(name, p) { if (window.__snd) window.__snd.push({ n: name, t: performance.now(), p: p || 1 });   // R25 test log (off unless a test sets it); R29.5: p = pitch
+  if (sndOk() && !Snd.muted) { try { SFX[name](p); } catch (e) { /* ignore */ } } }
 
 /* ---- BGM: 16-step patterns, A minor, A/B sections; boss theme at 1.5x tempo ---- */
 const _ = -1;
@@ -1481,7 +1487,7 @@ function clearPool(p) { for (let i = 0; i < p.length; i++) p[i].on = false; }
 
 /* ---------------- run state ---------------- */
 const G = {
-  state: ST_TITLE, time: 0, wave: 1, kills: 0, gold: 0, score: 0, hitstop: 0, trauma: 0, flash: 0, flashCol: C.CR,
+  state: ST_TITLE, time: 0, wave: 1, kills: 0, gold: 0, score: 0, hitstop: 0, trauma: 0, flash: 0, flashCol: C.CR, hc: 0, hcT: 0, hcGuard: 0, edge: 1.5, edgeKill: 0, hcKill: 0,
   spawnT: 0, queue: pool(64, function () { return { t: 0, x: 0, y: 0, vr: 0 }; }), qLen: 0, qIdx: 0, maxAlive: 12,
   wc: 0, wcT: 0, cards: pool(3, function () { return { kind: 0, id: 0 }; }), cardPick: -1, cardT: 0,
   evo: { t: 0, cls: '' }, banner: { s: '', sub: '', col: 'y', scol: 'w', t: 0, dur: 0, icon: 'icon_star' },
@@ -1587,6 +1593,20 @@ function heroDmgMult() {
 let SW_EXP = 0.75, STRIKE_WIN = 0.6;
 function swordScale() { return Math.pow(Math.max(1, unitU() / 18), SW_EXP); }
 function swordMult() { return basicMult() * swordScale(); }
+// R29.5: the 3-hit combo (G.hc 0 -> 1 -> 2, reset after HC_RESET s without a basic hit; the 3rd hit x2, +40 deg, knockback x2,
+// 30% less damage taken for 0.15 s) and the blade charge '검기' (G.edge 1.5 .. BLADE[T].sk, +(sk - 1.5)/3 per basic hit,
+// a strike uses it and drops it to 1.5). G.combo stays the gold pickup combo. Legacy (older rounds' tests) = the R29 rules.
+const HCP = [1, 1.12, 1.26];   // R29.5: hit 1 -> 3 rises in pitch (2 semitones a step)
+const HC_RESET = 1.2, HC3_MUL = 2.0, HC3_ARC = 40, HC3_KB = 2, HC3_GUARD = 0.15, HC3_TAKEN = 0.7, EDGE0 = 1.5;
+function newRules() { return !R27.legacy; }
+function edgeMax() { return BLADE[bladeT()].sk; }
+function edgePips() { const m = edgeMax(); return m > EDGE0 ? clamp(Math.round((G.edge - EDGE0) / (m - EDGE0) * 3), 0, 3) : 3; }
+// R29.5: a kill by the combo's 3rd hit / by a full-charge strike (counted for the tests, spoken as flavour)
+function swordKillVoice(dmg) {
+  if (G.hcKill) { G.stats.hc3k = (G.stats.hc3k | 0) + 1; sayKey('combo3', null, 'joy'); }
+  else if (G.edgeKill) { G.stats.edgek = (G.stats.edgek | 0) + 1; sayKey('edge_full', { n: Math.round(dmg) }, 'wow'); }
+}
+function edgeTake() { const k = G.edge; G.edge = EDGE0; return k; }
 function critChance() { return 0.05 + 0.1 * H.cores[CO_CRIT] + lightCrit() + comboCrit() + gCrit(); }
 function heroSpeed() { return H.def.spd * (1 + 0.15 * H.cores[CO_SWIFT]) * aiSpdMul() * rrSpd() * troSpd() * gSpd(); }
 
@@ -1612,10 +1632,10 @@ function resetRun() {
   G.banner.t = 99; G.toast.t = 99; msgReset(); explReset(); G.focusT = 0; G.sres = null; G.breakT = 0; G.stats = newStats(); G.dmg.fill(0); G.spinAt = 0;
   G.waveT = 0; G.spawnAcc = 0; G.ct = 0; G.lastBoom = 0; G.lastTriT = 0; G.lastSpinT = -1; G.lastGSpin = -1; G.feverT = 0; G.feverAcc = 0; G.stormT = 0; G.stormN = 0; G.chainT = 0; G.healKillT = 0;
   G.altarT = 0; G.riskT = 0; G.zoomT = 0; G.lootSlowT = 0; G.slowT = 0; G.pick = null; G.piece = null; G.pieceQ = 0; G.pieceNext.length = 0; G.ev = null; partyReset(); gearReset(); clsReset(); cls2Reset(); G.clsPend = false; G.master = 0; G.masterFull = false;
-  G.evOrder = shuffleEvents(); G.evIdx = 0; G.combo = 0; G.comboT = 0; G.gobPending = 0; G.raidT = 0; G.raidWarn = 0; G.lootShow = null; G.cards = []; LOOTM.ts = []; LOOTM.n = 0; LOOTM.last = -9; G.triBig = null; G.multPop = 0; G.nearT = 0; G.reelHi = null;
+  G.evOrder = shuffleEvents(); G.evIdx = 0; G.combo = 0; G.comboT = 0; G.hc = 0; G.hcT = 0; G.hcGuard = 0; G.edge = EDGE0; G.edgeKill = 0; G.gobPending = 0; G.raidT = 0; G.raidWarn = 0; G.lootShow = null; G.cards = []; LOOTM.ts = []; LOOTM.n = 0; LOOTM.last = -9; G.triBig = null; G.multPop = 0; G.nearT = 0; G.reelHi = null;
   clearPool(MINIONS);
   H.x = 97; H.y = 200; H.cls = 'wanderer'; H.def = CLASSES.wanderer; H.mhp = H.def.hp; H.hp = H.mhp; H.shield = 0;
-  H.face = 1; H.dir = 0; H.st = H_IDLE; H.at = 0; H.atkCd = 0.4; H.iT = 0; H.flash = 0; H.dashT = 0; H.dashCd = 0; H.lastDash = -9; H.strikeT = 0; H.strikeSw = false; H.lunge = false; H.lungeHit = 0; H.strikeNow = false;
+  H.face = 1; H.dir = 0; H.st = H_IDLE; H.at = 0; H.atkCd = 0.4; H.iT = 0; H.flash = 0; H.dashT = 0; H.dashCd = 0; H.lastDash = -9; H.strikeT = 0; H.strikeSw = false; H.lunge = false; H.lungeHit = 0; H.strikeNow = false; H.dsk = 0;
   H.magnetT = 0; H.absorbT = 0; H.charges = 0; H.evolved = false; H.guardT = 0;
   H.auras.length = 0; H.auraLv.fill(0); H.auraT.fill(0); H.cores.fill(0); H.counts.fill(0); H.swings = 0; H.starT = 0; H.skullT = 0;
   SLOT.spinning = false; SLOT.killC = 0; SLOT.pity = 0; SLOT.combo = 0; SLOT.resolveT = 0; SLOT.glow = 0; SLOT.lastLabel = '';
@@ -1748,7 +1768,7 @@ function damageEnemy(e, dmg, crit, kx, ky, melee) {
     if (crit && BUFF_BY.light.on()) { nn.col = 'y'; nn.s += '!'; }
   }
   if (melee && H.cls === 'reaper') healHero(dmg * 0.15, false);
-  if (e.hp <= 0) killEnemy(e);
+  if (e.hp <= 0) { killEnemy(e); if (DSRC === 0 && newRules()) swordKillVoice(dmg); }
   else if (e.def.boss) metaOnBossHit(e);
   else if (e.nem) nemHit(e, dmg, melee);
   if (e.hp <= 0) { /* dead */ } else if (!e.def.elite && !e.def.boss && e.st !== E_ATK) { e.st = E_HURT; e.at = 0; }
@@ -1801,6 +1821,7 @@ function hurtHero(dmg, src, fx_, fy_) {
   if (H.iT > 0 || (H.dashT > 0 && H.dashInv !== false) || H.guardT > 0) { if (H.guardT <= 0) perfCheck(src, fx_ !== undefined); return; }   // R20: blocked by a fresh dash = 간발
   if (gearOn() && skDodge()) { H.iT = 0.3; return; }   // R27: 그림자 걸음
   dmg = fin(dmg, 0) * troTaken() * gTaken();   // R27: armour / skills
+  if (G.hcGuard > 0 && newRules()) dmg *= HC3_TAKEN;   // R29.5: the 3rd hit's 0.15 s
   const orig = dmg;
   if (src && src.def) G.lastSrc = { t: src.t, nem: src.nem ? src.nem.id : 0 }; else if (fx_ !== undefined) G.lastSrc = { t: 4, nem: 0 };   // R18: who hit you last (a bolt = a wraith)
   dmg *= mythicDmgTaken() * wardMul() * rrTaken() * gearTaken() * tensionMul(H.hp / H.mhp, G.wave);   // R10-3: multipliers first, then the shield
@@ -1854,10 +1875,10 @@ function nearestEnemy(x, y, maxD, exclude) {
 
 // R21: a foe touched by a lone dash takes the strike at once (orange, big number, hitstop)
 function dashCut(e, crit) {
-  const B = BLADE[bladeT()], sk = B.sk;
-  H.strikeNow = true; DSRC = 0; DASHHIT = true;
+  const B = BLADE[bladeT()], sk = newRules() ? (H.dsk || EDGE0) : B.sk;   // R29.5: the charge taken when the dash began
+  H.strikeNow = true; DSRC = 0; DASHHIT = true; G.edgeKill = sk >= B.sk - 1e-6 ? 1 : 0;
   damageEnemy(e, H.def.dmg * swordMult() * sk * (crit ? gCritX() : 1) * rnd(0.9, 1.1), crit, H.dx * 140, H.dy * 140, true);
-  DASHHIT = false;
+  DASHHIT = false; G.edgeKill = 0;
   dashBurn(e);
   H.strikeNow = false; DSRC = 2;
   gaugeAdd(GAUGE_HIT * 4);
@@ -1878,10 +1899,13 @@ function dashLunge() {
   H.strikeSw = true; DASHHIT = true; heroStrike(true); DASHHIT = false;
 }
 function heroStrike(lunge) {
-  const d = H.def, T = bladeT(), B = BLADE[T], sk = H.strikeSw ? B.sk : 1, mult = swordMult() * sk;
-  H.strikeSw = false; H.strikeNow = sk > 1;
+  const d = H.def, T = bladeT(), B = BLADE[T], nr = newRules(), isS = !!H.strikeSw;
+  // R29.5: a strike swing uses the blade charge (a dash's lunge: the charge taken at the dash), a basic swing walks the combo
+  const sk = isS ? (nr ? (lunge ? (H.dsk || EDGE0) : edgeTake()) : B.sk) : 1;
+  const third = nr && !isS && G.hc === 2, hcm = third ? HC3_MUL : 1, mult = swordMult() * sk * hcm;
+  H.strikeSw = false; H.strikeNow = isS;
   DSRC = 0;
-  const cx = H.x, cy = H.y - 7, range = heroRange() + (sk > 1 ? 8 : 0), arc = heroArc() + (sk > 1 ? 60 : 0);
+  const cx = H.x, cy = H.y - 7, range = heroRange() + (sk > 1 ? 8 : 0), arc = heroArc() + (sk > 1 ? 60 : 0) + (third ? HC3_ARC : 0);
   if (sk > 1) ring(cx, H.y - 3, 6, range + 4, 0.28, C.CR, 0);
   const half = arc * Math.PI / 360;
   secReflect(cx, cy, range, half);   // R21: a swing meets a bolt
@@ -1898,8 +1922,9 @@ function heroStrike(lunge) {
   if (T >= 4) fx('fx_smear_y', cx, cy, H.atkAng + Math.PI, sc, true, true);
   if (T >= 3) { ring(cx, H.y - 3, 4, 20 + (T - 3) * 8, 0.25, B.col, 0); const gh = grab(GHOSTS); if (gh) { const m = heroMeta(); gh.x = H.x - Math.cos(H.atkAng) * 4; gh.y = H.y; gh.m = m; gh.fi = animFrame(m, H.at); gh.flip = H.face < 0; gh.t = 0; gh.a = 1; } }
   if (T >= 3) for (let k = 0; k < 4; k++) particle(H.x + rnd(-5, 5), H.y, rnd(-30, 30), rnd(-20, -5), 60, 0.3, C.P2, 1); // ground scuff
-  sfx('swing');
+  sfx('swing', nr && !isS ? HCP[G.hc] : 1);
   H.swings++;
+  G.edgeKill = isS && nr && sk >= B.sk - 1e-6 ? 1 : 0; G.hcKill = third ? 1 : 0;   // R29.5: who made the kill (voice)
   for (let i = 0; i < ENEMIES.length; i++) {
     const e = ENEMIES[i];
     if (!e.on || e.st === E_DIE || e.st === E_SPAWN || (lunge && e.dashHit === G.dashId)) continue;
@@ -1912,7 +1937,7 @@ function heroStrike(lunge) {
     const crit = Math.random() < critChance();
     const dmg = d.dmg * mult * (crit ? gCritX() : 1) * rnd(0.9, 1.1);
     gaugeAdd(GAUGE_HIT * (sk > 1 ? 4 : 1));
-    const l = dist || 1, kb = B.kb * (sk > 1 ? 4 : 1);
+    const l = dist || 1, kb = B.kb * (sk > 1 ? 4 : 1) * (third ? HC3_KB : 1);
     damageEnemy(e, dmg, crit, dx / l * kb, dy / l * kb, true);
     skHit(e, dmg);   // R27
     if (sk > 1) G.stats.strikeHits = (G.stats.strikeHits | 0) + 1;
@@ -1933,8 +1958,17 @@ function heroStrike(lunge) {
     areaDamage(H.x, H.y - 4, 32, d.dmg * swordMult() * 0.6, 120, false);
   }
   if (any && sk > 1) { G.hitstop = Math.max(G.hitstop, 0.1); shake(0.3); explain('strike'); flash(C.CR, 0.12); if (!(lunge && H.lungeHit)) G.stats.strikes = (G.stats.strikes | 0) + 1; }
-  H.strikeNow = false;
-  if (any) {
+  H.strikeNow = false; G.edgeKill = 0; G.hcKill = 0;
+  if (any && nr && !isS) {
+    // R29.5: a basic hit: the combo steps, the blade charges; light hitstop / shake, the 3rd hit harder + a white flash
+    G.hitstop = Math.max(G.hitstop, third ? 0.06 : 0.035);
+    shake(third ? 0.10 : 0.04);
+    if (third) { G.stats.hc3 = (G.stats.hc3 | 0) + 1; flash(C.CR, 0.14); G.hcGuard = HC3_GUARD; ring(cx, H.y - 3, 4, range + 6, 0.2, C.CR, 0); }
+    if (T >= 4) { G.lineT = 0.08; }
+    sfx(anyCrit ? 'crit' : 'hit', HCP[G.hc]);
+    G.hc = (G.hc + 1) % 3; G.hcT = HC_RESET;
+    G.edge = Math.min(B.sk, G.edge + (B.sk - EDGE0) / 3);
+  } else if (any) {
     G.hitstop = Math.max(G.hitstop, anyCrit ? B.hs + 0.09 : B.hs);
     shake((anyCrit ? 0.35 : 0.15) + 0.04 * (T - 1));
     if (T >= 4) { G.lineT = 0.08; }
@@ -1969,6 +2003,7 @@ function tryDash(sx, sy) {
   // R21: the dash IS the strike. A lone dash cuts every foe it passes through and ends in a lunge slash ahead
   // (strike damage, wider + farther). No waiting window, no "first swing after". A chained dash only bumps (no strike).
   H.lunge = !chain; H.lungeHit = 0;
+  if (H.lunge && newRules()) H.dsk = edgeTake();   // R29.5: a lone dash spends the blade charge (the cut and the lunge both use it)
   H.dashT = 0.18; H.dashCd = 0; H.dashInv = !chain && curseDashCover(); if (!chain) H.iT = Math.max(H.iT, curseDashIF(chain)); G.dashId++;   // R26: 겁 없는 발 = no cover   // a chained dash moves but gives no cover
   if (Math.abs(H.dx) > 0.2) H.face = H.dx > 0 ? 1 : -1;
   sfx('dash'); skDash();   // R27
@@ -1981,6 +2016,8 @@ function updateHero(dt) {
   perfTick(dt);   // R20
   if (H.iT > 0) H.iT -= dt;
   if (H.strikeT > 0) H.strikeT -= dt;
+  if (G.hcT > 0) { G.hcT -= dt; if (G.hcT <= 0) G.hc = 0; }   // R29.5: 1.2 s without a basic hit = back to hit 1
+  if (G.hcGuard > 0) G.hcGuard -= dt;
   if (H.flash > 0) H.flash -= dt;
   if (H.magnetT > 0) H.magnetT -= dt;
   if (H.absorbT > 0) H.absorbT -= dt;
@@ -3557,10 +3594,11 @@ function slotMul(sym) {
   if (sym !== undefined) m *= symPow(sym);   // R19: the symbol's level
   return m;
 }
-let BASIC_K = 2.0;   // R19: the sword carries the first rooms while the slot is still low level (was 0.8: the slot did everything)
+let BASIC_K = 2.5, BASIC_K_OLD = 2.0;   // R19: the sword carries the first rooms (was 0.8). R29.5: 2.0 -> 2.5 with the 3-hit combo (legacy keeps 2.0)
+function basicK() { return R27.legacy ? BASIC_K_OLD : BASIC_K; }
 function basicMult() {
   const T = bladeT();
-  return bal().atk * gAtk() * BASIC_K * Math.min(1.5, (1 + 0.1 * (T - 1)) * metaDmgMult() * (1 + 0.08 * H.cores[CO_ATK])) * aiDmgMul();   // R13: buff outside the 1.5 cap, once
+  return bal().atk * gAtk() * basicK() * Math.min(1.5, (1 + 0.1 * (T - 1)) * metaDmgMult() * (1 + 0.08 * H.cores[CO_ATK])) * aiDmgMul();   // R13: buff outside the 1.5 cap, once
 }
 function gaugeAdd(n) {
   if (G.state !== ST_RUN && G.state !== ST_EVOLVE) return;
@@ -7475,6 +7513,12 @@ sitAdd('down_boss', { c: 'state', cls: 'N', prio: 3, cd: 0, fb: 'down' },
   '폭군한테 당했어… 미안해|폭군이 너무 셌어|다음엔 폭군 패턴 꼭 피하자|폭군의 한 방이었어|폭군 앞에서 쓰러지다니|폭군, 다음엔 안 봐줘|폭군을 거의 잡았는데|아파, 폭군 공격이었어|폭군한테 졌어, 복수하자|폭군이 이겼네, 이번만|폭군 공격, 내가 못 막았어|미안, 폭군을 못 붙잡았어|폭군… 다음엔 꼭|폭군의 힘에 밀렸어|폭군한테 쓰러졌어, 괜찮아?|다음 폭군전은 더 강해져서|폭군을 기억해 둘게|폭군이 마지막에 웃었네|폭군 녀석, 두고 봐|폭군에게 졌지만 잘 싸웠어');
 sitAdd('down_elite', { c: 'state', cls: 'N', prio: 3, cd: 0, fb: 'down' },
   '정예한테 당했어…|정예가 너무 셌어|그 정예, 다음엔 먼저 치자|정예 한 방이었어|정예 앞에서 쓰러지다니|정예, 다음엔 안 봐줘|정예를 거의 잡았는데|정예 공격, 내가 못 끊었어|정예한테 졌어, 복수하자|정예 내려치기였어, 아파|미안, 정예를 못 붙잡았어|정예… 다음엔 꼭|정예 힘에 밀렸어|정예한테 쓰러졌어, 괜찮아?|다음엔 정예부터 정리하자|정예 얼굴, 기억해 뒀어|큰 놈한테 당했네|정예 녀석, 두고 봐|정예에게 졌지만 잘했어|정예 패턴, 다음엔 피하자');
+// R29.5: the sword's rhythm. combo3 = a foe falls to the 3rd hit of the basic combo; edge_full = a foe falls to a strike
+// carried by the full blade charge (검기 3칸), {n} = that hit's damage as on screen. Flavour: low priority, they rest.
+sitAdd('combo3', { c: 'fight', cls: 'F', prio: 1, cd: 15, since: 29 },
+  '하나 둘 셋, 깔끔하게 끝!|세 번째 칼에 쓰러졌어|연타 마무리, 손맛 좋다|셋째 참격이 제대로 들어갔어|리듬 탔다! 셋에 끝냈어|둘 찌르고 셋에 베었네|박자 딱 맞았어, 처치!|마지막 한 타가 묵직했어|세 박자 연타, 완벽해|셋째 타에 날려 버렸어|연타 끝에 나가떨어졌네|칼끝 리듬 좋다, 하나 끝|세 번째가 진짜였네|하나, 둘, 쾅! 잘했어|셋째 칼, 크게 휘둘렀다|연속 베기로 정리했어|박자 놓치지 마, 그거야|마무리 일격 시원하다|세 번 휘두르니 끝났어|연타 완성, 다음 놈!');
+sitAdd('edge_full', { c: 'fight', tok: ['{n}'], cls: 'F', prio: 1, cd: 12, since: 29 },
+  '검기 가득 실었다, {n}!|꽉 찬 검기로 {n} 한 방|세 칸 다 쓴 강타, {n}|검기 폭발! {n} 꽂혔어|모아 둔 검기 터뜨렸다, {n}|{n} 피해! 검기 만점이야|가득 찬 칼날, {n} 베기|{n}짜리 강타, 시원하다|검기 세 칸 그대로 {n}|기다린 보람 있네, {n}!|충전 끝 강타, {n} 박혔어|{n} 한 방에 쓰러뜨렸어|꽉 찬 검기, 정확히 {n}|평타 셋 모아 {n} 강타!|칼날이 번쩍, {n} 피해야|최대 검기로 {n} 날렸어|검기 가득 일격, {n}!|{n} 들어갔어, 완벽한 강타|모았다가 쾅, {n} 꽂았다|이게 검기야! {n} 꽂혔다');
 
 /* ================================================================
    R28 lines: the gear of R27 (drops, skill books, sets, skills, the second class change).
@@ -10342,6 +10386,8 @@ function syncHud() {
   setTxt($('hpt'), 'hpt', hp + '/' + H.mhp);
   const low = H.hp < H.mhp * 0.25;
   if (h.low !== low) { h.low = low; $('hpb').classList.toggle('low', low); }
+  const ep = newRules() ? edgePips() : -1;   // R29.5: the blade charge pips (hidden on the old rules)
+  if (h.edg !== ep) { h.edg = ep; const el = $('edg'); el.dataset.n = Math.max(0, ep); el.style.display = ep < 0 ? 'none' : ''; }
   setTxt($('wv'), 'wv', waveNo() + ' 웨이브' + (G.depth > 1 ? ' · 심연 ' + G.depth + '층' : '') + (G.travel ? ' · 다음 방으로' : G.breakT > 0 ? ' · 숨 고르기' : TUT.on ? '' : ' · 남은 적 ' + (G.waveLeft | 0)));
   setTxt($('crs'), 'crs', curseLine());   // R26: the run's curse, one quiet line under the wave
   if (h.souls !== (G.souls | 0)) { h.souls = G.souls | 0; $('hsl').innerHTML = ICO.soul() + fmt(h.souls); }
@@ -11426,7 +11472,7 @@ function tabHero() {
   HTABS.forEach(function (n, i) { h += '<button class="' + (HUI.tab === i ? 'on' : '') + '" data-a="htab" data-v="' + i + '">' + n + (dots[i] && HUI.tab !== i ? '<i class="hdot"></i>' : '') + '</button>'; });
   h += '</div>';
   if (!HUI.sheet) h += kbubHtml('hero');   // R28 (inside the sheet while one is up)
-  if (R27.legacy) h += '<div class="panel hp ef">이 판은 이전 규칙으로 진행 중입니다</div>';
+  if (R27.legacy) h += '<div class="panel hpn ef">이 판은 이전 규칙으로 진행 중입니다</div>';
   h += [heroEquip, heroBag, heroSkills, heroClass][HUI.tab]();
   return h;
 }
@@ -11445,7 +11491,7 @@ function heroBagList() {
 }
 function heroBag() {
   const U = hui(), nw = gearNewSet(), inv = heroBagList(), all = MS.inv || [];
-  let h = '<div class="panel hp"><div class="row"><div class="nm">가방 <span class="num">' + all.length + ' / ' + INV_MAX + '</span></div><div class="cap">강화석 <b class="num">' + fmt(MS.stone) + '</b></div></div><div class="cap">가득 차면 가장 약한 장비가 녹습니다</div>';
+  let h = '<div class="panel hpn"><div class="row"><div class="nm">가방 <span class="num">' + all.length + ' / ' + INV_MAX + '</span></div><div class="cap">강화석 <b class="num">' + fmt(MS.stone) + '</b></div></div><div class="cap">가득 차면 가장 약한 장비가 녹습니다</div>';
   h += '<div class="gsrt"><span class="cap">정렬</span>' + HSORT.map(function (s) { return '<button class="' + (U.sort === s[0] ? 'on' : '') + '" data-a="gsort" data-v="' + s[0] + '">' + s[1] + '</button>'; }).join('') + '</div><div class="gflt">';
   h += '<button class="' + (HUI.filt < 0 ? 'on' : '') + '" data-a="gfilt" data-v="-1">전체 <b class="num">' + all.length + '</b></button>';
   GSLOTS.forEach(function (S, i) { const n = all.filter(function (it) { return it.sl === S.id; }).length; h += '<button class="' + (HUI.filt === i ? 'on' : '') + '" data-a="gfilt" data-v="' + i + '">' + S.n + ' <b class="num">' + n + '</b></button>'; });
@@ -11457,7 +11503,7 @@ function heroBag() {
 function heroSkills() {
   skMeta(); gearCalc();
   const swap = HUI.swap && MS.skills[HUI.swap] ? HUI.swap : '';
-  let h = '<div class="panel hp"><div class="row"><div class="nm">스킬 칸</div><div class="cap">' + (swap ? '<span class="c-y">' + SKILLS[swap].n + ' · 바꿀 칸을 누르세요</span>' : '칸 숫자는 실전 단계 (배운 단계 + 장비 + 세트 + 전직, 최대 ' + SK_TOP + ')') + '</div></div><div class="skq' + (swap ? ' pick' : '') + '">';
+  let h = '<div class="panel hpn"><div class="row"><div class="nm">스킬 칸</div><div class="cap">' + (swap ? '<span class="c-y">' + SKILLS[swap].n + ' · 바꿀 칸을 누르세요</span>' : '칸 숫자는 실전 단계 (배운 단계 + 장비 + 세트 + 전직, 최대 ' + SK_TOP + ')') + '</div></div><div class="skq' + (swap ? ' pick' : '') + '">';
   for (let i = 0; i < SK_SLOT_N; i++) {
     const id = MS.skEq[i], open = skSlotOpen(i);
     if (!open) h += '<div class="sks lock"><b>잠김</b><small>' + SK_UNLOCK[i].d + '</small></div>';
@@ -11467,7 +11513,7 @@ function heroSkills() {
   }
   h += '</div></div>';
   const act = skSources(), ids = Object.keys(act);
-  h += '<div class="panel hp"><div class="nm">이번 판에 발동하는 스킬 <span class="num">' + ids.length + '</span></div>';
+  h += '<div class="panel hpn"><div class="nm">이번 판에 발동하는 스킬 <span class="num">' + ids.length + '</span></div>';
   if (!ids.length) h += '<div class="cap">아직 없습니다. 희귀 이상 장비, 4개 세트, 2차 전직, 스킬서가 스킬을 줍니다.</div>';
   for (const id of ids) { const lv = GSK[id] | 0; h += '<div class="skl"><b>' + SKILLS[id].n + ' ' + lv + '단계</b><span>' + SKILLS[id].d(lv) + '</span><em>' + act[id].join(' · ') + '</em></div>'; }
   h += '</div>';
@@ -11476,7 +11522,7 @@ function heroSkills() {
     const ia = MS.skEq.indexOf(a), ib = MS.skEq.indexOf(b);
     return (ia < 0 ? 9 : ia) - (ib < 0 ? 9 : ib) || MS.skills[b].lv - MS.skills[a].lv;
   });
-  h += '<div class="panel hp"><div class="row"><div class="nm">배운 스킬</div><div class="cap num">' + learned.length + ' / ' + SK_IDS.length + '</div></div>';
+  h += '<div class="panel hpn"><div class="row"><div class="nm">배운 스킬</div><div class="cap num">' + learned.length + ' / ' + SK_IDS.length + '</div></div>';
   if (!learned.length) h += '<div class="cap">스킬서는 정예 6% · 폭군 50% · 황금 고블린 · 상자 · 6웨이브 이후 판 끝에서 나옵니다.</div>';
   for (const id of learned) {
     const S = MS.skills[id], c = skUpCost(S.lv), eq = MS.skEq.indexOf(id) >= 0;
@@ -11486,16 +11532,16 @@ function heroSkills() {
       (S.lv < SK_MAX ? '<button class="btn line' + (okUp ? ' can' : '') + '" data-a="skup" data-v="' + id + '">올리기 · 스킬서 ' + (S.xp | 0) + '/' + c.xp + ' · 영혼 ' + fmt(c.soul) + '</button>' : '<span class="cap">최고 단계</span>') + '</div></div>';
   }
   h += '</div>';
-  h += '<div class="panel hp"><div class="row"><div class="nm">스킬 도감</div><div class="cap">누르면 설명과 나오는 곳</div></div><div class="skall">' + SK_IDS.map(function (id) { return '<button class="' + (MS.skills[id] ? 'on' : '') + (HUI.sheet === 'sk' && HUI.skv === id ? ' sel' : '') + '" data-a="skinfo" data-v="' + id + '">' + SKILLS[id].n + '</button>'; }).join('') + '</div></div>';
+  h += '<div class="panel hpn"><div class="row"><div class="nm">스킬 도감</div><div class="cap">누르면 설명과 나오는 곳</div></div><div class="skall">' + SK_IDS.map(function (id) { return '<button class="' + (MS.skills[id] ? 'on' : '') + (HUI.sheet === 'sk' && HUI.skv === id ? ' sel' : '') + '" data-a="skinfo" data-v="' + id + '">' + SKILLS[id].n + '</button>'; }).join('') + '</div></div>';
   return h;
 }
 function heroClass() {
   cls2Meta();
-  let h = '<div class="panel hp"><div class="nm">전직의 길 · 1 → 4 → 12</div><div class="cap">1차: 숙련 ' + MASTER_NEED + ' · ' + MASTER_MINW + '웨이브부터 · 2차: 1차 뒤 숙련 ' + MASTER2_NEED + ' · ' + MASTER2_MINW + '웨이브부터 (심연 2층부터는 언제든) · 첫 도달마다 강화석 +20</div></div>';
+  let h = '<div class="panel hpn"><div class="nm">전직의 길 · 1 → 4 → 12</div><div class="cap">1차: 숙련 ' + MASTER_NEED + ' · ' + MASTER_MINW + '웨이브부터 · 2차: 1차 뒤 숙련 ' + MASTER2_NEED + ' · ' + MASTER2_MINW + '웨이브부터 (심연 2층부터는 언제든) · 첫 도달마다 강화석 +20</div></div>';
   h += '<div class="ctree"><div class="cnode root"><b>떠돌이</b><small>모든 여정의 시작</small></div>';
   for (const base of ['blademaster', 'warden', 'reaper', 'starseer']) {
     const met = codexHas('cls_' + base);
-    h += '<div class="cbr panel hp" style="--cc:' + CLS_CSS[base] + '"><div class="cnode t1' + (met ? ' met' : '') + '"><b>' + CLASSES[base].title + '</b><small>' + CLS_INFO[base].role + ' · ' + CLASS_LINES[base].join(' · ') + '</small></div>';
+    h += '<div class="cbr panel hpn" style="--cc:' + CLS_CSS[base] + '"><div class="cnode t1' + (met ? ' met' : '') + '"><b>' + CLASSES[base].title + '</b><small>' + CLS_INFO[base].role + ' · ' + CLASS_LINES[base].join(' · ') + '</small></div>';
     if (!met) h += '<div class="cneed">' + CLASSES[base].title + '(으)로 1차 전직한 뒤 열림 · 숙련 ' + MASTER2_NEED + ' · ' + MASTER2_MINW + '웨이브부터</div>';
     h += '<div class="c3">';
     for (const D of CLS2[base]) {
@@ -11669,7 +11715,7 @@ function heroStats() {
 // the 4 sets as emblems: lit (gold) at 2+, grey engraving below; 2 / 4 bonuses as pips + an icon
 function heroSets() {
   const sets = gearSets();
-  let h = '<div class="panel hp"><div class="shd"><div class="nm">세트 문장</div><button class="ib' + (HUI.info === 'set' ? ' on' : '') + '" data-a="hinfo" data-v="set" aria-label="세트 설명">?</button></div>';
+  let h = '<div class="panel hpn"><div class="shd"><div class="nm">세트 문장</div><button class="ib' + (HUI.info === 'set' ? ' on' : '') + '" data-a="hinfo" data-v="set" aria-label="세트 설명">?</button></div>';
   if (HUI.info === 'set') h += '<div class="info">' + GSETS.map(function (S) { return S.n + ' · 2개 ' + S.d2 + ' · 4개 ' + S.d4; }).join('<br>') + '<br>영웅 이상 장비만 세트에 듭니다</div>';
   h += '<div class="sets4">';
   GSETS.forEach(function (S, i) {
@@ -11711,7 +11757,7 @@ function codexGrid(cg) {
 }
 function heroCodex() {
   const seen = Object.keys(MS.gearSeen || {}).length;
-  let h = '<div class="panel hp"><div class="shd"><div class="nm">장비 도감</div><button class="ib' + (HUI.info === 'cdx' ? ' on' : '') + '" data-a="hinfo" data-v="cdx" aria-label="도감 설명">?</button></div>';
+  let h = '<div class="panel hpn"><div class="shd"><div class="nm">장비 도감</div><button class="ib' + (HUI.info === 'cdx' ? ' on' : '') + '" data-a="hinfo" data-v="cdx" aria-label="도감 설명">?</button></div>';
   if (HUI.info === 'cdx') h += '<div class="info">칸마다 8종 · 등장 확률 일반 55% · 고급 28% · 희귀 12% · 영웅 4% · 전설 0.9% · 신화 0.1%<br>정예·폭군·깊은 층일수록 위 등급 · 보조무기·귀걸이·망토·벨트·반지 둘째는 정예·폭군·상자에서만</div>';
   const cg = HUI.cg === undefined ? -1 : HUI.cg, C = codexGrid(cg);
   h += '<div class="gstp">' + [-1, 0, 1, 2, 3, 4, 5].map(function (g) { return '<button class="' + (cg === g ? 'on' : '') + '" data-a="hcg" data-v="' + g + '" style="--gc:' + (g < 0 ? 'var(--fr-gold)' : GRADES[g].css) + '">' + (g < 0 ? '전체' : GRADES[g].n) + '</button>'; }).join('') + '</div>';

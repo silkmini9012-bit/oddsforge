@@ -761,12 +761,12 @@ box-shadow:inset 0 0 0 2px var(--gc),inset 0 0 0 4px #000,inset 3px 3px 0 3px rg
 #toast{border-radius:0;border:0;background:var(--tex),rgba(18,15,23,.96);box-shadow:0 0 0 2px #000,inset 0 0 0 2px var(--fr-2),inset 0 0 0 4px #000}
 #toast.tw{border-radius:0}
 /* ---------- R30-UI fix: panel insides (padding, rows that never split, 16px line boxes) ---------- */
-.hp{padding:10px 12px}
+.hpn{padding:10px 12px}
 .panel .row{align-items:flex-start;gap:8px;line-height:16px}
 .panel .row>.nm{flex:none;white-space:nowrap}
 .panel .row>.cap{flex:1 1 0;min-width:0;text-align:right;overflow-wrap:anywhere;word-break:keep-all}
-.hp .nm,.hp .cap{line-height:16px}
-.hp>.cap,.hp>.nm+.cap,.hp>.row+.cap{margin-top:4px}
+.hpn .nm,.hpn .cap{line-height:16px}
+.hpn>.cap,.hpn>.nm+.cap,.hpn>.row+.cap{margin-top:4px}
 .gsrt{flex-wrap:wrap}.gsrt .cap{flex:none;white-space:nowrap;margin-right:4px}.gsrt button{flex:none;white-space:nowrap}
 .gflt button{display:inline-flex;align-items:center;gap:4px;flex:none;white-space:nowrap}
 .gflt button b{flex:none}
@@ -776,6 +776,12 @@ box-shadow:inset 0 0 0 2px var(--gc),inset 0 0 0 4px #000,inset 3px 3px 0 3px rg
 @media (max-height:700px){.stage{height:30vh}}
 .cell{border:2px solid;border-color:var(--fr-3) var(--fr-2) var(--fr-2) var(--fr-3);box-shadow:inset 1px 1px 0 rgba(0,0,0,.5),inset -1px -1px 0 rgba(216,192,138,.18)}
 #mm{border:2px solid;border-color:var(--fr-1) var(--fr-2) var(--fr-2) var(--fr-1);box-shadow:0 0 0 1px var(--fr-3),inset 0 0 0 1px var(--fr-3)}
+/* ---------- R29.5: the blade charge (검기) under the HP bar: 3 pips, no text, metal groove; gold as it fills, the full row breathes ---------- */
+.edg{display:flex;gap:2px;width:154px;height:5px;margin-top:4px}
+.edg i{flex:1;background:var(--fr-3);box-shadow:inset 0 0 0 1px var(--fr-2),0 0 0 1px #000}
+.edg[data-n="1"] i:nth-child(1),.edg[data-n="2"] i:nth-child(-n+2),.edg[data-n="3"] i{background:linear-gradient(#fff3c4 0 1px,#ffd166 1px 3px,#c98a2e 3px);box-shadow:inset 0 0 0 1px #7a4a12,0 0 0 1px #000}
+.edg[data-n="3"] i{animation:edgef .5s steps(1) infinite}
+@keyframes edgef{50%{background:linear-gradient(#fff 0 1px,#fff3c4 1px 3px,#ffd166 3px)}}
 </style>
 </head>
 <body>
@@ -791,7 +797,7 @@ box-shadow:inset 0 0 0 2px var(--gc),inset 0 0 0 4px #000,inset 3px 3px 0 3px rg
     <div id="dim"></div>
     <div id="fdim"></div>
     <button id="pauseb" data-a="pause"><i></i><i></i></button>
-    <div class="hp"><div class="hpbar" id="hpb"><i id="hpf"></i><u id="hps"></u><b id="hpt" class="num"></b></div><div class="wv num" id="wv"></div><div class="hpx" id="hpx"><div class="crs" id="crs"></div><div id="bfc"></div><div id="mind"><i></i><span></span></div></div></div>
+    <div class="hp"><div class="hpbar" id="hpb"><i id="hpf"></i><u id="hps"></u><b id="hpt" class="num"></b></div><div class="edg" id="edg" data-n="0"><i></i><i></i><i></i></div><div class="wv num" id="wv"></div><div class="hpx" id="hpx"><div class="crs" id="crs"></div><div id="bfc"></div><div id="mind"><i></i><span></span></div></div></div>
     <div class="tr"><div class="cur2"><div class="sl num" id="hsl"></div><div class="or num" id="hor"></div></div><div class="pw num" id="hpw"></div></div>
     <div class="boss" id="boss"><div class="t"><span>심연의 폭군</span><em id="enr"></em></div><div class="bar"><i id="bossf"></i></div></div>
     <div id="gl"></div>
