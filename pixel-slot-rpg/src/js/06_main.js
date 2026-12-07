@@ -175,7 +175,7 @@ window.addEventListener('keyup', onKey);
 window.addEventListener('resize', resize);
 window.addEventListener('orientationchange', function () { setTimeout(resize, 120); });
 // R27: every scrollable list may scroll (the 강화 tab, the codex, quests, gear, skills, pause lists); the battlefield never pans
-const SCROLL_SEL = '.cxGrid,.tp.scr,.loList,.bfl,.guide,.gsl,.scrl';
+const SCROLL_SEL = '.hsheet,.rlt,.cxGrid,.tp.scr,.loList,.bfl,.guide,.gsl,.scrl';
 document.addEventListener('touchmove', function (e) { if (e.cancelable && !(e.target.closest && e.target.closest(SCROLL_SEL))) e.preventDefault(); }, { passive: false });
 document.addEventListener('gesturestart', function (e) { e.preventDefault(); });
 document.addEventListener('contextmenu', function (e) { e.preventDefault(); });

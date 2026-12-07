@@ -44,9 +44,18 @@ function renderHub() {
   let tb = '';
   const n = tabCount(); if (UI.tab >= n) UI.tab = 0;
   const keys = tabKeys();
-  for (let i = 0; i < n; i++) { const T = TABS[keys[i]], dot = (UI.newTab === i || (keys[i] === 5 && NM().pend.length) || (keys[i] === 4 && questClaimable())) && UI.tab !== i; tb += '<button data-a="tab" data-v="' + i + '" class="' + (UI.tab === i ? 'on' : '') + '">' + SVG[T[0]] + '<span>' + T[1] + '</span>' + (dot ? '<i class="nw"></i>' : '') + '</button>'; }
+  for (let i = 0; i < n; i++) { const T = TABS[keys[i]], dot = (UI.newTab === i || (keys[i] === 5 && NM().pend.length) || (keys[i] === 4 && questClaimable()) || (keys[i] === 6 && heroDotAny())) && UI.tab !== i; tb += '<button data-a="tab" data-v="' + i + '" class="' + (UI.tab === i ? 'on' : '') + '">' + SVG[T[0]] + '<span>' + T[1] + '</span>' + (dot ? '<i class="nw"></i>' : '') + '</button>'; }
   const tbe = $('tb'); tbe.innerHTML = tb; tbe.style.gridTemplateColumns = 'repeat(' + n + ',1fr)';
-  $('pg').innerHTML = '<div class="tp' + (UI.tab === 1 || UI.tab === 0 || keys[UI.tab] >= 4 ? ' scr' : '') + '">' + [tabGo, tabUp, tabReel, tabCodex, tabQuest, tabNem, tabHero][keys[UI.tab]]() + '</div>';
+  // R29: the page keeps its scroll across re-renders of the same (sub-)tab; the 영웅 tab's sheet sits outside the scroller
+  const old = $('pg').firstChild, sk = UI.tab + '|' + (keys[UI.tab] === 6 ? HUI.tab : 0), st0 = old && UI.scrK === sk ? old.scrollTop : 0;
+  const body = [tabGo, tabUp, tabReel, tabCodex, tabQuest, tabNem, tabHero][keys[UI.tab]]();
+  const hero = keys[UI.tab] === 6, osh = document.getElementById('hsheet'), shK = HUI.sheet + '|' + (HUI.sheet === 'sk' ? HUI.skv : HUI.sel), sst = osh && UI.shK === shK ? osh.scrollTop : 0;
+  let sh = hero ? heroSheet() : '';
+  if (sh && osh) sh = sh.replace('class="hsheet"', 'class="hsheet still"');   // already up: no slide-in again on a re-render
+  $('pg').innerHTML = '<div class="tp' + (UI.tab === 1 || UI.tab === 0 || keys[UI.tab] >= 4 ? ' scr' : '') + (sh ? ' hsp' : '') + '">' + body + '</div>' + sh;
+  UI.shK = shK; if (sst) { const ns = document.getElementById('hsheet'); if (ns) ns.scrollTop = sst; }
+  UI.scrK = sk; if (st0) $('pg').firstChild.scrollTop = st0;
+  if (hero && HUI.swap) { const tp = $('pg').firstChild, q = tp.querySelector('.skq'); if (q) { const d = q.getBoundingClientRect().top - tp.getBoundingClientRect().top; if (d < 0 || d > tp.clientHeight - q.offsetHeight) tp.scrollTop += d - 60; } }   // R29: the slots to pick from are in view
   UI.stageEl = UI.tab === 0 ? document.querySelector('.stage .hero i') : null;
 }
 function stageScale() { return window.innerHeight >= 700 ? 6 : 4; }
@@ -97,25 +106,28 @@ function costBtn(op) {
 function tabUp() {
   const ops = upOptions(), by = {}; for (const o of ops) by[o.id] = o;
   const t = bladeT(), fl = function (id) { return UI.flashT > 0 && (UI.flashId === id || UI.flashId === 'all') ? ' flash' : ''; };
+  // R29: each card reads next effect -> cost -> what is short, in that order
   const card = function (id, ico, name, eff) {
-    return '<button class="uc panel' + fl(id) + '" data-a="up" data-v="' + id + '"><div class="ic">' + ico + '</div><div class="tx"><div class="nm">' + name + '</div><div class="ef">' + eff + '</div></div>' + costBtn(by[id]) + '</button>';
+    return '<button class="uc panel' + fl(id) + (canPay(by[id]) ? ' can' : '') + '" data-a="up" data-v="' + id + '"><div class="ic">' + ico + '</div><div class="tx"><div class="nm">' + name + '</div><div class="ef">' + eff + '</div>' + upCostLine(by[id]) + '</div></button>';
   };
   let h = '';
-  h += card('blade', sp('icon_atk', 5), '운명검 ' + t + '단계', t < 5 ? '다음: ' + BLADE[t + 1].d : BLADE[5].d);
-  { const sc = MS.symc | 0, cap = SYM_CAP0 + sc; h += card('sym', sp('icon_star', 5), '문양 연마 ' + sc + '단계', sc < SYM_CAP_MAX - SYM_CAP0 ? '슬롯 문양 최고 단계 ' + cap + ' → ' + (cap + 1) : '슬롯 문양 최고 단계 ' + cap); }
-  h += card('life', sp('icon_heart', 5), '생명 단련 ' + MS.life + '단계', '최대 체력 +' + bal().life + ' · 지금 +' + MS.life * bal().life);
-  h += card('ward', sp('icon_shield', 5), '수호 각인 ' + MS.ward + '단계', '받는 피해 -' + Math.round((1 - bal().ward) * 100) + '% · 지금 -' + Math.round((1 - wardMul()) * 100) + '%');
-  h += '<div class="rel panel' + fl('fate') + fl('breath') + fl('furnace') + '"><div class="row"><div class="nm">유물</div><div class="cap">광석으로 강화 · 누르면 바로 강화</div></div><div class="slots">';
+  h += card('blade', sp('icon_atk', 5), '운명검 ' + t + '단계', t < 5 ? '다음 단계: ' + BLADE[t + 1].d : '최고 단계 · ' + BLADE[5].d);
+  { const sc = MS.symc | 0, cap = SYM_CAP0 + sc; h += card('sym', sp('icon_star', 5), '문양 연마 ' + sc + '단계', sc < SYM_CAP_MAX - SYM_CAP0 ? '다음 단계: 슬롯 문양 최고 단계 ' + cap + ' → ' + (cap + 1) : '최고 단계 · 슬롯 문양 최고 단계 ' + cap); }
+  h += card('life', sp('icon_heart', 5), '생명 단련 ' + MS.life + '단계', (MS.life < LIFE_MAX ? '다음 단계: 최대 체력 +' + bal().life + ' · ' : '최고 단계 · ') + '지금 +' + MS.life * bal().life);
+  h += card('ward', sp('icon_shield', 5), '수호 각인 ' + MS.ward + '단계', (MS.ward < WARD_MAX ? '다음 단계: 받는 피해 -' + Math.round((1 - bal().ward) * 100) + '% 더 · ' : '최고 단계 · ') + '지금 -' + Math.round((1 - wardMul()) * 100) + '%');
+  h += '<div class="rel panel' + fl('fate') + fl('breath') + fl('furnace') + '"><div class="row"><div class="nm">각인 유물</div><div class="cap">광석으로 강화 · 누르면 바로 강화</div></div><div class="slots">';
   for (const R of RELICS) {
     const op = by[R.id], lv = op.lv;
     let pips = ''; for (let i = 0; i < R.max; i++) pips += '<i class="' + (i < lv ? 'f' : '') + '"></i>';
     h += '<button class="slot ' + (canPay(op) ? 'can' : '') + '" data-a="up" data-v="' + R.id + '"><div class="bx">' + sp(R.icon, 4) + '<div class="pips">' + pips + '</div></div><div class="n">' + R.name + '</div><div class="c num">' + (lv >= R.max ? '최고' : '광석 ' + op.cost) + '</div></button>';
   }
-  h += '</div><div class="ef" style="margin-top:8px">' + relicLine() + '</div></div>';
+  h += '</div><div class="rln">';
+  for (const R of RELICS) { const op = by[R.id], lv = op.lv; h += '<div class="rlc"><b>' + R.name + ' ' + lv + '/' + R.max + '</b><span>' + (lv < R.max ? '다음 단계: ' + R.d[lv] : '최고 단계 · ' + R.d[R.max - 1]) + '</span>' + upCostLine(op) + '</div>'; }
+  h += '</div></div>';
   if (unlocked('chest')) {
     const cr = UI.chestRes;
     h += '<div class="chest panel' + fl('chest') + '"><div class="ic">' + sp('icon_gem', 4) + '</div><div class="tx"><div class="nm">유물 상자</div><div class="ef">' +
-      (cr ? (cr.wait ? '<span>상자를 여는 중…</span>' : '<span style="color:' + GRADES[cr.g].css + '">' + cr.s + '</span>') : '영혼과 유물 강화 · 전설 확정까지 ' + (50 - (MS.chestPity | 0)) + '회') + '</div></div>' +
+      (cr ? (cr.wait ? '<span>상자를 여는 중…</span>' : '<span style="color:' + GRADES[cr.g].css + '">' + cr.s + '</span>') : '영혼과 각인 유물 강화 · 전설 확정까지 ' + (50 - (MS.chestPity | 0)) + '회') + '</div></div>' +
       '<span class="cost num ' + (MS.ore >= CHEST_COST ? '' : 'no') + '" data-a="chest">' + ICO.ore() + CHEST_COST + '</span></div>';
   }
   h += '<div class="two"><button class="btn gold" data-a="best">한 번에 강화</button><button class="btn line" data-a="all">전부 강화</button></div>';
@@ -146,9 +158,16 @@ function tabNem() {
   }
   return h;
 }
+// R29: '비용 X · Y 부족' (or 최고 단계) under each 강화 card
+function upCostLine(op) {
+  if (!op) return '';
+  if (op.lv >= op.max) return '<div class="ucl">최고 단계</div>';
+  const have = op.cur === 'S' ? MS.souls : MS.ore, nm = op.cur === 'S' ? '영혼' : '광석', short = Math.max(0, op.cost - have);
+  return '<div class="ucl"><span class="num">비용 ' + (op.cur === 'S' ? ICO.soul() : ICO.ore()) + fmt(op.cost) + '</span>' + (short ? '<span class="dn num" data-short="' + short + '">' + nm + ' ' + fmt(short) + ' 부족</span>' : '<span class="up">바로 강화 가능</span>') + '</div>';
+}
 function relicLine() { // what the cheapest affordable (or first) relic does next
   for (const R of RELICS) { const lv = MS.relics[R.id]; if (lv < R.max) return R.name + ': ' + R.d[lv]; }
-  return '모든 유물이 최고 단계입니다';
+  return '모든 각인 유물이 최고 단계입니다';
 }
 function tabReel() {
   let h = '<div class="tri"><div class="nm">트리플 확률</div><b class="num">' + Math.round(tripleChance() * 100) + '%</b></div>';
@@ -284,6 +303,15 @@ function renderDecide() {
     '<button class="btn line big" data-a="descend">심연 ' + (G.depth + 1) + '층으로 돌파<small>영혼 2배 · 쓰러지면 ' + fmt(D.keep) + '만 남음</small></button></div>';
 }
 // R8 pause menu + the guide (3 tutorial steps and the 4 situational hints)
+// R29: what this run has picked up so far (it goes into the bag at the run's end)
+function runLootHtml() {
+  if (!gearOn() || G.daily) return '';
+  const L = G.loot27 || [];
+  let h = '<div class="rlt"><div class="cap">이번 판 획득 · 판 끝에 가방으로</div>';
+  if (!L.length) h += '<div class="rlti">아직 없습니다</div>';
+  for (const x of L) h += x.t === 'gear' ? '<div class="rlti" style="color:' + GRADES[x.it.g].css + '">' + GRADES[x.it.g].n + ' · ' + gearBase(x.it).n + '</div>' : '<div class="rlti c-c">스킬서 · ' + SKILLS[x.id].n + '</div>';
+  return h + '</div>';
+}
 function renderPause() {
   let h;
   if (UI.pauseView === 1) {
@@ -296,7 +324,7 @@ function renderPause() {
     if (hid) h += '<div style="color:#9a93a8">아직 만나지 않은 것 ' + hid + '개 · 처음 만나면 여기에 추가됩니다</div>';
     h += '</div><button class="btn gold" data-a="pback">닫기</button></div>';
   } else {
-    h = '<div class="pmenu panel"><div class="h1">일시정지</div>' + buffPauseHtml() + '<button class="btn gold" data-a="pcont">계속</button><button class="btn line" data-a="pguide">가이드 · 용어집</button><div class="zrow"><span>화면 크기</span>' + ZOOM_N.map(function (n, i) { return '<button class="btn line' + ((MS.zoom | 0) === i ? ' on' : '') + '" data-a="zoom" data-v="' + i + '">' + n + '</button>'; }).join('') + '</div><button class="btn line" data-a="pforge">주조장으로</button><div class="cap">주조장으로 가면 이번 출정은 쓰러진 것으로 정산됩니다</div></div>';
+    h = '<div class="pmenu panel"><div class="h1">일시정지</div>' + buffPauseHtml() + runLootHtml() + '<button class="btn gold" data-a="pcont">계속</button><button class="btn line" data-a="pguide">가이드 · 용어집</button><div class="zrow"><span>화면 크기</span>' + ZOOM_N.map(function (n, i) { return '<button class="btn line' + ((MS.zoom | 0) === i ? ' on' : '') + '" data-a="zoom" data-v="' + i + '">' + n + '</button>'; }).join('') + '</div><button class="btn line" data-a="pforge">주조장으로</button><div class="cap">주조장으로 가면 이번 출정은 쓰러진 것으로 정산됩니다</div></div>';
   }
   $('pause').innerHTML = h;
 }
@@ -452,7 +480,7 @@ function syncFx() {
   if (bon && fkB > 0 && ban.offsetParent) { const top = Math.round(fkB - ban.offsetParent.getBoundingClientRect().top + 6) + 'px'; if (ban.style.top !== top) ban.style.top = top; }
   else if (ban.style.top) ban.style.top = '';
   const t = G.toast, ton = t.t < (t.dur || MSG_TOAST) && !!t.s && G.state !== ST_CLASS, te = $('toast');
-  if (ton) { const key = t.s + '|' + t.id; if (UI.toastKey !== key) { UI.toastKey = key; te.textContent = t.s; te.className = 'c-' + (t.col || 'w'); te._on = false; void te.offsetWidth; } }
+  if (ton) { const key = t.s + '|' + t.id; if (UI.toastKey !== key) { UI.toastKey = key; te.textContent = t.s; te.className = 'c-' + (t.col || 'w') + (t.s.indexOf('\n') >= 0 ? ' tw' : ''); te._on = false; void te.offsetWidth; } }
   if (te._on !== ton) { te._on = ton; te.classList.toggle('on', ton); }
   // one-line hint (3 s), above everything but never during the tutorial
   const hon = !!HINT.cur && G.state !== ST_FORGE && G.state !== ST_TITLE && G.state !== ST_CLASS && !G.paused;   // R27-5: not over the class cards
@@ -612,7 +640,7 @@ function uiAction(a, v, el) {
   if (heroAction(a, v)) return;   // R27: the 영웅 tab
   if (a === 'title') { if (G.state === ST_TITLE) titleTap(); return; }
   if (a === 'unlclose') { seenUnlocks(); return; }
-  if (a === 'tab') { if (+v === 0 && UI.tab !== 0) KB.goDone = false; seenUnlocks(); UI.lore = false; UI.tab = +v; if (UI.newTab === +v) UI.newTab = -1; UI.sheet = -1; UI.cx = -1; sfx('tick'); uiDirty(); return; }
+  if (a === 'tab') { if (+v === 0 && UI.tab !== 0) KB.goDone = false; seenUnlocks(); UI.lore = false; UI.tab = +v; if (UI.newTab === +v) UI.newTab = -1; UI.sheet = -1; HUI.sheet = ''; HUI.swap = ''; UI.cx = -1; sfx('tick'); uiDirty(); return; }
   if (a === 'go') { if (G.state === ST_FORGE) startRunFromForge(); return; }
   if (a === 'claim') { claimOffline(); return; }
   if (a === 'qclaim') { questClaim(+v); return; }                       // R23 임무
@@ -663,6 +691,8 @@ function uiAction(a, v, el) {
   if (a === 'again') { if (G.state === ST_GAMEOVER && G.goT >= 0.25) resetRun(); return; }
 }
 $('app').addEventListener('click', function (e) {
+  if (heroOutsideTap(e)) return;   // R29: the 영웅 tab's sheet
+  if (HUI.swap && !e.target.closest('[data-a]')) { HUI.swap = ''; uiDirty(); }
   const el = e.target.closest('[data-a]');
   if (!el || !spritesReady) return;
   sndInit();

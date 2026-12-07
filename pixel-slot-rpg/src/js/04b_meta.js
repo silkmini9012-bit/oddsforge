@@ -103,6 +103,7 @@ function defaultMeta() {
     inv: [], eq: {}, stone: 0, uid: 1, gearSeen: {}, skills: {}, skEq: ['', '', '', ''], cls2: {},   // R27 gear / skills / 2nd class
     lastCurse: '',   // R26: the last run's curse (the next run never repeats it)
     recs: {}, recStreak: 0,   // R28: best per first class { wave, floor, kills }, extracts in a row
+    hui: { sort: 'grade', exclUp: true },   // R29: the bag's sort and the 일괄 분해 '▲ 제외' toggle
     today: null,   // R25 { d: dayIndex, n: runs finished today, lose: falls since the last return }
   };
 }
@@ -166,6 +167,8 @@ function migrateMeta(raw) {
   m.recs = raw.recs && typeof raw.recs === 'object' && !Array.isArray(raw.recs) ? raw.recs : {};
   for (const k in m.recs) { const R = m.recs[k]; if (!CLASSES[k] || !R || typeof R !== 'object') { delete m.recs[k]; continue; } m.recs[k] = { wave: Math.max(0, R.wave | 0), floor: Math.max(0, R.floor | 0), kills: Math.max(0, R.kills | 0) }; }
   m.recStreak = Math.max(0, raw.recStreak | 0);
+  // R29: new field only
+  { const H = raw.hui && typeof raw.hui === 'object' && !Array.isArray(raw.hui) ? raw.hui : {}; m.hui = { sort: ['grade', 'score', 'new', 'slot'].indexOf(H.sort) >= 0 ? H.sort : 'grade', exclUp: H.exclUp === undefined ? true : !!H.exclUp }; }
   m.v = META_V;
   return m;
 }
@@ -316,7 +319,7 @@ function deathAdvice() {
   let need, tab = 1;
   if (t < nt && t < 5) need = '운명검 ' + (t + 1) + '단계나 방패 트리플이';
   else if (G.lastHit === 'elite' || G.lastHit === 'boss') {
-    if (!MS.relics.fate) need = '운명의 손 유물이나 해골 트리플이';
+    if (!MS.relics.fate) need = '운명의 손 각인 유물이나 해골 트리플이';
     else if (MS.life < LIFE_MAX) need = '생명 단련 ' + (MS.life + 1) + '단계나 해골 트리플이';
     else need = '수호 각인이나 방패 트리플이';
   } else if (G.lastHit === 'ranged') need = (MS.ward < WARD_MAX ? '수호 각인 ' + (MS.ward + 1) + '단계나 ' : '') + '대시 회피가';
@@ -560,10 +563,12 @@ function bestUpgrade() {
   for (const op of upOptions()) { if (!canPay(op)) continue; const v = upValue(op); if (v > bv) { bv = v; best = op; } }
   return best;
 }
-function buyBest() { // [한 번에 강화]
+function buyBest() { // [한 번에 강화] — R29: one summary toast (what, from → to, what it cost)
   const op = bestUpgrade();
   if (!op) { toast('살 수 있는 강화가 없습니다', 'd'); sfx('miss'); return false; }
-  return buyUpgrade(op.id);
+  const cost = op.cost, cur = op.cur, r = buyUpgrade(op.id, true);
+  if (r) { toast('한 번에 강화 · ' + UP_SHORT[r.id] + ' ' + r.from + '→' + r.to + ' · ' + (cur === 'S' ? '영혼' : '광석') + ' -' + fmt(cost), 'y', 'icon_star'); uiFlash(r.id); }
+  return r;
 }
 const UP_SHORT = { sym: '문양', blade: '운명검', life: '생명', ward: '수호', fate: '운명의 손', breath: '숨결', furnace: '화로' };
 function buyAll() { // [전부 강화]

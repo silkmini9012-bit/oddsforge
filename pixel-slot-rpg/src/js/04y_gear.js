@@ -136,10 +136,11 @@ function gearWear(u) {
 }
 function gearTakeOff(sl) { if (!MS.eq || !MS.eq[sl]) return false; MS.eq[sl] = 0; saveMeta(); gearCalc(); uiDirty(); sfx('tick'); return true; }
 function gearLock(u) { const it = invGet(u); if (!it) return false; it.lk = !it.lk; saveMeta(); uiDirty(); return it.lk; }
+function gearDisStone(it) { let st = DIS_STONE[it.g]; for (let n = 0; n < (it.e | 0); n++) st += Math.floor(enhCostAt(it.g, n).stone / 2); return st; }
 function gearDismantle(u, quiet) {
   const i = (MS.inv || []).findIndex(function (x) { return x.u === u; }); if (i < 0) return 0;
   const it = MS.inv[i]; if (it.lk || gearWorn(u)) { if (!quiet) toast(it.lk ? '잠긴 장비입니다' : '착용 중인 장비입니다', 'd'); return 0; }
-  let st = DIS_STONE[it.g]; for (let n = 0; n < (it.e | 0); n++) st += Math.floor(enhCostAt(it.g, n).stone / 2);
+  const st = gearDisStone(it);
   MS.inv.splice(i, 1); MS.stone += st;
   if (!quiet) { saveMeta(); toast('분해 · 강화석 +' + st, 'c', 'icon_gem'); sfx('tick'); uiDirty(); }
   return st;
@@ -150,6 +151,74 @@ function gearDismantleLow(maxG) {   // 일괄 분해: unworn, unlocked, grade <=
   for (const it of (MS.inv || []).slice()) if (it.g <= maxG && !it.lk && !gearWorn(it.u)) { st += gearDismantle(it.u, true); n++; }
   if (n) { saveMeta(); toast(n + '개 분해 · 강화석 +' + st, 'c', 'icon_gem'); sfx('buy'); uiDirty(); } else toast('분해할 장비가 없습니다', 'd');
   return { n: n, st: st };
+}
+/* ---------------- R29: the 영웅 tab's helpers (compare, ▲ / 새, 추천 장착, 일괄 분해 plan, 강화 preview) ---------------- */
+// what wearing `it` changes: every stat (the same gearCalc the game uses), set counts, active skill levels
+function gearSnap() { gearCalc(); return { gs: Object.assign({}, GS), sk: Object.assign({}, GSK), sets: gearSets() }; }
+function gearCompare(it) {
+  gearMeta();
+  const sl = it.sl, old = MS.eq[sl] | 0;
+  const a = gearSnap();
+  MS.eq[sl] = it.u; const b = gearSnap();
+  MS.eq[sl] = old; gearCalc();
+  const r = { stats: [], sets: [], sk: [], a: a, b: b };
+  for (const k in GSTAT) { const d = Math.round((b.gs[k] - a.gs[k]) * 10) / 10; if (d) r.stats.push([k, d]); }
+  for (let i = 0; i < 4; i++) if (a.sets[i] !== b.sets[i]) r.sets.push([i, a.sets[i], b.sets[i]]);
+  const ids = {}; for (const id in a.sk) ids[id] = 1; for (const id in b.sk) ids[id] = 1;
+  for (const id in ids) if ((a.sk[id] | 0) !== (b.sk[id] | 0)) r.sk.push([id, a.sk[id] | 0, b.sk[id] | 0]);
+  return r;
+}
+// ▲: better (gearScore) than what is worn in its slot (or the slot is empty); never on a worn item
+function gearIsUp(it) {
+  if (!it || gearWorn(it.u)) return false;
+  const cur = MS.eq && MS.eq[it.sl] ? invGet(MS.eq[it.sl]) : null;
+  return !cur || gearScore(it) > gearScore(cur);
+}
+// 새: brought home by the last run (the same list the 출정 tab's camp_gear count reads)
+function gearNewSet() { const o = {}; for (const L of (G.loot27Done || [])) if (L.t === 'gear' && L.it && L.it.u) o[L.it.u] = 1; return o; }
+function gearIsNew(it) { return !!gearNewSet()[it.u] && !!invGet(it.u); }
+// 추천 장착: per slot the best gearScore (locked or not); a swap that breaks a 2 / 4 set bonus is skipped
+function gearRecommend(quiet) {
+  gearMeta(); let n = 0; const changed = [];
+  for (const S of GSLOTS) {
+    const cur = invGet(MS.eq[S.id]);
+    let best = null; for (const it of MS.inv) if (it.sl === S.id && (!best || gearScore(it) > gearScore(best))) best = it;
+    if (!best || best === cur || (cur && gearScore(best) <= gearScore(cur))) continue;
+    const s0 = gearSets(), old = MS.eq[S.id];
+    MS.eq[S.id] = best.u;
+    const s1 = gearSets(); let brk = false;
+    for (let i = 0; i < 4; i++) if ((s0[i] >= 2 && s1[i] < 2) || (s0[i] >= 4 && s1[i] < 4)) brk = true;
+    if (brk) { MS.eq[S.id] = old; continue; }
+    n++; changed.push(S.id);
+  }
+  saveMeta(); gearCalc(); uiDirty();
+  if (!quiet) { if (n) { toast('추천 장착 · ' + n + '칸 바뀜', 'y', 'icon_star'); sfx('buy'); } else { toast('이미 가장 좋은 장비를 입고 있습니다', 'd'); sfx('tick'); } }
+  return { n: n, slots: changed };
+}
+// 일괄 분해: the plan the preview shows is the list that is dismantled
+function gearDisPlan(maxG, exclUp) {
+  const p = { list: [], st: 0, lk: 0, worn: 0, up: 0, maxG: maxG };
+  for (const it of (MS.inv || [])) {
+    if (it.g > maxG) continue;
+    if (gearWorn(it.u)) { p.worn++; continue; }
+    if (it.lk) { p.lk++; continue; }
+    if (exclUp && gearIsUp(it)) { p.up++; continue; }
+    p.list.push(it.u); p.st += gearDisStone(it);
+  }
+  return p;
+}
+function gearDisRun(maxG, exclUp) {
+  const p = gearDisPlan(maxG, exclUp); let n = 0, st = 0;
+  for (const u of p.list) { const s = gearDismantle(u, true); if (s) { n++; st += s; } }
+  if (n) { saveMeta(); toast(n + '개 분해 · 강화석 +' + st, 'c', 'icon_gem'); sfx('buy'); uiDirty(); } else toast('분해할 장비가 없습니다', 'd');
+  return { n: n, st: st, plan: p.list.length };
+}
+// 강화 preview: cost, what is short, success, main stat a -> b, the +10 warning
+function enhInfo(it) {
+  const n = it.e | 0; if (n >= ENH_MAX) return { max: true };
+  const c = enhCost(it), ns = Math.max(0, c.stone - (MS.stone | 0)), nl = Math.max(0, c.soul - (MS.souls | 0));
+  const B = gearBase(it), k = GSLOTS[B.s].main, nx = Object.assign({}, it, { e: n + 1 });
+  return { cost: c, ns: ns, nl: nl, poor: ns > 0 || nl > 0, p: Math.round(ENH_P[n] * 100), k: k, a: gearMain(it), b: gearMain(nx), warn: n >= 10 };
 }
 // enhance: returns 'ok' | 'fail' | 'down' | 'max' | 'poor'
 function gearEnhance(u, rnd01) {
@@ -228,7 +297,7 @@ function gearDrop(src, x, y, force) {
     G.loot27.push({ t: 'gear', it: it, src: src });
     out.push(it);
     if (x !== undefined) { ring(x, y, 4, 26, 0.4, GRADES[g].pc, 0); numS(x, y - 18, GSLOTS[GSLOT_IDX[it.sl]].n, GRADES[g].c); }
-    if (g >= 2) { toast('장비 · ' + GRADES[g].n + ' ' + gearBase(it).n, GRADES[g].c, 'icon_gem', 2, 1.8); sayKey('gdrop_' + Math.min(5, g), { m: GSLOTS[GSLOT_IDX[it.sl]].n }, 'wow'); }   // R28
+    if (g >= 2) { toast('장비 · ' + GRADES[g].n + ' ' + gearBase(it).n + '\n판 끝에 가방으로', GRADES[g].c, 'icon_gem', 2, 1.8); sayKey('gdrop_' + Math.min(5, g), { m: GSLOTS[GSLOT_IDX[it.sl]].n }, 'wow'); }   // R28   // R29: the toast says it is not worn now
   }
   if (Math.random() < (BOOK_DROP[src] || 0)) {
     const id = SK_IDS[rndi(0, SK_IDS.length - 1)];
@@ -251,7 +320,7 @@ function gearRunEnd() {
     if (L.t === 'gear') { invAdd(L.it); got.push(L); }
     else if (L.t === 'book') { skBook(L.id); got.push(L); }
   }
-  G.loot27Done = got; G.bagMelt = GEAR_MELT - m0;
+  G.loot27Done = got; G.bagMelt = GEAR_MELT - m0; G.newSeen = false;   // R29: the 가방 dot until the bag is opened
   G.loot27 = [];
   return got;
 }
