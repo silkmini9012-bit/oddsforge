@@ -222,6 +222,85 @@ function oldBuild() {
   }
   ok('E1 390×844 · 390×700 · 360×640 가로 넘침 0 · 페이지·시트 스크롤 유지 · 콘솔 오류 0', e1.pass !== false, e1.join(' '));
 
+  // ================= T1) text overlap 0 · clipped text 0 (출정 · 가방 · 스킬 · 장비 시트) at 3 viewports =================
+  // every visible text node: its line boxes (Range rects) must not cross another element's line boxes (siblings, cousins:
+  // anything that is not its own ancestor/descendant), must stay inside its parent box, inside a frame's inner edge
+  // (border + 2px groove) and, on 출정 at 390×844, above the bottom belt without scrolling.
+  const textCheck = (scope) => {
+    const out = { ov: [], clip: [], n: 0 };
+    const roots = scope.map(q => document.querySelector(q)).filter(Boolean);
+    const items = [];
+    const vis = (el) => { for (let e = el; e && e !== document.body; e = e.parentElement) { const s = getComputedStyle(e); if (s.display === 'none' || s.visibility === 'hidden' || +s.opacity === 0) return false; } return true; };
+    for (const root of roots) {
+      const tw = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+      for (let t; (t = tw.nextNode());) {
+        if (!t.nodeValue.trim()) continue;
+        const el = t.parentElement; if (!vis(el)) continue;
+        const rg = document.createRange(); rg.selectNodeContents(t);
+        const rs = [...rg.getClientRects()].filter(r => r.width > 0.5 && r.height > 0.5);
+        if (!rs.length) continue;
+        items.push({ el, t: t.nodeValue.trim().slice(0, 14), rs });
+      }
+    }
+    out.n = items.length;
+    const nm = (it) => it.t + '<' + (it.el.className || it.el.tagName).toString().split(' ')[0];
+    // a) overlaps between text of unrelated elements (1px slack for touching line boxes)
+    for (let i = 0; i < items.length; i++) for (let j = i + 1; j < items.length; j++) {
+      const A = items[i], B = items[j];
+      if (A.el === B.el || A.el.contains(B.el) || B.el.contains(A.el)) continue;
+      // inline neighbours on one line (name + count chip, label + number) share a parent and sit side by side: still must not cross
+      let hit = false;
+      for (const a of A.rs) { for (const b of B.rs) { const w = Math.min(a.right, b.right) - Math.max(a.left, b.left), h = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top); if (w > 1 && h > 1) { hit = true; break; } } if (hit) break; }
+      if (hit) out.ov.push(nm(A) + ' × ' + nm(B));
+    }
+    // b) text cut by its parent (overflow), by a frame's inner edge, or by an overflow-clipping ancestor (ellipsis cells exempt)
+    for (const it of items) {
+      const s = getComputedStyle(it.el);
+      if (s.textOverflow === 'ellipsis') continue;
+      const pb = it.el.getBoundingClientRect();
+      const boxes = [[pb, 'parent']];
+      const fr = it.el.closest('.panel,.hsheet,.sheet,.pmenu,.exc,.fr');
+      if (fr) { const r = fr.getBoundingClientRect(), fs = getComputedStyle(fr), bt = parseFloat(fs.borderTopWidth) + 2, bl = parseFloat(fs.borderLeftWidth) + 2; boxes.push([{ left: r.left + bl, right: r.right - bl, top: r.top + bt, bottom: r.bottom - bt }, 'frame']); }
+      // past a scrolling box, text lower down is only scrolled out of view, not cut: from there on, only the sides count
+      let scrolled = false;
+      for (let e = it.el.parentElement; e && e !== document.body; e = e.parentElement) {
+        const es = getComputedStyle(e), sc = es.overflowY === 'auto' || es.overflowY === 'scroll';
+        if (sc) scrolled = true;
+        if (es.overflowX !== 'visible') { const r = e.getBoundingClientRect(); boxes.push([{ k: (e.className || e.tagName).toString().split(' ')[0], left: r.left, right: r.right, top: scrolled ? -1e9 : r.top, bottom: scrolled ? 1e9 : r.bottom }, 'ovf']); }
+      }
+      if (fr && /auto|scroll/.test(getComputedStyle(fr).overflowY)) { boxes[1][0].top = -1e9; boxes[1][0].bottom = 1e9; }
+      for (const r of it.rs) for (const [b, k] of boxes) if (r.left < b.left - 1 || r.right > b.right + 1 || r.top < b.top - 1 || r.bottom > b.bottom + 1) { out.clip.push(it.t + '<' + k + (b.k ? ':' + b.k : '') + ':' + [r.left, r.right, r.top, r.bottom, b.left, b.right, b.top, b.bottom].map(Math.round).join(',')); break; }
+    }
+    out.ov = [...new Set(out.ov)].slice(0, 8); out.clip = [...new Set(out.clip)].slice(0, 8);
+    return out;
+  };
+  const t1 = [];
+  for (const [w, h] of [[390, 844], [390, 700], [360, 640]]) {
+    const P = await mk(w, h), pg = P.page, res = {};
+    const run = async (k, scope) => { res[k] = await pg.evaluate(`(${textCheck})(${JSON.stringify(scope)})`); };
+    // 출정 (a fresh save: what a new player sees first)
+    await pg.evaluate(() => { localStorage.clear(); const F = window.__ff; F.reloadMeta(); const m = F.meta(); m.tutDone = true; m.explOff = true; m.stats.runs = 0; F.enterForge(); F.tune('G.toast.t = 99; KB.s = ""'); F.tab(0); });
+    await pg.waitForTimeout(250);
+    await run('go', ['.ly.on .tp', '.tb']);
+    res.go.belt = await pg.evaluate(() => { const c = document.querySelector('#pg .goWrap > .cap:last-child') || [...document.querySelectorAll('#pg .goWrap .cap')].pop(); const tb = document.querySelector('.tb'); return c ? Math.round(tb.getBoundingClientRect().top - c.getBoundingClientRect().bottom) : 'none'; });
+    // 가방 / 스킬 (stone 999 widens the header like a long-played save)
+    await hero(pg, 1, 3, 'MS.stone = 999; for (let i = 0; i < 14; i++) invAdd(gearMake(i % 6, i % 12))');
+    await run('bag', ['.ly.on .tp']);
+    await pg.click('.htb button:nth-child(3)'); await pg.waitForTimeout(150);
+    await run('sk', ['.ly.on .tp']);
+    // 장비 시트
+    await pg.click('.htb button:nth-child(2)'); await pg.waitForTimeout(120);
+    await pg.click('.ggrid .gcell', { timeout: 3000 }); await pg.waitForTimeout(400);
+    await run('sheet', ['#hsheet']);
+    await pg.screenshot({ path: out + '/6_text_' + w + 'x' + h + '.png' });
+    const bad = Object.keys(res).filter(k => res[k].ov.length || res[k].clip.length);
+    const beltBad = w === 390 && h === 844 && !(res.go.belt >= 0);
+    t1.push(w + 'x' + h + ':' + (bad.length || beltBad ? JSON.stringify(res) : 'ok n=' + Object.keys(res).map(k => res[k].n).join('/') + ' belt=' + res.go.belt));
+    t1.pass = t1.pass !== false && !bad.length && !beltBad && !P.errs.length;
+    await P.ctx.close();
+  }
+  ok('T1 텍스트 겹침 0 · 잘린 텍스트 0 — 출정·가방·스킬·장비 시트 × 390×844 · 390×700 · 360×640 (출정 마지막 줄은 390×844에서 스크롤 없이 하단 탭 위)', t1.pass !== false, t1.join(' '));
+
   // ================= E2) DOM growth per screen vs the R29 build (+40 at most) =================
   const counts = async (P) => P.page.evaluate(async () => {
     const F = window.__ff, o = {};

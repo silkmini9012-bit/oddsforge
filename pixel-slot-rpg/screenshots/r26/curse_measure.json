@@ -5,11 +5,11 @@
   "cnt": 8,
   "flipped": true,
   "nat": {
-   "fx": 10,
+   "fx": 8,
    "cnt": 8,
    "flipped": true,
    "wave": 2,
-   "spins": 7
+   "spins": 11
   }
  },
  "greed": {
@@ -19,11 +19,11 @@
   "cnt": 0,
   "flipped": false,
   "nat": {
-   "fx": 47,
+   "fx": 13,
    "cnt": 0,
    "flipped": false,
    "wave": 2,
-   "spins": 6
+   "spins": 5
   }
  },
  "overhand": {
