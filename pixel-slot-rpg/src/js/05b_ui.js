@@ -440,10 +440,10 @@ function syncHud() {
   if (h.edg !== ep) { h.edg = ep; const el = $('edg'); el.dataset.n = Math.max(0, ep); el.style.display = ep < 0 ? 'none' : ''; }
   setTxt($('wv'), 'wv', waveNo() + ' 웨이브' + (G.depth > 1 ? ' · 심연 ' + G.depth + '층' : '') + (G.travel ? ' · 다음 방으로' : G.breakT > 0 ? ' · 숨 고르기' : TUT.on ? '' : ' · 남은 적 ' + (G.waveLeft | 0)));
   setTxt($('crs'), 'crs', curseLine());   // R26: the run's curse, one quiet line under the wave
-  if (h.souls !== (G.souls | 0)) { h.souls = G.souls | 0; $('hsl').innerHTML = ICO.soul() + fmt(h.souls); }
+  if (h.souls !== (G.souls | 0)) { h.souls = G.souls | 0; $('hsl').innerHTML = '<b class="ic">' + ICO.soul() + '</b>' + fmt(h.souls); }
   // R11: the ore you can spend right now (bank + this run), always on the battle HUD; pops when it changes
   const ore = oreHave();
-  if (h.ore !== ore) { const ch = h.ore !== undefined; h.ore = ore; const el = $('hor'); el.innerHTML = ICO.ore() + '<span class="w">광석 </span>' + fmt(ore); if (ch) { el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); } }
+  if (h.ore !== ore) { const ch = h.ore !== undefined; h.ore = ore; const el = $('hor'); el.innerHTML = '<b class="ic">' + ICO.ore() + '</b>' + fmt(ore); if (ch) { el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); } }
   const p = powerValue();
   if (h.pw !== p) { const up = h.pw !== undefined && p > h.pw; h.pw = p; const el = $('hpw'); el.textContent = '전투력 ' + fmt(p); if (up) { el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); } }
   // boss
@@ -579,7 +579,7 @@ function syncPanel() {
   const fo = G.focusT > 0;
   if (h.fo !== fo) { h.fo = fo; $('hud').classList.toggle('focus', fo); document.body.classList.toggle('focus', fo); }
   const sr = G.sres && G.sres.t < 3.2 ? G.sres : null, srk = sr ? sr.id : 0;
-  if (h.srk !== srk) { h.srk = srk; $('hud').classList.toggle('sr', !!sr); const el = $('sres'); if (sr) { el.textContent = sr.s; el.className = 'k' + sr.k; void el.offsetWidth; el.classList.add('on'); } else el.className = ''; }
+  if (h.srk !== srk) { h.srk = srk; $('hud').classList.toggle('spinres', !!sr); const el = $('sres'); if (sr) { el.textContent = sr.s; el.className = 'k' + sr.k; void el.offsetWidth; el.classList.add('on'); } else el.className = ''; }
   // auto / manual: in auto the gauge spins by itself and the button only shows the stored spins
   const au = autoSpinOn();
   if (h.au !== au) { h.au = au; const a = $('auto'); a.classList.toggle('on', au); a.children[1].textContent = au ? '자동' : '수동'; }
@@ -849,21 +849,14 @@ function syncForkCards(run) {
       el.classList.toggle('pk', st === 'pk'); el.classList.toggle('sh', st === 'sh');
     }
     if (!el._on) { el._on = true; el.style.display = 'block'; }
-    // written on the floor just inside the room, centred under its door: world-anchored (moves with the map); it may overhang the side wall, it never leaves the door's centre
-    worldToScreen(r.wx0, r.wy0 + 14, _ws); const fx0 = _ws[0], fy = _ws[1];
-    worldToScreen(r.wx1, r.wy0 + 14, _ws); const fx1 = _ws[0];
-    worldToScreen(c.cx, r.wy0 + 14, _ws);
-    const w = el.offsetWidth || 120, h = el.offsetHeight || 52;
-    const x0 = _ws[0] >= 0 && _ws[0] <= W ? clamp(_ws[0], TAG_M + w / 2, W - TAG_M - w / 2) : _ws[0];   // centred right under its door (only nudged to stay readable at the screen edge)
-    it.push({ el: el, k: k, x: x0, t: fy, w: w, h: h, fx0: fx0, fx1: fx1 });
+    // R30.1: pinned to the floor right in front of its own door — world (c.cx, wy0 + 2), centred; it scrolls 1:1 with the
+    // room tiles, never follows the camera or the hero, no edge clamp, no side push (it leaves the screen with its door)
+    worldToScreen(c.cx, r.wy0 + 2, _ws);
+    const w = el.offsetWidth || 72, h = el.offsetHeight || 60;
+    it.push({ el: el, k: k, x: _ws[0], t: _ws[1], w: w, h: h });
   }
-  const L = it[0], R = it[1], need = (L.w + R.w) / 2 + 8 - (R.x - L.x);
-  if (need > 0) {                                   // never on top of each other: spread inside the floor, else stack
-    L.x -= need / 2; R.x += need / 2;
-    if (L.x - L.w / 2 < L.fx0 + 2) { R.x += L.fx0 + 2 - (L.x - L.w / 2); L.x = L.fx0 + 2 + L.w / 2; }
-    if (R.x + R.w / 2 > R.fx1 - 2) { L.x -= R.x + R.w / 2 - (R.fx1 - 2); R.x = R.fx1 - 2 - R.w / 2; }
-    if (L.x + L.w / 2 + 8 > R.x - R.w / 2) R.t = L.t + L.h + 6;
-  }
+  const L = it[0], R = it[1];
+  if (L.x + L.w / 2 + 4 > R.x - R.w / 2) R.t = Math.max(R.t, L.t + L.h + 4);   // doors too close: the right one stacks below, never sideways
   for (const o of it) {
     o.b = o.t + o.h;
     const tr = 'translate(' + Math.round(o.x - o.w / 2) + 'px,' + Math.round(o.t) + 'px)';

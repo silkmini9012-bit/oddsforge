@@ -179,9 +179,10 @@ background:radial-gradient(ellipse 55% 38% at 50% 64%,rgba(122,92,255,.22),trans
 #hud .tr{position:absolute;right:12px;top:calc(10px + var(--sat));display:flex;flex-direction:column;align-items:flex-end;gap:4px;text-shadow:0 1px 0 #000,0 0 4px #000}
 .tr .sl{display:flex;align-items:center;gap:5px;font-size:12px;font-weight:900;color:#c9b8ff}
 .tr .cur2{display:flex;align-items:center;gap:10px}
-.tr .or{display:flex;align-items:center;gap:4px;font-size:12px;font-weight:900;color:#ffd166;transform-origin:right center}
+.tr .or{display:flex;align-items:center;gap:5px;font-size:12px;font-weight:900;color:#ffd166;transform-origin:right center}
 .tr .or.pop{animation:pop .6s ease-out}
-@media (max-width:359px){.tr .cur2{gap:6px}.tr .sl,.tr .or{font-size:12px}.tr .or .w{display:none}}
+.tr .ic{display:inline-flex;flex:0 0 22px;width:22px;height:22px;align-items:center;justify-content:center}   /* R30.1: souls and ore share one icon box */
+@media (max-width:359px){.tr .cur2{gap:6px}.tr .sl,.tr .or{font-size:12px}}
 #op .short{color:#ff6b6b;font-weight:900}
 .tr .pw{font-size:12px;font-weight:800;color:var(--tx);transform-origin:right center}
 .tr .pw.pop{animation:pop .6s ease-out;color:var(--mi)}
@@ -244,7 +245,7 @@ background:radial-gradient(ellipse 55% 38% at 50% 64%,rgba(122,92,255,.22),trans
 #mult.on{display:block}#mult.pop{animation:pop .5s}
 #sres{position:absolute;left:8px;right:8px;bottom:calc(100% + 16px);display:none;text-align:center;pointer-events:none;z-index:5}
 #sres.on{display:block;animation:ban .2s ease-out}
-#hud.sr #lcards{visibility:hidden}
+#hud.spinres #lcards{visibility:hidden}
 #sres{font-size:12px;font-weight:900;line-height:1.35;color:#fff;text-shadow:0 1px 0 #000,0 0 6px #000}
 #sres.on{padding:6px 10px;border-radius:4px;background:rgba(11,10,15,.88);border:1.5px solid var(--ln)}
 #sres.k2{border-color:#8ee6ff;color:#cff4ff}#sres.k3{border-color:var(--au);color:var(--au);font-size:12px}
@@ -395,8 +396,8 @@ body.focus #c{filter:saturate(.25) brightness(.65);transition:filter .12s}
 #rlbl div{position:absolute;left:0;top:0;display:none;padding:2px 7px;border-radius:4px;border:1.5px solid #fff;background:rgba(11,10,15,.9);font-size:12px;font-weight:900;white-space:pre;text-align:center;line-height:1.25;box-shadow:0 2px 0 #000}
 /* R14: fork door cards = the fork's only choice UI (tap = pick that door) */
 #fkc{position:absolute;inset:0;pointer-events:none}
-#fkc .fc{position:absolute;left:0;top:0;display:none;box-sizing:border-box;pointer-events:none;padding:4px 12px 5px;border:0;background:radial-gradient(ellipse at center,rgba(8,7,12,.62) 0,rgba(8,7,12,.42) 55%,rgba(8,7,12,0) 100%);text-align:center;line-height:1.25;white-space:nowrap;transition:opacity .25s;text-shadow:0 1px 0 #000,1px 0 0 #000,-1px 0 0 #000,0 -1px 0 #000}
-#fkc .fc b{display:block;font-size:12px;font-weight:900;letter-spacing:1px}
+#fkc .fc{position:absolute;left:0;top:0;display:none;box-sizing:border-box;pointer-events:none;width:max-content;max-width:72px;padding:3px 4px 4px;border:0;background:radial-gradient(ellipse at center,rgba(8,7,12,.62) 0,rgba(8,7,12,.42) 55%,rgba(8,7,12,0) 100%);text-align:center;line-height:1.2;white-space:normal;word-break:keep-all;overflow-wrap:anywhere;transition:opacity .25s;text-shadow:0 1px 0 #000,1px 0 0 #000,-1px 0 0 #000,0 -1px 0 #000}
+#fkc .fc b{display:block;font-size:12px;font-weight:900;letter-spacing:0}
 #fkc .fc p{margin:1px 0 0;font-size:12px;font-weight:800;color:#e9e4d8}
 #fkc .fc p em{font-style:normal;font-weight:900;margin-right:3px;font-size:12px}
 #fkc .fc p.rw em{color:#8dffb8}#fkc .fc p.rk em{color:#ff9aa4}
@@ -435,7 +436,7 @@ body.focus #c{filter:saturate(.25) brightness(.65);transition:filter .12s}
 #ask button.df{border-color:var(--au);color:#fff3cf;background:linear-gradient(#3a2d14,#2a1f0d)}
 #ask .tm{height:4px;border-radius:2px;background:#0b0a0f;overflow:hidden}#ask .tm i{display:block;height:100%;background:#8ee6ff}
 #gearc{position:absolute;left:8px;bottom:calc(var(--pb) + 70px);max-width:78%;display:none;flex-direction:row;align-items:center;gap:5px;padding:2px 9px 2px 7px;border-radius:4px;background:rgba(11,10,15,.9);border:1.5px solid var(--au);box-shadow:0 0 10px var(--gc,#ffd166);pointer-events:none;white-space:nowrap;animation:lcdi .2s ease-out}
-#hud.big #gearc{bottom:calc(var(--pb) + 140px)}#hud.sr #gearc{visibility:hidden}
+#hud.big #gearc{bottom:calc(var(--pb) + 140px)}#hud.spinres #gearc{visibility:hidden}
 #gearc.on{display:flex}
 #gearc .k{font-size:12px;font-weight:800}
 #gearc .nm{font-size:12px;font-weight:900}
@@ -469,7 +470,7 @@ body.focus #c{filter:saturate(.25) brightness(.65);transition:filter .12s}
 #op .bs:empty{display:none}
 #op button{pointer-events:auto;flex:1 1 0;min-width:0;min-height:40px;padding:3px 6px;border-radius:4px;border:1.5px solid var(--au);background:linear-gradient(#3a2d14,#2a1f0d);color:var(--au);box-shadow:0 2px 0 #000;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.2}
 #op button b{font-size:12px;font-weight:900;white-space:nowrap}
-#op button small{font-size:12px;font-weight:700;opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+#op button small{font-size:12px;font-weight:700;opacity:.85;line-height:1.2;white-space:normal;word-break:keep-all;overflow-wrap:anywhere;text-align:center;max-width:100%}   /* R30.1: wraps to 2 lines, never '…' */
 #op button.fk{border-color:#7dffb0;color:#dfffe9;background:linear-gradient(#173a28,#0d2418)}
 #op button.red{border-color:#ff6b6b;color:#ffd7d7;background:linear-gradient(#4a1418,#2e0c0f)}
 #hud.wide #tut,#hud.wide #hint{right:92px}

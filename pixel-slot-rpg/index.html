@@ -179,9 +179,10 @@ background:radial-gradient(ellipse 55% 38% at 50% 64%,rgba(122,92,255,.22),trans
 #hud .tr{position:absolute;right:12px;top:calc(10px + var(--sat));display:flex;flex-direction:column;align-items:flex-end;gap:4px;text-shadow:0 1px 0 #000,0 0 4px #000}
 .tr .sl{display:flex;align-items:center;gap:5px;font-size:12px;font-weight:900;color:#c9b8ff}
 .tr .cur2{display:flex;align-items:center;gap:10px}
-.tr .or{display:flex;align-items:center;gap:4px;font-size:12px;font-weight:900;color:#ffd166;transform-origin:right center}
+.tr .or{display:flex;align-items:center;gap:5px;font-size:12px;font-weight:900;color:#ffd166;transform-origin:right center}
 .tr .or.pop{animation:pop .6s ease-out}
-@media (max-width:359px){.tr .cur2{gap:6px}.tr .sl,.tr .or{font-size:12px}.tr .or .w{display:none}}
+.tr .ic{display:inline-flex;flex:0 0 22px;width:22px;height:22px;align-items:center;justify-content:center}   /* R30.1: souls and ore share one icon box */
+@media (max-width:359px){.tr .cur2{gap:6px}.tr .sl,.tr .or{font-size:12px}}
 #op .short{color:#ff6b6b;font-weight:900}
 .tr .pw{font-size:12px;font-weight:800;color:var(--tx);transform-origin:right center}
 .tr .pw.pop{animation:pop .6s ease-out;color:var(--mi)}
@@ -244,7 +245,7 @@ background:radial-gradient(ellipse 55% 38% at 50% 64%,rgba(122,92,255,.22),trans
 #mult.on{display:block}#mult.pop{animation:pop .5s}
 #sres{position:absolute;left:8px;right:8px;bottom:calc(100% + 16px);display:none;text-align:center;pointer-events:none;z-index:5}
 #sres.on{display:block;animation:ban .2s ease-out}
-#hud.sr #lcards{visibility:hidden}
+#hud.spinres #lcards{visibility:hidden}
 #sres{font-size:12px;font-weight:900;line-height:1.35;color:#fff;text-shadow:0 1px 0 #000,0 0 6px #000}
 #sres.on{padding:6px 10px;border-radius:4px;background:rgba(11,10,15,.88);border:1.5px solid var(--ln)}
 #sres.k2{border-color:#8ee6ff;color:#cff4ff}#sres.k3{border-color:var(--au);color:var(--au);font-size:12px}
@@ -395,8 +396,8 @@ body.focus #c{filter:saturate(.25) brightness(.65);transition:filter .12s}
 #rlbl div{position:absolute;left:0;top:0;display:none;padding:2px 7px;border-radius:4px;border:1.5px solid #fff;background:rgba(11,10,15,.9);font-size:12px;font-weight:900;white-space:pre;text-align:center;line-height:1.25;box-shadow:0 2px 0 #000}
 /* R14: fork door cards = the fork's only choice UI (tap = pick that door) */
 #fkc{position:absolute;inset:0;pointer-events:none}
-#fkc .fc{position:absolute;left:0;top:0;display:none;box-sizing:border-box;pointer-events:none;padding:4px 12px 5px;border:0;background:radial-gradient(ellipse at center,rgba(8,7,12,.62) 0,rgba(8,7,12,.42) 55%,rgba(8,7,12,0) 100%);text-align:center;line-height:1.25;white-space:nowrap;transition:opacity .25s;text-shadow:0 1px 0 #000,1px 0 0 #000,-1px 0 0 #000,0 -1px 0 #000}
-#fkc .fc b{display:block;font-size:12px;font-weight:900;letter-spacing:1px}
+#fkc .fc{position:absolute;left:0;top:0;display:none;box-sizing:border-box;pointer-events:none;width:max-content;max-width:72px;padding:3px 4px 4px;border:0;background:radial-gradient(ellipse at center,rgba(8,7,12,.62) 0,rgba(8,7,12,.42) 55%,rgba(8,7,12,0) 100%);text-align:center;line-height:1.2;white-space:normal;word-break:keep-all;overflow-wrap:anywhere;transition:opacity .25s;text-shadow:0 1px 0 #000,1px 0 0 #000,-1px 0 0 #000,0 -1px 0 #000}
+#fkc .fc b{display:block;font-size:12px;font-weight:900;letter-spacing:0}
 #fkc .fc p{margin:1px 0 0;font-size:12px;font-weight:800;color:#e9e4d8}
 #fkc .fc p em{font-style:normal;font-weight:900;margin-right:3px;font-size:12px}
 #fkc .fc p.rw em{color:#8dffb8}#fkc .fc p.rk em{color:#ff9aa4}
@@ -435,7 +436,7 @@ body.focus #c{filter:saturate(.25) brightness(.65);transition:filter .12s}
 #ask button.df{border-color:var(--au);color:#fff3cf;background:linear-gradient(#3a2d14,#2a1f0d)}
 #ask .tm{height:4px;border-radius:2px;background:#0b0a0f;overflow:hidden}#ask .tm i{display:block;height:100%;background:#8ee6ff}
 #gearc{position:absolute;left:8px;bottom:calc(var(--pb) + 70px);max-width:78%;display:none;flex-direction:row;align-items:center;gap:5px;padding:2px 9px 2px 7px;border-radius:4px;background:rgba(11,10,15,.9);border:1.5px solid var(--au);box-shadow:0 0 10px var(--gc,#ffd166);pointer-events:none;white-space:nowrap;animation:lcdi .2s ease-out}
-#hud.big #gearc{bottom:calc(var(--pb) + 140px)}#hud.sr #gearc{visibility:hidden}
+#hud.big #gearc{bottom:calc(var(--pb) + 140px)}#hud.spinres #gearc{visibility:hidden}
 #gearc.on{display:flex}
 #gearc .k{font-size:12px;font-weight:800}
 #gearc .nm{font-size:12px;font-weight:900}
@@ -469,7 +470,7 @@ body.focus #c{filter:saturate(.25) brightness(.65);transition:filter .12s}
 #op .bs:empty{display:none}
 #op button{pointer-events:auto;flex:1 1 0;min-width:0;min-height:40px;padding:3px 6px;border-radius:4px;border:1.5px solid var(--au);background:linear-gradient(#3a2d14,#2a1f0d);color:var(--au);box-shadow:0 2px 0 #000;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.2}
 #op button b{font-size:12px;font-weight:900;white-space:nowrap}
-#op button small{font-size:12px;font-weight:700;opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+#op button small{font-size:12px;font-weight:700;opacity:.85;line-height:1.2;white-space:normal;word-break:keep-all;overflow-wrap:anywhere;text-align:center;max-width:100%}   /* R30.1: wraps to 2 lines, never '…' */
 #op button.fk{border-color:#7dffb0;color:#dfffe9;background:linear-gradient(#173a28,#0d2418)}
 #op button.red{border-color:#ff6b6b;color:#ffd7d7;background:linear-gradient(#4a1418,#2e0c0f)}
 #hud.wide #tut,#hud.wide #hint{right:92px}
@@ -10390,10 +10391,10 @@ function syncHud() {
   if (h.edg !== ep) { h.edg = ep; const el = $('edg'); el.dataset.n = Math.max(0, ep); el.style.display = ep < 0 ? 'none' : ''; }
   setTxt($('wv'), 'wv', waveNo() + ' 웨이브' + (G.depth > 1 ? ' · 심연 ' + G.depth + '층' : '') + (G.travel ? ' · 다음 방으로' : G.breakT > 0 ? ' · 숨 고르기' : TUT.on ? '' : ' · 남은 적 ' + (G.waveLeft | 0)));
   setTxt($('crs'), 'crs', curseLine());   // R26: the run's curse, one quiet line under the wave
-  if (h.souls !== (G.souls | 0)) { h.souls = G.souls | 0; $('hsl').innerHTML = ICO.soul() + fmt(h.souls); }
+  if (h.souls !== (G.souls | 0)) { h.souls = G.souls | 0; $('hsl').innerHTML = '<b class="ic">' + ICO.soul() + '</b>' + fmt(h.souls); }
   // R11: the ore you can spend right now (bank + this run), always on the battle HUD; pops when it changes
   const ore = oreHave();
-  if (h.ore !== ore) { const ch = h.ore !== undefined; h.ore = ore; const el = $('hor'); el.innerHTML = ICO.ore() + '<span class="w">광석 </span>' + fmt(ore); if (ch) { el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); } }
+  if (h.ore !== ore) { const ch = h.ore !== undefined; h.ore = ore; const el = $('hor'); el.innerHTML = '<b class="ic">' + ICO.ore() + '</b>' + fmt(ore); if (ch) { el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); } }
   const p = powerValue();
   if (h.pw !== p) { const up = h.pw !== undefined && p > h.pw; h.pw = p; const el = $('hpw'); el.textContent = '전투력 ' + fmt(p); if (up) { el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); } }
   // boss
@@ -10529,7 +10530,7 @@ function syncPanel() {
   const fo = G.focusT > 0;
   if (h.fo !== fo) { h.fo = fo; $('hud').classList.toggle('focus', fo); document.body.classList.toggle('focus', fo); }
   const sr = G.sres && G.sres.t < 3.2 ? G.sres : null, srk = sr ? sr.id : 0;
-  if (h.srk !== srk) { h.srk = srk; $('hud').classList.toggle('sr', !!sr); const el = $('sres'); if (sr) { el.textContent = sr.s; el.className = 'k' + sr.k; void el.offsetWidth; el.classList.add('on'); } else el.className = ''; }
+  if (h.srk !== srk) { h.srk = srk; $('hud').classList.toggle('spinres', !!sr); const el = $('sres'); if (sr) { el.textContent = sr.s; el.className = 'k' + sr.k; void el.offsetWidth; el.classList.add('on'); } else el.className = ''; }
   // auto / manual: in auto the gauge spins by itself and the button only shows the stored spins
   const au = autoSpinOn();
   if (h.au !== au) { h.au = au; const a = $('auto'); a.classList.toggle('on', au); a.children[1].textContent = au ? '자동' : '수동'; }
@@ -10799,21 +10800,14 @@ function syncForkCards(run) {
       el.classList.toggle('pk', st === 'pk'); el.classList.toggle('sh', st === 'sh');
     }
     if (!el._on) { el._on = true; el.style.display = 'block'; }
-    // written on the floor just inside the room, centred under its door: world-anchored (moves with the map); it may overhang the side wall, it never leaves the door's centre
-    worldToScreen(r.wx0, r.wy0 + 14, _ws); const fx0 = _ws[0], fy = _ws[1];
-    worldToScreen(r.wx1, r.wy0 + 14, _ws); const fx1 = _ws[0];
-    worldToScreen(c.cx, r.wy0 + 14, _ws);
-    const w = el.offsetWidth || 120, h = el.offsetHeight || 52;
-    const x0 = _ws[0] >= 0 && _ws[0] <= W ? clamp(_ws[0], TAG_M + w / 2, W - TAG_M - w / 2) : _ws[0];   // centred right under its door (only nudged to stay readable at the screen edge)
-    it.push({ el: el, k: k, x: x0, t: fy, w: w, h: h, fx0: fx0, fx1: fx1 });
+    // R30.1: pinned to the floor right in front of its own door — world (c.cx, wy0 + 2), centred; it scrolls 1:1 with the
+    // room tiles, never follows the camera or the hero, no edge clamp, no side push (it leaves the screen with its door)
+    worldToScreen(c.cx, r.wy0 + 2, _ws);
+    const w = el.offsetWidth || 72, h = el.offsetHeight || 60;
+    it.push({ el: el, k: k, x: _ws[0], t: _ws[1], w: w, h: h });
   }
-  const L = it[0], R = it[1], need = (L.w + R.w) / 2 + 8 - (R.x - L.x);
-  if (need > 0) {                                   // never on top of each other: spread inside the floor, else stack
-    L.x -= need / 2; R.x += need / 2;
-    if (L.x - L.w / 2 < L.fx0 + 2) { R.x += L.fx0 + 2 - (L.x - L.w / 2); L.x = L.fx0 + 2 + L.w / 2; }
-    if (R.x + R.w / 2 > R.fx1 - 2) { L.x -= R.x + R.w / 2 - (R.fx1 - 2); R.x = R.fx1 - 2 - R.w / 2; }
-    if (L.x + L.w / 2 + 8 > R.x - R.w / 2) R.t = L.t + L.h + 6;
-  }
+  const L = it[0], R = it[1];
+  if (L.x + L.w / 2 + 4 > R.x - R.w / 2) R.t = Math.max(R.t, L.t + L.h + 4);   // doors too close: the right one stacks below, never sideways
   for (const o of it) {
     o.b = o.t + o.h;
     const tr = 'translate(' + Math.round(o.x - o.w / 2) + 'px,' + Math.round(o.t) + 'px)';
